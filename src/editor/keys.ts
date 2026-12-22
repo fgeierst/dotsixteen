@@ -7,7 +7,7 @@ const VOID_TAGS = /^(area|base|br|col|embed|hr|img|input|link|meta|source|track|
 const COMMENTS: Record<Language, [string, string]> = { html: ['<!-- ', ' -->'], css: ['/* ', ' */'], js: ['// ', ''] }
 
 /** Replaces [start, end) and puts the selection at [from, to). */
-function replace(area: HTMLTextAreaElement, start: number, end: number, text: string, from = start + text.length, to = from) {
+export function replace(area: HTMLTextAreaElement, start: number, end: number, text: string, from = start + text.length, to = from) {
   area.setRangeText(text, start, end)
   area.setSelectionRange(from, to)
   area.dispatchEvent(new InputEvent('input'))

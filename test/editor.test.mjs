@@ -3,11 +3,11 @@ import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { chromium } from 'playwright'
 import { serve } from '../bench/lib/serve.mjs'
-import { tokenize } from '../src/editor/tokenize.ts'
+import { createTokenizer, tokenize } from '../src/editor/tokenize.ts'
 
 let browser, page, srv
 before(async () => {
-  srv = await serve('dist/svelte')
+  srv = await serve('builds/solid')
   browser = await chromium.launch()
   page = await browser.newPage()
   await page.goto(srv.url)
@@ -67,5 +67,37 @@ test('stays fast on hostile input', () => {
     const start = performance.now()
     tokenize(text, l)
     assert.ok(performance.now() - start < 1000, `${l} took ${(performance.now() - start).toFixed()} ms on ${text.slice(0, 5)}…`)
+  }
+})
+
+test('resuming gives the same colors as starting from the top', () => {
+  const samples = {
+    html: '<p class="a">x &amp; y</p>\n<style>p { top: 1px }</style>\n<!-- c -->\n<script>let a = `b`</script>\n',
+    css: '/* c */\n@media (width > 1px) {\n  a, b:hover { color: red; margin: 0 1px }\n}\np { top: 0 }\n',
+    js: 'const a = `x${b + 1}`\n// c\nfoo(/r[/]/g, "s", 1)\n/* d\n */\nif (a) { b.c = 2 }\n',
+  }
+  const snippets = ['`', '"', '/*', '*/', '{', '}', '<', '>', '<!--', '-->', 'let x', '\n', '${', '</style>']
+  let seed = 1
+  const random = (n) => (seed = (seed * 48271) % 2147483647) % n
+  /** The color of each character of text[from, to). */
+  const paint = (tokens, from, to) => {
+    const colors = Array(to - from).fill('')
+    for (const [a, b, g] of tokens) if (b > from) colors.fill(g, Math.max(0, a - from), b - from)
+    return colors.join()
+  }
+  for (const [language, sample] of Object.entries(samples)) {
+    let text = sample.repeat(60)
+    const resume = createTokenizer(language)
+    for (let i = 0; i < 300; i++) {
+      const at = random(text.length)
+      // Mostly insert and take it out again, as typing does, so that the text stays realistic.
+      const edited = text.slice(0, at) + snippets[random(snippets.length)] + text.slice(at + random(3))
+      for (const version of [edited, text]) {
+        const from = random(version.length)
+        const to = Math.min(version.length, from + 1500)
+        assert.equal(paint(resume(version, from, to), from, to), paint(tokenize(version, language, to), from, to), `${language} edit ${i} at ${at}`)
+      }
+      if (i % 50 === 0) text = edited
+    }
   }
 })

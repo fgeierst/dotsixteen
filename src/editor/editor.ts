@@ -3,8 +3,8 @@
 // lines, highlighted; and their numbers. A keystroke rewrites the lines whose colors
 // or text changed (mostly one), however long the document is.
 import { addHistory } from './history'
-import { addKeys, type Language } from './keys'
-import { GROUPS, tokenize } from './tokenize'
+import { addKeys, replace, type Language } from './keys'
+import { createTokenizer, GROUPS } from './tokenize'
 import './editor.css'
 
 /** Lines rendered beyond each edge, so that scrolling does not outrun rendering. */
@@ -38,6 +38,7 @@ export function createEditor(host: HTMLElement, { language, value, label, descri
   root.append(gutter, lines, area)
   host.append(root)
 
+  const tokenize = createTokenizer(language)
   let text = ''
   let starts: number[] = []
   let painted: string[] = []
@@ -60,7 +61,7 @@ export function createEditor(host: HTMLElement, { language, value, label, descri
     const to = last < starts.length ? starts[last] : text.length
     // The color of each visible character. Nested tokens come after their parent and win.
     const colors = new Uint8Array(to - from)
-    for (const [start, end, group] of tokenize(text, language, to)) {
+    for (const [start, end, group] of tokenize(text, from, to)) {
       if (end > from) colors.fill(GROUPS.indexOf(group) + 1, Math.max(0, start - from), end - from)
     }
 
@@ -125,8 +126,31 @@ export function createEditor(host: HTMLElement, { language, value, label, descri
   // Its size changes with the user's text size and spacing.
   resized.observe(gutter)
 
+  /** Where a character is on screen. Reads layout, so not for every key press. */
+  const rectAt = (offset: number): DOMRect | null => {
+    const index = starts.findLastIndex((start) => start <= offset)
+    const line = lines.children[index - first]
+    if (!line) return null
+    let rest = offset - starts[index]
+    const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT)
+    for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+      if (rest < node.length) {
+        const range = new Range()
+        range.setStart(node, rest)
+        range.setEnd(node, rest + 1)
+        return range.getBoundingClientRect()
+      }
+      rest -= node.length
+    }
+    return null
+  }
+
   addHistory(area)
   addKeys(area, language)
+  area.addEventListener('focus', async () => {
+    const { addCompletion } = await import('./complete')
+    addCompletion(area, language, replace, rectAt)
+  }, { once: true })
   update()
   return area
 }

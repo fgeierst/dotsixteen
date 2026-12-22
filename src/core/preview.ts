@@ -36,10 +36,12 @@ export function createPreview(host: HTMLElement, onLoopStopped: () => void) {
   const swap = () => {
     if (!next) return
     clearTimeout(timer)
+    const focused = live && document.activeElement === live.el
     live?.el.remove()
     live = next
     next = null
     live.el.inert = false
+    if (focused) live.el.focus() // Else a keyboard user is thrown back to the top of the page.
     mark('preview-painted')
   }
 

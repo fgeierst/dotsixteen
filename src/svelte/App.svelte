@@ -3,7 +3,7 @@
     import { createEditor } from '../editor/editor'
   import { createLayout } from '../core/layout'
   import { FIELDS, LABELS, type Field, type Pen } from '../core/pen'
-  import { copyLink, createSession, LOOP_STOPPED, savedText, SAVING, type Session } from '../core/session'
+  import { copyLink, createSession, savedText, SAVING, type Session } from '../core/session'
 
   const props: { pen: Pen; notice: string } = $props()
   // The pen is only read once: the editors own the text from here on.
@@ -38,13 +38,16 @@
         describedBy: `${f}-hint`,
         onInput: (value) => edit(f, value),
       })
-    session = createSession(pen, preview, (length) => (status = status === SAVING ? savedText(length) : status), () => tell(LOOP_STOPPED))
+    session = createSession(pen, preview, (length) => (status = status === SAVING ? savedText(length) : status), tell)
     if (notice) document.ariaNotify(notice)
   })
 </script>
 
 <header>
-  <h1>dotfivepen</h1>
+  <h1>
+    <span class="logo" aria-hidden="true">{'<.5>'}</span>
+    <span class="visually-hidden">dotfivepen</span>
+  </h1>
   <label class="title">
     <span class="visually-hidden">Pen title</span>
     <input bind:value={title} autocomplete="off" oninput={() => edit('title', title)} />

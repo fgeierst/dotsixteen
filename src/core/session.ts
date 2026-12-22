@@ -9,10 +9,12 @@ const SAVE_DELAY = 300
 /** Pens without loops skip the guard, and with it the wait for the worker. */
 const HAS_LOOP = /\b(for|while)\b/
 
-/** Everything that happens after an edit. The UI only reports edits and shows `onSaved`. */
-export function createSession(initial: Pen, previewHost: HTMLElement, onSaved: (linkLength: number) => void, onLoopStopped: () => void) {
+const TOO_LARGE = 'Not saved: this pen is too large for a link'
+
+/** Everything that happens after an edit. The UI only reports edits and shows what comes back. */
+export function createSession(initial: Pen, previewHost: HTMLElement, onSaved: (linkLength: number) => void, onProblem: (message: string) => void) {
   const pen = { ...initial }
-  const preview = createPreview(previewHost, onLoopStopped)
+  const preview = createPreview(previewHost, () => onProblem('Stopped a loop that ran too long'))
   let renderTimer = 0
   let saveTimer = 0
   let cssFrame = 0
@@ -30,11 +32,18 @@ export function createSession(initial: Pen, previewHost: HTMLElement, onSaved: (
     renderTimer = window.setTimeout(render, RENDER_DELAY)
   }
 
+  /** Resolves with whether the link now holds the pen. */
   const save = async () => {
     clearTimeout(saveTimer)
     saveTimer = 0
-    const length = await savePen(pen)
-    if (!saveTimer) onSaved(length)
+    try {
+      const length = await savePen(pen)
+      if (!saveTimer) onSaved(length)
+      return true
+    } catch {
+      onProblem(TOO_LARGE)
+      return false
+    }
   }
 
   addEventListener('visibilitychange', () => {
@@ -75,10 +84,8 @@ const LONG_LINK = 8000
 export const savedText = (linkLength: number) =>
   `Saved in link · ${(linkLength / 1000).toFixed(1)} kB${linkLength > LONG_LINK ? ' (long: some apps may cut it off)' : ''}`
 
-export const LOOP_STOPPED = 'Stopped a loop that ran too long'
-
 export async function copyLink(session: Session): Promise<string> {
-  await session.save()
+  if (!(await session.save())) return TOO_LARGE
   try {
     await navigator.clipboard.writeText(location.href)
     return 'Link copied'

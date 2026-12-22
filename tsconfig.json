@@ -12,7 +12,7 @@
     "skipLibCheck": true,
     "noEmit": true,
     "allowImportingTsExtensions": true,
-    "paths": { "#shell": ["./src/solid/index.tsx"] }
+    "paths": { "#shell": ["./src/solid/index.tsx"], "emmet": ["./node_modules/emmet/dist/index.d.ts"] }
   },
   "include": ["src", "vite.config.ts"]
 }

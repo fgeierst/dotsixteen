@@ -61,6 +61,25 @@
   .tag { color: light-dark(#116329, #7ee787); }
 }
 
+.code-suggestions {
+  position: fixed;
+  margin: 0;
+  padding: 0;
+  inset: auto;
+  border: 1px solid var(--control-line);
+  border-radius: 0.375rem;
+  background: var(--panel);
+  color: var(--text);
+  > * {
+    min-height: 1.5rem;
+    padding: 0.125rem 0.625rem;
+    cursor: pointer;
+    &:hover { background: var(--bg); }
+    /* An outline too: high contrast mode drops backgrounds. */
+    &[aria-selected='true'] { background: light-dark(#ddf4ff, #1f3a5f); outline: 1px solid var(--accent); outline-offset: -1px; border-radius: 0.375rem; }
+  }
+}
+
 /* High contrast mode paints the textarea's own text, in the user's colors. */
 @media (forced-colors: active) {
   .code-lines { visibility: hidden; }

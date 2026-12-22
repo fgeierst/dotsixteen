@@ -1,0 +1,6 @@
+{
+  // Static files only, no Worker code. `npm run deploy` builds and uploads dist/.
+  "name": "dotfivepen",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist" }
+}

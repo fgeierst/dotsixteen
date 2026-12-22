@@ -13,7 +13,7 @@ after(() => browser.close())
 
 for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui, { concurrency: 4 }, () => {
   let srv
-  before(async () => { srv = await serve(`dist/${ui}`) })
+  before(async () => { srv = await serve(`builds/${ui}`) })
   after(() => srv.close())
 
   const editor = (page, name) => page.getByRole('textbox', { name: `${name} code` })
@@ -78,6 +78,18 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     await page.getByText('This link is damaged').waitFor()
     assert.equal((await page.evaluate(() => window.spoken)).length, 1)
   }, { path: '/#pen=1garbage' })
+
+  scenario('a pen that does not fit in a link says so', async (page) => {
+    const before = page.url()
+    await editor(page, 'CSS').evaluate((a) => {
+      // Random, so that it does not compress.
+      const noise = Array.from({ length: 40 }, () => crypto.getRandomValues(new Uint8Array(30_000)).toBase64()).join('')
+      a.setRangeText(`/*${noise}*/`, 0, a.value.length)
+      a.dispatchEvent(new InputEvent('input'))
+    })
+    await page.getByText('Not saved: this pen is too large').waitFor()
+    assert.equal(page.url(), before)
+  })
 
   scenario('a pen cannot reach the app', async (page) => {
     await editor(page, 'JS').fill('let r; try { r = parent.document.title } catch (e) { r = e.name } document.body.textContent = r + " " + origin')
@@ -148,6 +160,23 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     assert.equal(await page.evaluate(() => document.activeElement.tagName), 'IFRAME')
   })
 
+  scenario('a new pen gets a random name that is kept in its link', async (page) => {
+    const name = () => page.getByLabel('Pen title').inputValue()
+    const first = await name()
+    assert.match(first, /^[A-Z][a-z]+ [a-z]+$/)
+    await editor(page, 'HTML').fill('x')
+    await saved(page)
+    await page.reload()
+    assert.equal(await name(), first)
+  })
+
+  scenario('focus stays in the result when it is replaced', async (page) => {
+    await editor(page, 'HTML').fill('<p>new</p>')
+    await page.locator('iframe:not([inert])').focus()
+    await result(page).getByText('new').waitFor()
+    assert.equal(await page.evaluate(() => document.activeElement.matches('iframe:not([inert])')), true)
+  })
+
   const box = (page, name) => page.getByRole('region', { name, exact: true }).boundingBox()
 
   scenario('editors are on the left, the result on the right', async (page) => {
@@ -211,6 +240,75 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     await js.press('ControlOrMeta+Shift+z')
     await js.press('ControlOrMeta+Shift+z')
     assert.equal(await js.inputValue(), 'one two')
+  })
+
+  /** Fills an editor, with the caret where | is, and types. */
+  const write = async (page, name, start, text) => {
+    const area = editor(page, name)
+    const loaded = area.evaluate((a) => new Promise((done) => {
+      const check = () => (a.hasAttribute('aria-autocomplete') ? done() : setTimeout(check, 20))
+      check()
+    }))
+    await area.focus()
+    await loaded
+    await area.fill(start.replace('|', ''))
+    await area.evaluate((a, i) => a.setSelectionRange(i, i), start.indexOf('|'))
+    await page.keyboard.type(text)
+    return area
+  }
+
+  scenario('Tab accepts a suggestion; Escape, Tab still leaves', async (page) => {
+    const css = await write(page, 'CSS', 'p {\n  |\n}', 'backgr')
+    const list = page.getByRole('listbox', { name: 'Suggestions' })
+    await list.waitFor()
+    const active = () => css.evaluate((a) => document.getElementById(a.getAttribute('aria-activedescendant'))?.textContent)
+    assert.equal(await active(), 'background')
+    await page.evaluate(axe)
+    const { violations } = await page.evaluate(() => axe.run({ exclude: ['iframe'] }, { iframes: false }))
+    assert.deepEqual(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html)}`), [])
+    await page.keyboard.press('ArrowDown')
+    assert.notEqual(await active(), 'background')
+    await page.keyboard.press('ArrowUp')
+    await page.keyboard.press('Tab')
+    assert.equal(await css.inputValue(), 'p {\n  background: ;\n}')
+    assert.equal(await list.count(), 0)
+    await page.keyboard.press('ControlOrMeta+z')
+    assert.equal(await css.inputValue(), 'p {\n  backgr\n}')
+
+    await write(page, 'CSS', 'p {\n  |\n}', 'marg')
+    await list.waitFor()
+    await page.keyboard.press('Escape')
+    assert.equal(await list.count(), 0)
+    await page.keyboard.press('Tab')
+    assert.equal(await css.evaluate((a) => document.activeElement === a), false)
+    assert.equal(await css.inputValue(), 'p {\n  marg\n}')
+  })
+
+  scenario('suggests what fits the language and the pen', async (page) => {
+    const js = await write(page, 'JS', '|', 'document.querySelectorA')
+    await page.keyboard.press('Tab')
+    assert.equal(await js.inputValue(), 'document.querySelectorAll')
+    await write(page, 'HTML', '|', '<p class="special-card">')
+    await write(page, 'CSS', '|', '.spec')
+    await page.getByRole('option', { name: 'special-card' }).click()
+    assert.equal(await editor(page, 'CSS').inputValue(), '.special-card')
+    await write(page, 'JS', '|', '// docu')
+    assert.equal(await page.getByRole('listbox').count(), 0, 'not in comments')
+  })
+
+  scenario('Tab expands Emmet abbreviations, and indents otherwise', async (page) => {
+    const after = async (name, start, text) => {
+      const area = await write(page, name, start, text)
+      await page.keyboard.press('Tab')
+      return area.evaluate((a) => a.value.slice(0, a.selectionStart) + '|' + a.value.slice(a.selectionStart))
+    }
+    assert.equal(await after('HTML', '  |', 'ul>li.a$*2'), '  <ul>\n    <li class="a1">|</li>\n    <li class="a2"></li>\n  </ul>')
+    assert.equal(await after('HTML', '|', 'section'), '<section>|</section>')
+    assert.match(await after('HTML', '|', '!'), /^<!DOCTYPE html>[^]*<body>\n\s*\|\n<\/body>/)
+    assert.equal(await after('HTML', '|', 'just words'), 'just words  |')
+    assert.equal(await after('CSS', 'p {\n  |\n}', 'm10'), 'p {\n  margin: 10px;|\n}')
+    assert.equal(await after('CSS', 'p {\n  |\n}', 'df'), 'p {\n  display: flex;|\n}')
+    assert.equal(await after('JS', '|', 'ul>li'), 'ul>li  |')
   })
 
   scenario('announces what was asked for, and nothing else', async (page) => {

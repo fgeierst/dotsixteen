@@ -2,6 +2,7 @@ import './app.css'
 import { mount } from '#shell'
 import { afterPaint, mark, watchSlowInteractions } from './core/perf'
 import { STARTER, type Pen } from './core/pen'
+import { randomName } from './core/name'
 import { loadPen } from './core/store'
 
 let pen: Pen | null = null
@@ -12,7 +13,7 @@ try {
   notice = 'This link is damaged, so here is a new pen'
 }
 
-mount(document.getElementById('app')!, pen ?? STARTER, notice)
+mount(document.getElementById('app')!, pen ?? { title: randomName(), ...STARTER }, notice)
 mark('editors-mounted')
 afterPaint(() => mark('editors-ready'))
 watchSlowInteractions()

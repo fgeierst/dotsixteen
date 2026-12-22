@@ -26,7 +26,11 @@ const inlineEntry = (): Plugin => ({
         const js = bundle[file]
         if (js?.type !== 'chunk' || js.imports.length) return tag
         delete bundle[file]
-        return `<script type="module">${js.code.replace(/<(\/script|!--)/gi, '\\x3C$1')}</script>`
+        // Lazy chunks are named relative to the entry, which now lives in the page.
+        const code = js.dynamicImports.reduce((c, f) => c.replaceAll(`./${f.split('/').at(-1)}`, `/${f}`), js.code)
+          // Vite fills this in later, but only in chunks that still exist. Ours have nothing to preload.
+          .replace(/__VITE_PRELOAD__\w*/g, 'void 0')
+        return `<script type="module">${code.replace(/<(\/script|!--)/gi, '\\x3C$1')}</script>`
       })
   },
 })

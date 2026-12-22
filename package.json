@@ -9,15 +9,19 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "build:solid": "SHELL_UI=solid vite build --outDir dist/solid",
-    "build:svelte": "SHELL_UI=svelte vite build --outDir dist/svelte",
+    "build:solid": "SHELL_UI=solid vite build --outDir builds/solid",
+    "build:svelte": "SHELL_UI=svelte vite build --outDir builds/svelte",
+    "deploy": "npm run build && npx wrangler@4 deploy",
     "preview": "vite preview",
     "check": "tsc --noEmit",
-    "test": "npm run build:solid && npm run build:svelte && node --test test/*.test.mjs"
+    "test": "npm run build:solid && npm run build:svelte && node --test test/*.test.mjs",
+    "perf": "npm run build && node bench/perf.mjs dist",
+    "perf:ui": "npm run build:solid && npm run build:svelte && node bench/perf.mjs builds/solid builds/svelte"
   },
   "dependencies": {
     "@solidjs/web": "^2.0.6",
     "acorn": "^8.19.2",
+    "emmet": "^2.4.11",
     "microlighter": "^2.2.0",
     "solid-js": "^2.0.6",
     "svelte": "^5.63.0"

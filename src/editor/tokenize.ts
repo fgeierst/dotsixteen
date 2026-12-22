@@ -85,8 +85,34 @@ function resolve(rules: Rule[], grammar: Grammar, base: Grammar, active: Set<str
   })
 }
 
-/** Tokens of text[0, limit), in document order of their start; nested tokens follow their parent. */
-export function tokenize(text: string, language: string, limit = text.length): Token[] {
+/** How far a pattern may look ahead or behind. Closer to an edit, an old result is not trusted. */
+const REACH = 300
+
+/**
+ * A tokenizer that remembers places between top-level tokens, where scanning can resume.
+ * So the cost of an edit depends on the lines shown, not on how far down they are.
+ */
+export function createTokenizer(language: string) {
+  let known = ''
+  let resumable = [0]
+  /** All tokens that overlap text[from, to), and maybe some before it. */
+  return (text: string, from: number, to: number): Token[] => {
+    if (text !== known) {
+      let same = 0
+      while (same < known.length && known[same] === text[same]) same++
+      resumable = resumable.filter((at) => at === 0 || at <= same - REACH)
+      known = text
+    }
+    resumable = resumable.filter((at) => at <= from)
+    return tokenize(text, language, to, resumable)
+  }
+}
+
+/**
+ * Tokens of text[0, limit), in document order of their start; nested tokens follow their parent.
+ * With `resumable`, starts at its last entry and adds the places it passes.
+ */
+export function tokenize(text: string, language: string, limit = text.length, resumable = [0]): Token[] {
   const base = grammars[language]
   const tokens: Token[] = []
   // Per pattern, its next match: most patterns match rarely, so most lookups are free.
@@ -117,6 +143,7 @@ export function tokenize(text: string, language: string, limit = text.length): T
     const contexts = expand(rules, grammar, base)
     let cursor = start
     while (cursor < end) {
+      if (!closing && cursor > resumable.at(-1)! + REACH && cursor < limit - REACH) resumable.push(cursor)
       let winner: Context | undefined
       let match: Match | undefined
       let at = Infinity
@@ -160,6 +187,6 @@ export function tokenize(text: string, language: string, limit = text.length): T
     return { contentEnd: end, end, match: undefined }
   }
 
-  scan(base.patterns, 0, limit, base)
+  scan(base.patterns, resumable.at(-1)!, limit, base)
   return tokens
 }
