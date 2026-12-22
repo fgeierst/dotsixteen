@@ -1,0 +1,67 @@
+.code, .code * { box-sizing: border-box; }
+.code {
+  --pad: 0.75rem;
+  --gutter: calc(var(--digits, 1) * 1ch + 2 * var(--pad));
+  position: relative;
+  overflow: auto;
+  font: 0.8125rem/1.25rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  tab-size: 2;
+  font-variant-ligatures: none;
+  scroll-padding: 1.25rem 1.25rem 1.25rem calc(var(--gutter) + 1ch);
+}
+.code textarea, .code-lines {
+  white-space: pre;
+  padding: 0 var(--pad) 0 var(--gutter);
+}
+.code textarea {
+  /* As large as its text: the pane scrolls, not the textarea. */
+  field-sizing: content;
+  position: relative;
+  display: block;
+  min-width: 100%;
+  min-height: 100%;
+  margin: 0;
+  border: 0;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  background: none;
+  color: transparent;
+  caret-color: var(--text);
+  font: inherit;
+  letter-spacing: inherit;
+  tab-size: inherit;
+}
+.code textarea::selection { background: light-dark(#0969da33, #388bfd66); color: transparent; }
+
+.code-lines, .code-gutter {
+  position: absolute;
+  top: calc(var(--first) * 1lh);
+  left: 0;
+  pointer-events: none;
+  user-select: none;
+}
+.code-gutter {
+  white-space: pre;
+  width: var(--gutter);
+  padding-right: var(--pad);
+  text-align: right;
+  color: var(--muted);
+}
+
+/* Syntax colors, all at least 4.5:1 on --panel. */
+.code-lines {
+  > div { height: 1lh; }
+  b { font-weight: inherit; }
+  .comment { color: light-dark(#59636e, #9198a1); }
+  .keyword { color: light-dark(#cf222e, #ff7b72); }
+  .string { color: light-dark(#0a3069, #a5d6ff); }
+  .number, .property { color: light-dark(#0550ae, #79c0ff); }
+  .function { color: light-dark(#8250df, #d2a8ff); }
+  .tag { color: light-dark(#116329, #7ee787); }
+}
+
+/* High contrast mode paints the textarea's own text, in the user's colors. */
+@media (forced-colors: active) {
+  .code-lines { visibility: hidden; }
+}

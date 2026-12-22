@@ -1,0 +1,33 @@
+// Tiny static server for benchmarks: gzip precompressed in memory, long cache for hashed assets.
+// In-memory so disk I/O never shows up in a measurement.
+import { createServer } from 'node:http'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { extname, join, relative, sep } from 'node:path'
+import { gzipSync } from 'node:zlib'
+
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.svg': 'image/svg+xml' }
+
+const walk = (dir) => readdirSync(dir).flatMap((f) => {
+  const p = join(dir, f)
+  return statSync(p).isDirectory() ? walk(p) : [p]
+})
+
+export async function serve(root) {
+  const files = new Map(walk(root).map((p) => {
+    const raw = readFileSync(p)
+    return ['/' + relative(root, p).split(sep).join('/'), { type: TYPES[extname(p)] ?? 'application/octet-stream', body: gzipSync(raw, { level: 9 }) }]
+  }))
+  const server = createServer((req, res) => {
+    const path = new URL(req.url, 'http://x').pathname
+    const file = files.get(path.endsWith('/') ? path + 'index.html' : path)
+    if (!file) return res.writeHead(404).end()
+    res.writeHead(200, {
+      'content-type': file.type,
+      'content-encoding': 'gzip',
+      'content-length': file.body.length,
+      'cache-control': path.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
+    }).end(file.body)
+  })
+  await new Promise((r) => server.listen(0, '127.0.0.1', r))
+  return { url: `http://127.0.0.1:${server.address().port}`, close: () => { server.closeAllConnections(); server.close() } }
+}

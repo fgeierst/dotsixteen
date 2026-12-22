@@ -1,0 +1,34 @@
+{
+  "name": "dotfivepen",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:solid": "SHELL_UI=solid vite build --outDir dist/solid",
+    "build:svelte": "SHELL_UI=svelte vite build --outDir dist/svelte",
+    "preview": "vite preview",
+    "check": "tsc --noEmit",
+    "test": "npm run build:solid && npm run build:svelte && node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@solidjs/web": "^2.0.6",
+    "acorn": "^8.19.2",
+    "microlighter": "^2.2.0",
+    "solid-js": "^2.0.6",
+    "svelte": "^5.63.0"
+  },
+  "devDependencies": {
+    "@solidjs/vite-plugin": "^3.0.1",
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
+    "@types/node": "^26.6.12",
+    "axe-core": "^4.14.1",
+    "playwright": "^1.63.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}
