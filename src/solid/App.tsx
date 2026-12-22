@@ -1,8 +1,9 @@
 import { createEffect, createSignal, onSettled } from 'solid-js'
 import { createEditor } from '../editor/editor'
 import { createLayout } from '../core/layout'
-import { FIELDS, LABELS, LOGO, type Field, type Pen } from '../core/pen'
+import { FIELDS, LABELS, type Field, type Pen } from '../core/pen'
 import { copyLink, createSession, savedText, SAVING, type Session } from '../core/session'
+import LOGO from '../logo.svg'
 
 export function App(props: { pen: Pen; notice: string }) {
   // The pen is only read once: the editors own the text from here on.
