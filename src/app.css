@@ -1,11 +1,11 @@
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#eef3ff, #070c1d);
-  --panel: light-dark(#fff, #0c1224);
+  --bg: light-dark(#f8f9fb, #0a0c11);
+  --panel: light-dark(#fff, #10131a);
   --text: light-dark(#1f2328, #e6edf3);
   --muted: light-dark(#59636e, #9198a1);
-  --line: light-dark(#cbd7f2, #323e5e);
-  --control-line: light-dark(#7a88a8, #6a7899);
+  --line: light-dark(#d8dce4, #383d48);
+  --control-line: light-dark(#818895, #6e7583);
   --accent: light-dark(#1d54e8, #5b8cff);
 }
 
@@ -14,8 +14,7 @@ html, body, #app { height: 100%; }
 [hidden] { display: none !important; }
 body {
   margin: 0;
-  /* The logo's colours, very thin. Only sideways, so that a tall page can repeat it. */
-  background: var(--bg) linear-gradient(90deg, light-dark(#e7f4ff, #06131f), light-dark(#ebf0ff, #080e24) 35%, light-dark(#f0edff, #0e0c26) 70%, light-dark(#f6eefb, #150b20));
+  background: var(--bg);
   color: var(--text);
   font: 0.875rem/1.4 system-ui, sans-serif;
 }
