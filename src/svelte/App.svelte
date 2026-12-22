@@ -2,7 +2,7 @@
   import { onMount, untrack } from 'svelte'
     import { createEditor } from '../editor/editor'
   import { createLayout } from '../core/layout'
-  import { FIELDS, LABELS, type Field, type Pen } from '../core/pen'
+  import { FIELDS, LABELS, LOGO, type Field, type Pen } from '../core/pen'
   import { copyLink, createSession, savedText, SAVING, type Session } from '../core/session'
 
   const props: { pen: Pen; notice: string } = $props()
@@ -44,10 +44,7 @@
 </script>
 
 <header>
-  <h1>
-    <span class="logo" aria-hidden="true">{'<.5>'}</span>
-    <span class="visually-hidden">dotfivepen</span>
-  </h1>
+  <h1><img src={LOGO} alt="dotfivepen" width="32" height="32" /></h1>
   <label class="title">
     <span class="visually-hidden">Pen title</span>
     <input bind:value={title} autocomplete="off" oninput={() => edit('title', title)} />
