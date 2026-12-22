@@ -34,7 +34,10 @@ export function addHistory(area: HTMLTextAreaElement) {
     while (start < shortest && text[start] === known[start]) start++
     let end = 0
     while (end < shortest - start && text.at(-1 - end) === known.at(-1 - end)) end++
-    const edit = { at: start, del: known.slice(start, known.length - end), ins: text.slice(start, text.length - end), time: Date.now(), open: true }
+    const del = known.slice(start, known.length - end)
+    const ins = text.slice(start, text.length - end)
+    // A paste stays a step of its own; only single key presses join up.
+    const edit = { at: start, del, ins, time: Date.now(), open: del.length + ins.length === 1 }
     if (!merge(done.at(-1), edit)) done.push(edit)
     if (done.length > LIMIT) done.shift()
     undone = []

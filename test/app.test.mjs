@@ -32,7 +32,7 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     })
     try {
       await page.goto(srv.url + path)
-      await result(page).locator('body').waitFor()
+      await result(page).locator('body').waitFor({ state: 'attached' }) // Empty, so not visible.
       await fn(page, context)
       assert.deepEqual(errors, [])
     } finally {
@@ -55,6 +55,9 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
   })
 
   scenario('a CSS edit restyles in place and keeps the state of the pen', async (page) => {
+    await editor(page, 'HTML').fill('<button>Clicked 0 times</button>')
+    await editor(page, 'JS').fill('let n = 0; document.querySelector("button").onclick = (e) => { e.target.textContent = `Clicked ${++n} times` }')
+    await saved(page)
     await result(page).getByRole('button').click()
     await editor(page, 'CSS').fill('button { color: rgb(1, 2, 3) }')
     const button = result(page).getByRole('button', { name: 'Clicked 1 times' })
@@ -160,9 +163,10 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     assert.equal(await page.evaluate(() => document.activeElement.tagName), 'IFRAME')
   })
 
-  scenario('a new pen gets a random name that is kept in its link', async (page) => {
+  scenario('a new pen is empty, with a random name that is kept in its link', async (page) => {
     const name = () => page.getByLabel('Pen title').inputValue()
     const first = await name()
+    for (const pane of ['HTML', 'CSS', 'JS']) assert.equal(await editor(page, pane).inputValue(), '')
     assert.match(first, /^[A-Z][a-z]+ [a-z]+$/)
     await editor(page, 'HTML').fill('x')
     await saved(page)
