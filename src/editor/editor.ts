@@ -2,7 +2,7 @@
 // gives us editing, IME, touch and screen reader support; below it the visible
 // lines, highlighted; and their numbers. A keystroke rewrites the lines whose colors
 // or text changed (mostly one), however long the document is.
-import { addHistory } from './history'
+import { createHistory, type History } from './history'
 import { addKeys, replace, type Language } from './keys'
 import { createTokenizer, GROUPS } from './tokenize'
 import './editor.css'
@@ -13,9 +13,9 @@ const OVERSCAN = 10
 const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;' }
 const escape = (s: string) => s.replace(/[&<]/g, (c) => ESCAPES[c])
 
-type Options = { language: Language; value: string; label: string; describedBy?: string; onInput: (value: string) => void }
+type Options = { language: Language; value: string; label: string; describedBy?: string; onInput: (value: string) => void; history?: History; onMove?: (action: 'undo' | 'redo') => void }
 
-export function createEditor(host: HTMLElement, { language, value, label, describedBy, onInput }: Options) {
+export function createEditor(host: HTMLElement, { language, value, label, describedBy, onInput, history = createHistory(), onMove }: Options) {
   const area = document.createElement('textarea')
   area.value = value
   area.spellcheck = false
@@ -145,7 +145,7 @@ export function createEditor(host: HTMLElement, { language, value, label, descri
     return null
   }
 
-  addHistory(area)
+  history.add(area, language, onMove)
   addKeys(area, language)
   area.addEventListener('focus', async () => {
     const { addCompletion } = await import('./complete')

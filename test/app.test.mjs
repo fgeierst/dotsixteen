@@ -232,18 +232,120 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     await result(page).getByText('while closed').waitFor()
   })
 
-  scenario('undo works per editor', async (page) => {
-    const js = editor(page, 'JS')
-    await js.fill('one')
+  const press = (page, name) => page.getByRole('button', { name, exact: true }).click()
+
+  scenario('undo covers the whole pen, by key and by button', async (page) => {
+    const [css, js] = [editor(page, 'CSS'), editor(page, 'JS')]
+    const enabled = (name) => page.getByRole('button', { name, exact: true }).getAttribute('aria-disabled').then((d) => d === 'false')
+    assert.deepEqual([await enabled('Undo'), await enabled('Redo')], [false, false])
+    await js.fill('//one')
     await page.keyboard.type(' two')
+    await css.fill('p {}')
     await page.keyboard.press('ControlOrMeta+z')
-    assert.equal(await js.inputValue(), 'one ')
-    await editor(page, 'CSS').press('ControlOrMeta+z')
-    await js.press('ControlOrMeta+z')
-    assert.equal(await js.inputValue(), 'one')
-    await js.press('ControlOrMeta+Shift+z')
-    await js.press('ControlOrMeta+Shift+z')
-    assert.equal(await js.inputValue(), 'one two')
+    assert.equal(await css.inputValue(), '')
+    await page.keyboard.press('ControlOrMeta+z')
+    assert.equal(await js.inputValue(), '//one ', 'the last change was in the other editor')
+    assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'JS code', 'and the focus follows it')
+    assert.equal((await page.evaluate(() => window.spoken)).at(-1), 'Undone in JS')
+    await press(page, 'Undo')
+    assert.equal(await js.inputValue(), '//one')
+    assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'JS code', 'a click leaves the caret in the editor')
+    await page.getByRole('button', { name: 'Undo' }).focus()
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Enter')
+    assert.equal(await js.inputValue(), '')
+    assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'Undo', 'the button keeps the focus at the last step')
+    assert.deepEqual([await enabled('Undo'), await enabled('Redo')], [false, true])
+    for (let i = 0; i < 4; i++) await press(page, 'Redo')
+    assert.deepEqual([await js.inputValue(), await css.inputValue()], ['//one two', 'p {}'])
+  })
+
+  const drawer = (page) => page.getByRole('dialog', { name: 'Recent pens' })
+  const openDrawer = async (page) => {
+    await page.getByRole('button', { name: 'dotfivepen, recent pens' }).click()
+    await drawer(page).waitFor()
+    return drawer(page)
+  }
+  const makePen = async (page, title, html) => {
+    await page.getByLabel('Pen title').fill(title)
+    await editor(page, 'HTML').fill(html)
+    await saved(page)
+  }
+  const reopened = (page, title) => page.waitForFunction((t) => document.querySelector('.title input')?.value === t, title)
+
+  scenario('the drawer lists edited pens and switches between them, each with its own undo', async (page) => {
+    await (await openDrawer(page)).getByText('Pens you edit show up here').waitFor()
+    await page.keyboard.press('Escape')
+    assert.equal(await page.evaluate(() => document.activeElement.className), 'logo', 'the focus returns')
+    await makePen(page, 'First', '<p>1</p>')
+    await editor(page, 'HTML').fill('<p>1b</p>') // Not saved yet when leaving.
+    await page.getByRole('link', { name: 'New pen' }).click()
+    await page.waitForFunction(() => !location.hash)
+    await makePen(page, 'Second', '<p>2</p>')
+    const list = await openDrawer(page)
+    const items = list.getByRole('listitem')
+    assert.deepEqual((await items.allInnerTexts()).map((s) => s.split(/\s+/).join(' ')), ['Second just now', 'First just now'])
+    assert.equal(await items.first().getByRole('button').getAttribute('aria-current'), 'page')
+    await page.evaluate(axe)
+    const { violations } = await page.evaluate(() => axe.run('dialog'))
+    assert.deepEqual(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html)}`), [])
+    // Switching at once must not lose the last edit.
+    await page.keyboard.press('Escape')
+    await editor(page, 'HTML').fill('<p>2b</p>')
+    await openDrawer(page)
+    await items.filter({ hasText: 'First' }).getByRole('button').click()
+    await reopened(page, 'First')
+    assert.equal(await editor(page, 'HTML').inputValue(), '<p>1b</p>')
+    await press(page, 'Undo')
+    assert.equal(await editor(page, 'HTML').inputValue(), '<p>1</p>')
+    await page.waitForTimeout(500)
+    await page.goBack()
+    await reopened(page, 'Second')
+    assert.equal(await editor(page, 'HTML').inputValue(), '<p>2b</p>')
+    await press(page, 'Undo')
+    assert.equal(await editor(page, 'HTML').inputValue(), '<p>2</p>')
+    await openDrawer(page)
+    assert.equal(await items.count(), 2)
+    await page.mouse.click(900, 300)
+    await drawer(page).waitFor({ state: 'hidden' }) // A click beside it closes it.
+  })
+
+  scenario('a pen opened from its link again is the same recent pen', async (page, context) => {
+    await makePen(page, 'Linked', '<p>x</p>')
+    await page.reload()
+    await reopened(page, 'Linked')
+    const other = await context.newPage()
+    await other.goto(page.url())
+    await editor(other, 'HTML').fill('<p>y</p>')
+    await saved(other)
+    assert.equal(await (await openDrawer(other)).getByRole('listitem').count(), 1)
+  })
+
+  scenario('works when storage is full or blocked', async (page) => {
+    // Room for two of these pens, not three.
+    for (const title of ['One', 'Two', 'Three']) {
+      await page.goto(srv.url)
+      await reopened(page, await page.getByLabel('Pen title').inputValue())
+      await page.getByLabel('Pen title').fill(title)
+      await editor(page, 'JS').evaluate((a) => {
+        const noise = Array.from({ length: 40 }, () => crypto.getRandomValues(new Uint8Array(12_000)).toBase64()).join('')
+        a.value = `/*${noise}*/`
+        a.dispatchEvent(new InputEvent('input'))
+      })
+      await saved(page)
+      if (title === 'One') await page.evaluate(() => {
+        const free = 5 * 1024 * 1024 - JSON.stringify(localStorage).length - 900_000
+        localStorage.setItem('filler', 'x'.repeat(free))
+      })
+    }
+    const names = await (await openDrawer(page)).getByRole('listitem').allInnerTexts()
+    assert.match(names[0], /^Three/)
+    assert.ok(!names.some((n) => n.startsWith('One')), names.join())
+    await page.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('blocked', 'SecurityError') } }))
+    await page.goto(srv.url)
+    await editor(page, 'HTML').fill('<p>still works</p>')
+    await saved(page)
+    await (await openDrawer(page)).getByText('Pens you edit show up here').waitFor()
   })
 
   /** Fills an editor, with the caret where | is, and types. */

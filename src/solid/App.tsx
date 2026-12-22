@@ -1,7 +1,10 @@
 import { createEffect, createSignal, onSettled } from 'solid-js'
 import { createEditor } from '../editor/editor'
+import { createHistory } from '../editor/history'
 import { createLayout } from '../core/layout'
 import { FIELDS, LABELS, type Field, type Pen } from '../core/pen'
+import { recentPens, timeAgo, type Entry } from '../core/pens'
+import { currentPen } from '../core/store'
 import { copyLink, createSession, savedText, SAVING, type Session } from '../core/session'
 import LOGO from '../logo.svg'
 
@@ -10,6 +13,14 @@ export function App(props: { pen: Pen; notice: string }) {
   const { pen, notice } = props
   const [title, setTitle] = createSignal(pen.title)
   const [status, setStatus] = createSignal(notice || 'Edits are saved in the link')
+  const [canUndo, setCanUndo] = createSignal(false)
+  const [canRedo, setCanRedo] = createSignal(false)
+  const [pens, setPens] = createSignal<Entry[]>([])
+  const history = createHistory((undo, redo) => {
+    setCanUndo(undo)
+    setCanRedo(redo)
+  })
+  let drawer!: HTMLDialogElement
   const hosts = {} as Record<Field, HTMLDivElement>
   let main!: HTMLElement
   let preview!: HTMLDivElement
@@ -22,6 +33,16 @@ export function App(props: { pen: Pen; notice: string }) {
   const tell = (message: string) => {
     setStatus(message)
     document.ariaNotify(message)
+  }
+
+  const move = (action: 'undo' | 'redo') => {
+    const field = history[action]() as Field | undefined
+    // Names the pane, because the change may be in another one, or in a collapsed one.
+    if (field) tell(`${action === 'undo' ? 'Undone' : 'Redone'} in ${LABELS[field]}`)
+  }
+  const openDrawer = () => {
+    setPens(recentPens())
+    drawer.showModal()
   }
 
   createEffect(title, (t) => {
@@ -37,8 +58,10 @@ export function App(props: { pen: Pen; notice: string }) {
         label: `${LABELS[f]} code`,
         describedBy: `${f}-hint`,
         onInput: (value) => edit(f, value),
+        history,
+        onMove: move,
       })
-    session = createSession(pen, preview, (length) => setStatus((s) => (s === SAVING ? savedText(length) : s)), tell)
+    session = createSession(pen, preview, history, (length) => setStatus((s) => (s === SAVING ? savedText(length) : s)), tell)
     if (notice) document.ariaNotify(notice)
   })
 
@@ -46,7 +69,9 @@ export function App(props: { pen: Pen; notice: string }) {
     <>
       <header>
         <h1>
-          <img src={LOGO} alt="dotfivepen" width="32" height="32" />
+          <button type="button" class="logo" aria-haspopup="dialog" title="Recent pens" onClick={openDrawer}>
+            <img src={LOGO} alt="dotfivepen, recent pens" width="32" height="32" />
+          </button>
         </h1>
         <label class="title">
           <span class="visually-hidden">Pen title</span>
@@ -60,9 +85,34 @@ export function App(props: { pen: Pen; notice: string }) {
           />
         </label>
         <p class="status">{status()}</p>
-        <a class="button" href="./">New pen</a>
+        {/* Not `disabled`: that would drop the focus at the last step. Pressing keeps the caret in the editor. */}
+        <button type="button" class="icon" aria-label="Undo" title="Undo (Ctrl or ⌘ Z)" aria-disabled={canUndo() ? 'false' : 'true'} onMouseDown={(e) => e.preventDefault()} onClick={() => move('undo')}>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.5 2.5 6 6 9.5M3 6h6.5a4 4 0 0 1 0 8H7" /></svg>
+        </button>
+        <button type="button" class="icon redo" aria-label="Redo" title="Redo (Shift Ctrl or ⌘ Z)" aria-disabled={canRedo() ? 'false' : 'true'} onMouseDown={(e) => e.preventDefault()} onClick={() => move('redo')}>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.5 2.5 6 6 9.5M3 6h6.5a4 4 0 0 1 0 8H7" /></svg>
+        </button>
+        <a class="button" href="./" onClick={(e) => session.leave(e)}>New pen</a>
         <button type="button" onClick={async () => tell(await copyLink(session))}>Copy link</button>
       </header>
+      <dialog class="drawer" ref={drawer} aria-labelledby="drawer-title" onClick={(e) => e.target === drawer && drawer.close()}>
+        <div>
+          <h2 id="drawer-title">Recent pens</h2>
+          <button type="button" class="icon" aria-label="Close" onClick={() => drawer.close()}>✕</button>
+          {pens().length > 0 && (
+            <ul>
+              {pens().map((p) => (
+                <li>
+                  <button type="button" aria-current={p.id === currentPen() ? 'page' : undefined} onClick={() => { drawer.close(); void session.open(p.id) }}>
+                    <span>{p.title || 'Untitled'}</span> <time datetime={new Date(p.time).toISOString()}>{timeAgo(p.time)}</time>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p class="note">{pens().length ? 'Kept only in this browser.' : 'Pens you edit show up here. They are kept only in this browser.'}</p>
+        </div>
+      </dialog>
       <main ref={main}>
         <div class="editors" id="editors">
           {FIELDS.map((f, i) => (

@@ -1,14 +1,16 @@
-// Undo and redo. Not the browser's own, because in Chrome that splits into single
-// characters as soon as anything else on the page changes while typing, and the
-// scripted edits that feed it take seconds on a few thousand lines.
-type Edit = { at: number; del: string; ins: string; time: number; open: boolean }
+// Undo and redo, one stack for all editors of a pen. Not the browser's own, because in
+// Chrome that splits into single characters as soon as anything else on the page changes
+// while typing, and the scripted edits that feed it take seconds on a few thousand lines.
+type Edit = { field: string; at: number; del: string; ins: string; time: number; open: boolean }
 
 const LIMIT = 1000
 const PAUSE = 1000
+/** Characters kept per stack when saved. */
+const SAVED_SIZE = 100_000
 
 /** Extends the previous edit if both are one run of typing or deleting. */
 function merge(last: Edit | undefined, next: Edit): boolean {
-  if (!last?.open || next.time - last.time > PAUSE) return false
+  if (!last?.open || last.field !== next.field || next.time - last.time > PAUSE) return false
   if (next.ins.length === 1 && !next.del && next.at === last.at + last.ins.length && !last.del) {
     if (/\s$/.test(last.ins) && /\S/.test(next.ins)) return false // One undo step per word.
     last.ins += next.ins
@@ -20,62 +22,109 @@ function merge(last: Edit | undefined, next: Edit): boolean {
   return true
 }
 
-export function addHistory(area: HTMLTextAreaElement) {
-  let known = area.value
-  let composing = false
+/** To tell whether saved steps still belong to the text. */
+const checksum = (texts: string[]) => {
+  let sum = 0
+  for (const text of [...texts, String(texts.map((t) => t.length))])
+    for (let i = 0; i < text.length; i++) sum = (Math.imul(sum, 31) + text.charCodeAt(i)) | 0
+  return sum
+}
+
+const newest = (edits: Edit[]) => {
+  let size = 0
+  const from = edits.findLastIndex((e) => (size += e.del.length + e.ins.length) > SAVED_SIZE)
+  return edits.slice(from + 1).map((e) => [e.field, e.at, e.del, e.ins])
+}
+const parse = (saved: [string, number, string, string][]): Edit[] =>
+  saved.map(([field, at, del, ins]) => ({ field, at, del, ins, time: 0, open: false }))
+
+/** `onChange` hears whether there is something to undo and to redo. */
+export function createHistory(onChange: (canUndo: boolean, canRedo: boolean) => void = () => {}) {
+  const areas = new Map<string, HTMLTextAreaElement>()
+  const known = new Map<string, string>()
   let done: Edit[] = []
   let undone: Edit[] = []
+  const changed = () => onChange(done.length > 0, undone.length > 0)
 
-  const record = () => {
-    const text = area.value
-    if (composing || text === known) return
-    const shortest = Math.min(text.length, known.length)
-    let start = 0
-    while (start < shortest && text[start] === known[start]) start++
-    let end = 0
-    while (end < shortest - start && text.at(-1 - end) === known.at(-1 - end)) end++
-    const del = known.slice(start, known.length - end)
-    const ins = text.slice(start, text.length - end)
-    // A paste stays a step of its own; only single key presses join up.
-    const edit = { at: start, del, ins, time: Date.now(), open: del.length + ins.length === 1 }
-    if (!merge(done.at(-1), edit)) done.push(edit)
-    if (done.length > LIMIT) done.shift()
-    undone = []
-    known = text
-  }
-
-  const move = (from: Edit[], to: Edit[], add: 'del' | 'ins', remove: 'del' | 'ins') => {
+  /** Returns the field that changed. */
+  const move = (from: Edit[], to: Edit[], add: 'del' | 'ins', remove: 'del' | 'ins'): string | undefined => {
     const edit = from.pop()
     if (!edit) return
     edit.open = false
     to.push(edit)
+    const area = areas.get(edit.field)!
     area.setRangeText(edit[add], edit.at, edit.at + edit[remove].length, 'end')
-    known = area.value
+    known.set(edit.field, area.value)
     area.dispatchEvent(new InputEvent('input'))
+    // Go where the change is, but never pull the focus off a button.
+    if (document.activeElement !== area && [...areas.values()].includes(document.activeElement as HTMLTextAreaElement)) area.focus()
+    changed()
+    return edit.field
   }
   const undo = () => move(done, undone, 'del', 'ins')
   const redo = () => move(undone, done, 'ins', 'del')
 
-  area.addEventListener('input', record)
-  // An input method's intermediate states are not worth undoing to.
-  area.addEventListener('compositionstart', () => (composing = true))
-  area.addEventListener('compositionend', () => {
-    composing = false
-    record()
-  })
-  area.addEventListener('keydown', (e) => {
-    if (e.altKey || !(e.ctrlKey || e.metaKey)) return
-    const key = e.key.toLowerCase()
-    if (key === 'z') e.shiftKey ? redo() : undo()
-    else if (key === 'y' && e.ctrlKey) redo()
-    else return
-    e.preventDefault()
-  })
-  // The context menu, and shaking an iPhone.
-  area.addEventListener('beforeinput', (e) => {
-    if (e.inputType === 'historyUndo') undo()
-    else if (e.inputType === 'historyRedo') redo()
-    else return
-    e.preventDefault()
-  })
+  return {
+    undo,
+    redo,
+    add(area: HTMLTextAreaElement, field: string, onMove: (action: 'undo' | 'redo') => void = (action) => (action === 'undo' ? undo() : redo())) {
+      areas.set(field, area)
+      known.set(field, area.value)
+      let composing = false
+
+      const record = () => {
+        const text = area.value
+        const before = known.get(field)!
+        if (composing || text === before) return
+        const shortest = Math.min(text.length, before.length)
+        let start = 0
+        while (start < shortest && text[start] === before[start]) start++
+        let end = 0
+        while (end < shortest - start && text.at(-1 - end) === before.at(-1 - end)) end++
+        const del = before.slice(start, before.length - end)
+        const ins = text.slice(start, text.length - end)
+        // A paste stays a step of its own; only single key presses join up.
+        const edit = { field, at: start, del, ins, time: Date.now(), open: del.length + ins.length === 1 }
+        if (!merge(done.at(-1), edit)) done.push(edit)
+        if (done.length > LIMIT) done.shift()
+        undone = []
+        known.set(field, text)
+        changed()
+      }
+
+      area.addEventListener('input', record)
+      // An input method's intermediate states are not worth undoing to.
+      area.addEventListener('compositionstart', () => (composing = true))
+      area.addEventListener('compositionend', () => {
+        composing = false
+        record()
+      })
+      area.addEventListener('keydown', (e) => {
+        if (e.altKey || !(e.ctrlKey || e.metaKey)) return
+        const key = e.key.toLowerCase()
+        if (key === 'z') onMove(e.shiftKey ? 'redo' : 'undo')
+        else if (key === 'y' && e.ctrlKey) onMove('redo')
+        else return
+        e.preventDefault()
+      })
+      // The context menu, and shaking an iPhone.
+      area.addEventListener('beforeinput', (e) => {
+        if (e.inputType === 'historyUndo') onMove('undo')
+        else if (e.inputType === 'historyRedo') onMove('redo')
+        else return
+        e.preventDefault()
+      })
+    },
+    save: () => JSON.stringify([checksum([...known.values()]), newest(done), newest(undone)]),
+    /** Takes saved steps back, unless the text is no longer the one they lead to. */
+    load(saved: string | null) {
+      if (!saved) return
+      const [sum, before, after] = JSON.parse(saved)
+      if (sum !== checksum([...known.values()])) return
+      done = parse(before)
+      undone = parse(after)
+      changed()
+    },
+  }
 }
+export type History = ReturnType<typeof createHistory>
