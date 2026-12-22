@@ -57,7 +57,7 @@ input, button, .button {
   cursor: pointer;
 }
 /* Reads as a title; the focus outline and text cursor show that it is a field. */
-input { width: min(100%, 20rem); padding-inline: 0.25rem; border: 0; background: none; cursor: text; }
+input { width: min(100%, 20rem); padding-inline: 0.25rem; border: 0; background: none; font-size: 1.125rem; cursor: text; }
 button:hover, .button:hover { border-color: var(--accent); }
 
 main, .editors { display: flex; }
