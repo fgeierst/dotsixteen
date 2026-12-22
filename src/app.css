@@ -15,7 +15,7 @@ html, body, #app { height: 100%; }
 body {
   margin: 0;
   /* The logo's colours, very thin. Only sideways, so that a tall page can repeat it. */
-  background: var(--bg) linear-gradient(90deg, light-dark(#d9f3ff, #04202f), light-dark(#e4ebff, #0a1338) 35%, light-dark(#ede5ff, #190f3d) 70%, light-dark(#fde6f4, #2b0d28));
+  background: var(--bg) linear-gradient(90deg, light-dark(#e7f4ff, #06131f), light-dark(#ebf0ff, #080e24) 35%, light-dark(#f0edff, #0e0c26) 70%, light-dark(#f6eefb, #150b20));
   color: var(--text);
   font: 0.875rem/1.4 system-ui, sans-serif;
 }
