@@ -12,7 +12,7 @@
     "skipLibCheck": true,
     "noEmit": true,
     "allowImportingTsExtensions": true,
-    "paths": { "#shell": ["./src/svelte/index.ts"] }
+    "paths": { "#shell": ["./src/solid/index.tsx"] }
   },
   "include": ["src", "vite.config.ts"]
 }

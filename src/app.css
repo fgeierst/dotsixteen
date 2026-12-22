@@ -11,6 +11,7 @@
 
 * { box-sizing: border-box; }
 html, body, #app { height: 100%; }
+[hidden] { display: none !important; }
 body {
   margin: 0;
   background: var(--bg);
@@ -57,34 +58,67 @@ input, button, .button {
 input { width: min(100%, 20rem); cursor: text; }
 button:hover, .button:hover { border-color: var(--accent); }
 
-main {
-  flex: 1;
-  display: grid;
-  grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr));
-  gap: 1px;
-  min-height: 0;
-  background: var(--line);
-  border-top: 1px solid var(--line);
-}
+main, .editors { display: flex; }
+main { flex: 1; min-height: 0; border-top: 1px solid var(--line); }
 
-/* Containment: a keystroke in one pane never lays out the others. */
+.editors { flex-direction: column; }
+.editors, .pane { flex: var(--size, 1) 1 0; min-width: 0; min-height: 0; }
 .pane {
-  contain: strict;
+  --head: 1.75rem;
   display: flex;
   flex-direction: column;
   background: var(--panel);
+  /* A keystroke in one pane never lays out the others. */
+  contain: strict;
 }
 .pane-head {
+  flex: none;
   display: flex;
   justify-content: space-between;
+  align-items: center;
   gap: 1rem;
-  padding: 0.25rem 0.75rem;
+  height: var(--head);
+  padding-right: 0.75rem;
   background: var(--bg);
+  overflow: hidden;
+  white-space: nowrap;
 }
+.pane-head button {
+  min-height: var(--head);
+  padding: 0 0.75rem;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  &:focus-visible { outline-offset: -2px; border-radius: 0; }
+  &::before { content: '▾' / ''; display: inline-block; width: 1em; margin-right: 0.25rem; }
+  &[aria-expanded='false']::before { content: '▸' / ''; }
+  &:hover { color: var(--accent); }
+}
+.pane[data-collapsed] {
+  flex: 0 0 var(--head);
+  > :not(.pane-head) { display: none; }
+}
+/* The result collapses sideways, into a strip. */
+main > .pane[data-collapsed] { writing-mode: vertical-rl; > .pane-head { width: var(--head); height: 100%; padding: 0; } }
+
+[role='separator'] {
+  position: relative;
+  flex: 0 0 1px;
+  background: var(--line);
+  cursor: row-resize;
+  touch-action: none;
+  z-index: 2;
+  /* One pixel to look at, 13 to grab. */
+  &::after { content: ''; position: absolute; inset: -6px 0; }
+  &:hover, &:focus-visible { background: var(--accent); outline: 2px solid var(--accent); outline-offset: 0; }
+  &[aria-orientation='vertical'] { cursor: col-resize; &::after { inset: 0 -6px; } }
+}
+
 /* Still read out as the editor's description while hidden. */
 .hint { display: none; }
-.pane:focus-within .hint { display: block; }
-.pane:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; z-index: 1; }
+/* The editor shows its focus on the whole pane. */
+.pane:has(textarea:focus) .hint { display: block; }
+.pane:has(textarea:focus) { outline: 2px solid var(--accent); outline-offset: -2px; z-index: 1; }
 
 .editor, .preview { flex: 1; min-width: 0; min-height: 0; display: grid; }
 
@@ -94,5 +128,11 @@ main {
 
 /* Narrow or zoomed in: one column, and the page scrolls. */
 @media (max-width: 40rem) {
-  main { flex: none; grid-template: none / minmax(0, 1fr); grid-auto-rows: max(16rem, 45vh); }
+  main, main > .pane[data-collapsed] { writing-mode: horizontal-tb; }
+  main { flex: none; flex-direction: column; }
+  .editors { flex: none; }
+  .pane:not([data-collapsed]) { flex: 0 0 max(16rem, 45vh); }
+  .pane { border-bottom: 1px solid var(--line); }
+  main > .pane[data-collapsed] > .pane-head { width: auto; height: var(--head); }
+  [role='separator'] { display: none; }
 }

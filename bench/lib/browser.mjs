@@ -34,7 +34,7 @@ export async function taskMs(cdp) {
  * - cost: main-thread ms per keystroke (all work, including what the editor defers)
  * - latency: per keystroke, input event -> frame produced
  */
-export async function typeAndMeasure(page, cdp, text, gap = 60) {
+export async function typeAndMeasure(page, cdp, text, gap = 60, settle = 150) {
   await page.evaluate(() => {
     const lat = (window.__lat = [])
     window.__latOff?.()
@@ -54,7 +54,7 @@ export async function typeAndMeasure(page, cdp, text, gap = 60) {
     await page.keyboard.type(key)
     await page.waitForTimeout(gap)
   }
-  await page.waitForTimeout(150)
+  await page.waitForTimeout(settle)
   const cost = ((await taskMs(cdp)) - before) / text.length
   return { cost, latency: await page.evaluate(() => window.__lat) }
 }

@@ -1,0 +1,106 @@
+// Resizable and collapsible panes. Works on the markup alone:
+//   .pane            grows by --size among its siblings; its heading holds a button
+//   [role=separator] resizes the nearest open pane on each side of it
+const KEY = 'layout'
+const [MIN, MAX, STEP] = [10, 90, 5]
+
+type Saved = Record<string, { size?: string; collapsed?: boolean }>
+
+export function createLayout(main: HTMLElement) {
+  const panes = [...main.querySelectorAll<HTMLElement>('.pane, .editors')]
+  const separators = [...main.querySelectorAll<HTMLElement>('[role=separator]')]
+
+  const sizeOf = (el: HTMLElement) => Number(el.style.getPropertyValue('--size') || 1)
+  const isOpen = (el: Element) => !el.hasAttribute('data-collapsed')
+
+  const save = () => {
+    const saved: Saved = {}
+    for (const p of panes) saved[p.id] = { size: p.style.getPropertyValue('--size'), collapsed: !isOpen(p) }
+    try {
+      localStorage.setItem(KEY, JSON.stringify(saved))
+    } catch {} // Storage may be blocked. Then the layout lasts until the page closes.
+  }
+
+  const neighbor = (el: HTMLElement, direction: 'previousElementSibling' | 'nextElementSibling') => {
+    let at = el[direction]
+    while (at && (at.role === 'separator' || !isOpen(at))) at = at[direction]
+    return at as HTMLElement | null
+  }
+
+  const describe = () => {
+    for (const s of separators) {
+      const [before, after] = [neighbor(s, 'previousElementSibling'), neighbor(s, 'nextElementSibling')]
+      s.hidden = !before || !after
+      if (before && after) s.ariaValueNow = String(Math.round((sizeOf(before) / (sizeOf(before) + sizeOf(after))) * 100))
+    }
+  }
+
+  const resize = (separator: HTMLElement, percent: number) => {
+    const [before, after] = [neighbor(separator, 'previousElementSibling'), neighbor(separator, 'nextElementSibling')]
+    if (!before || !after) return
+    const total = sizeOf(before) + sizeOf(after)
+    const share = (Math.min(MAX, Math.max(MIN, percent)) / 100) * total
+    before.style.setProperty('--size', share.toFixed(4))
+    after.style.setProperty('--size', (total - share).toFixed(4))
+    describe()
+  }
+
+  const collapse = (pane: HTMLElement, collapsed: boolean) => {
+    pane.toggleAttribute('data-collapsed', collapsed)
+    pane.querySelector('h2 button')!.ariaExpanded = String(!collapsed)
+  }
+
+  for (const s of separators) {
+    const vertical = s.ariaOrientation === 'vertical'
+    s.ariaValueMin = String(MIN)
+    s.ariaValueMax = String(MAX)
+
+    // Capturing the pointer keeps the drag going over the result's iframe.
+    s.addEventListener('pointerdown', (e) => {
+      if (e.button) return
+      s.setPointerCapture(e.pointerId)
+      // Without the default, no text gets selected, but neither does the separator get focus.
+      e.preventDefault()
+      s.focus()
+    })
+    s.addEventListener('pointermove', (e) => {
+      if (!s.hasPointerCapture(e.pointerId)) return
+      const a = neighbor(s, 'previousElementSibling')!.getBoundingClientRect()
+      const b = neighbor(s, 'nextElementSibling')!.getBoundingClientRect()
+      resize(s, vertical ? ((e.clientX - a.left) / (b.right - a.left)) * 100 : ((e.clientY - a.top) / (b.bottom - a.top)) * 100)
+    })
+    s.addEventListener('lostpointercapture', save)
+
+    s.addEventListener('keydown', (e) => {
+      const now = Number(s.ariaValueNow)
+      const to = {
+        [vertical ? 'ArrowLeft' : 'ArrowUp']: now - STEP,
+        [vertical ? 'ArrowRight' : 'ArrowDown']: now + STEP,
+        Home: MIN,
+        End: MAX,
+      }[e.key]
+      if (to === undefined) return
+      e.preventDefault()
+      resize(s, to)
+      save()
+    })
+  }
+
+  for (const pane of panes) {
+    pane.querySelector(':scope > .pane-head button')?.addEventListener('click', () => {
+      collapse(pane, isOpen(pane))
+      describe()
+      save()
+    })
+  }
+
+  try {
+    const saved: Saved = JSON.parse(localStorage.getItem(KEY) ?? '{}')
+    for (const pane of panes) {
+      const { size, collapsed } = saved[pane.id] ?? {}
+      if (size && Number(size) > 0) pane.style.setProperty('--size', size)
+      if (collapsed) collapse(pane, true)
+    }
+  } catch {} // Blocked or damaged: use the default.
+  describe()
+}

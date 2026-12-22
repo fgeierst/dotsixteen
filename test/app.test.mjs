@@ -124,7 +124,7 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
   scenario('works by keyboard alone', async (page) => {
     const focused = () => page.evaluate(() => {
       const e = document.activeElement
-      return e.ariaLabel ?? e.title ?? e.textContent
+      return e.ariaLabel || e.textContent
     })
     const js = editor(page, 'JS')
     await js.fill('')
@@ -133,14 +133,70 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     assert.ok(await page.locator('#js-hint').isVisible(), 'the way out is shown')
     await page.keyboard.press('Escape')
     await page.keyboard.press('Shift+Tab')
+    assert.equal(await focused(), 'JS', 'the heading that collapses the pane')
+    await page.keyboard.press('Shift+Tab')
+    assert.equal(await focused(), 'Resize CSS')
+    await page.keyboard.press('Shift+Tab')
     assert.equal(await focused(), 'CSS code')
     await page.keyboard.press('Tab')
     assert.equal(await focused(), 'CSS code', 'Escape lasts for one move only')
-    await page.keyboard.press('Escape')
+    await js.press('Escape')
     await page.keyboard.press('Tab')
-    await page.keyboard.press('Escape')
+    assert.equal(await focused(), 'Resize editors')
     await page.keyboard.press('Tab')
-    assert.equal(await focused(), 'Result')
+    await page.keyboard.press('Tab')
+    assert.equal(await page.evaluate(() => document.activeElement.tagName), 'IFRAME')
+  })
+
+  const box = (page, name) => page.getByRole('region', { name, exact: true }).boundingBox()
+
+  scenario('editors are on the left, the result on the right', async (page) => {
+    const [html, css, js, res] = await Promise.all(['HTML', 'CSS', 'JS', 'Result'].map((n) => box(page, n)))
+    assert.ok(html.y < css.y && css.y < js.y && html.x === js.x && res.x > html.x + html.width - 1 && res.y === html.y)
+    assert.ok(Math.abs(html.height - js.height) < 2)
+  })
+
+  scenario('panes resize by mouse and keyboard, and stay that way', async (page) => {
+    const divider = page.getByRole('separator', { name: 'Resize editors' })
+    const at = await divider.boundingBox()
+    await page.mouse.move(at.x + 4, 300)
+    await page.mouse.down()
+    await page.mouse.move(at.x + 200, 300, { steps: 5 }) // Over the iframe.
+    await page.mouse.up()
+    const width = (await box(page, 'HTML')).width
+    assert.ok(Math.abs(width - (at.x + 200)) < 3, `${width}`)
+    await page.mouse.move(at.x - 200, 300)
+    assert.equal((await box(page, 'HTML')).width, width, 'the drag has ended')
+
+    const row = page.getByRole('separator', { name: 'Resize HTML' })
+    assert.equal(await row.getAttribute('aria-valuenow'), '50')
+    await row.press('ArrowDown')
+    assert.equal(await row.getAttribute('aria-valuenow'), '55')
+    await row.press('Home')
+    assert.equal(await row.getAttribute('aria-valuenow'), '10')
+    assert.ok((await box(page, 'HTML')).height < (await box(page, 'CSS')).height / 5)
+    await page.reload()
+    assert.equal(await row.getAttribute('aria-valuenow'), '10')
+    assert.equal((await box(page, 'HTML')).width, width)
+  })
+
+  scenario('panes collapse and make room', async (page) => {
+    const before = await box(page, 'JS')
+    const css = page.getByRole('button', { name: 'CSS', exact: true })
+    await css.press('Enter')
+    assert.equal(await css.getAttribute('aria-expanded'), 'false')
+    assert.equal(await editor(page, 'CSS').count(), 0, 'a collapsed editor is not reachable')
+    assert.ok((await box(page, 'JS')).height > before.height * 1.3)
+    // The separator still works, on the open panes around the collapsed one.
+    await page.getByRole('separator', { name: 'Resize HTML' }).press('End')
+    assert.ok((await box(page, 'HTML')).height > (await box(page, 'JS')).height * 5)
+    await page.getByRole('button', { name: 'Result' }).click()
+    assert.ok((await box(page, 'HTML')).width > 1200)
+    assert.equal(await page.getByRole('separator', { name: 'Resize editors' }).count(), 0)
+    // Edits made meanwhile show when it opens again.
+    await editor(page, 'HTML').fill('<p>while closed</p>')
+    await page.getByRole('button', { name: 'Result' }).click()
+    await result(page).getByText('while closed').waitFor()
   })
 
   scenario('undo works per editor', async (page) => {

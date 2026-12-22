@@ -4,7 +4,7 @@ import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { defineConfig, type Plugin } from 'vite'
 
 /** Which UI to build. Both share src/core and render the same DOM; see docs/PERFORMANCE.md. */
-const ui = process.env.SHELL_UI ?? 'svelte'
+const ui = process.env.SHELL_UI ?? 'solid'
 const shell = { solid: './src/solid/index.tsx', svelte: './src/svelte/index.ts' }[ui]
 if (!shell) throw new Error(`SHELL_UI must be solid or svelte, not ${ui}`)
 

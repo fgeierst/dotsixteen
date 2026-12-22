@@ -1,5 +1,6 @@
 import { createEffect, createSignal, onSettled } from 'solid-js'
 import { createEditor } from '../editor/editor'
+import { createLayout } from '../core/layout'
 import { FIELDS, LABELS, type Field, type Pen } from '../core/pen'
 import { copyLink, createSession, LOOP_STOPPED, savedText, SAVING, type Session } from '../core/session'
 
@@ -9,6 +10,7 @@ export function App(props: { pen: Pen; notice: string }) {
   const [title, setTitle] = createSignal(pen.title)
   const [status, setStatus] = createSignal(notice || 'Edits are saved in the link')
   const hosts = {} as Record<Field, HTMLDivElement>
+  let main!: HTMLElement
   let preview!: HTMLDivElement
   let session!: Session
 
@@ -26,6 +28,7 @@ export function App(props: { pen: Pen; notice: string }) {
   })
 
   onSettled(() => {
+    createLayout(main)
     for (const f of FIELDS)
       createEditor(hosts[f], {
         language: f,
@@ -57,19 +60,31 @@ export function App(props: { pen: Pen; notice: string }) {
         <a class="button" href="./">New pen</a>
         <button type="button" onClick={async () => tell(await copyLink(session))}>Copy link</button>
       </header>
-      <main>
-        {FIELDS.map((f) => (
-          <section class="pane" aria-labelledby={`${f}-label`}>
-            <div class="pane-head">
-              <h2 id={`${f}-label`}>{LABELS[f]}</h2>
-              <p class="hint" id={`${f}-hint`}>Press Escape, then Tab to leave the editor</p>
-            </div>
-            <div class="editor" ref={(el) => (hosts[f] = el)} />
-          </section>
-        ))}
-        <section class="pane" aria-labelledby="result-label">
-          <div class="pane-head"><h2 id="result-label">Result</h2></div>
-          <div class="preview" ref={preview} />
+      <main ref={main}>
+        <div class="editors" id="editors">
+          {FIELDS.map((f, i) => (
+            <>
+              {i > 0 && <div role="separator" tabindex="0" aria-label={`Resize ${LABELS[FIELDS[i - 1]]}`} aria-controls={FIELDS[i - 1]} />}
+              <section class="pane" id={f} aria-labelledby={`${f}-label`}>
+                <div class="pane-head">
+                  <h2 id={`${f}-label`}>
+                    <button type="button" aria-expanded="true" aria-controls={`${f}-body`}>{LABELS[f]}</button>
+                  </h2>
+                  <p class="hint" id={`${f}-hint`}>Press Escape, then Tab to leave the editor</p>
+                </div>
+                <div class="editor" id={`${f}-body`} ref={(el) => (hosts[f] = el)} />
+              </section>
+            </>
+          ))}
+        </div>
+        <div role="separator" tabindex="0" aria-orientation="vertical" aria-label="Resize editors" aria-controls="editors" />
+        <section class="pane" id="result" aria-labelledby="result-label">
+          <div class="pane-head">
+            <h2 id="result-label">
+              <button type="button" aria-expanded="true" aria-controls="result-body">Result</button>
+            </h2>
+          </div>
+          <div class="preview" id="result-body" ref={preview} />
         </section>
       </main>
     </>
