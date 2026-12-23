@@ -399,6 +399,180 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     await drawer(page).waitFor({ state: 'hidden' }) // A click beside it closes it.
   })
 
+  const palette = (page) => page.getByRole('dialog', { name: 'Command palette' })
+  const openPalette = async (page, query = '') => {
+    await page.keyboard.press('Control+k')
+    await palette(page).waitFor()
+    await page.keyboard.type(query)
+  }
+  const found = (page) => palette(page).getByRole('option').locator('.name').allInnerTexts()
+  const selected = (page) => palette(page).getByRole('combobox').evaluate((i) => document.getElementById(i.getAttribute('aria-activedescendant'))?.querySelector('.name').textContent)
+
+  scenario('the command palette finds dots and commands', async (page, context) => {
+    await makeDot(page, 'Brave <b>otter</b>', '<p>1</p>')
+    await page.getByRole('link', { name: 'New dot' }).click()
+    await page.waitForFunction(() => !location.hash)
+    await makeDot(page, 'Fern fork', '<p>2</p>')
+    await editor(page, 'CSS').focus()
+    await openPalette(page)
+    assert.deepEqual((await found(page)).slice(0, 2), ['Brave <b>otter</b>', 'New dot'], 'other dots first, without this one')
+    await page.evaluate(axe)
+    const check = async () => {
+      const { violations } = await page.evaluate(() => axe.run('dialog[open]'))
+      assert.deepEqual(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html)}`), [])
+    }
+    await palette(page).evaluate((d) => Promise.all(d.getAnimations().map((a) => a.finished)).then(() => {}))
+    await check()
+    await page.keyboard.press('ArrowUp')
+    assert.equal(await selected(page), 'See dotfivepen on GitHub', 'wraps around')
+    await page.keyboard.type('fork')
+    assert.deepEqual(await found(page), ['Fork this dot', 'Fern fork'], 'the better match first')
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('>otter')
+    assert.deepEqual(await found(page), [])
+    await palette(page).getByText('Nothing matches').waitFor()
+    await check()
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Escape')
+    await palette(page).waitFor({ state: 'hidden' })
+    assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'CSS code', 'the focus returns')
+    assert.equal(await editor(page, 'CSS').inputValue(), '')
+
+    await openPalette(page, 'ott bra')
+    const [other] = await Promise.all([context.waitForEvent('page'), page.keyboard.press('Control+Enter')])
+    await reopened(other, 'Brave <b>otter</b>')
+    await editor(page, 'HTML').fill('<p>2b</p>') // Not saved yet when leaving.
+    await openPalette(page, 'otter')
+    await page.keyboard.press('Enter')
+    await reopened(page, 'Brave <b>otter</b>')
+    await page.goBack()
+    await reopened(page, 'Fern fork')
+    assert.equal(await editor(page, 'HTML').inputValue(), '<p>2b</p>')
+  })
+
+  scenario('the command palette finds dots by their code', async (page) => {
+    await makeDot(page, 'First', '<p>\n  <b title="<i>">Needle</b> in hay\n</p>')
+    await page.getByRole('link', { name: 'New dot' }).click()
+    await page.waitForFunction(() => !location.hash)
+    await makeDot(page, 'Needles', '<p>2</p>')
+    await openPalette(page, 'needle')
+    const snippet = palette(page).locator('.snippet')
+    await snippet.waitFor()
+    assert.equal(await snippet.innerText(), 'HTML: <b title="<i>">Needle</b> in hay')
+    assert.deepEqual(await found(page), ['Needles', 'First'], 'titles first')
+    assert.equal(await selected(page), 'Needles')
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('>needle')
+    await palette(page).getByText('Nothing matches').waitFor()
+    await page.keyboard.press('Escape')
+    // An edited dot is unpacked again.
+    await editor(page, 'CSS').fill('p { color: thistle }')
+    await page.waitForTimeout(500)
+    await openPalette(page, 'needles thistle')
+    await palette(page).getByText('CSS: p { color: thistle }').waitFor()
+  })
+
+  scenario('the command palette stays as it was left for 90 seconds', async (page) => {
+    await makeDot(page, 'Pine one', '<p>1</p>')
+    await page.getByRole('link', { name: 'New dot' }).click()
+    await page.waitForFunction(() => !location.hash)
+    await makeDot(page, 'Pine two', '<p>2</p>')
+    const query = () => palette(page).getByRole('combobox').inputValue()
+    const later = (ms) => page.evaluate((ms) => { const now = Date.now; Date.now = () => now() + ms }, ms)
+    /** The close event, which starts the clock, comes a moment after Escape. */
+    const leave = async () => {
+      await page.evaluate(() => sessionStorage.removeItem('palette'))
+      await page.keyboard.press('Escape')
+      await page.waitForFunction(() => sessionStorage.palette)
+    }
+    await openPalette(page, 'pine')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await reopened(page, 'Pine one')
+    await openPalette(page)
+    assert.deepEqual([await query(), await selected(page)], ['pine', 'Pine one'], 'also after opening a dot')
+    await leave()
+    await later(80_000)
+    await openPalette(page)
+    assert.deepEqual([await query(), await selected(page)], ['pine', 'Pine one'])
+    await page.keyboard.type('>th')
+    assert.equal(await query(), '>th', 'typing starts over')
+    await leave()
+    await later(91_000)
+    await openPalette(page)
+    assert.deepEqual([await query(), await selected(page)], ['', 'Pine two'])
+  })
+
+  scenario('what is typed while the command palette loads goes into it', async (page) => {
+    await page.route('**/palette-*.js', async (route) => {
+      await new Promise((done) => setTimeout(done, 500))
+      await route.continue()
+    })
+    await page.reload()
+    const html = editor(page, 'HTML')
+    await html.focus()
+    await page.keyboard.press('Control+k')
+    await page.keyboard.type('>fork')
+    await palette(page).waitFor()
+    assert.equal(await palette(page).getByRole('combobox').inputValue(), '>fork')
+    assert.equal(await html.inputValue(), '')
+  })
+
+  scenario('the command palette runs every command', async (page) => {
+    const focused = () => page.evaluate(() => document.activeElement.ariaLabel ?? document.activeElement.title)
+    const run = async (query) => {
+      await openPalette(page, `>${query}`)
+      await page.keyboard.press('Enter')
+      await palette(page).waitFor({ state: 'hidden' })
+      await settled(page)
+    }
+    await openPalette(page, '>do')
+    assert.ok(!(await found(page)).some((n) => /^(Undo|Redo)$/.test(n)), 'nothing to undo yet')
+    await page.keyboard.press('Control+k')
+    await palette(page).waitFor({ state: 'hidden' })
+    await makeDot(page, 'Tree', '<p>1</p>')
+    await run('undo')
+    assert.equal(await editor(page, 'HTML').inputValue(), '')
+    await run('redo')
+    assert.equal(await editor(page, 'HTML').inputValue(), '<p>1</p>')
+    await run('collapse css')
+    assert.equal(await editor(page, 'CSS').count(), 0)
+    await run('go to css')
+    assert.equal(await focused(), 'CSS code', 'opens a collapsed pane')
+    await run('go to result')
+    assert.equal(await focused(), 'Result')
+    await page.getByRole('button', { name: 'Search and commands' }).click()
+    await page.keyboard.type('dark')
+    await palette(page).getByRole('option', { name: 'Theme: dark' }).click()
+    await page.getByText('Theme: dark').first().waitFor()
+    await settled(page)
+    assert.equal(await (await openDrawer(page)).getByLabel('Theme').inputValue(), 'dark', 'the select in the drawer follows')
+    await page.getByLabel('Theme').selectOption('light')
+    await settled(page)
+    await page.keyboard.press('Escape')
+    await run('theme: system')
+    assert.equal(await (await openDrawer(page)).getByLabel('Theme').inputValue(), 'system', 'also after choosing there')
+    await page.keyboard.press('Escape')
+    await run('markdown')
+    await page.getByText('Copied as Markdown').waitFor()
+    const events = [page.waitForEvent('download'), page.waitForEvent('filechooser')]
+    await run('save')
+    assert.equal((await events[0]).suggestedFilename(), 'Tree.html')
+    await run('load')
+    await events[1]
+    await run('copy link')
+    await page.getByText('Link copied').waitFor()
+    await run('rename')
+    await page.keyboard.type('Oak')
+    assert.equal(await page.getByLabel('Dot title').inputValue(), 'Oak')
+    await run('fork')
+    await page.getByText('Forked: this is now Oak (fork)').waitFor()
+    await run('recent')
+    await drawer(page).waitFor()
+    await run('new')
+    await page.waitForFunction(() => !location.hash)
+  })
+
   scenario('switching while a save is under way keeps the last edit', async (page) => {
     await makeDot(page, 'A', '<p>a</p>')
     await page.getByRole('link', { name: 'New dot' }).click()
@@ -892,6 +1066,96 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
       assert.ok(await chevron.evaluate((b) => b === document.activeElement), 'the focus returns')
     }
   }, { viewport: { width: 320, height: 700 } })
+
+
+  const openPreview = async (page, context) => {
+    const [tab] = await Promise.all([context.waitForEvent('page'), page.getByRole('link', { name: 'Preview' }).click()])
+    tab.on('pageerror', (e) => { if (!e.stack?.includes('srcdoc')) assert.fail(e.message) })
+    return tab
+  }
+  const NO_EDITOR = 'This preview needs its editor'
+
+  scenario('a preview tab shows only the result, and follows edits', async (page, context) => {
+    await editor(page, 'HTML').fill('<p>one</p><input>')
+    await result(page).getByText('one').waitFor()
+    const tab = await openPreview(page, context)
+    await result(tab).getByText('one').waitFor()
+    assert.equal(await tab.getByRole('textbox', { name: 'HTML code' }).count(), 0)
+    assert.equal(await tab.evaluate(() => opener), null)
+    assert.match(tab.url(), /#view=[\w-]+$/, 'the link holds no code')
+
+    // HTML and CSS are patched in: what was typed into the dot stays.
+    await result(tab).locator('input').fill('kept')
+    await editor(page, 'CSS').fill('p { color: rgb(1, 2, 3) }')
+    await editor(page, 'HTML').fill('<p>two</p><input>')
+    await result(tab).getByText('two').waitFor()
+    assert.equal(await result(tab).getByText('two').evaluate((p) => getComputedStyle(p).color), 'rgb(1, 2, 3)')
+    assert.equal(await result(tab).locator('input').inputValue(), 'kept')
+
+    await editor(page, 'JS').fill('for (const p of document.querySelectorAll("p")) p.append(" ran")')
+    await result(tab).getByText('two ran').waitFor()
+    await page.getByLabel('Dot title').fill('Named')
+    await tab.waitForFunction(() => document.title === 'Named · Preview')
+  })
+
+  scenario('a preview tab survives reloads of both tabs, and follows into a fork', async (page, context) => {
+    await makeDot(page, 'Start', '<p>one</p>')
+    const tab = await openPreview(page, context)
+    await result(tab).getByText('one').waitFor()
+    await tab.reload()
+    await result(tab).getByText('one').waitFor()
+    await page.reload()
+    await result(page).getByText('one').waitFor()
+    await editor(page, 'HTML').fill('<p>two</p>')
+    await result(tab).getByText('two').waitFor()
+
+    const before = tab.url()
+    await choose(page, 'start', 'Fork')
+    await page.getByText('Forked').waitFor()
+    await editor(page, 'HTML').fill('<p>three</p>')
+    await result(tab).getByText('three').waitFor()
+    assert.notEqual(tab.url(), before)
+    assert.equal(tab.url(), await page.getByRole('link', { name: 'Preview' }).evaluate((a) => a.href))
+    await tab.waitForFunction(() => document.title === 'Start (fork) · Preview')
+  })
+
+  scenario('a preview tab comes back after the dot has left its page', async (page, context) => {
+    await editor(page, 'HTML').fill('<a href="about:blank">leave</a>')
+    await result(page).getByText('leave').waitFor()
+    const tab = await openPreview(page, context)
+    await result(tab).getByText('leave').click()
+    await result(tab).getByText('leave').waitFor({ state: 'detached' })
+    await editor(page, 'HTML').fill('<p>back</p>')
+    await result(tab).getByText('back').waitFor()
+  })
+
+  scenario('a preview without its editor shows no dot, until the editor opens', async (page, context) => {
+    await makeDot(page, 'Mine', '<p>one</p>')
+    const link = page.url()
+    const tab = await openPreview(page, context)
+    await result(tab).getByText('one').waitFor()
+
+    // Someone else, also when code is put into the link.
+    const stranger = await browser.newContext()
+    try {
+      const other = await stranger.newPage()
+      await other.goto(tab.url() + '&dot=' + link.split('#dot=')[1])
+      await other.getByRole('heading', { name: NO_EDITOR }).waitFor()
+      assert.equal(await other.locator('iframe').count(), 0)
+    } finally {
+      await stranger.close()
+    }
+
+    await page.goto('about:blank')
+    await tab.reload()
+    await tab.getByRole('heading', { name: NO_EDITOR }).waitFor()
+    await tab.evaluate(axe)
+    const { violations } = await tab.evaluate(() => axe.run())
+    assert.deepEqual(violations.map((v) => v.id), [])
+    await page.goBack()
+    await result(tab).getByText('one').waitFor()
+    assert.equal(await tab.getByText(NO_EDITOR).count(), 0)
+  })
 
   for (const colorScheme of ['light', 'dark']) for (const width of [1280, 320]) {
     scenario(`no axe violations (${colorScheme}, ${width}px)`, async (page) => {

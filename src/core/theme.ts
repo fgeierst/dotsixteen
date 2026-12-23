@@ -6,10 +6,11 @@ const root = document.documentElement.style
 
 export const currentTheme = () => (root.colorScheme || 'system') as Theme
 
-export function setTheme(theme: Theme) {
+export function applyTheme(theme: Theme): Theme {
   root.colorScheme = theme === 'system' ? '' : theme
   try {
     if (theme === 'system') localStorage.removeItem('theme')
     else localStorage.setItem('theme', theme)
   } catch {} // Blocked or full: it lasts until the page closes.
+  return theme
 }

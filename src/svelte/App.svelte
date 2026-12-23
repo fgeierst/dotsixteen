@@ -2,12 +2,13 @@
   import { onMount, untrack } from 'svelte'
   import { createEditor } from '../editor/editor'
   import { createHistory } from '../editor/history'
+  import { createCommands } from '../core/commands'
   import { createLayout, skipTo } from '../core/layout'
-  import { currentTheme, setTheme, THEMES, type Theme } from '../core/theme'
+  import { applyTheme, currentTheme, THEMES, type Theme } from '../core/theme'
   import { transition } from '../core/transition'
   import { FIELDS, LABELS, type Field, type Dot } from '../core/dot'
   import { recentDots, timeAgo, type Entry } from '../core/dots'
-  import { currentDot } from '../core/store'
+  import { currentDot, previewLink } from '../core/store'
   import { acceptDrops, pickFile } from '../core/pick'
   import { copyLink, copyMarkdown, createSession, savedText, saveHtml, SAVING, type Session } from '../core/session'
   import LOGO from '../logo.svg'
@@ -16,10 +17,12 @@
   // The dot is only read once: the editors own the text from here on.
   const { dot, notice } = untrack(() => props)
   let title = $state(dot.title)
+  let view = $state(previewLink())
   let status = $state(notice || 'Edits are saved in the link')
   let canUndo = $state(false)
   let canRedo = $state(false)
   let dots = $state<Entry[]>([])
+  let theme = $state(currentTheme())
   const history = createHistory((undo, redo) => {
     canUndo = undo
     canRedo = redo
@@ -29,6 +32,7 @@
   let main: HTMLElement
   let preview: HTMLDivElement
   let session: Session | undefined
+  let openPalette: () => void
 
   const edit = (field: Field | 'title', value: string) => {
     if (session?.edit(field, value)) status = SAVING
@@ -51,8 +55,11 @@
 
   const fork = async () => {
     const name = await session!.fork()
+    view = previewLink()
     if (name) tell(`Forked: this is now ${(title = name)}`)
   }
+
+  const switchTheme = (to: Theme) => transition('theme', () => (theme = applyTheme(to)))
 
   $effect(() => {
     document.title = `${title || 'Untitled'} · dotfivepen`
@@ -71,6 +78,7 @@
         onMove: move,
       })
     session = createSession(dot, preview, history, (length) => (status = status === SAVING ? savedText(length) : status), tell)
+    openPalette = createCommands({ session, tell, move, fork, openDrawer, switchTheme: (to) => { switchTheme(to); tell(`Theme: ${to}`) } })
     acceptDrops(session.load)
     if (notice) document.ariaNotify(notice)
   })
@@ -99,6 +107,9 @@
   <button type="button" class="icon redo" aria-label="Redo" title="Redo (Shift Ctrl or ⌘ Z)" aria-disabled={!canRedo} onmousedown={(e) => e.preventDefault()} onclick={() => move('redo')}>
     <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.5 2.5 6 6 9.5M3 6h6.5a4 4 0 0 1 0 8H7" /></svg>
   </button>
+  <button type="button" class="icon" aria-label="Search and commands" title="Search and commands (Ctrl or ⌘ K)" aria-haspopup="dialog" onclick={() => openPalette()}>
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9M10.5 10.5 14 14" /></svg>
+  </button>
   <div class="split">
     <a class="button" href="./" onclick={(e) => session!.leave(e)}>New dot</a>
     <button type="button" aria-label="More ways to start" popovertarget="start-menu"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></button>
@@ -109,6 +120,8 @@
       <button type="button" title="Or drop a file on the page" onclick={() => pickFile(session!.load)}>Load HTML file…</button>
     </div>
   </div>
+  <!-- noopener: its own process, so a slow dot there does not slow down typing here. -->
+  <a class="button" href={view} target="_blank" rel="noopener" title="Show only the result, in a new tab that follows your edits">Preview</a>
   <div class="split">
     <button type="button" onclick={async () => tell(await copyLink(session!))}>Copy link</button>
     <button type="button" aria-label="More ways to share" popovertarget="share-menu"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></button>
@@ -141,8 +154,8 @@
       <p>{dots.length ? 'Kept only in this browser.' : 'Dots you edit show up here. They are kept only in this browser.'}</p>
       <label>
         Theme
-        <select onchange={(e) => { const theme = e.currentTarget.value as Theme; transition('theme', () => setTheme(theme)) }}>
-          {#each THEMES as t (t)}<option value={t} selected={t === currentTheme()}>{t[0].toUpperCase() + t.slice(1)}</option>{/each}
+        <select value={theme} onchange={(e) => switchTheme(e.currentTarget.value as Theme)}>
+          {#each THEMES as t (t)}<option value={t}>{t[0].toUpperCase() + t.slice(1)}</option>{/each}
         </select>
       </label>
       <p>dotfivepen is a research prototype. <a href="https://github.com/fgeierst/dotfivepen">See it on GitHub</a></p>

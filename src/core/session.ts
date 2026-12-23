@@ -1,6 +1,7 @@
 import { run, warmUp } from './background'
 import type { History } from '../editor/history'
 import { FIELDS, type Field, type Dot } from './dot'
+import { createMirror } from './mirror'
 import { createPreview } from './preview'
 import { loadUndo, openDot, rememberDot, saveUndo } from './dots'
 import { currentDot, forkDot, packDot, saveDot } from './store'
@@ -39,6 +40,7 @@ const TOO_LARGE = 'Not saved: this dot is too large for a link'
 export function createSession(initial: Dot, previewHost: HTMLElement, steps: History, onSaved: (linkLength: number) => void, onProblem: (message: string) => void) {
   const dot = { ...initial }
   const preview = createPreview(previewHost, () => onProblem('Stopped a loop that ran too long'), () => queueRender())
+  const mirror = createMirror(currentDot())
   let renderTimer = 0
   let saveTimer = 0
   let updateFrame = 0
@@ -58,6 +60,7 @@ export function createSession(initial: Dot, previewHost: HTMLElement, steps: His
     if (turn !== renders) return
     scripted = NEEDS_RUN.test(dot.html)
     preview.render({ ...dot, js })
+    mirror.render({ ...dot, js })
   }
   const queueRender = (delay = RENDER_DELAY) => {
     clearTimeout(renderTimer)
@@ -72,7 +75,9 @@ export function createSession(initial: Dot, previewHost: HTMLElement, steps: His
     updateFrame = 0
     const halfTyped = HALF_TYPED.test(dot.html)
     scripted ||= NEEDS_RUN.test(dot.html)
-    const shown = preview.update(dot.css, halfTyped ? undefined : dot.html)
+    const html = halfTyped ? undefined : dot.html
+    const shown = preview.update(dot.css, html)
+    mirror.update(dot.css, html)
     if (!shown || (htmlEdited && (halfTyped || dot.js.trim() || scripted))) queueRender()
     htmlEdited = false
   }
@@ -127,7 +132,8 @@ export function createSession(initial: Dot, previewHost: HTMLElement, steps: His
     clearTimeout(saveTimer)
     saveTimer = window.setTimeout(save, SAVE_DELAY)
     if (field === 'js') queueRender(EFFECTS.test(value) ? RENDER_DELAY : Math.min(RENDER_DELAY, Math.max(MIN_DELAY, 3 * preview.runTime())))
-    else if (field !== 'title') {
+    else if (field === 'title') mirror.title(value)
+    else {
       htmlEdited ||= field === 'html'
       updateFrame ||= requestAnimationFrame(update)
     }
@@ -143,6 +149,7 @@ export function createSession(initial: Dot, previewHost: HTMLElement, steps: His
       if (!(await saveAll())) return
       saveUndo(currentDot(), steps.save())
       forkDot()
+      mirror.move(currentDot())
       edit('title', dot.title.replace(/(?: \(fork(?: (\d+))?\))?$/, (fork, n) => (fork ? ` (fork ${Number(n ?? 1) + 1})` : ' (fork)')))
       await save()
       return dot.title

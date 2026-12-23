@@ -70,10 +70,15 @@ export function rememberDot(id: string, title: string, link: string) {
   })
 }
 
+export function dotUrl(id: string, link = attempt(() => localStorage.getItem(`dot:${id}`))) {
+  return link ? `${location.pathname}#dot=${link}` : undefined
+}
+
 /** Loads a dot into this tab. Back returns to the one before. */
-export function openDot(id: string, link = attempt(() => localStorage.getItem(`dot:${id}`))) {
-  if (!link) return
-  history.pushState({ id }, '', `${location.pathname}#dot=${link}`)
+export function openDot(id: string, link?: string) {
+  const url = dotUrl(id, link)
+  if (!url) return
+  history.pushState({ id }, '', url)
   location.reload()
 }
 

@@ -234,6 +234,10 @@ main > .pane[data-collapsed] { writing-mode: vertical-rl; > .pane-head { width: 
   iframe { pointer-events: none; }
 }
 
+main.preview, .no-editor { border: 0; }
+/* A preview tab without an editor. */
+.no-editor { flex-direction: column; justify-content: center; align-items: center; gap: 1rem; padding: 1rem; text-align: center; h1 { font-size: 1.25rem; } p { max-width: 28rem; } }
+
 /* Narrow or zoomed in: one column, and the page scrolls. */
 @media (max-width: 40rem) {
   main, main > .pane[data-collapsed] { writing-mode: horizontal-tb; }
