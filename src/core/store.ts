@@ -36,12 +36,18 @@ export async function loadDot(): Promise<Dot | null> {
   return text ? decodeDot(text) : null
 }
 
+/** What the link holds. Throws if the dot does not fit. */
+export async function packDot(dot: Dot): Promise<string> {
+  const text = await run('encodeDot', dot).catch(() => encodeDot(dot))
+  if (text.length > MAX_LINK) throw new Error('Dot does not fit in a link')
+  return text
+}
+
 /** Resolves with the length of the link. Throws if the dot does not fit. The dot must not change meanwhile. */
 export async function saveDot(dot: Dot): Promise<number> {
   // Not after the wait: by then this page may show a fork.
   const id = currentDot()
-  const text = await run('encodeDot', dot).catch(() => encodeDot(dot))
-  if (text.length > MAX_LINK) throw new Error('Dot does not fit in a link')
+  const text = await packDot(dot)
   rememberDot(id, dot.title, text)
   if (location.href === address && id === currentDot()) {
     history.replaceState({ id }, '', `${location.pathname}#${PARAM}=${text}`)

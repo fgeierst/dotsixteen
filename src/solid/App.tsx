@@ -3,12 +3,13 @@ import { createEditor } from '../editor/editor'
 import { createHistory } from '../editor/history'
 import { createCommands } from '../core/commands'
 import { createLayout, skipTo } from '../core/layout'
-import { applyTheme, currentTheme, NEXT_THEME, THEME_ICONS, type Theme } from '../core/theme'
+import { applyTheme, currentTheme, THEMES, type Theme } from '../core/theme'
 import { transition } from '../core/transition'
 import { FIELDS, LABELS, type Field, type Dot } from '../core/dot'
 import { recentDots, timeAgo, type Entry } from '../core/dots'
 import { currentDot, previewLink } from '../core/store'
-import { copyLink, createSession, savedText, SAVING, type Session } from '../core/session'
+import { acceptDrops, pickFile } from '../core/pick'
+import { copyLink, copyMarkdown, createSession, savedText, saveHtml, SAVING, type Session } from '../core/session'
 import LOGO from '../logo.svg'
 
 export function App(props: { dot: Dot; notice: string }) {
@@ -57,7 +58,7 @@ export function App(props: { dot: Dot; notice: string }) {
     if (name) tell(`Forked: this is now ${setTitle(name)}`)
   }
 
-  const switchTheme = (to: Theme) => transition('theme', () => tell(`Theme: ${setTheme(applyTheme(to))}`))
+  const switchTheme = (to: Theme) => transition('theme', () => setTheme(applyTheme(to)))
 
   createEffect(title, (t) => {
     document.title = `${t || 'Untitled'} · dotfivepen`
@@ -76,7 +77,8 @@ export function App(props: { dot: Dot; notice: string }) {
         onMove: move,
       })
     session = createSession(dot, preview, history, (length) => setStatus((s) => (s === SAVING ? savedText(length) : s)), tell)
-    openPalette = createCommands({ session, tell, move, fork, openDrawer, switchTheme })
+    openPalette = createCommands({ session, tell, move, fork, openDrawer, switchTheme: (to) => { switchTheme(to); tell(`Theme: ${to}`) } })
+    acceptDrops(session.load)
     if (notice) document.ariaNotify(notice)
   })
 
@@ -113,14 +115,24 @@ export function App(props: { dot: Dot; notice: string }) {
         <button type="button" class="icon" aria-label="Search and commands" title="Search and commands (Ctrl or ⌘ K)" aria-haspopup="dialog" onClick={() => openPalette()}>
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9M10.5 10.5 14 14" /></svg>
         </button>
-        <a class="button" href="./" onClick={(e) => session.leave(e)}>New dot</a>
-        <button type="button" title="Continue in a copy" onClick={fork}>Fork</button>
+        <div class="split">
+          <a class="button" href="./" onClick={(e) => session.leave(e)}>New dot</a>
+          <button type="button" aria-label="More ways to start" popovertarget="start-menu"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></button>
+          <div class="menu" id="start-menu" popover="auto" onClick={(e) => e.currentTarget.hidePopover()}>
+            <button type="button" title="Continue in a copy" onClick={fork}>Fork</button>
+            <button type="button" title="Or drop a file on the page" onClick={() => pickFile(session.load)}>Load HTML file…</button>
+          </div>
+        </div>
         {/* noopener: its own process, so a slow dot there does not slow down typing here. */}
         <a class="button" href={view()} target="_blank" rel="noopener" title="Show only the result, in a new tab that follows your edits">Preview</a>
-        <button type="button" onClick={async () => tell(await copyLink(session))}>Copy link</button>
-        <button type="button" class="icon theme" aria-label={`Theme: ${theme()}`} title={`Theme: ${theme()}`} onClick={() => switchTheme(NEXT_THEME[theme()])}>
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d={THEME_ICONS[theme()]} /></svg>
-        </button>
+        <div class="split">
+          <button type="button" onClick={async () => tell(await copyLink(session))}>Copy link</button>
+          <button type="button" aria-label="More ways to share" popovertarget="share-menu"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></button>
+          <div class="menu" id="share-menu" popover="auto" onClick={(e) => e.currentTarget.hidePopover()}>
+            <button type="button" onClick={async () => tell(await saveHtml(session))}>Save as HTML</button>
+            <button type="button" onClick={async () => tell(await copyMarkdown(session))}>Copy as Markdown</button>
+          </div>
+        </div>
       </header>
       <dialog class="drawer" ref={drawer} aria-labelledby="drawer-title" onClick={(e) => e.target === drawer && drawer.close()}>
         <div>
@@ -139,6 +151,12 @@ export function App(props: { dot: Dot; notice: string }) {
           )}
           <div class="note">
             <p>{dots().length ? 'Kept only in this browser.' : 'Dots you edit show up here. They are kept only in this browser.'}</p>
+            <label>
+              Theme
+              <select onChange={(e) => switchTheme(e.currentTarget.value as Theme)}>
+                {THEMES.map((t) => <option value={t} selected={t === theme()}>{t[0].toUpperCase() + t.slice(1)}</option>)}
+              </select>
+            </label>
             <p>dotfivepen is a research prototype. <a href="https://github.com/fgeierst/dotfivepen">See it on GitHub</a></p>
           </div>
         </div>

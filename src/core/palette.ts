@@ -45,7 +45,17 @@ const ICONS = {
   history: 'M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2M8 4.5V8l2.5 1.5',
   pane: 'M2 3h12v10H2zM2 6h12',
   go: 'M3 8h10M9 4l4 4-4 4',
+  load: 'M8 10.5v-8M5 5.5l3-3 3 3M3 10v3.5h10V10',
+  save: 'M8 2.5v8M5 7.5l3 3 3-3M3 10v3.5h10V10',
+  copy: 'M5.5 5.5h8v8h-8zM10.5 5.5v-3h-8v8h3',
   out: 'M6.5 3H3v10h10V9.5M9.5 2.5h4v4M13.5 2.5 7.5 8.5',
+}
+
+/** Half and half, a sun, a moon. */
+const THEME_ICONS: Record<Theme, string> = {
+  system: 'M8 2a6 6 0 0 0 0 12 6 6 0 0 0 0-12v12a6 6 0 0 0 0-12',
+  light: 'M8 5a3 3 0 0 0 0 6 3 3 0 0 0 0-6M8 1v1M8 14v1M1 8h1M14 8h1M3 3l.7.7M12.3 12.3l.7.7M13 3l-.7.7M3.7 12.3 3 13',
+  dark: 'M13.5 9.5A6 6 0 1 1 6.5 2.5a5 5 0 0 0 7 7z',
 }
 
 const element = <K extends keyof HTMLElementTagNameMap>(tag: K, props: object = {}, ...children: (Node | string)[]) => {
@@ -95,7 +105,7 @@ const dotsOf = ({ recentDots, currentDot, timeAgo, dotUrl, session }: App, query
   }))
 }
 
-const commandsOf = ({ LABELS, MAC, THEME_ICONS, session, tell, move, fork, copyLink, skipTo, openDrawer, switchTheme }: App): Item[] => {
+const commandsOf = ({ LABELS, MAC, session, tell, move, fork, pickFile, copyLink, saveHtml, copyMarkdown, skipTo, openDrawer, switchTheme }: App): Item[] => {
   const mod = MAC ? '⌘' : 'Ctrl'
   const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!
   const can = (name: string) => find(`header [aria-label="${name}"]`).ariaDisabled !== 'true'
@@ -104,7 +114,10 @@ const commandsOf = ({ LABELS, MAC, THEME_ICONS, session, tell, move, fork, copyL
     // The link itself, because it saves the last edits before it leaves.
     { title: 'New dot', icon: ICONS.plus, words: 'create', url: () => './', run: () => find('header a.button').click() },
     { title: 'Fork this dot', icon: ICONS.fork, words: 'copy duplicate', run: fork },
+    { title: 'Load HTML file…', icon: ICONS.load, words: 'open import upload', run: () => pickFile(session.load) },
     { title: 'Copy link', icon: ICONS.link, words: 'share url', run: async () => tell(await copyLink(session)) },
+    { title: 'Save as HTML', icon: ICONS.save, words: 'download export file', run: async () => tell(await saveHtml(session)) },
+    { title: 'Copy as Markdown', icon: ICONS.copy, words: 'export share', run: async () => tell(await copyMarkdown(session)) },
     { title: 'Rename this dot', icon: ICONS.pencil, words: 'title', run: () => find<HTMLInputElement>('.title input').select() },
     ...(can('Undo') ? [{ title: 'Undo', icon: ICONS.undo, keys: [mod, 'Z'], run: () => move('undo') }] : []),
     ...(can('Redo') ? [{ title: 'Redo', icon: ICONS.redo, keys: ['Shift', mod, 'Z'], run: () => move('redo') }] : []),

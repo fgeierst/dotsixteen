@@ -4,9 +4,10 @@ import { decodeDot } from './codec'
 import { LABELS } from './dot'
 import { dotUrl, recentDots, timeAgo } from './dots'
 import { skipTo } from './layout'
-import { copyLink, type Session } from './session'
+import { pickFile } from './pick'
+import { copyLink, copyMarkdown, saveHtml, type Session } from './session'
 import { currentDot } from './store'
-import { THEME_ICONS, type Theme } from './theme'
+import type { Theme } from './theme'
 
 const MAC = /Mac|iP/.test(navigator.platform)
 
@@ -18,7 +19,7 @@ type Shell = {
   openDrawer: () => void
   switchTheme: (theme: Theme) => void
 }
-const shared = { LABELS, MAC, THEME_ICONS, copyLink, currentDot, decodeDot, dotUrl, recentDots, skipTo, timeAgo }
+const shared = { LABELS, MAC, copyLink, copyMarkdown, currentDot, decodeDot, dotUrl, pickFile, recentDots, saveHtml, skipTo, timeAgo }
 export type App = Shell & typeof shared
 
 const load = () => import('./palette')
