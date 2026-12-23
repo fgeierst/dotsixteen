@@ -5,9 +5,17 @@ import type { Theme } from './theme'
 import type { Field } from './dot'
 import css from './palette.css?inline'
 
+/** `lower` is what gets searched. */
+type Code = { label: string; text: string; lower: string }
 type Item = {
   title: string
   icon: string
+  /** Finds it again when the list changes. The title, if missing. */
+  key?: string
+  /** For dots: their code, once it is unpacked. */
+  code?: Code[]
+  /** The line of code that matched. */
+  snippet?: string
   /** What else finds it, from the third letter on. */
   words?: string
   /** On the right: a time, or keys. */
@@ -21,6 +29,9 @@ type Group = { name: string; items: Item[] }
 
 /** How many dots to list before anything is typed. */
 const RECENT = 5
+/** Like Raycast: opened again this soon, it is as you left it. */
+const KEEP_MS = 90_000
+const SNIPPET = 120
 
 const ICONS = {
   search: 'M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9M10.5 10.5 14 14',
@@ -53,11 +64,30 @@ const icon = (d: string, solid = false) => {
   return svg
 }
 
+/** The code of the recent dots, by id. Unpacked when it is first searched, and again when a dot has changed. */
+const unpacked = new Map<string, { url: string; code: Code[] }>()
+
+const isStale = ({ dotUrl }: App, id: string) => unpacked.get(id)?.url !== dotUrl(id)
+
+async function unpack({ recentDots, dotUrl, decodeDot, LABELS }: App) {
+  const dots = recentDots()
+  for (const id of unpacked.keys()) if (!dots.some((d) => d.id === id)) unpacked.delete(id)
+  for (const { id } of dots) {
+    const url = dotUrl(id)
+    if (!url || unpacked.get(id)?.url === url) continue
+    const dot = await decodeDot(url.slice(url.indexOf('=') + 1)).catch(() => null) // Damaged: only its title is found.
+    const code = dot ? (Object.keys(LABELS) as Field[]).map((f) => ({ label: LABELS[f], text: dot[f], lower: dot[f].toLowerCase() })) : []
+    unpacked.set(id, { url, code })
+  }
+}
+
 const dotsOf = ({ recentDots, currentDot, timeAgo, dotUrl, session }: App, query: string): Item[] => {
   const all = recentDots()
   const listed = query ? all : all.filter(({ id }) => id !== currentDot()).slice(0, RECENT)
   return listed.map(({ id, title, time }) => ({
+    key: id,
     title: title || 'Untitled',
+    code: unpacked.get(id)?.code,
     icon: ICONS.dot,
     hint: id === currentDot() ? 'This dot' : timeAgo(time),
     url: () => dotUrl(id),
@@ -82,24 +112,39 @@ const commandsOf = ({ LABELS, MAC, THEME_ICONS, session, tell, move, fork, copyL
     ...panes.map(([id, name]) => ({ title: `Go to ${name}`, icon: ICONS.go, words: 'focus pane', run: () => skipTo(id) })),
     ...panes.map(([id, name]) => {
       const button = find(`#${id} .pane-head button`)
-      return { title: `${button.ariaExpanded === 'true' ? 'Collapse' : 'Expand'} ${name}`, icon: ICONS.pane, words: 'toggle pane', run: () => button.click() }
+      return { key: `toggle ${id}`, title: `${button.ariaExpanded === 'true' ? 'Collapse' : 'Expand'} ${name}`, icon: ICONS.pane, words: 'toggle pane', run: () => button.click() }
     }),
     ...(['system', 'light', 'dark'] as Theme[]).map((theme) => ({ title: `Theme: ${theme}`, icon: THEME_ICONS[theme], words: 'switch appearance color mode', run: () => switchTheme(theme) })),
     { title: 'See dotfivepen on GitHub', icon: ICONS.out, words: 'source about', run: () => open('https://github.com/fgeierst/dotfivepen', '_blank', 'noopener') },
   ]
 }
 
-/** 0 is best: the title starts with it, then a word does, then it is anywhere, then only in `words`. */
-function score({ title, words = '' }: Item, terms: string[]): number {
+/** 0 is best: the title starts with it, then a word does, then it is anywhere, then only in `words`, then only in the code. */
+function score({ title, words = '', code = [] }: Item, terms: string[]): number {
   const text = title.toLowerCase()
   let worst = 0
   for (const term of terms) {
     const at = text.indexOf(term)
-    if (at < 0 && (term.length < 3 || !words.includes(term))) return Infinity
+    if (at < 0 && (term.length < 3 || !words.includes(term))) {
+      // One letter is in all code.
+      if (term.length < 2 || !code.some((c) => c.lower.includes(term))) return Infinity
+      worst = 4
+      continue
+    }
     const startsWord = at === 0 || text.split(/[^\p{L}\p{N}]+/u).some((w) => w.startsWith(term))
     worst = Math.max(worst, at < 0 ? 3 : startsWord ? (text.startsWith(terms[0]) ? 0 : 1) : 2)
   }
   return worst
+}
+
+/** The line with the first term that the title does not have, cut to what is around it. */
+function snippetOf({ title, code = [] }: Item, terms: string[]) {
+  const term = terms.find((t) => !title.toLowerCase().includes(t))
+  const found = term && code.find((c) => c.lower.includes(term))
+  if (!found) return
+  const at = found.lower.indexOf(term)
+  const start = Math.max(found.text.lastIndexOf('\n', at) + 1, at - SNIPPET / 4)
+  return `${found.label}: ${found.text.slice(start, start + SNIPPET).split('\n')[0].trim()}`
 }
 
 /** The matching groups, best first. Equal ones stay in order, so newer dots come before older. */
@@ -111,7 +156,7 @@ function search(app: App, value: string): { groups: Group[]; terms: string[] } {
   const groups = [commands, ...(onlyCommands ? [] : [{ name: 'Dots', items: dotsOf(app, value) }])]
     .map(({ name, items }) => {
       const scored = items.map((item) => ({ item, score: score(item, terms) })).filter((s) => s.score < Infinity).sort((a, b) => a.score - b.score)
-      return { name, items: scored.map((s) => s.item), best: scored[0]?.score }
+      return { name, items: scored.map((s) => (s.score === 4 ? { ...s.item, snippet: snippetOf(s.item, terms) } : s.item)), best: scored[0]?.score }
     })
     .filter((g) => g.items.length)
     .sort((a, b) => a.best - b.best)
@@ -119,8 +164,8 @@ function search(app: App, value: string): { groups: Group[]; terms: string[] } {
 }
 
 /** The title, with what was typed in bold. As text: titles come from links, which anyone can write. */
-function highlight(title: string, terms: string[]) {
-  const span = element('span', { className: 'name' })
+function highlight(title: string, terms: string[], className = 'name') {
+  const span = element('span', { className })
   if (!terms.length) return span.append(title), span
   const pattern = new RegExp(`(${terms.map((t) => RegExp.escape(t)).join('|')})`, 'i')
   title.split(pattern).forEach((part, i) => part && span.append(i % 2 ? element('b', {}, part) : part))
@@ -136,6 +181,10 @@ function createPalette() {
   let items: Item[] = []
   let options: HTMLElement[] = []
   let active = 0
+  let left = { query: '', key: '', time: 0 }
+  try {
+    left = JSON.parse(sessionStorage.palette)
+  } catch {} // Nothing kept yet, or storage is blocked.
 
   const input = element('input', { type: 'text', placeholder: 'Search dots or type > for commands', autocomplete: 'off', spellcheck: false, role: 'combobox', ariaLabel: 'Search dots and commands', ariaAutoComplete: 'list' })
   input.setAttribute('aria-controls', 'palette-list')
@@ -165,17 +214,40 @@ function createPalette() {
     keys.replaceChildren(...(option ? [hint(['↵'], items[active].url ? 'open' : 'run')] : []), ...(items[active]?.url ? [hint([app.MAC ? '⌘' : 'Ctrl', '↵'], 'new tab')] : []))
   }
 
+  const keyOf = (item?: Item) => item?.key ?? item?.title ?? ''
+
+  /** Also in the session, because opening a dot reloads the page. */
+  const remember = () => {
+    left = { query: input.value, key: keyOf(items[active]), time: Date.now() }
+    try {
+      sessionStorage.palette = JSON.stringify(left)
+    } catch {} // Blocked or full: then only until the page is left.
+  }
+
   const choose = (index: number, newTab: boolean) => {
     const item = items[index]
     if (!item) return
     const url = newTab && item.url?.()
+    // Now, because the close event may come after the page has gone.
+    remember()
     // Closing first gives the focus back, so that a command can move it.
     dialog.close()
     if (url) open(url, '_blank', 'noopener')
     else void item.run()
   }
 
-  const render = () => {
+  let unpacking = false
+  /** Then shows what the code adds, without moving the selection. */
+  const searchCode = async () => {
+    unpacking = true
+    await unpack(app)
+    unpacking = false
+    if (dialog.open) render(keyOf(items[active]))
+  }
+
+  /** Selects the item with this key, or else the first. */
+  const render = (key = '') => {
+    if (!unpacking && /^\s*[^\s>]/.test(input.value) && app.recentDots().some(({ id }) => isStale(app, id))) void searchCode()
     const { groups, terms } = search(app, input.value)
     items = groups.flatMap((g) => g.items)
     options = []
@@ -185,7 +257,7 @@ function createPalette() {
       group.setAttribute('aria-labelledby', heading.id)
       for (const item of items) {
         const index = options.length
-        const option = element('div', { id: `palette-${index}`, role: 'option', ariaSelected: 'false' }, icon(item.icon, item.title.startsWith('Theme:')), highlight(item.title, terms))
+        const option = element('div', { id: `palette-${index}`, role: 'option', ariaSelected: 'false' }, icon(item.icon, item.title.startsWith('Theme:')), element('span', { className: 'text' }, highlight(item.title, terms), ...(item.snippet ? [highlight(item.snippet, terms, 'snippet')] : [])))
         if (item.hint) option.append(element('span', { className: 'hint' }, item.hint))
         if (item.keys) option.append(element('span', { className: 'hint' }, ...item.keys.map((k) => element('kbd', {}, k))))
         option.addEventListener('click', (e) => choose(index, e.ctrlKey || e.metaKey))
@@ -196,12 +268,13 @@ function createPalette() {
     }))
     list.hidden = !items.length
     input.ariaExpanded = String(!!items.length)
-    empty.textContent = items.length ? '' : 'Nothing matches. Only the titles of recent dots are searched.'
+    empty.textContent = items.length ? '' : unpacking ? 'Searching…' : 'Nothing matches in commands or recent dots.'
     active = 0
-    activate(0)
+    activate(Math.max(0, items.findIndex((item) => keyOf(item) === key)))
   }
 
-  input.addEventListener('input', render)
+  input.addEventListener('input', () => render())
+  dialog.addEventListener('close', remember)
   // A click in the list keeps the focus in the field.
   list.addEventListener('mousedown', (e) => e.preventDefault())
   close.addEventListener('click', () => dialog.close())
@@ -220,9 +293,12 @@ function createPalette() {
     app = current
     // The drawer would stay in the way of what a command does.
     document.querySelector<HTMLDialogElement>('dialog[open]')?.close()
-    input.value = query
+    const kept = !query && Date.now() - left.time < KEEP_MS
+    input.value = kept ? left.query : query
     dialog.showModal()
-    render()
+    render(kept ? left.key : '')
+    // So that typing starts a new search.
+    if (kept) input.select()
   }
 }
 

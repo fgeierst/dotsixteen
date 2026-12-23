@@ -445,6 +445,59 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>2b</p>')
   })
 
+  scenario('the command palette finds dots by their code', async (page) => {
+    await makeDot(page, 'First', '<p>\n  <b title="<i>">Needle</b> in hay\n</p>')
+    await page.getByRole('link', { name: 'New dot' }).click()
+    await page.waitForFunction(() => !location.hash)
+    await makeDot(page, 'Needles', '<p>2</p>')
+    await openPalette(page, 'needle')
+    const snippet = palette(page).locator('.snippet')
+    await snippet.waitFor()
+    assert.equal(await snippet.innerText(), 'HTML: <b title="<i>">Needle</b> in hay')
+    assert.deepEqual(await found(page), ['Needles', 'First'], 'titles first')
+    assert.equal(await selected(page), 'Needles')
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('>needle')
+    await palette(page).getByText('Nothing matches').waitFor()
+    await page.keyboard.press('Escape')
+    // An edited dot is unpacked again.
+    await editor(page, 'CSS').fill('p { color: thistle }')
+    await page.waitForTimeout(500)
+    await openPalette(page, 'needles thistle')
+    await palette(page).getByText('CSS: p { color: thistle }').waitFor()
+  })
+
+  scenario('the command palette stays as it was left for 90 seconds', async (page) => {
+    await makeDot(page, 'Pine one', '<p>1</p>')
+    await page.getByRole('link', { name: 'New dot' }).click()
+    await page.waitForFunction(() => !location.hash)
+    await makeDot(page, 'Pine two', '<p>2</p>')
+    const query = () => palette(page).getByRole('combobox').inputValue()
+    const later = (ms) => page.evaluate((ms) => { const now = Date.now; Date.now = () => now() + ms }, ms)
+    /** The close event, which starts the clock, comes a moment after Escape. */
+    const leave = async () => {
+      await page.evaluate(() => sessionStorage.removeItem('palette'))
+      await page.keyboard.press('Escape')
+      await page.waitForFunction(() => sessionStorage.palette)
+    }
+    await openPalette(page, 'pine')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await reopened(page, 'Pine one')
+    await openPalette(page)
+    assert.deepEqual([await query(), await selected(page)], ['pine', 'Pine one'], 'also after opening a dot')
+    await leave()
+    await later(80_000)
+    await openPalette(page)
+    assert.deepEqual([await query(), await selected(page)], ['pine', 'Pine one'])
+    await page.keyboard.type('>th')
+    assert.equal(await query(), '>th', 'typing starts over')
+    await leave()
+    await later(91_000)
+    await openPalette(page)
+    assert.deepEqual([await query(), await selected(page)], ['', 'Pine two'])
+  })
+
   scenario('what is typed while the command palette loads goes into it', async (page) => {
     await page.route('**/palette-*.js', async (route) => {
       await new Promise((done) => setTimeout(done, 500))

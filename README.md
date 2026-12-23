@@ -85,8 +85,8 @@ npm run deploy   # build and upload to Cloudflare
 
 ## Command palette
 
-Ctrl K (⌘ K on a Mac), or the magnifier in the header, searches the titles of the recent dots and all commands. Start with `>` for commands only.
-Enter opens or runs the selected one; Ctrl or ⌘ Enter opens a dot in a new tab. The shortcut does not work while the focus is inside the result, because that is a page of its own.
+Ctrl K (⌘ K on a Mac), or the magnifier in the header, searches the recent dots, by title and by code, and all commands. Start with `>` for commands only.
+Enter opens or runs the selected one; Ctrl or ⌘ Enter opens a dot in a new tab. Opened again within 90 seconds, also after switching dots, it is as you left it. The shortcut does not work while the focus is inside the result, because that is a page of its own.
 
 ## Accessibility
 

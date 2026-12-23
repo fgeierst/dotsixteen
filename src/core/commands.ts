@@ -1,5 +1,6 @@
 // Opens the command palette on Ctrl/⌘ K. The palette itself is in a chunk of its own, which
 // must not import code that the app uses: that would split the app bundle. So it is passed in.
+import { decodeDot } from './codec'
 import { LABELS } from './dot'
 import { dotUrl, recentDots, timeAgo } from './dots'
 import { skipTo } from './layout'
@@ -17,7 +18,7 @@ type Shell = {
   openDrawer: () => void
   switchTheme: (theme: Theme) => void
 }
-const shared = { LABELS, MAC, THEME_ICONS, copyLink, currentDot, dotUrl, recentDots, skipTo, timeAgo }
+const shared = { LABELS, MAC, THEME_ICONS, copyLink, currentDot, decodeDot, dotUrl, recentDots, skipTo, timeAgo }
 export type App = Shell & typeof shared
 
 const load = () => import('./palette')
