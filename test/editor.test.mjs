@@ -8,7 +8,7 @@ import { createTokenizer, tokenize } from '../src/editor/tokenize.ts'
 
 let browser, page, srv
 before(async () => {
-  srv = await serve('builds/solid')
+  srv = await serve('dist')
   browser = await chromium.launch()
   page = await browser.newPage()
   await page.goto(srv.url)

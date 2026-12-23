@@ -31,7 +31,7 @@ The whole app is one 32 kB page (gzipped). On a CPU slowed down 4x and simulated
 
 | Question | Compared | Outcome |
 |:--|:--|:--|
-| UI framework | Solid, Svelte | Solid, narrowly: 14% fewer bytes, first paint 5% sooner, same typing speed |
+| UI framework | Solid, Svelte | Solid: 14% fewer bytes, otherwise the same speed. The Svelte version is gone, see [why](docs/PERFORMANCE.md#solid-or-svelte-solid-for-its-size) |
 | Editor | Plain `<textarea>`, MicroLighter, CodeJar, prism-code-editor, CodeMirror 6, Ace, Monaco | Our own, on MicroLighter's tokenizer: 9 kB against 161 kB for CodeMirror and 710 kB for Monaco, and faster per key |
 | Painting colors | CSS custom highlights, spans | Spans: 14 ms per key instead of 24 |
 | Undo | The browser's own, ours | Ours: scripted native edits took 3.5 s on 2,000 lines |
@@ -48,10 +48,9 @@ All numbers, methods and caveats: [docs/PERFORMANCE.md](docs/PERFORMANCE.md). Sp
 npm install
 npm run dev      # develop
 npm run build    # static site in dist/
-npm test         # both UIs, in Chromium
+npm test         # in Chromium
 npm run fuzz     # only the fuzz tests, see below
 npm run perf     # check the performance budgets
-npm run perf:ui  # compare Solid with Svelte
 npm run deploy   # build and upload to Cloudflare
 ```
 
@@ -74,7 +73,7 @@ npm run deploy   # build and upload to Cloudflare
 | `src/core/dots.ts` | The recent dots and their undo steps, in `localStorage` |
 | `src/editor/history.ts` | Undo and redo: one stack per dot, across its three editors |
 | `src/core/layout.ts` | Resizable and collapsible panes |
-| `src/solid`, `src/svelte` | The same UI twice. Solid ships, because it measured faster |
+| `src/solid` | The UI, in Solid |
 
 ## Fuzz tests
 

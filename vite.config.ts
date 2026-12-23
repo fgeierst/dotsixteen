@@ -1,12 +1,5 @@
-import { fileURLToPath } from 'node:url'
 import solid from '@solidjs/vite-plugin'
-import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { defineConfig, type Plugin } from 'vite'
-
-/** Which UI to build. Both share src/core and render the same DOM; see docs/PERFORMANCE.md. */
-const ui = process.env.SHELL_UI ?? 'solid'
-const shell = { solid: './src/solid/index.tsx', svelte: './src/svelte/index.ts' }[ui]
-if (!shell) throw new Error(`SHELL_UI must be solid or svelte, not ${ui}`)
 
 /** Put the entry JS and CSS into index.html: one request instead of a chain of two. */
 const inlineEntry = (): Plugin => ({
@@ -48,8 +41,7 @@ const noPreload = (): Plugin => ({
 })
 
 export default defineConfig({
-  plugins: [noPreload(), ui === 'solid' ? solid() : svelte(), process.env.NO_INLINE ? null : inlineEntry()],
-  resolve: { alias: { '#shell': fileURLToPath(new URL(shell, import.meta.url)) } },
+  plugins: [noPreload(), solid(), process.env.NO_INLINE ? null : inlineEntry()],
   build: { target: ['chrome150', 'firefox150', 'safari26.5'], modulePreload: { polyfill: false } },
   worker: { format: 'es' },
 })

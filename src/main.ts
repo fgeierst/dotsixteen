@@ -1,5 +1,5 @@
 import './app.css'
-import { mount } from '#shell'
+import { mount } from './solid'
 import { afterPaint, mark, watchSlowInteractions } from './core/perf'
 import type { Dot } from './core/dot'
 import { openChannel, VIEW } from './core/mirror'

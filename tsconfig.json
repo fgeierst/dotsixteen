@@ -4,7 +4,7 @@
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "types": ["vite/client", "svelte", "node"],
+    "types": ["vite/client", "node"],
     "jsx": "preserve",
     "jsxImportSource": "@solidjs/web",
     "strict": true,
@@ -12,7 +12,7 @@
     "skipLibCheck": true,
     "noEmit": true,
     "allowImportingTsExtensions": true,
-    "paths": { "#shell": ["./src/solid/index.tsx"], "emmet": ["./node_modules/emmet/dist/index.d.ts"] }
+    "paths": { "emmet": ["./node_modules/emmet/dist/index.d.ts"] }
   },
   "include": ["src", "vite.config.ts"]
 }
