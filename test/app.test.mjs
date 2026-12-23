@@ -1,4 +1,4 @@
-// Runs the built app in Chromium, once per UI: `npm test` builds both first.
+// Runs the built app in Chromium: `npm test` builds it first.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -11,9 +11,9 @@ let browser
 before(async () => { browser = await chromium.launch() })
 after(() => browser.close())
 
-for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui, { concurrency: 4 }, () => {
+describe('app', { concurrency: 4 }, () => {
   let srv
-  before(async () => { srv = await serve(`builds/${ui}`) })
+  before(async () => { srv = await serve('dist') })
   after(() => srv.close())
 
   const editor = (page, name) => page.getByRole('textbox', { name: `${name} code` })

@@ -3,7 +3,7 @@
 // against a baseline that ran at the same time on the same machine.
 //
 //   node bench/perf.mjs dist                    check budgets
-//   node bench/perf.mjs dist/svelte dist/solid  compare the first against the second
+//   node bench/perf.mjs builds/new builds/old   compare the first against the second
 //   --only=startup|editing   --seconds=55 per phase   --json=file   --gate (exit 1 on a regression)
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'

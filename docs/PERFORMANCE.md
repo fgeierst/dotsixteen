@@ -17,22 +17,27 @@ Modeled on Zed's [`tooling/perf`](https://github.com/zed-industries/zed/tree/mai
 
 CI also checks absolute budgets. Comparing a build with itself reports "noise" on every row, as it should.
 
-## Solid or Svelte: Solid, narrowly
+## Solid or Svelte: Solid, for its size
 
-Same DOM, same core, 70 rounds of startup and 8 of editing.
+The UI was written in both, with the same DOM and the same core, until December 2026. The last comparison: 146 rounds of startup, 15 of editing, 26 for the title, drawer and memory.
 
-| | Solid 2.0 | Svelte 5.63 | |
+| | Solid 2.0.6 | Svelte 5.63 | Svelte against Solid |
 |:--|--:|--:|:--|
-| Startup bytes (gz) | 23.3 kB | 27.1 kB | Svelte +16% |
-| First paint | 250 ms | 264 ms | Svelte +6% (3 to 14%) |
-| Editors ready | 263 ms | 273 ms | Svelte +4% (3 to 5%) |
-| Startup main thread | 216 ms | 226 ms | Svelte +5% (3 to 6%) |
-| Typing, per key | 21.4 ms | 21.7 ms | noise |
-| CSS edit to result | 26 ms | 25 ms | noise |
-| JS edit to result | 194 ms | 195 ms | noise (150 ms is a deliberate pause) |
+| Startup bytes (gz) | 31.8 kB | 37.1 kB | +17% |
+| First paint | 364 ms | 368 ms | noise |
+| Editors ready | 383 ms | 395 ms | noise |
+| Startup main thread | 348 ms | 363 ms | noise |
+| Typing in an editor, per key | 38.9 ms | 36.7 ms | noise |
+| Typing in the title, per key | 15.1 ms | 14.6 ms | noise |
+| CSS edit to result | 31 ms | 32 ms | noise |
+| HTML edit to result | 35 ms | 35 ms | noise |
+| JS edit to result | 87 ms | 83 ms | noise |
+| Opening the drawer with 50 dots, first time | 103 ms | 114 ms | noise |
+| Reopening the drawer | 38.6 ms | 32.0 ms | -17% (-29 to -7%) |
+| JS memory | 2.09 MB | 2.19 MB | +5% |
 
-Measured before resizable panes and completion were added (Solid's page is now 26 kB); `npm run perf:ui` gives current numbers.
-Typing is a tie because the editor, not the framework, does that work. For an app of this size the choice is not a performance decision.
+Typing is a tie because the editor, not the framework, does that work. For an app of this size the choice is not a performance decision:
+size was the only difference that mattered, and not worth writing every change to the UI twice. An older, smaller version of the app painted 6% later with Svelte; that is now within the noise.
 
 ## Editor: our own, on MicroLighter's tokenizer
 
