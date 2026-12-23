@@ -20,6 +20,9 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
   const result = (page) => page.frameLocator('iframe:not([inert])')
   const saved = (page) => page.getByText('Saved in link').waitFor()
 
+  /** Tests run side by side but share the system's clipboard. Only the test that reads it may write to it. */
+  const leaveClipboard = (page) => page.evaluate(() => { navigator.clipboard.writeText = async () => {} })
+
   /** Opens a page, runs the test, and fails on any uncaught error in it. */
   const scenario = (name, fn, { path = '/', ...options } = {}) => test(name, { timeout: 30_000 }, async () => {
     const context = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'], ...options })
@@ -541,6 +544,7 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     await palette(page).getByRole('option', { name: 'Theme: dark' }).click()
     await page.getByRole('button', { name: 'Theme: dark' }).waitFor()
     await settled(page)
+    await leaveClipboard(page)
     await run('copy link')
     await page.getByText('Link copied').waitFor()
     await run('rename')
@@ -813,6 +817,7 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
 
   scenario('a slow save never overwrites a later one', async (page) => {
     await page.waitForTimeout(700) // The worker has started.
+    await leaveClipboard(page)
     await page.evaluate(async () => {
       const area = document.querySelector('#html textarea')
       const type = (text) => {
