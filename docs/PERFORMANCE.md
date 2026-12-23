@@ -115,7 +115,7 @@ One key press in a small dot (`bench/result/stages.mjs`), median of 9, CPU at fu
 
 | | Key to input | Waiting for a pause | New iframe until painted | Total |
 |:--|--:|--:|--:|--:|
-| CSS | 1 / 4 ms | none | none, applied in place | **11 / 24 ms** |
+| CSS | 1 / 4 ms | none | none, applied in place | **11 to 17 / 24 to 29 ms** |
 | HTML | 1 / 3 ms | 152 / 153 ms | 14 / 43 ms | **166 / 199 ms** |
 | JS | 1 / 4 ms | 151 / 153 ms | 15 / 49 ms | **167 / 205 ms** |
 

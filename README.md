@@ -20,7 +20,7 @@ The whole app is one 29 kB page (gzipped). On a CPU slowed down 4x and simulated
 | `CompressionStream` and `Uint8Array.toBase64` | Dots fit in links without a compression library |
 | A web worker | Compressing and checking for endless loops never block typing |
 | A sandboxed, double-buffered `<iframe>` | Isolation, and no white flash when the result reloads |
-| CSS applied in place | A CSS edit shows in about 11 ms on a fast machine, and keeps the dot's state |
+| CSS applied in place | A CSS edit shows in about one frame (11 to 17 ms) at full CPU speed, and keeps the dot's state |
 | `import()` on first focus | Suggestions and Emmet (28 kB) cost nothing at startup |
 | `<dialog>`, `popover`, `field-sizing`, `ariaNotify`, CSS nesting, `light-dark()` | Things that used to need libraries or a lot of code |
 
