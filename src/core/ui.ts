@@ -1,0 +1,8 @@
+// What both UIs show the same way.
+import type { Field } from './dot'
+
+/** What an empty editor says. */
+export const PLACEHOLDERS: Record<Field, string> = { html: 'Start typing', css: 'Give it a look', js: 'Make it move' }
+
+/** The icon of Copy link. */
+export const LINK = 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7'

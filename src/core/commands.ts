@@ -1,33 +1,38 @@
-// Opens the command palette on Ctrl/⌘ K. The palette itself is in a chunk of its own, which
-// must not import code that the app uses: that would split the app bundle. So it is passed in.
+// Opens the dots, on Ctrl/⌘ K and behind the logo, and what follows on copying the link. Both
+// are in a chunk of their own, which must not import code that the app uses: that would split
+// the app bundle. So it is passed in.
 import { decodeDot } from './codec'
-import { LABELS } from './dot'
+import { FIELDS, LABELS } from './dot'
 import { dotUrl, recentDots, timeAgo } from './dots'
-import { skipTo } from './layout'
+import type { History } from '../editor/history'
+import { replace } from '../editor/keys'
+import type { Layout } from './layout'
 import { pickFile } from './pick'
 import { copyLink, copyMarkdown, saveHtml, type Session } from './session'
-import { currentDot } from './store'
-import type { Theme } from './theme'
+import { currentDot, previewLink } from './store'
+import { currentTheme, type Theme } from './theme'
 
 const MAC = /Mac|iP/.test(navigator.platform)
 
 type Shell = {
+  history: History
   session: Session
+  layout: Layout
   tell: (message: string) => void
   move: (action: 'undo' | 'redo') => void
-  fork: () => void
-  openDrawer: () => void
+  duplicate: () => void
   switchTheme: (theme: Theme) => void
 }
-const shared = { LABELS, MAC, copyLink, copyMarkdown, currentDot, decodeDot, dotUrl, pickFile, recentDots, saveHtml, skipTo, timeAgo }
+const shared = { FIELDS, LABELS, MAC, copyLink, copyMarkdown, currentDot, currentTheme, decodeDot, dotUrl, pickFile, previewLink, recentDots, replace, saveHtml, timeAgo }
 export type App = Shell & typeof shared
 
 const load = () => import('./palette')
 
-/** Returns what opens the palette, for a button. */
 export function createCommands(shell: Shell) {
-  const open = async () => {
-    // What is typed before the palette has loaded is meant for it, not for the editor.
+  const app = { ...shell, ...shared }
+  /** `byKey`: goes on with the last search. From the logo it starts with the pictures. */
+  const openDots = async (byKey = false) => {
+    // What is typed before the search has loaded is meant for it, not for the editor.
     let typed = ''
     const hold = (e: KeyboardEvent) => {
       if (e.key.length > 1 || e.ctrlKey || e.metaKey) return
@@ -36,8 +41,7 @@ export function createCommands(shell: Shell) {
     }
     addEventListener('keydown', hold, true)
     try {
-      const { openPalette } = await load()
-      openPalette({ ...shell, ...shared }, typed)
+      ;(await load()).toggleDots(app, typed, byKey)
     } finally {
       removeEventListener('keydown', hold, true)
     }
@@ -46,9 +50,19 @@ export function createCommands(shell: Shell) {
     // Not Ctrl K on a Mac: there it deletes to the end of the line.
     if (e.key !== 'k' || !(MAC ? e.metaKey : e.ctrlKey)) return
     e.preventDefault()
-    void open()
+    void openDots(true)
   })
-  // Ahead of time, so that it opens at once.
-  setTimeout(() => load().catch(() => {}), 1000)
-  return open
+  // Ahead of time, so that they open at once. The help for on-screen keyboards comes with them.
+  setTimeout(() => load().then((m) => m.helpTyping(app)).catch(() => {}), 1000)
+
+  return {
+    openDots: () => openDots(),
+    /** Copies the link at once. Other ways to share are offered after that. */
+    async share() {
+      const done = await copyLink(shell.session)
+      if (!done) return
+      shell.tell(done)
+      ;(await load()).offerMore(app, done)
+    },
+  }
 }

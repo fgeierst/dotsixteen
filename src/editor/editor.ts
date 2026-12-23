@@ -8,21 +8,26 @@ import { createTokenizer, GROUPS } from './tokenize'
 import './editor.css'
 
 /** Lines rendered beyond each edge, so that scrolling does not outrun rendering. */
-const OVERSCAN = 10
+const OVERSCAN = 5
+/** Lines kept between the caret and the edges after an edit of ours. A sticky heading fits in. */
+const MARGIN = 3
 
 const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;' }
 const escape = (s: string) => s.replace(/[&<]/g, (c) => ESCAPES[c])
 
-type Options = { language: Language; value: string; label: string; describedBy?: string; onInput: (value: string) => void; history?: History; onMove?: (action: 'undo' | 'redo') => void }
+/** `scroller` is what the lines scroll in. Several editors can share one. */
+type Options = { scroller?: HTMLElement; language: Language; value: string; label: string; placeholder?: string; describedBy?: string; onInput: (value: string) => void; history?: History; onMove?: (action: 'undo' | 'redo') => void }
 
-export function createEditor(host: HTMLElement, { language, value, label, describedBy, onInput, history = createHistory(), onMove }: Options) {
+export function createEditor(host: HTMLElement, { scroller = host, language, value, label, placeholder = '', describedBy, onInput, history = createHistory(), onMove }: Options) {
   const area = document.createElement('textarea')
   area.value = value
+  area.setSelectionRange(0, 0)
   area.spellcheck = false
   area.autocapitalize = 'off'
   area.setAttribute('autocomplete', 'off')
   area.setAttribute('autocorrect', 'off')
   area.setAttribute('aria-label', label)
+  area.placeholder = placeholder
   if (describedBy) area.setAttribute('aria-describedby', describedBy)
 
   const layer = (className: string) => {
@@ -47,16 +52,18 @@ export function createEditor(host: HTMLElement, { language, value, label, descri
   let last = -1
   // Read outside of typing, so that a keystroke never forces a layout.
   let scrollTop = 0
+  let scrollLeft = 0
   let height = 600
-  let lineHeight = 20
+  let lineHeight = 23
+  /** Where the first line is in what scrolls. */
+  let top = 0
 
-  const window = () => [
-    Math.max(0, Math.floor(scrollTop / lineHeight) - OVERSCAN),
-    Math.min(starts.length, Math.ceil((scrollTop + height) / lineHeight) + OVERSCAN),
-  ]
+  /** The lines in view, and some beyond. The same number twice if there are none. */
+  const window = (beyond = 0) => [scrollTop - beyond * lineHeight, scrollTop + height + (beyond + 1) * lineHeight]
+    .map((y) => Math.max(0, Math.min(starts.length, Math.floor((y - top) / lineHeight))))
 
   const paint = () => {
-    ;[first, last] = window()
+    ;[first, last] = window(OVERSCAN)
     const from = starts[first] ?? text.length
     const to = last < starts.length ? starts[last] : text.length
     // The color of each visible character. Nested tokens come after their parent and win.
@@ -91,38 +98,62 @@ export function createEditor(host: HTMLElement, { language, value, label, descri
     if (numbers !== paintedNumbers) {
       gutter.textContent = paintedNumbers = numbers
       root.style.setProperty('--digits', String(String(starts.length).length))
-      root.style.setProperty('--first', String(first))
+      // Not on the root: the browser would lay out the whole text again.
+      for (const el of [gutter, lines]) el.style.top = `${first}lh`
     }
   }
 
   const update = () => {
+    const before = starts.length
     text = area.value
     starts = [0]
     for (let i = text.indexOf('\n'); i >= 0; i = text.indexOf('\n', i + 1)) starts.push(i + 1)
+    // Its height is set, not measured, so that a key press never lays out what is around it.
+    if (starts.length !== before) root.style.setProperty('--lines', String(starts.length))
     paint()
   }
 
-  /** Paints again only when the rendered lines no longer cover the pane. */
+  /** Paints again only when the rendered lines no longer cover the view. */
   const reveal = () => {
-    const top = Math.floor(scrollTop / lineHeight)
-    const bottom = Math.min(starts.length, Math.ceil((scrollTop + height) / lineHeight))
-    if (top < first || bottom > last) paint()
+    const [from, to] = window()
+    if (from < first || to > last) paint()
   }
 
-  area.addEventListener('input', () => {
+  /** Brings the caret into view. The browser only does that after its own edits. */
+  const follow = () => {
+    const caret = area.selectionEnd
+    const line = starts.findLastIndex((start) => start <= caret)
+    const y = top + line * lineHeight
+    const to = Math.max(0, Math.min(scrollTop, y - MARGIN * lineHeight), y + MARGIN * lineHeight - height)
+    if (to !== scrollTop) scroller.scrollTop = to
+    // Back to the start of a line after a long one: characters are about 0.4 lines wide.
+    if (scrollLeft && (caret - starts[line]) * lineHeight * 0.3 < scrollLeft) root.scrollLeft = 0
+  }
+
+  area.addEventListener('input', (e) => {
     update()
     onInput(text)
+    if (!e.isTrusted) follow()
   })
-  root.addEventListener('scroll', () => {
-    scrollTop = root.scrollTop
+  scroller.addEventListener('scroll', () => {
+    scrollTop = scroller.scrollTop
     reveal()
   }, { passive: true })
+  root.addEventListener('scroll', () => (scrollLeft = root.scrollLeft), { passive: true })
   const resized = new ResizeObserver(() => {
-    height = root.clientHeight
+    const seen = height
+    height = scroller.clientHeight
+    if (!height) return // Not shown now.
+    scrollTop = scroller.scrollTop
     lineHeight = parseFloat(getComputedStyle(area).lineHeight) || lineHeight
+    top = area.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scrollTop
     reveal()
+    // An on-screen keyboard has opened, for example.
+    if (height < seen && document.activeElement === area) follow()
   })
-  resized.observe(root)
+  resized.observe(scroller)
+  // Editors above this one, which grow with their text.
+  for (const el of scroller.children) resized.observe(el)
   // Its size changes with the user's text size and spacing.
   resized.observe(gutter)
 
@@ -147,9 +178,12 @@ export function createEditor(host: HTMLElement, { language, value, label, descri
 
   history.add(area, language, onMove)
   addKeys(area, language)
-  area.addEventListener('focus', async () => {
-    const { addCompletion } = await import('./complete')
-    addCompletion(area, language, replace, rectAt)
+  area.addEventListener('focus', () => {
+    // Not before the first second is over: a page may open with the focus in here.
+    setTimeout(async () => {
+      const { addCompletion } = await import('./complete')
+      addCompletion(area, language, replace, rectAt)
+    }, Math.max(0, 1000 - performance.now()))
   }, { once: true })
   update()
   return area

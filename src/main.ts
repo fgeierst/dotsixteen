@@ -5,7 +5,7 @@ import type { Dot } from './core/dot'
 import { openChannel, VIEW } from './core/mirror'
 import { randomName } from './core/name'
 import { createPreview } from './core/preview'
-import { loadDot } from './core/store'
+import { isKnown, loadDot } from './core/store'
 
 const app = document.getElementById('app')!
 const view = new URLSearchParams(location.hash.slice(1)).get(VIEW)
@@ -22,7 +22,7 @@ async function edit() {
     notice = 'This link is damaged, so here is a new dot'
   }
 
-  mount(app, dot ?? { title: randomName(), html: '', css: '', js: '' }, notice)
+  mount(app, dot ?? { title: randomName(), html: '', css: '', js: '' }, !!dot && !isKnown(), notice)
   mark('editors-mounted')
   afterPaint(() => mark('editors-ready'))
   watchSlowInteractions()

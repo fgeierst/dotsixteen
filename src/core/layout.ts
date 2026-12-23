@@ -1,118 +1,110 @@
-// Resizable and collapsible panes. Works on the markup alone:
-//   .pane            grows by --size among its siblings; its heading holds a button
-//   [role=separator] resizes the nearest open pane on each side of it
+// The sheet, the result, and the divider between them. Works on the markup alone:
+//   main.app          data-view is `code` or `result`; data-dots while the dots are in the sheet, without the bar
+//   .code-sheet       scrolls one section per language, under headings that stay in view
+//   [role=separator]  moves with the pointer and the keyboard
+import { FIELDS, type Field } from './dot'
 import { transition } from './transition'
 
+export type Place = Field | 'result'
+
 const KEY = 'layout'
-const [MIN, MAX, STEP] = [10, 90, 5]
+const [MIN, MAX, STEP] = [20, 75, 5]
+/** The one rule: in a wide window the sheet is beside the result, in others below it. Also in app.css. */
+const WIDE = matchMedia('(min-width: 40rem) and (min-aspect-ratio: 1)')
 
-type Saved = Record<string, { size?: string; collapsed?: boolean }>
+const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!
 
-export function createLayout(main: HTMLElement) {
-  const panes = [...main.querySelectorAll<HTMLElement>('.pane, .editors')]
-  const separators = [...main.querySelectorAll<HTMLElement>('[role=separator]')]
+/** `onPlace` hears which language is in view, or that the result is. */
+export function createLayout(onPlace: (place: Place) => void) {
+  const [main, code, dots, separator] = [$('main'), $('.code-sheet'), $('#dots'), $('[role=separator]')]
+  const sections = FIELDS.map((f) => $(`#${f}`))
 
-  const sizeOf = (el: HTMLElement) => Number(el.style.getPropertyValue('--size') || 1)
-  const isOpen = (el: Element) => !el.hasAttribute('data-collapsed')
-
-  const save = () => {
-    const saved: Saved = {}
-    for (const p of panes) saved[p.id] = { size: p.style.getPropertyValue('--size'), collapsed: !isOpen(p) }
-    try {
-      localStorage.setItem(KEY, JSON.stringify(saved))
-    } catch {} // Storage may be blocked. Then the layout lasts until the page closes.
-  }
-
-  const neighbor = (el: HTMLElement, direction: 'previousElementSibling' | 'nextElementSibling') => {
-    let at = el[direction]
-    while (at && (at.role === 'separator' || !isOpen(at))) at = at[direction]
-    return at as HTMLElement | null
-  }
-
-  const describe = () => {
-    for (const s of separators) {
-      const [before, after] = [neighbor(s, 'previousElementSibling'), neighbor(s, 'nextElementSibling')]
-      s.hidden = !before || !after
-      if (before && after) s.ariaValueNow = String(Math.round((sizeOf(before) / (sizeOf(before) + sizeOf(after))) * 100))
-    }
-  }
-
-  const resize = (separator: HTMLElement, percent: number) => {
-    const [before, after] = [neighbor(separator, 'previousElementSibling'), neighbor(separator, 'nextElementSibling')]
-    if (!before || !after) return
-    const total = sizeOf(before) + sizeOf(after)
-    const share = (Math.min(MAX, Math.max(MIN, percent)) / 100) * total
-    before.style.setProperty('--size', share.toFixed(4))
-    after.style.setProperty('--size', (total - share).toFixed(4))
-    describe()
-  }
-
-  const collapse = (pane: HTMLElement, collapsed: boolean) => {
-    pane.toggleAttribute('data-collapsed', collapsed)
-    pane.querySelector('h2 button')!.ariaExpanded = String(!collapsed)
-  }
-
-  for (const s of separators) {
-    const vertical = s.ariaOrientation === 'vertical'
-    s.ariaValueMin = String(MIN)
-    s.ariaValueMax = String(MAX)
-
-    // Capturing the pointer keeps the drag going over the result's iframe.
-    s.addEventListener('pointerdown', (e) => {
-      if (e.button) return
-      s.setPointerCapture(e.pointerId)
-      // Without the default, no text gets selected, but neither does the separator get focus.
-      e.preventDefault()
-      s.focus()
-    })
-    s.addEventListener('pointermove', (e) => {
-      if (!s.hasPointerCapture(e.pointerId)) return
-      const a = neighbor(s, 'previousElementSibling')!.getBoundingClientRect()
-      const b = neighbor(s, 'nextElementSibling')!.getBoundingClientRect()
-      resize(s, vertical ? ((e.clientX - a.left) / (b.right - a.left)) * 100 : ((e.clientY - a.top) / (b.bottom - a.top)) * 100)
-    })
-    s.addEventListener('lostpointercapture', save)
-
-    s.addEventListener('keydown', (e) => {
-      const now = Number(s.ariaValueNow)
-      const to = {
-        [vertical ? 'ArrowLeft' : 'ArrowUp']: now - STEP,
-        [vertical ? 'ArrowRight' : 'ArrowDown']: now + STEP,
-        Home: MIN,
-        End: MAX,
-      }[e.key]
-      if (to === undefined) return
-      e.preventDefault()
-      resize(s, to)
-      save()
-    })
-  }
-
-  for (const pane of panes) {
-    pane.querySelector(':scope > .pane-head button')?.addEventListener('click', () => {
-      transition('panes', () => {
-        collapse(pane, isOpen(pane))
-        describe()
-        save()
-      })
-    })
-  }
-
+  /** Where the divider is, in percent, for each of the two arrangements. */
+  let split = { wide: 40, tall: 42 }
   try {
-    const saved: Saved = JSON.parse(localStorage.getItem(KEY) ?? '{}')
-    for (const pane of panes) {
-      const { size, collapsed } = saved[pane.id] ?? {}
-      if (size && Number(size) > 0) pane.style.setProperty('--size', size)
-      if (collapsed) collapse(pane, true)
-    }
-  } catch {} // Blocked or damaged: use the default.
-  describe()
-}
+    const { editors, result, wide, tall } = JSON.parse(localStorage.getItem(KEY)!)
+    // Versions with panes kept their sizes here.
+    const [before, after] = [editors, result].map((pane) => Number(pane?.size || 1))
+    split = { wide: wide ?? (before === after ? split.wide : (before / (before + after)) * 100), tall: tall ?? split.tall }
+  } catch {} // Blocked, damaged or empty: use the default.
 
-/** The skip links. Not `href="#css"`, because the address holds the dot. */
-export async function skipTo(pane: string) {
-  const el = document.getElementById(pane)!
-  el.querySelector<HTMLElement>('.pane-head [aria-expanded="false"]')?.click()
-  await document.activeViewTransition?.updateCallbackDone
-  el.querySelector<HTMLElement>('textarea, iframe:not([inert])')?.focus()
+  const side = () => (WIDE.matches ? 'wide' : 'tall')
+  const place = (percent = split[side()]) => {
+    split[side()] = percent
+    for (const s of ['wide', 'tall'] as const) main.style.setProperty(`--${s}`, `${(split[s] = Math.min(MAX, Math.max(MIN, split[s])))}%`)
+    separator.ariaOrientation = WIDE.matches ? 'vertical' : 'horizontal'
+    // Of 0 to 100, unless said otherwise.
+    separator.ariaValueNow = String(Math.round(split[side()]))
+  }
+  const save = () => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ ...JSON.parse(localStorage.getItem(KEY) ?? '{}'), ...split }))
+    } catch {} // Storage may be blocked. Then it lasts until the page closes.
+  }
+  WIDE.addEventListener('change', () => place())
+  place()
+
+  // Capturing the pointer keeps the drag going over the result's iframe.
+  separator.addEventListener('pointerdown', (e) => {
+    if (e.button) return
+    separator.setPointerCapture(e.pointerId)
+    // Without the default, no text gets selected, but neither does the separator get focus.
+    e.preventDefault()
+    separator.focus()
+  })
+  separator.addEventListener('pointermove', (e) => {
+    if (!separator.hasPointerCapture(e.pointerId)) return
+    const [a, b] = [$('.sheet'), $('#result')].map((el) => el.getBoundingClientRect())
+    const { width, height } = separator.getBoundingClientRect()
+    place(100 * (WIDE.matches ? (e.clientX - width / 2 - a.left) / (b.right - a.left) : (e.clientY - height / 2 - b.top) / (a.bottom - b.top)))
+  })
+  separator.addEventListener('lostpointercapture', save)
+  separator.addEventListener('keydown', (e) => {
+    const now = split[side()]
+    const to = { ArrowLeft: now - STEP, ArrowUp: now - STEP, ArrowRight: now + STEP, ArrowDown: now + STEP, Home: MIN, End: MAX }[e.key]
+    if (to === undefined) return
+    e.preventDefault()
+    place(to)
+    save()
+  })
+
+  const showDots = (open: boolean) => {
+    if (dots.hidden !== open) return
+    dots.hidden = !open
+    code.hidden = open
+    $('header').hidden = open
+    main.toggleAttribute('data-dots', open)
+    if (!open) dots.dispatchEvent(new Event('close'))
+  }
+
+  /** Only scrolling by hand changes the language: a short last section cannot scroll to the top. */
+  let byHand = false
+  /** Shows the result, or scrolls to a language. */
+  const go = (to: Place, focus = false) => {
+    const view = to === 'result' ? to : 'code'
+    const show = () => {
+      byHand = false
+      main.dataset.view = view
+      showDots(false)
+      onPlace(to)
+      if (to !== 'result') code.scrollTop = to === 'html' ? 0 : $(`#${to}`).offsetTop
+      if (focus) $(`#${to} :is(textarea, iframe:not([inert]))`).focus()
+    }
+    if (main.dataset.view === view && dots.hidden) show()
+    else transition('panes', show)
+  }
+
+  for (const type of ['wheel', 'touchmove', 'pointerdown']) code.addEventListener(type, () => (byHand = true), { passive: true })
+  code.addEventListener('scroll', () => {
+    if (byHand) onPlace(sections.findLast((s) => s.offsetTop <= code.scrollTop + 40)!.id as Field)
+  }, { passive: true })
+  code.addEventListener('focusin', (e) => {
+    byHand = false
+    onPlace((e.target as Element).closest('section')!.id as Field)
+  })
+  // The empty space below the last language belongs to it.
+  code.addEventListener('click', (e) => e.target === code && $('#js textarea').focus())
+
+  return { go, showDots }
 }
+export type Layout = ReturnType<typeof createLayout>

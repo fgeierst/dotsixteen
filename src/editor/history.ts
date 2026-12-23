@@ -38,13 +38,14 @@ const newest = (edits: Edit[]) => {
 const parse = (saved: [string, number, string, string][]): Edit[] =>
   saved.map(([field, at, del, ins]) => ({ field, at, del, ins, time: 0, open: false }))
 
-/** `onChange` hears whether there is something to undo and to redo. */
-export function createHistory(onChange: (canUndo: boolean, canRedo: boolean) => void = () => {}) {
+export function createHistory() {
   const areas = new Map<string, HTMLTextAreaElement>()
   const known = new Map<string, string>()
   let done: Edit[] = []
   let undone: Edit[] = []
-  const changed = () => onChange(done.length > 0, undone.length > 0)
+  /** The editor that last had the focus. */
+  let last: string | undefined
+  let changed = () => {}
 
   /** Returns the field that changed. */
   const move = (from: Edit[], to: Edit[], add: 'del' | 'ins', remove: 'del' | 'ins'): string | undefined => {
@@ -67,9 +68,16 @@ export function createHistory(onChange: (canUndo: boolean, canRedo: boolean) => 
   return {
     undo,
     redo,
+    can: (action: 'undo' | 'redo') => (action === 'undo' ? done : undone).length > 0,
+    /** Calls this now, and when `can` may have changed. */
+    watch(listener: () => void) {
+      changed = listener
+      changed()
+    },
     add(area: HTMLTextAreaElement, field: string, onMove: (action: 'undo' | 'redo') => void = (action) => (action === 'undo' ? undo() : redo())) {
       areas.set(field, area)
       known.set(field, area.value)
+      area.addEventListener('focus', () => (last = field))
       let composing = false
 
       const record = () => {
@@ -115,15 +123,23 @@ export function createHistory(onChange: (canUndo: boolean, canRedo: boolean) => 
         e.preventDefault()
       })
     },
-    save: () => JSON.stringify([checksum([...known.values()]), newest(done), newest(undone)]),
-    /** Takes saved steps back, unless the text is no longer the one they lead to. */
-    load(saved: string | null) {
+    /** The steps, and where the cursor is. */
+    save: () => JSON.stringify([checksum([...known.values()]), newest(done), newest(undone), last && [last, areas.get(last)!.selectionStart]]),
+    /**
+     * Takes saved steps back, unless the text is no longer the one they lead to.
+     * Puts the cursor back too, and returns the field it is in. Older versions did not save that.
+     */
+    load(saved: string | null): string | undefined {
       if (!saved) return
-      const [sum, before, after] = JSON.parse(saved)
+      const [sum, before, after, cursor] = JSON.parse(saved)
       if (sum !== checksum([...known.values()])) return
       done = parse(before)
       undone = parse(after)
       changed()
+      const area = areas.get(cursor?.[0])
+      if (!area) return
+      area.setSelectionRange(cursor[1], cursor[1])
+      return cursor[0]
     },
   }
 }

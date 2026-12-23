@@ -18,7 +18,24 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
 
   const editor = (page, name) => page.getByRole('textbox', { name: `${name} code` })
   const result = (page) => page.frameLocator('iframe:not([inert])')
-  const saved = (page) => page.getByText('Saved in link').waitFor()
+  /** Saving is silent, so this looks into the link: it holds what the editors show. */
+  const saved = (page) => page.evaluate(async () => {
+    for (;; await new Promise((done) => setTimeout(done, 20))) {
+      const link = location.hash.split('dot=1')[1]
+      if (!link) continue
+      const bytes = Uint8Array.fromBase64(link, { alphabet: 'base64url' })
+      const dot = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).json()
+      if (dot.join() === [document.querySelector('.title'), ...document.querySelectorAll('.code textarea')].map((e) => e.value).join()) return
+    }
+  })
+  /** What was announced. */
+  const said = (page, text) => page.waitForFunction((t) => window.spoken.some((s) => s.includes(t)), text)
+  /** As if nobody had opened this dot in this browser yet. */
+  const forget = async (page) => {
+    await page.evaluate(() => localStorage.clear())
+    await page.reload()
+    await result(page).locator('body').waitFor({ state: 'attached' })
+  }
 
   /** Tests run side by side but share the system's clipboard. Only the test that reads it may write to it. */
   const leaveClipboard = (page) => page.evaluate(() => { navigator.clipboard.writeText = async () => {} })
@@ -177,7 +194,7 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'JS code')
   })
 
-  scenario('a huge pane renders only the lines in view', async (page) => {
+  scenario('long code renders only the lines in view', async (page) => {
     const js = editor(page, 'JS')
     await js.focus()
     // Not fill(): Chrome's scripted typing takes seconds here, unlike a paste.
@@ -185,27 +202,26 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
       a.setRangeText(Array.from({ length: 5000 }, (_, i) => `var line${i + 1} = ${i}`).join('\n'), 0, a.value.length)
       a.dispatchEvent(new InputEvent('input'))
     })
-    const lines = page.locator('.editor').nth(2).locator('.code-lines > div')
+    const lines = page.locator('#js .code-lines > div')
     assert.ok(await lines.count() < 80)
     await js.press('ControlOrMeta+End')
     await lines.getByText('line5000').waitFor()
     const [text, caret] = await js.evaluate((a) => {
-      const pane = a.parentElement.getBoundingClientRect()
+      const sheet = document.querySelector('.code-sheet').getBoundingClientRect()
       const last = a.parentElement.querySelector('.code-lines').lastElementChild.getBoundingClientRect()
-      return [last.bottom <= pane.bottom + 1 && last.top >= pane.top, Math.round(last.bottom - a.getBoundingClientRect().bottom)]
+      return [last.bottom <= sheet.bottom + 1 && last.top >= sheet.top, Math.round(last.bottom - a.getBoundingClientRect().bottom)]
     })
     assert.ok(text, 'the last line is in view')
     assert.equal(caret, 0, 'the painted lines sit exactly on the textarea')
   })
 
-  scenario('skip links lead to the four panes', async (page) => {
+  scenario('skip links lead to the three editors and the result', async (page) => {
     await editor(page, 'HTML').fill('<p>x</p>')
     await saved(page)
     const url = page.url()
-    await press(page, 'CSS') // Collapses it.
     for (const [i, name] of ['HTML', 'CSS', 'JS', 'Result'].entries()) {
-      await page.reload()
-      await editor(page, 'HTML').waitFor()
+      await forget(page) // Then it opens on its result, without the editors.
+      assert.equal(await editor(page, 'HTML').count(), 0)
       await result(page).getByText('x').waitFor()
       for (let n = 0; n <= i; n++) await page.keyboard.press('Tab')
       const link = page.getByRole('button', { name: `Skip to ${name}` })
@@ -229,17 +245,12 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     assert.match(await editor(page, 'JS').evaluate((e) => document.getElementById(e.getAttribute('aria-describedby')).textContent), /Escape, then Tab/, 'the way out is read out')
     await page.keyboard.press('Escape')
     await page.keyboard.press('Shift+Tab')
-    assert.equal(await focused(), 'JS', 'the heading that collapses the pane')
-    await page.keyboard.press('Shift+Tab')
-    assert.equal(await focused(), 'Resize CSS')
-    await page.keyboard.press('Shift+Tab')
     assert.equal(await focused(), 'CSS code')
     await page.keyboard.press('Tab')
     assert.equal(await focused(), 'CSS code', 'Escape lasts for one move only')
     await js.press('Escape')
     await page.keyboard.press('Tab')
-    assert.equal(await focused(), 'Resize editors')
-    await page.keyboard.press('Tab')
+    assert.equal(await focused(), 'Resize code and result')
     await page.keyboard.press('Tab')
     assert.equal(await page.evaluate(() => document.activeElement.tagName), 'IFRAME')
   })
@@ -262,73 +273,115 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     assert.equal(await page.evaluate(() => document.activeElement.matches('iframe:not([inert])')), true)
   })
 
-  /** Collapsing panes and switching the theme apply in a view transition. */
+  /** Showing the result or the code, and switching the theme, apply in a view transition. */
   const settled = (page) => page.evaluate(() => document.activeViewTransition?.finished.then(() => {}))
   const press = async (page, name) => {
     await page.getByRole('button', { name, exact: true }).click()
     await settled(page)
   }
-  /** An item in the menu of a split button. */
-  const choose = async (page, menu, name) => {
-    await press(page, `More ways to ${menu}`)
-    await press(page, name)
-  }
   const box = (page, name) => page.getByRole('region', { name, exact: true }).boundingBox()
 
-  scenario('editors are on the left, the result on the right', async (page) => {
-    const [html, css, js, res] = await Promise.all(['HTML', 'CSS', 'JS', 'Result'].map((n) => box(page, n)))
-    assert.ok(html.y < css.y && css.y < js.y && html.x === js.x && res.x > html.x + html.width - 1 && res.y === html.y)
-    assert.ok(Math.abs(html.height - js.height) < 2)
-  })
+  for (const [device, width, height, wide] of [['a desktop', 1440, 900, true], ['a tablet on its side', 1180, 820, true], ['a tablet', 820, 1180, false], ['a phone', 390, 844, false], ['a phone on its side', 844, 390, true]]) {
+    scenario(`on ${device} the code is ${wide ? 'beside' : 'below'} the result`, async (page) => {
+      const [html, css, js, res] = await Promise.all(['HTML', 'CSS', 'JS', 'Result'].map((n) => box(page, n)))
+      assert.ok(html.y < css.y && css.y < js.y && html.x === js.x, 'one sheet, from top to bottom')
+      if (wide) assert.ok(res.x > html.x + html.width - 1 && res.y === html.y)
+      else assert.ok(html.y > res.y + res.height - 1 && res.x === html.x)
+      const bar = await page.locator('header').boundingBox()
+      assert.equal(Math.round(bar.y + bar.height), height)
+      assert.equal(await page.getByRole('separator').getAttribute('aria-orientation'), wide ? 'vertical' : 'horizontal')
+    }, { viewport: { width, height } })
+  }
 
-  scenario('panes resize by mouse and keyboard, and stay that way', async (page) => {
-    const divider = page.getByRole('separator', { name: 'Resize editors' })
+  scenario('the divider moves by mouse and keyboard, and stays there', async (page) => {
+    const divider = page.getByRole('separator', { name: 'Resize code and result' })
     const at = await divider.boundingBox()
-    await page.mouse.move(at.x + 4, 300)
+    const middle = at.x + at.width / 2
+    await page.mouse.move(middle, 300)
     await page.mouse.down()
-    await page.mouse.move(at.x + 200, 300, { steps: 5 }) // Over the iframe.
+    await page.mouse.move(middle + 200, 300, { steps: 5 }) // Over the iframe.
     await page.mouse.up()
-    const width = (await box(page, 'HTML')).width
-    assert.ok(Math.abs(width - (at.x + 200)) < 3, `${width}`)
-    await page.mouse.move(at.x - 200, 300)
-    assert.equal((await box(page, 'HTML')).width, width, 'the drag has ended')
-
-    const row = page.getByRole('separator', { name: 'Resize HTML' })
-    assert.equal(await row.getAttribute('aria-valuenow'), '50')
-    await row.press('ArrowDown')
-    assert.equal(await row.getAttribute('aria-valuenow'), '55')
-    await row.press('Home')
-    assert.equal(await row.getAttribute('aria-valuenow'), '10')
-    assert.ok((await box(page, 'HTML')).height < (await box(page, 'CSS')).height / 5)
+    const width = (await box(page, 'Result')).width
+    assert.ok(Math.abs((await divider.boundingBox()).x - (at.x + 200)) < 3)
+    await page.mouse.move(middle - 200, 300)
+    assert.equal((await box(page, 'Result')).width, width, 'the drag has ended')
     await page.reload()
-    assert.equal(await row.getAttribute('aria-valuenow'), '10')
-    assert.equal((await box(page, 'HTML')).width, width)
+    assert.equal((await box(page, 'Result')).width, width)
+
+    const value = () => divider.getAttribute('aria-valuenow').then(Number)
+    await divider.press('End')
+    assert.equal(await value(), 75)
+    await divider.press('ArrowLeft')
+    assert.equal(await value(), 70)
+    await divider.press('Home')
+    assert.equal(await value(), 20)
+    // A window that is taller than wide has a divider of its own.
+    await page.setViewportSize({ width: 600, height: 900 })
+    await page.waitForFunction(() => document.querySelector('[role=separator]').ariaValueNow === '42')
+    const { height } = await box(page, 'Result')
+    await divider.press('ArrowDown')
+    assert.ok((await box(page, 'Result')).height > height)
+    await page.reload()
+    assert.equal(await value(), 47)
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.waitForFunction(() => document.querySelector('[role=separator]').ariaValueNow === '20')
   })
 
-  scenario('panes collapse and make room', async (page) => {
-    const before = await box(page, 'JS')
-    const css = page.getByRole('button', { name: 'CSS', exact: true })
-    await css.press('Enter')
-    await settled(page)
-    assert.equal(await css.getAttribute('aria-expanded'), 'false')
-    assert.equal(await editor(page, 'CSS').count(), 0, 'a collapsed editor is not reachable')
-    assert.ok((await box(page, 'JS')).height > before.height * 1.3)
-    // The separator still works, on the open panes around the collapsed one.
-    await page.getByRole('separator', { name: 'Resize HTML' }).press('End')
-    assert.ok((await box(page, 'HTML')).height > (await box(page, 'JS')).height * 5)
-    await press(page, 'Result')
-    assert.ok((await box(page, 'HTML')).width > 1200)
-    assert.equal(await page.getByRole('separator', { name: 'Resize editors' }).count(), 0)
-    // Edits made meanwhile show when it opens again.
-    await editor(page, 'HTML').fill('<p>while closed</p>')
-    await press(page, 'Result')
-    await result(page).getByText('while closed').waitFor()
+  scenario('the sizes that versions with panes have saved still count', async (page) => {
+    await page.evaluate(() => { localStorage.layout = '{"html":{"size":"","collapsed":true},"editors":{"size":"0.6000","collapsed":false},"result":{"size":"1.4000","collapsed":false}}' })
+    await page.reload()
+    assert.equal(await page.getByRole('separator').getAttribute('aria-valuenow'), '30')
   })
 
+  scenario('Result makes room, and a language brings the code back', async (page) => {
+    await press(page, 'Result')
+    assert.equal(await editor(page, 'CSS').count(), 0, 'the editors are not reachable')
+    assert.equal(await page.getByRole('separator').count(), 0)
+    assert.ok((await box(page, 'Result')).width > 1250)
+    assert.equal(await page.getByRole('button', { name: 'Result', exact: true }).getAttribute('aria-pressed'), 'true')
+    // Edits made meanwhile show, too.
+    await page.evaluate(() => {
+      const area = document.querySelector('#html textarea')
+      area.value = '<p>meanwhile</p>'
+      area.dispatchEvent(new InputEvent('input'))
+    })
+    await result(page).getByText('meanwhile').waitFor()
+    await press(page, 'JS')
+    assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'JS code', 'typing can go on')
+    assert.equal(await page.getByRole('button', { name: 'JS', exact: true }).getAttribute('aria-pressed'), 'true')
+  })
+
+  scenario('the bar leads to each language, and follows the sheet', async (page) => {
+    const lines = Array.from({ length: 60 }, (_, i) => `/* ${i} */`).join('\n')
+    for (const name of ['CSS', 'JS']) {
+      await editor(page, name).fill(lines)
+      await editor(page, name).evaluate((a) => a.setSelectionRange(0, 0))
+    }
+    const pressed = () => page.getByRole('group', { name: 'Show' }).locator('[aria-pressed=true]').innerText()
+    const top = async (name) => (await box(page, name)).y - (await page.locator('.code-sheet').boundingBox()).y
+    for (const name of ['CSS', 'HTML', 'JS']) {
+      await press(page, name)
+      assert.equal(await pressed(), name)
+      assert.ok(Math.abs(await top(name)) < 2, `${name} is at the top`)
+    }
+    await page.mouse.move(200, 300)
+    await page.mouse.wheel(0, -900)
+    await page.waitForFunction(() => document.querySelector('.show [aria-pressed=true]').textContent === 'CSS')
+  })
+
+  /** As an on-screen keyboard does it: the page keeps its size, but less of it can be seen. */
+  const keyboard = async (page, height) => {
+    await page.locator('.keys').waitFor({ state: 'attached' }) // Loads after a second.
+    await page.evaluate((height) => {
+      if (height) Object.defineProperty(visualViewport, 'height', { value: innerHeight - height, configurable: true })
+      else delete visualViewport.height
+      visualViewport.dispatchEvent(new Event('resize'))
+    }, height)
+  }
 
   scenario('undo covers the whole dot, by key and by button', async (page) => {
     const [css, js] = [editor(page, 'CSS'), editor(page, 'JS')]
-    const enabled = (name) => page.getByRole('button', { name, exact: true }).getAttribute('aria-disabled').then((d) => d === 'false')
+    const enabled = (name) => page.locator(`[aria-label=${name}]`).getAttribute('aria-disabled').then((d) => d === 'false')
     assert.deepEqual([await enabled('Undo'), await enabled('Redo')], [false, false])
     await js.fill('//one')
     await page.keyboard.type(' two')
@@ -339,113 +392,303 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     assert.equal(await js.inputValue(), '//one ', 'the last change was in the other editor')
     assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'JS code', 'and the focus follows it')
     assert.equal((await page.evaluate(() => window.spoken)).at(-1), 'Undone in JS')
+    assert.equal(await page.getByRole('button', { name: 'Undo' }).count(), 0)
+    await keyboard(page, 300)
     await press(page, 'Undo')
     assert.equal(await js.inputValue(), '//one')
     assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'JS code', 'a click leaves the caret in the editor')
-    await page.getByRole('button', { name: 'Undo' }).focus()
-    await page.keyboard.press('Enter')
-    await page.keyboard.press('Enter')
+    await press(page, 'Undo')
+    await page.getByRole('button', { name: 'Undo' }).click({ force: true }) // Nothing left to undo.
     assert.equal(await js.inputValue(), '')
-    assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'Undo', 'the button keeps the focus at the last step')
+    assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'JS code', 'also at the last step')
     assert.deepEqual([await enabled('Undo'), await enabled('Redo')], [false, true])
     for (let i = 0; i < 4; i++) await press(page, 'Redo')
     assert.deepEqual([await js.inputValue(), await css.inputValue()], ['//one two', 'p {}'])
   })
 
-  const drawer = (page) => page.getByRole('dialog', { name: 'Recent dots' })
-  const openDrawer = async (page) => {
-    await page.getByRole('button', { name: 'dotfivepen, recent dots' }).click()
-    await drawer(page).waitFor()
-    return drawer(page)
+  scenario('an on-screen keyboard leaves room for the code, and gets the keys it lacks', async (page) => {
+    const css = editor(page, 'CSS')
+    assert.equal(await page.getByRole('group', { name: 'Typing help' }).count(), 0)
+    await css.focus()
+    await keyboard(page, 340)
+    const bar = await page.locator('header').boundingBox()
+    assert.ok(Math.abs(bar.y + bar.height - (844 - 340)) < 1, 'the bar is right above it')
+    const right = await page.locator('.keys').evaluate((e) => Math.max(...[...e.children].map((c) => c.getBoundingClientRect().right)))
+    assert.ok(right <= 390, `all keys fit: ${right}`)
+    assert.ok((await css.evaluate((a) => a.getBoundingClientRect().bottom)) < bar.y, 'the line with the caret is in view')
+    await page.keyboard.type('p ')
+    await press(page, 'Opening brace')
+    assert.equal(await css.inputValue(), 'p {}', 'pairs close, as when typed')
+    await page.keyboard.type('--a')
+    await press(page, 'Colon')
+    await press(page, 'Hash')
+    await page.keyboard.type('fff')
+    await press(page, 'Semicolon')
+    assert.equal(await css.inputValue(), 'p {--a:#fff;}')
+    assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'CSS code')
+    await page.keyboard.press('ControlOrMeta+z')
+    assert.equal(await css.inputValue(), 'p {}', 'one step, with what was typed')
+    await keyboard(page, 0)
+    assert.equal(await page.getByRole('group', { name: 'Typing help' }).count(), 0)
+  }, { viewport: { width: 390, height: 844 } })
+
+  const dots = (page) => page.getByRole('region', { name: 'Dots' })
+  const openDots = async (page) => {
+    await page.getByRole('button', { name: 'dotfivepen, dots' }).click()
+    await dots(page).waitFor()
+    return dots(page)
+  }
+  const tile = (page, title) => dots(page).locator('.tile', { hasText: title })
+  /** The dots in the grid, without "New dot". */
+  const titles = async (page) => (await dots(page).locator('.tile > span:not(.picture)').allInnerTexts()).slice(1)
+  const newDot = async (page) => {
+    await openDots(page)
+    await tile(page, 'New dot').click()
+    await page.waitForFunction(() => !location.hash && document.querySelector('#dots')?.hidden)
+  }
+  const duplicate = async (page, title) => {
+    await (await openDots(page)).getByRole('button', { name: 'Duplicate' }).click()
+    await page.waitForFunction((t) => document.querySelector('.title').value === t, title)
+    await said(page, `Duplicated: this is now ${title}`)
+  }
+  const undo = async (page) => {
+    await editor(page, 'HTML').press('ControlOrMeta+z')
+  }
+  const violations = async (page, ...options) => {
+    await page.evaluate(axe)
+    const { violations } = await page.evaluate((options) => axe.run(...options), options.length ? options : [{ exclude: ['iframe'] }, { iframes: false }])
+    return violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html)}`)
   }
   const makeDot = async (page, title, html) => {
     await page.getByLabel('Dot title').fill(title)
     await editor(page, 'HTML').fill(html)
     await saved(page)
   }
-  const reopened = (page, title) => page.waitForFunction((t) => document.querySelector('.title input')?.value === t, title)
+  const reopened = (page, title) => page.waitForFunction((t) => document.querySelector('.title')?.value === t && document.querySelector('#dots').hidden, title)
 
-  scenario('the drawer lists edited dots and switches between them, each with its own undo', async (page) => {
-    await (await openDrawer(page)).getByText('Dots you edit show up here').waitFor()
+  scenario('the dots lists edited dots and switches between them, each with its own undo', async (page) => {
+    await (await openDots(page)).getByText('Dots you edit show up here').waitFor()
+    assert.deepEqual(await titles(page), [], 'an empty dot is not one yet')
     await page.keyboard.press('Escape')
     assert.equal(await page.evaluate(() => document.activeElement.className), 'logo', 'the focus returns')
     await makeDot(page, 'First', '<p>1</p>')
     await editor(page, 'HTML').fill('<p>1b</p>') // Not saved yet when leaving.
-    await page.getByRole('link', { name: 'New dot' }).click()
-    await page.waitForFunction(() => !location.hash)
+    await newDot(page)
     await makeDot(page, 'Second', '<p>2</p>')
-    const list = await openDrawer(page)
-    const items = list.getByRole('listitem')
-    assert.deepEqual((await items.allInnerTexts()).map((s) => s.split(/\s+/).join(' ')), ['Second just now', 'First just now'])
-    assert.equal(await items.first().getByRole('button').getAttribute('aria-current'), 'page')
-    await page.evaluate(axe)
-    const { violations } = await page.evaluate(() => axe.run('dialog'))
-    assert.deepEqual(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html)}`), [])
+    await openDots(page)
+    assert.deepEqual(await titles(page), ['Second', 'First'])
+    assert.match(await tile(page, 'First').innerText(), /just now/)
+    assert.equal(await tile(page, 'Second').getAttribute('aria-current'), 'page')
+    await dots(page).locator('iframe').nth(1).waitFor()
+    assert.deepEqual(await violations(page), [])
     // Switching at once must not lose the last edit.
     await page.keyboard.press('Escape')
     await editor(page, 'HTML').fill('<p>2b</p>')
-    await openDrawer(page)
-    await items.filter({ hasText: 'First' }).getByRole('button').click()
+    await openDots(page)
+    await tile(page, 'First').click()
     await reopened(page, 'First')
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>1b</p>')
-    await press(page, 'Undo')
+    await undo(page)
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>1</p>')
     await page.waitForTimeout(500)
     await page.goBack()
     await reopened(page, 'Second')
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>2b</p>')
-    await press(page, 'Undo')
+    await undo(page)
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>2</p>')
-    await openDrawer(page)
-    assert.equal(await items.count(), 2)
-    await page.mouse.click(900, 300)
-    await drawer(page).waitFor({ state: 'hidden' }) // A click beside it closes it.
+    await openDots(page)
+    assert.equal((await titles(page)).length, 2)
+    await tile(page, 'Second').click() // The one that is open: back to it.
+    await dots(page).waitFor({ state: 'hidden' })
+    assert.equal(await editor(page, 'HTML').inputValue(), '<p>2</p>')
   })
 
-  const palette = (page) => page.getByRole('dialog', { name: 'Command palette' })
-  const openPalette = async (page, query = '') => {
+  scenario('the dots are a place of their own', async (page) => {
+    await makeDot(page, 'Pine', '<p>1</p>')
+    const before = await box(page, 'Result')
+    const bar = page.locator('header')
+    const { height } = await bar.boundingBox()
+    await editor(page, 'CSS').focus()
+    await page.keyboard.press('ControlOrMeta+k')
+    const search = page.getByRole('combobox', { name: 'Search dots' })
+    await search.waitFor()
+    assert.ok(await search.evaluate((e) => e === document.activeElement))
+    assert.equal(await bar.isVisible(), false, 'nothing of the dot that is being edited')
+    assert.deepEqual(await box(page, 'Result'), before, 'the result does not move')
+    const line = await page.getByRole('search').boundingBox()
+    assert.deepEqual([line.height, line.y + line.height], [height, 720], 'the search is where the bar was')
+    // Results are next to the search.
+    await page.keyboard.type('dark')
+    const last = await dots(page).getByRole('option').last().boundingBox()
+    assert.ok(line.y - last.y - last.height < 20)
+    // The ways back, and where the focus goes.
+    const back = page.getByRole('button', { name: 'Back to Pine' })
+    for (const leave of [() => page.keyboard.press('Escape'), () => back.click(), () => page.keyboard.press('ControlOrMeta+k')]) {
+      await leave()
+      await dots(page).waitFor({ state: 'hidden' })
+      assert.ok(await bar.isVisible())
+      assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'CSS code')
+      await page.keyboard.press('ControlOrMeta+k')
+      await search.waitFor()
+    }
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.press('Delete')
+    await search.press('Tab')
+    assert.match(await page.evaluate(() => document.activeElement.textContent), /New dot/, 'from the search to the dots')
+  })
+
+  scenario('by touch, the dots do not open the keyboard', async (page) => {
+    const { height } = await page.locator('.sheet').boundingBox()
+    await page.getByRole('button', { name: 'dotfivepen, dots' }).tap()
+    await dots(page).waitFor()
+    assert.notEqual(await page.evaluate(() => document.activeElement.tagName), 'INPUT')
+    assert.ok((await page.locator('.sheet').boundingBox()).height > height)
+    await page.getByRole('combobox', { name: 'Search dots' }).tap()
+    await keyboard(page, 340)
+    const line = await page.getByRole('search').boundingBox()
+    assert.ok(Math.abs(line.y + line.height - (844 - 340)) < 1, 'the search is right above the keyboard')
+    assert.equal(await page.getByRole('group', { name: 'Typing help' }).count(), 0)
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scrolling')
+  }, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+  scenario('pictures of dots run no scripts, and are grey until pointed at', async (page, context) => {
+    let asked = 0
+    await context.route('https://example.test/**', (route) => (asked++, route.fulfill({ body: '' })))
+    await makeDot(page, 'Loud', '<p>quiet</p><img src="x" onerror="document.body.append(\'ran\')"><script>document.body.append("ran")</script>')
+    await editor(page, 'JS').fill('document.body.append("ran"); new Image().src = "https://example.test/js"')
+    await saved(page)
+    await newDot(page)
+    await makeDot(page, 'Current', '<p>here</p>')
+    asked = 0
+    await openDots(page)
+    const picture = tile(page, 'Loud').locator('iframe')
+    await picture.contentFrame().getByText('quiet').waitFor()
+    await page.waitForTimeout(300)
+    assert.equal(await picture.getAttribute('sandbox'), '')
+    assert.equal(await picture.contentFrame().locator('body').innerText(), 'quiet')
+    assert.equal(asked, 0)
+    const grey = (title) => tile(page, title).locator('.picture').evaluate(async (e) => {
+      await Promise.all(e.getAnimations().map((a) => a.finished))
+      return getComputedStyle(e).filter !== 'none'
+    })
+    assert.deepEqual([await grey('Loud'), await grey('Current'), await grey('New dot')], [true, false, false])
+    await tile(page, 'Loud').hover()
+    assert.equal(await grey('Loud'), false)
+    await page.mouse.move(900, 300)
+    assert.equal(await grey('Loud'), true)
+    await page.getByRole('combobox', { name: 'Search dots' }).press('Tab') // To "New dot".
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Tab')
+    assert.equal(await grey('Loud'), false, 'by keyboard')
+  })
+
+  scenario('a dot from a link opens on its result, and becomes a copy when edited', async (page, context) => {
+    await makeDot(page, 'Shared', '<p>look</p>')
+    assert.equal(await page.getByText('From a link').count(), 0)
+    const stranger = await browser.newContext()
+    try {
+      const other = await stranger.newPage()
+      await other.goto(page.url())
+      await result(other).getByText('look').waitFor()
+      await other.getByText('From a link').waitFor()
+      assert.equal(await editor(other, 'HTML').count(), 0)
+      assert.equal(await other.evaluate(() => document.activeElement.tagName), 'BODY')
+      assert.equal(await other.evaluate(() => Object.keys(localStorage).join()), '', 'looking keeps nothing')
+      await press(other, 'HTML')
+      await editor(other, 'HTML').fill('<p>mine</p>')
+      await other.getByText('Your copy').waitFor()
+      await saved(other)
+      await other.reload()
+      await editor(other, 'HTML').waitFor() // Now it is one of their own.
+      assert.equal(await other.getByText(/Your copy|From a link/).count(), 0)
+    } finally {
+      await stranger.close()
+    }
+  })
+
+  scenario('a new dot is ready to type in, and a known one goes on where it was left', async (page) => {
+    const at = () => page.evaluate(() => [document.activeElement.ariaLabel, document.activeElement.selectionStart])
+    assert.deepEqual(await at(), ['HTML code', 0])
+    await page.keyboard.type('<p>1</p>')
+    const css = editor(page, 'CSS')
+    await css.fill(Array.from({ length: 200 }, (_, i) => `/* ${i} */`).join('\n'))
+    await css.evaluate((a) => a.setSelectionRange(1500, 1500))
+    await saved(page)
+    await page.reload()
+    await result(page).getByText('1').waitFor()
+    assert.deepEqual(await at(), ['CSS code', 1500])
+    assert.equal(await page.locator('.show [aria-pressed=true]').innerText(), 'CSS')
+    await page.keyboard.type('here')
+    const seen = await page.locator('#css .code-lines > div', { hasText: 'here' }).evaluate((line) => {
+      const [a, b] = [line, document.querySelector('.code-sheet')].map((e) => e.getBoundingClientRect())
+      return a.top > b.top && a.bottom < b.bottom
+    })
+    assert.ok(seen, 'the line with the caret is in view')
+  })
+
+  scenario('says when a link is long, and nothing when it is not', async (page) => {
+    const status = page.locator('.status')
+    await editor(page, 'HTML').fill('<p>x</p>')
+    await saved(page)
+    assert.equal(await status.isVisible(), false)
+    await editor(page, 'CSS').evaluate((a) => {
+      a.value = `/*${crypto.getRandomValues(new Uint8Array(9000)).toBase64()}*/`
+      a.dispatchEvent(new InputEvent('input'))
+    })
+    await page.getByText(/^1\d\.\d kB link, some apps may cut it off$/).waitFor()
+  })
+
+  /** Opens the dots by key, and searches. */
+  const search = async (page, query = '') => {
     await page.keyboard.press('Control+k')
-    await palette(page).waitFor()
+    await dots(page).waitFor()
     await page.keyboard.type(query)
   }
-  const found = (page) => palette(page).getByRole('option').locator('.name').allInnerTexts()
-  const selected = (page) => palette(page).getByRole('combobox').evaluate((i) => document.getElementById(i.getAttribute('aria-activedescendant'))?.querySelector('.name').textContent)
+  const closed = (page) => dots(page).waitFor({ state: 'hidden' })
+  const field = (page) => page.getByRole('combobox', { name: 'Search dots' })
+  const found = (page) => dots(page).getByRole('option').locator('.hit').allInnerTexts()
+  const selected = (page) => field(page).evaluate((i) => document.getElementById(i.getAttribute('aria-activedescendant'))?.querySelector('.hit').textContent)
+  /** Runs a command. */
+  const run = async (page, query) => {
+    await search(page, `>${query}`)
+    await page.keyboard.press('Enter')
+    await closed(page)
+    await settled(page)
+  }
 
-  scenario('the command palette finds dots and commands', async (page, context) => {
+  scenario('the search finds dots and commands', async (page, context) => {
     await makeDot(page, 'Brave <b>otter</b>', '<p>1</p>')
-    await page.getByRole('link', { name: 'New dot' }).click()
-    await page.waitForFunction(() => !location.hash)
+    await newDot(page)
     await makeDot(page, 'Fern fork', '<p>2</p>')
     await editor(page, 'CSS').focus()
-    await openPalette(page)
-    assert.deepEqual((await found(page)).slice(0, 2), ['Brave <b>otter</b>', 'New dot'], 'other dots first, without this one')
-    await page.evaluate(axe)
-    const check = async () => {
-      const { violations } = await page.evaluate(() => axe.run('dialog[open]'))
-      assert.deepEqual(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html)}`), [])
-    }
-    await palette(page).evaluate((d) => Promise.all(d.getAnimations().map((a) => a.finished)).then(() => {}))
-    await check()
+    await search(page)
+    assert.deepEqual([await titles(page), await found(page)], [['Fern fork', 'Brave <b>otter</b>'], []], 'pictures first, until something is typed')
+    await page.keyboard.type('>')
+    assert.equal((await found(page))[0], 'New dot')
+    assert.deepEqual(await violations(page), [])
     await page.keyboard.press('ArrowUp')
-    assert.equal(await selected(page), 'See dotfivepen on GitHub', 'wraps around')
+    assert.equal(await selected(page), 'dotfivepen on GitHub', 'wraps around')
+    await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.type('fork')
-    assert.deepEqual(await found(page), ['Fork this dot', 'Fern fork'], 'the better match first')
+    assert.deepEqual(await found(page), ['Fern fork', 'Duplicate'], 'the better match first')
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('theme')
+    assert.deepEqual(await found(page), ['Theme like my device', 'Light theme', 'Dark theme'])
     await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.type('>otter')
     assert.deepEqual(await found(page), [])
-    await palette(page).getByText('Nothing matches').waitFor()
-    await check()
+    await dots(page).getByText('No dot or command matches').waitFor()
+    assert.deepEqual(await violations(page), [])
     await page.keyboard.press('Enter')
     await page.keyboard.press('Escape')
-    await palette(page).waitFor({ state: 'hidden' })
+    await closed(page)
     assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'CSS code', 'the focus returns')
     assert.equal(await editor(page, 'CSS').inputValue(), '')
 
-    await openPalette(page, 'ott bra')
+    await search(page, 'ott bra')
     const [other] = await Promise.all([context.waitForEvent('page'), page.keyboard.press('Control+Enter')])
     await reopened(other, 'Brave <b>otter</b>')
     await editor(page, 'HTML').fill('<p>2b</p>') // Not saved yet when leaving.
-    await openPalette(page, 'otter')
+    await search(page, 'otter')
     await page.keyboard.press('Enter')
     await reopened(page, 'Brave <b>otter</b>')
     await page.goBack()
@@ -453,60 +696,62 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>2b</p>')
   })
 
-  scenario('the command palette finds dots by their code', async (page) => {
+  scenario('the search finds dots by their code', async (page) => {
     await makeDot(page, 'First', '<p>\n  <b title="<i>">Needle</b> in hay\n</p>')
-    await page.getByRole('link', { name: 'New dot' }).click()
-    await page.waitForFunction(() => !location.hash)
+    await newDot(page)
     await makeDot(page, 'Needles', '<p>2</p>')
-    await openPalette(page, 'needle')
-    const snippet = palette(page).locator('.snippet')
+    await search(page, 'needle')
+    const snippet = dots(page).locator('.snippet')
     await snippet.waitFor()
     assert.equal(await snippet.innerText(), 'HTML: <b title="<i>">Needle</b> in hay')
     assert.deepEqual(await found(page), ['Needles', 'First'], 'titles first')
     assert.equal(await selected(page), 'Needles')
     await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.type('>needle')
-    await palette(page).getByText('Nothing matches').waitFor()
+    await dots(page).getByText('No dot or command matches').waitFor()
     await page.keyboard.press('Escape')
     // An edited dot is unpacked again.
     await editor(page, 'CSS').fill('p { color: thistle }')
     await page.waitForTimeout(500)
-    await openPalette(page, 'needles thistle')
-    await palette(page).getByText('CSS: p { color: thistle }').waitFor()
+    await search(page, 'needles thistle')
+    await dots(page).getByText('CSS: p { color: thistle }').waitFor()
   })
 
-  scenario('the command palette stays as it was left for 90 seconds', async (page) => {
+  scenario('the search stays as it was left for 90 seconds', async (page) => {
     await makeDot(page, 'Pine one', '<p>1</p>')
-    await page.getByRole('link', { name: 'New dot' }).click()
-    await page.waitForFunction(() => !location.hash)
+    await newDot(page)
     await makeDot(page, 'Pine two', '<p>2</p>')
-    const query = () => palette(page).getByRole('combobox').inputValue()
+    const query = () => field(page).inputValue()
     const later = (ms) => page.evaluate((ms) => { const now = Date.now; Date.now = () => now() + ms }, ms)
-    /** The close event, which starts the clock, comes a moment after Escape. */
     const leave = async () => {
       await page.evaluate(() => sessionStorage.removeItem('palette'))
       await page.keyboard.press('Escape')
       await page.waitForFunction(() => sessionStorage.palette)
     }
-    await openPalette(page, 'pine')
+    await search(page, 'pine')
     await page.keyboard.press('ArrowDown')
     await page.keyboard.press('Enter')
     await reopened(page, 'Pine one')
-    await openPalette(page)
+    await search(page)
     assert.deepEqual([await query(), await selected(page)], ['pine', 'Pine one'], 'also after opening a dot')
     await leave()
     await later(80_000)
-    await openPalette(page)
+    await search(page)
     assert.deepEqual([await query(), await selected(page)], ['pine', 'Pine one'])
     await page.keyboard.type('>th')
     assert.equal(await query(), '>th', 'typing starts over')
     await leave()
     await later(91_000)
-    await openPalette(page)
-    assert.deepEqual([await query(), await selected(page)], ['', 'Pine two'])
+    await search(page)
+    assert.deepEqual([await query(), await selected(page)], ['', undefined])
+    // The logo leads to the pictures, whatever was searched for.
+    await page.keyboard.type('pine')
+    await page.keyboard.press('Escape')
+    await openDots(page)
+    assert.equal(await query(), '')
   })
 
-  scenario('what is typed while the command palette loads goes into it', async (page) => {
+  scenario('what is typed while the search loads goes into it', async (page) => {
     await page.route('**/palette-*.js', async (route) => {
       await new Promise((done) => setTimeout(done, 500))
       await route.continue()
@@ -516,73 +761,67 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     await html.focus()
     await page.keyboard.press('Control+k')
     await page.keyboard.type('>fork')
-    await palette(page).waitFor()
-    assert.equal(await palette(page).getByRole('combobox').inputValue(), '>fork')
+    await dots(page).waitFor()
+    assert.equal(await field(page).inputValue(), '>fork')
+    await page.keyboard.press('Escape')
     assert.equal(await html.inputValue(), '')
   })
 
-  scenario('the command palette runs every command', async (page) => {
+  scenario('the search runs every command', async (page) => {
     const focused = () => page.evaluate(() => document.activeElement.ariaLabel ?? document.activeElement.title)
-    const run = async (query) => {
-      await openPalette(page, `>${query}`)
-      await page.keyboard.press('Enter')
-      await palette(page).waitFor({ state: 'hidden' })
-      await settled(page)
-    }
-    await openPalette(page, '>do')
+    await leaveClipboard(page)
+    await search(page, '>do')
     assert.ok(!(await found(page)).some((n) => /^(Undo|Redo)$/.test(n)), 'nothing to undo yet')
     await page.keyboard.press('Control+k')
-    await palette(page).waitFor({ state: 'hidden' })
+    await closed(page)
     await makeDot(page, 'Tree', '<p>1</p>')
-    await run('undo')
+    await run(page, 'undo')
     assert.equal(await editor(page, 'HTML').inputValue(), '')
-    await run('redo')
+    await run(page, 'redo')
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>1</p>')
-    await run('collapse css')
-    assert.equal(await editor(page, 'CSS').count(), 0)
-    await run('go to css')
-    assert.equal(await focused(), 'CSS code', 'opens a collapsed pane')
-    await run('go to result')
+    await run(page, 'go to result')
     assert.equal(await focused(), 'Result')
-    await page.getByRole('button', { name: 'Search and commands' }).click()
-    await page.keyboard.type('dark')
-    await palette(page).getByRole('option', { name: 'Theme: dark' }).click()
-    await page.getByText('Theme: dark').first().waitFor()
+    assert.equal(await editor(page, 'CSS').count(), 0)
+    await openDots(page) // Not by key: the focus is inside the result, a page of its own.
+    await page.keyboard.type('go to css')
+    await page.keyboard.press('Enter')
     await settled(page)
-    await leaveClipboard(page)
-    assert.equal(await (await openDrawer(page)).getByLabel('Theme').inputValue(), 'dark', 'the select in the drawer follows')
+    assert.equal(await focused(), 'CSS code', 'brings the code back')
+    await openDots(page)
+    await field(page).fill('dark')
+    await dots(page).getByRole('option', { name: 'Dark theme' }).click()
+    await said(page, 'Theme: dark')
+    await settled(page)
+    assert.equal(await (await openDots(page)).getByLabel('Theme').inputValue(), 'dark', 'the select below the dots follows')
     await page.getByLabel('Theme').selectOption('light')
     await settled(page)
     await page.keyboard.press('Escape')
-    await run('theme: system')
-    assert.equal(await (await openDrawer(page)).getByLabel('Theme').inputValue(), 'system', 'also after choosing there')
+    await run(page, 'my device')
+    assert.equal(await (await openDots(page)).getByLabel('Theme').inputValue(), 'system', 'also after choosing there')
     await page.keyboard.press('Escape')
-    await run('markdown')
-    await page.getByText('Copied as Markdown').waitFor()
+    await run(page, 'markdown')
+    await page.getByRole('heading', { name: 'Copied as Markdown' }).waitFor()
     const events = [page.waitForEvent('download'), page.waitForEvent('filechooser')]
-    await run('save')
+    await run(page, 'save')
     assert.equal((await events[0]).suggestedFilename(), 'Tree.html')
-    await run('load')
+    await run(page, 'load')
     await events[1]
-    await run('copy link')
-    await page.getByText('Link copied').waitFor()
-    await run('rename')
+    await run(page, 'copy link')
+    await page.getByRole('heading', { name: 'Link copied' }).waitFor()
+    await run(page, 'rename')
     await page.keyboard.type('Oak')
     assert.equal(await page.getByLabel('Dot title').inputValue(), 'Oak')
-    await run('fork')
-    await page.getByText('Forked: this is now Oak (fork)').waitFor()
-    await run('recent')
-    await drawer(page).waitFor()
-    await run('new')
+    await run(page, 'duplicate')
+    await said(page, 'Duplicated: this is now Oak (copy)')
+    await run(page, 'new')
     await page.waitForFunction(() => !location.hash)
   })
 
   scenario('switching while a save is under way keeps the last edit', async (page) => {
     await makeDot(page, 'A', '<p>a</p>')
-    await page.getByRole('link', { name: 'New dot' }).click()
-    await page.waitForFunction(() => !location.hash)
+    await newDot(page)
     await makeDot(page, 'B', '<p>b</p>')
-    await openDrawer(page)
+    await openDots(page)
     // Around the moment the autosave starts.
     for (const wait of [280, 298, 300, 302, 306, 320]) {
       const text = `<p>${wait}</p>`
@@ -590,7 +829,7 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
         const area = document.querySelector('#html textarea')
         area.value = text
         area.dispatchEvent(new InputEvent('input'))
-        setTimeout(() => document.querySelector('.drawer li button:not([aria-current])').click(), wait)
+        setTimeout(() => document.querySelector('#dots li:last-child .tile').click(), wait)
       }, [text, wait])
       await page.waitForFunction((t) => (document.querySelector('#html textarea')?.value ?? t) !== t, text)
       const kept = await page.evaluate(() => Promise.all(Object.keys(localStorage).filter((k) => k.startsWith('dot:')).map(async (k) => {
@@ -598,7 +837,7 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
         return (await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).json())[1]
       })))
       assert.ok(kept.includes(text), `${wait} ms: ${kept}`)
-      await openDrawer(page)
+      await openDots(page)
     }
   })
 
@@ -622,88 +861,79 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
       if (stored.dots) localStorage.dots = JSON.stringify([...JSON.parse(stored.dots), ...dots])
     }, stored)
     await page.reload()
-    const items = (await openDrawer(page)).getByRole('listitem')
-    assert.deepEqual((await items.allInnerTexts()).map((s) => s.split('\n')[0]).sort(), ['Kept', 'Newer'])
-    await items.getByText('Kept').click()
+    await openDots(page)
+    assert.deepEqual((await titles(page)).sort(), ['Kept', 'Newer'])
+    await tile(page, 'Kept').click()
     await reopened(page, 'Kept')
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>two</p>')
-    await press(page, 'Undo')
+    await undo(page)
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>one</p>')
   })
 
-  scenario('the drawer switches between the system, light and dark theme', async (page) => {
+  scenario('the theme follows the device, or is light or dark', async (page) => {
     const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor)
-    const [LIGHT, DARK] = ['rgb(248, 249, 251)', 'rgb(10, 12, 17)']
+    const [LIGHT, DARK] = ['rgb(241, 241, 243)', 'rgb(23, 23, 26)']
     const theme = page.getByLabel('Theme')
-    const choose = async (name) => {
-      await theme.click()
-      await theme.getByRole('option', { name }).click()
+    const choose = async (label) => {
+      await theme.selectOption({ label })
       await settled(page)
     }
     await page.emulateMedia({ colorScheme: 'dark' })
-    assert.equal(await background(), DARK, 'follows the system')
-    await openDrawer(page)
+    assert.equal(await background(), DARK, 'follows the device')
+    await openDots(page)
     assert.equal(await theme.inputValue(), 'system')
     await choose('Light')
     assert.equal(await background(), LIGHT)
     await page.reload()
-    await openDrawer(page)
+    await openDots(page)
     assert.equal(await theme.inputValue(), 'light')
     assert.equal(await background(), LIGHT, 'is remembered')
     await page.emulateMedia({ colorScheme: 'light' })
+    assert.deepEqual(await violations(page), [])
     // By keyboard.
-    await theme.press('Enter')
-    const [list, select] = [await theme.getByRole('option', { name: 'Dark' }).boundingBox(), await theme.boundingBox()]
-    assert.ok(Math.abs(list.y + list.height - select.y) < 20, 'the list opens next to it')
-    await page.evaluate(axe)
-    const { violations } = await page.evaluate(() => axe.run({ exclude: ['iframe'] }, { iframes: false }))
-    assert.deepEqual(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html)}`), [])
+    await theme.focus()
     await page.keyboard.press('ArrowDown')
-    await page.keyboard.press('Enter')
     await settled(page)
     assert.equal(await background(), DARK)
-    await theme.press('Enter')
-    await page.keyboard.press('Escape')
-    assert.ok(await drawer(page).isVisible(), 'Escape closes the list only')
-    await choose('System')
+    await choose('Like my device')
     assert.equal(await background(), LIGHT)
     assert.equal(await page.evaluate(() => localStorage.theme), undefined)
   })
 
   scenario('nothing moves for people who prefer that', async (page) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    const expanded = await page.getByRole('button', { name: 'CSS', exact: true }).evaluate((b) => (b.click(), [b.ariaExpanded, document.activeViewTransition]))
-    assert.deepEqual(expanded, ['false', null])
+    const shown = await page.getByRole('button', { name: 'Result', exact: true }).evaluate((b) => (b.click(), [document.querySelector('main').dataset.view, document.activeViewTransition]))
+    assert.deepEqual(shown, ['result', null])
+    await openDots(page)
+    assert.equal(await dots(page).locator('.picture').first().evaluate((e) => getComputedStyle(e).transitionDuration), '0s')
   })
 
-  scenario('the drawer says what this is', async (page) => {
-    const drawer = await openDrawer(page)
-    await drawer.getByText('dotfivepen is a research prototype.').waitFor()
-    assert.equal(await drawer.getByRole('link', { name: 'GitHub' }).getAttribute('href'), 'https://github.com/fgeierst/dotfivepen')
+  scenario('below the dots it says where they are kept, and where this comes from', async (page) => {
+    await makeDot(page, 'One', '<p>1</p>')
+    await openDots(page)
+    await dots(page).getByText('Kept only in this browser.').waitFor()
+    assert.equal(await dots(page).getByRole('link', { name: 'GitHub' }).getAttribute('href'), 'https://github.com/fgeierst/dotfivepen')
   })
 
-  scenario('a fork is a copy of its own, with the undo steps so far', async (page) => {
+  scenario('a duplicate is a copy of its own, with the undo steps so far', async (page) => {
     await makeDot(page, 'Tree', '<p>1</p>')
-    await editor(page, 'HTML').fill('<p>2</p>') // Not saved yet when forking.
-    await choose(page, 'start', 'Fork')
-    await page.getByText('Forked: this is now Tree (fork)').waitFor()
-    assert.equal(await page.getByLabel('Dot title').inputValue(), 'Tree (fork)')
-    await press(page, 'Undo')
+    await editor(page, 'HTML').fill('<p>2</p>') // Not saved yet when duplicating.
+    await duplicate(page, 'Tree (copy)')
+    await undo(page)
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>1</p>')
     await editor(page, 'HTML').fill('<p>branch</p>')
     await saved(page)
-    await choose(page, 'start', 'Fork')
-    await page.getByText('Forked: this is now Tree (fork 2)').waitFor()
-    const items = (await openDrawer(page)).getByRole('listitem')
-    assert.deepEqual((await items.allInnerTexts()).map((s) => s.split('\n')[0]), ['Tree (fork 2)', 'Tree (fork)', 'Tree'])
+    await duplicate(page, 'Tree (copy 2)')
+    await openDots(page)
+    assert.deepEqual(await titles(page), ['Tree (copy 2)', 'Tree (copy)', 'Tree'])
     await page.keyboard.press('Escape')
     await page.goBack()
-    await reopened(page, 'Tree (fork)')
+    await reopened(page, 'Tree (copy)')
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>branch</p>')
     await page.goBack()
     await reopened(page, 'Tree')
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>2</p>')
-    await press(page, 'Undo')
+    await undo(page)
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>1</p>')
   })
 
@@ -715,7 +945,8 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     await other.goto(page.url())
     await editor(other, 'HTML').fill('<p>y</p>')
     await saved(other)
-    assert.equal(await (await openDrawer(other)).getByRole('listitem').count(), 1)
+    await openDots(other)
+    assert.deepEqual(await titles(other), ['Linked'])
   })
 
   scenario('works when storage is full or blocked', async (page) => {
@@ -735,25 +966,27 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
         localStorage.setItem('filler', 'x'.repeat(free))
       })
     }
-    const names = await (await openDrawer(page)).getByRole('listitem').allInnerTexts()
+    await openDots(page)
+    const names = await titles(page)
     assert.match(names[0], /^Three/)
     assert.ok(!names.some((n) => n.startsWith('One')), names.join())
     await page.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('blocked', 'SecurityError') } }))
     await page.goto(srv.url)
     await editor(page, 'HTML').fill('<p>still works</p>')
     await saved(page)
-    await (await openDrawer(page)).getByText('Dots you edit show up here').waitFor()
+    await (await openDots(page)).getByText('Dots you edit show up here').waitFor()
   })
 
+  /** Suggestions load when an editor is first focused, but not in the first second. */
+  const completing = (area) => area.evaluate((a) => new Promise((done) => {
+    const check = () => (a.hasAttribute('aria-autocomplete') ? done() : setTimeout(check, 20))
+    check()
+  }))
   /** Fills an editor, with the caret where | is, and types. */
   const write = async (page, name, start, text) => {
     const area = editor(page, name)
-    const loaded = area.evaluate((a) => new Promise((done) => {
-      const check = () => (a.hasAttribute('aria-autocomplete') ? done() : setTimeout(check, 20))
-      check()
-    }))
     await area.focus()
-    await loaded
+    await completing(area)
     await area.fill(start.replace('|', ''))
     await area.evaluate((a, i) => a.setSelectionRange(i, i), start.indexOf('|'))
     await page.keyboard.type(text)
@@ -817,10 +1050,11 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
   scenario('a click elsewhere closes the suggestions', async (page) => {
     const js = editor(page, 'JS')
     await js.fill('keep this\nline two\n')
+    await completing(js)
     await js.press('Control+End')
     await js.pressSequentially('cons', { delay: 30 })
     await page.getByRole('listbox').waitFor()
-    await js.click({ position: { x: 60, y: 5 } })
+    await js.click({ position: { x: 86, y: 5 } })
     await page.getByRole('listbox').waitFor({ state: 'hidden' })
     await page.keyboard.press('Tab') // Must not replace what lies between the caret and the word.
     assert.equal((await js.inputValue()).replace(/ +/g, ' '), 'keep this\nline two\ncons')
@@ -878,8 +1112,7 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
 
   scenario('Back right after an edit keeps the edit, and the dot it goes to', async (page) => {
     await makeDot(page, 'Start', '<p>original</p>')
-    await choose(page, 'start', 'Fork')
-    await page.getByText('Forked').waitFor()
+    await duplicate(page, 'Start (copy)')
     await page.evaluate(() => {
       const area = document.querySelector('#html textarea')
       area.value = '<p>last edit</p>'
@@ -888,8 +1121,9 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     })
     await reopened(page, 'Start')
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>original</p>')
-    await (await openDrawer(page)).getByRole('button', { name: 'Start (fork)' }).click()
-    await reopened(page, 'Start (fork)')
+    await openDots(page)
+    await tile(page, 'Start (copy)').click()
+    await reopened(page, 'Start (copy)')
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>last edit</p>')
   })
 
@@ -906,7 +1140,7 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
   const htmlFile = (text, name = 'page.html', mimeType = 'text/html') => ({ name, mimeType, buffer: Buffer.from(text) })
   const load = async (page, file) => {
     const chooser = page.waitForEvent('filechooser')
-    await choose(page, 'start', 'Load HTML file…')
+    await (await openDots(page)).getByRole('button', { name: 'Open a file' }).click()
     await (await chooser).setFiles(file)
   }
   const panes = (page) => Promise.all(['HTML', 'CSS', 'JS'].map((name) => editor(page, name).inputValue()))
@@ -962,8 +1196,8 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     await result(page).getByText('one 1 module').waitFor()
     assert.equal(await result(page).locator('#out').evaluate((p) => getComputedStyle(p).color), 'rgb(1, 2, 3)', 'the CSS still wins over the stylesheet')
     assert.equal(await result(page).locator('body').getAttribute('class'), 'a>b')
-    const items = (await openDrawer(page)).getByRole('listitem')
-    assert.deepEqual((await items.allInnerTexts()).map((s) => s.split('\n')[0]), ['Café & more', 'Before'])
+    await openDots(page)
+    assert.deepEqual(await titles(page), ['Café & more', 'Before'])
     await page.keyboard.press('Escape')
     await page.goBack()
     await reopened(page, 'Before')
@@ -982,15 +1216,15 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     await editor(other, 'HTML').fill('<p>edited</p>')
     await load(other, htmlFile('<p>third</p>', 'third.html'))
     await reopened(other, 'third')
-    const items = (await openDrawer(other)).getByRole('listitem')
-    assert.deepEqual((await items.allInnerTexts()).map((s) => s.split('\n')[0]), ['third', 'my file', 'Shared'])
-    await items.getByText('my file').click()
+    await openDots(other)
+    assert.deepEqual(await titles(other), ['third', 'my file', 'Shared'])
+    await tile(other, 'my file').click()
     await reopened(other, 'my file')
     assert.equal((await panes(other))[0], '<p>edited</p>')
   })
 
   scenario('a dropped file loads, and other files do not', async (page) => {
-    const drop = (name, type) => editor(page, 'CSS').evaluate((area, [name, type]) => {
+    const drop = (name, type) => page.locator('main').evaluate((area, [name, type]) => {
       const dataTransfer = new DataTransfer()
       dataTransfer.items.add(new File(['<b>dropped</b><style>b { top: 0 }</style>'], name, { type }))
       const send = (type) => area.dispatchEvent(new DragEvent(type, { dataTransfer, bubbles: true, cancelable: true }))
@@ -998,6 +1232,7 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
       const shown = document.documentElement.hasAttribute('data-dropping')
       return [taken, shown, !send('drop'), document.documentElement.hasAttribute('data-dropping')]
     }, [name, type])
+    await openDots(page) // Problems are said in the bar, so this has to make room.
     assert.deepEqual(await drop('photo.png', 'image/png'), [true, true, true, false])
     await page.getByText('Not loaded: this is not an HTML file').waitFor()
     await drop('dropped.html', 'text/html')
@@ -1016,7 +1251,7 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
   scenario('saves a page that works, and loads again as the same dot', async (page) => {
     const save = async () => {
       const download = page.waitForEvent('download')
-      await choose(page, 'share', 'Save as HTML')
+      await run(page, 'save')
       const file = await download
       return [file.suggestedFilename(), readFileSync(await file.path(), 'utf8')]
     }
@@ -1025,14 +1260,13 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     for (const [i, name] of ['HTML', 'CSS', 'JS'].entries()) await editor(page, name).fill(code[i])
     const [name, text] = await save()
     assert.equal(name, 'A-B- -b- & c.html')
-    await page.getByText(`Saved as ${name}`).waitFor()
+    await said(page, `Saved as ${name}`)
     const alone = await page.context().newPage()
     await alone.setContent(text)
     assert.equal(await alone.locator('p').innerText(), 'Grüße 👋\n</script> `ok`')
     assert.equal(await alone.title(), 'A/B: <b> & c')
     await alone.close()
-    await page.getByRole('link', { name: 'New dot' }).click()
-    await page.waitForFunction(() => !location.hash)
+    await newDot(page)
     await load(page, htmlFile(text))
     await reopened(page, 'A/B: <b> & c')
     assert.deepEqual(await panes(page), [code[0], code[1], code[2].replace('</', '<\\/')])
@@ -1050,32 +1284,45 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     await editor(page, 'HTML').fill('<p>x</p>')
     await editor(page, 'JS').fill('// ```\nlet a')
     await page.evaluate(() => { navigator.clipboard.writeText = async (text) => { window.copied = text } }) // See leaveClipboard.
-    await choose(page, 'share', 'Copy as Markdown')
+    await run(page, 'markdown')
     await page.getByText('Copied as Markdown').waitFor()
     assert.equal(await page.evaluate(() => window.copied), '```html\n<p>x</p>\n```\n\n```css\n\n```\n\n````js\n// ```\nlet a\n````\n')
   })
 
-  scenario('the menus of split buttons work by keyboard and fit on small screens', async (page) => {
-    for (const [menu, items] of [['start', ['Fork', 'Load HTML file…']], ['share', ['Save as HTML', 'Copy as Markdown']]]) {
-      const chevron = page.getByRole('button', { name: `More ways to ${menu}` })
-      await chevron.press('Enter')
-      for (const name of items) {
-        await page.keyboard.press('Tab')
-        const at = await page.getByRole('button', { name }).evaluate((b) => [b === document.activeElement, b.getBoundingClientRect().left >= 0, b.getBoundingClientRect().right <= innerWidth])
-        assert.deepEqual(at, [true, true, true], name)
-      }
-      await page.evaluate(axe)
-      const { violations } = await page.evaluate(() => axe.run({ exclude: ['iframe'] }, { iframes: false }))
-      assert.deepEqual(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html)}`), [])
-      await page.keyboard.press('Escape')
-      assert.equal(await page.getByRole('button', { name: items[0] }).count(), 0)
-      assert.ok(await chevron.evaluate((b) => b === document.activeElement), 'the focus returns')
+  scenario('copying the link offers other ways to share, by keyboard and on small screens too', async (page, context) => {
+    await page.evaluate(() => { navigator.clipboard.writeText = async (text) => { window.copied = text } }) // See leaveClipboard.
+    await makeDot(page, 'Tree', '<p>1</p>')
+    const copy = page.getByRole('button', { name: /^Cop(y link|ied)$/ })
+    const more = page.getByRole('region', { name: 'Link copied' })
+    await copy.press('Enter')
+    await more.waitFor()
+    assert.equal(await page.evaluate(() => window.copied), page.url(), 'the link is copied at once')
+    assert.equal(await copy.innerText(), 'Copied')
+    assert.ok(await copy.evaluate((b) => b === document.activeElement), 'the focus stays')
+    assert.deepEqual(await violations(page), [])
+    for (const name of ['Open result in a new tab', 'Save as HTML', 'Copy as Markdown']) {
+      await page.keyboard.press('Tab')
+      const at = await more.locator('a, button', { hasText: name }).evaluate((b) => [b === document.activeElement, b.getBoundingClientRect().left >= 0, b.getBoundingClientRect().right <= innerWidth])
+      assert.deepEqual(at, [true, true, true], name)
     }
+    await page.keyboard.press('Enter')
+    await page.getByRole('heading', { name: 'Copied as Markdown' }).waitFor()
+    assert.match(await page.evaluate(() => window.copied), /^```html/)
+    await page.keyboard.press('Escape')
+    assert.equal(await page.getByRole('heading', { name: 'Copied as Markdown' }).count(), 0)
+    await copy.filter({ hasText: 'Copy link' }).waitFor()
+    assert.ok(await copy.evaluate((b) => b === document.activeElement), 'the focus returns')
+    await copy.click()
+    const [download] = await Promise.all([page.waitForEvent('download'), more.getByRole('button', { name: 'Save as HTML' }).click()])
+    assert.equal(download.suggestedFilename(), 'Tree.html')
+    await copy.click()
+    const [tab] = await Promise.all([context.waitForEvent('page'), more.getByRole('link', { name: 'Open result in a new tab' }).click()])
+    await result(tab).getByText('1').waitFor()
   }, { viewport: { width: 320, height: 700 } })
 
 
   const openPreview = async (page, context) => {
-    const [tab] = await Promise.all([context.waitForEvent('page'), page.getByRole('link', { name: 'Preview' }).click()])
+    const [tab] = await Promise.all([context.waitForEvent('page'), run(page, 'open result')])
     tab.on('pageerror', (e) => { if (!e.stack?.includes('srcdoc')) assert.fail(e.message) })
     return tab
   }
@@ -1104,7 +1351,7 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     await tab.waitForFunction(() => document.title === 'Named · Preview')
   })
 
-  scenario('a preview tab survives reloads of both tabs, and follows into a fork', async (page, context) => {
+  scenario('a preview tab survives reloads of both tabs, and follows into a duplicate', async (page, context) => {
     await makeDot(page, 'Start', '<p>one</p>')
     const tab = await openPreview(page, context)
     await result(tab).getByText('one').waitFor()
@@ -1116,13 +1363,12 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     await result(tab).getByText('two').waitFor()
 
     const before = tab.url()
-    await choose(page, 'start', 'Fork')
-    await page.getByText('Forked').waitFor()
+    await duplicate(page, 'Start (copy)')
     await editor(page, 'HTML').fill('<p>three</p>')
     await result(tab).getByText('three').waitFor()
     assert.notEqual(tab.url(), before)
-    assert.equal(tab.url(), await page.getByRole('link', { name: 'Preview' }).evaluate((a) => a.href))
-    await tab.waitForFunction(() => document.title === 'Start (fork) · Preview')
+    assert.equal(tab.url(), await page.evaluate(() => `${location.origin}/#view=${history.state.id}`))
+    await tab.waitForFunction(() => document.title === 'Start (copy) · Preview')
   })
 
   scenario('a preview tab comes back after the dot has left its page', async (page, context) => {
@@ -1168,8 +1414,12 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
       await editor(page, 'CSS').focus()
       await page.evaluate(axe)
       // The dot itself is the author's responsibility.
-      const { violations } = await page.evaluate(() => axe.run({ exclude: ['iframe'] }, { iframes: false }))
-      assert.deepEqual(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target + ' ' + n.any[0]?.message)}`), [])
+      const found = await page.evaluate(() => axe.run({ exclude: ['iframe'] }, { iframes: false }))
+      assert.deepEqual(found.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target + ' ' + n.any[0]?.message)}`), [])
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scrolling')
+      await makeDot(page, 'One', '<p>1</p>')
+      await openDots(page)
+      assert.deepEqual(await violations(page), [], 'the dots')
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scrolling')
     }, { colorScheme, viewport: { width, height: 700 } })
   }

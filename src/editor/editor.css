@@ -1,25 +1,29 @@
 .code, .code * { box-sizing: border-box; }
 .code {
-  --pad: 0.75rem;
-  --gutter: calc(var(--digits, 1) * 1ch + 2 * var(--pad));
+  --pad: 1rem;
+  --gutter: calc(max(2, var(--digits, 1)) * 1ch + 0.75rem + var(--pad));
   position: relative;
-  overflow: auto;
-  font: 0.8125rem/1.25rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* As high as its lines, with room for a scrollbar below them: only long lines scroll in here. */
+  contain: strict;
+  height: calc(var(--lines, 1) * 1lh + 1.375rem);
+  overflow: auto hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  font: 0.875rem/1.4375rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   tab-size: 2;
   font-variant-ligatures: none;
-  scroll-padding: 1.25rem 1.25rem 1.25rem calc(var(--gutter) + 1ch);
+  scroll-padding: 0 1.25rem 0 calc(var(--gutter) + 1ch);
 }
 .code textarea, .code-lines {
   white-space: pre;
   padding: 0 var(--pad) 0 var(--gutter);
 }
 .code textarea {
-  /* As large as its text: the pane scrolls, not the textarea. */
+  /* As large as its text: what is around it scrolls. */
   field-sizing: content;
   position: relative;
   display: block;
   min-width: 100%;
-  min-height: 100%;
   margin: 0;
   border: 0;
   outline: none;
@@ -32,11 +36,11 @@
   letter-spacing: inherit;
   tab-size: inherit;
 }
+.code textarea::placeholder { color: var(--muted); opacity: 1; }
 .code textarea::selection { background: light-dark(#0969da33, #388bfd66); color: transparent; }
 
 .code-lines, .code-gutter {
   position: absolute;
-  top: calc(var(--first) * 1lh);
   left: 0;
   pointer-events: none;
   user-select: none;
@@ -46,10 +50,10 @@
   width: var(--gutter);
   padding-right: var(--pad);
   text-align: right;
-  color: var(--muted);
+  color: var(--faint);
 }
 
-/* Syntax colors, all at least 4.5:1 on --panel. */
+/* Syntax colors, all at least 4.5:1 on --bg. */
 .code-lines {
   > div { height: 1lh; }
   b { font-weight: inherit; }
@@ -66,21 +70,22 @@
   margin: 0;
   padding: 0;
   inset: auto;
-  border: 1px solid var(--control-line);
-  border-radius: 0.375rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
   background: var(--panel);
   color: var(--text);
+  box-shadow: var(--shadow);
   > * {
-    min-height: 1.5rem;
-    padding: 0.125rem 0.625rem;
+    min-height: 2rem;
+    padding: 0.25rem 0.75rem;
     cursor: pointer;
-    &:hover { background: var(--bg); }
-    /* An outline too: high contrast mode drops backgrounds. */
-    &[aria-selected='true'] { background: light-dark(#ddf4ff, #1f3a5f); outline: 1px solid var(--accent); outline-offset: -1px; border-radius: 0.375rem; }
+    &:hover { background: var(--on); }
+    &[aria-selected='true'] { background: var(--on); border-radius: 0.6875rem; }
   }
 }
 
 /* High contrast mode paints the textarea's own text, in the user's colors. */
 @media (forced-colors: active) {
   .code-lines { visibility: hidden; }
+  .code-suggestions > [aria-selected='true'] { outline: 1px solid Highlight; outline-offset: -1px; }
 }

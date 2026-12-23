@@ -1,0 +1,25 @@
+/* Above an on-screen keyboard: what that hides behind other keys, and what it has no keys for. */
+.keys {
+  display: none;
+  grid-column: 1 / -1;
+  max-width: 47.5rem;
+  > * {
+    flex: 1 0 1.75rem;
+    display: grid;
+    place-items: center;
+    height: 2.75rem;
+    border-radius: 0.5rem;
+    font: 500 1rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    &[aria-disabled='true'] { opacity: 0.45; }
+  }
+  [data-typing] & { display: flex; justify-self: center; width: 100%; }
+}
+
+[data-keyboard] .app { min-height: 0; }
+@media not ((min-width: 40rem) and (min-aspect-ratio: 1)) {
+  [data-keyboard] .app {
+    [role='separator'] { display: none; }
+    .preview { flex-basis: 26%; margin-bottom: 0.5rem; }
+  }
+}
+@media (max-width: 40rem) { [data-typing] :is(.name, .copy) { display: none; } }

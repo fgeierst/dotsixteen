@@ -2,7 +2,7 @@
 import { run } from './background'
 import { decodeDot, encodeDot } from './codec'
 import type { Dot } from './dot'
-import { dotId, rememberDot } from './dots'
+import { dotId, recentDots, rememberDot } from './dots'
 import { VIEW } from './mirror'
 
 const PARAM = 'dot'
@@ -19,6 +19,9 @@ let address = location.href
 let id = ''
 /** Which of the recent dots this page shows. Kept, because the address may already be the next dot's. */
 export const currentDot = () => (id ||= dotId(linkedDot()))
+
+/** Whether this browser has the dot. If not, someone else has sent the link. */
+export const isKnown = () => recentDots().some(({ id }) => id === currentDot())
 
 /** Shows only the result. It holds no code, see mirror.ts. */
 export const previewLink = () => `./#${VIEW}=${currentDot()}`

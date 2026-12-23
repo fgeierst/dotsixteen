@@ -2,192 +2,136 @@ import { createEffect, createSignal, onSettled } from 'solid-js'
 import { createEditor } from '../editor/editor'
 import { createHistory } from '../editor/history'
 import { createCommands } from '../core/commands'
-import { createLayout, skipTo } from '../core/layout'
-import { applyTheme, currentTheme, THEMES, type Theme } from '../core/theme'
+import { createLayout, type Layout, type Place } from '../core/layout'
+import { applyTheme, type Theme } from '../core/theme'
 import { transition } from '../core/transition'
 import { FIELDS, LABELS, type Field, type Dot } from '../core/dot'
-import { recentDots, timeAgo, type Entry } from '../core/dots'
-import { currentDot, previewLink } from '../core/store'
-import { acceptDrops, pickFile } from '../core/pick'
-import { copyLink, copyMarkdown, createSession, savedText, saveHtml, SAVING, type Session } from '../core/session'
+import { acceptDrops } from '../core/pick'
+import { createSession, type Session, type Status } from '../core/session'
+import { LINK, PLACEHOLDERS } from '../core/ui'
 import LOGO from '../logo.svg'
 
-export function App(props: { dot: Dot; notice: string }) {
-  // The dot is only read once: the editors own the text from here on.
-  const { dot, notice } = props
-  const [title, setTitle] = createSignal(dot.title)
-  const [status, setStatus] = createSignal(notice || 'Edits are saved in the link')
-  const [canUndo, setCanUndo] = createSignal(false)
-  const [canRedo, setCanRedo] = createSignal(false)
-  const [theme, setTheme] = createSignal(currentTheme())
-  const [view, setView] = createSignal(previewLink())
-  const [dots, setDots] = createSignal<Entry[]>([])
-  const history = createHistory((undo, redo) => {
-    setCanUndo(undo)
-    setCanRedo(redo)
-  })
-  let drawer!: HTMLDialogElement
-  const hosts = {} as Record<Field, HTMLDivElement>
-  let main!: HTMLElement
-  let preview!: HTMLDivElement
-  let session!: Session
-  let openPalette!: () => void
+const PLACES = Object.entries({ ...LABELS, result: 'Result' }) as [Place, string][]
 
+export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
+  // The dot is only read once: the editors own the text from here on.
+  const { dot, foreign, notice } = props
+  const [title, setTitle] = createSignal(dot.title)
+  const [status, setStatus] = createSignal<Status>({ text: '' })
+  const [blank, setBlank] = createSignal(false)
+  const [place, setPlace] = createSignal<Place>('html')
+  const history = createHistory()
+  const hosts = {} as Record<Field, HTMLDivElement>
+  let sheet!: HTMLDivElement
+  let preview!: HTMLElement
+  let layout!: Layout
+  let session!: Session
+  let commands!: ReturnType<typeof createCommands>
+
+  const isBlank = () => FIELDS.every((f) => !session.dot[f].trim())
   const edit = (field: Field | 'title', value: string) => {
-    if (session?.edit(field, value)) setStatus(SAVING)
+    if (session?.edit(field, value)) setBlank(isBlank())
   }
-  // Only for results and problems. Autosave stays silent: it would talk over typing.
-  const tell = (message: string) => {
-    setStatus(message)
-    document.ariaNotify(message)
-  }
+  // Only for what was asked for. Autosave stays silent: it would talk over typing.
+  const tell = (message: string) => document.ariaNotify(message)
 
   const move = (action: 'undo' | 'redo') => {
     const field = history[action]() as Field | undefined
-    // Names the pane, because the change may be in another one, or in a collapsed one.
+    // Names the language, because the change may be in another one, or behind the result.
     if (field) tell(`${action === 'undo' ? 'Undone' : 'Redone'} in ${LABELS[field]}`)
   }
-  const openDrawer = () => {
-    setDots(recentDots())
-    drawer.showModal()
+  const duplicate = async () => {
+    const name = await session.duplicate()
+    if (name) tell(`Duplicated: this is now ${setTitle(name)}`)
   }
-
-  const fork = async () => {
-    const name = await session.fork()
-    setView(previewLink())
-    if (name) tell(`Forked: this is now ${setTitle(name)}`)
+  const switchTheme = (to: Theme) => {
+    transition('theme', () => applyTheme(to))
+    tell(`Theme: ${to}`)
   }
-
-  const switchTheme = (to: Theme) => transition('theme', () => setTheme(applyTheme(to)))
 
   createEffect(title, (t) => {
     document.title = `${t || 'Untitled'} · dotfivepen`
   })
 
   onSettled(() => {
-    createLayout(main)
+    layout = createLayout(setPlace)
     for (const f of FIELDS)
       createEditor(hosts[f], {
+        scroller: sheet,
         language: f,
         value: dot[f],
         label: `${LABELS[f]} code`,
+        placeholder: PLACEHOLDERS[f],
         describedBy: 'hint',
         onInput: (value) => edit(f, value),
         history,
         onMove: move,
       })
-    session = createSession(dot, preview, history, (length) => setStatus((s) => (s === SAVING ? savedText(length) : s)), tell)
-    openPalette = createCommands({ session, tell, move, fork, openDrawer, switchTheme: (to) => { switchTheme(to); tell(`Theme: ${to}`) } })
-    acceptDrops(session.load)
-    if (notice) document.ariaNotify(notice)
+    session = createSession(dot, foreign, preview, history, setStatus)
+    if (notice) session.report(notice)
+    setBlank(isBlank())
+    commands = createCommands({ history, session, layout, tell, move, duplicate, switchTheme })
+    acceptDrops((file) => {
+      // The bar says it if the file cannot be used.
+      layout.showDots(false)
+      void session.load(file)
+    })
+    // A dot from someone else is there to be looked at, all others to go on with.
+    layout.go(foreign ? 'result' : session.cursor ?? 'html', !foreign)
   })
 
   return (
     <>
       <nav class="skip" aria-label="Skip to">
-        {Object.entries({ ...LABELS, result: 'Result' }).map(([id, name]) => <button type="button" onClick={() => skipTo(id)}>Skip to {name}</button>)}
+        {PLACES.map(([id, name]) => <button type="button" class="pill" onClick={() => layout.go(id, true)}>Skip to {name}</button>)}
       </nav>
-      <header>
-        <h1>
-          <button type="button" class="logo" aria-haspopup="dialog" title="Recent dots" onClick={openDrawer}>
-            <img src={LOGO} alt="dotfivepen, recent dots" width="32" height="32" />
-          </button>
-        </h1>
-        <label class="title">
-          <span class="visually-hidden">Dot title</span>
-          <input
-            value={title()}
-            autocomplete="off"
-            onInput={(e) => {
-              setTitle(e.currentTarget.value)
-              edit('title', e.currentTarget.value)
-            }}
-          />
-        </label>
-        <p class="status">{status()}</p>
-        {/* Not `disabled`: that would drop the focus at the last step. Pressing keeps the caret in the editor. */}
-        <button type="button" class="icon" aria-label="Undo" title="Undo (Ctrl or ⌘ Z)" aria-disabled={canUndo() ? 'false' : 'true'} onMouseDown={(e) => e.preventDefault()} onClick={() => move('undo')}>
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.5 2.5 6 6 9.5M3 6h6.5a4 4 0 0 1 0 8H7" /></svg>
-        </button>
-        <button type="button" class="icon redo" aria-label="Redo" title="Redo (Shift Ctrl or ⌘ Z)" aria-disabled={canRedo() ? 'false' : 'true'} onMouseDown={(e) => e.preventDefault()} onClick={() => move('redo')}>
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.5 2.5 6 6 9.5M3 6h6.5a4 4 0 0 1 0 8H7" /></svg>
-        </button>
-        <button type="button" class="icon" aria-label="Search and commands" title="Search and commands (Ctrl or ⌘ K)" aria-haspopup="dialog" onClick={() => openPalette()}>
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9M10.5 10.5 14 14" /></svg>
-        </button>
-        <div class="split">
-          <a class="button" href="./" onClick={(e) => session.leave(e)}>New dot</a>
-          <button type="button" aria-label="More ways to start" popovertarget="start-menu"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></button>
-          <div class="menu" id="start-menu" popover="auto" onClick={(e) => e.currentTarget.hidePopover()}>
-            <button type="button" title="Continue in a copy" onClick={fork}>Fork</button>
-            <button type="button" title="Or drop a file on the page" onClick={() => pickFile(session.load)}>Load HTML file…</button>
-          </div>
-        </div>
-        {/* noopener: its own process, so a slow dot there does not slow down typing here. */}
-        <a class="button" href={view()} target="_blank" rel="noopener" title="Show only the result, in a new tab that follows your edits">Preview</a>
-        <div class="split">
-          <button type="button" onClick={async () => tell(await copyLink(session))}>Copy link</button>
-          <button type="button" aria-label="More ways to share" popovertarget="share-menu"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></button>
-          <div class="menu" id="share-menu" popover="auto" onClick={(e) => e.currentTarget.hidePopover()}>
-            <button type="button" onClick={async () => tell(await saveHtml(session))}>Save as HTML</button>
-            <button type="button" onClick={async () => tell(await copyMarkdown(session))}>Copy as Markdown</button>
-          </div>
-        </div>
-      </header>
-      <dialog class="drawer" ref={drawer} aria-labelledby="drawer-title" onClick={(e) => e.target === drawer && drawer.close()}>
-        <div>
-          <h2 id="drawer-title">Recent dots</h2>
-          <button type="button" class="icon" aria-label="Close" onClick={() => drawer.close()}>✕</button>
-          {dots().length > 0 && (
-            <ul>
-              {dots().map((p) => (
-                <li>
-                  <button type="button" aria-current={p.id === currentDot() ? 'page' : undefined} onClick={() => { drawer.close(); void session.open(p.id) }}>
-                    <span>{p.title || 'Untitled'}</span> <time datetime={new Date(p.time).toISOString()}>{timeAgo(p.time)}</time>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <div class="note">
-            <p>{dots().length ? 'Kept only in this browser.' : 'Dots you edit show up here. They are kept only in this browser.'}</p>
-            <label>
-              Theme
-              <select onChange={(e) => switchTheme(e.currentTarget.value as Theme)}>
-                {THEMES.map((t) => <option value={t} selected={t === theme()}>{t[0].toUpperCase() + t.slice(1)}</option>)}
-              </select>
-            </label>
-            <p>dotfivepen is a research prototype. <a href="https://github.com/fgeierst/dotfivepen">See it on GitHub</a></p>
-          </div>
-        </div>
-      </dialog>
       <p id="hint" hidden>Press Escape, then Tab to leave the editor</p>
-      <main ref={main}>
-        <div class="editors" id="editors">
-          {FIELDS.map((f, i) => (
-            <>
-              {i > 0 && <div role="separator" tabindex="0" aria-label={`Resize ${LABELS[FIELDS[i - 1]]}`} aria-controls={FIELDS[i - 1]} />}
-              <section class="pane" id={f} aria-labelledby={`${f}-label`}>
-                <div class="pane-head">
-                  <h2 id={`${f}-label`}>
-                    <button type="button" aria-expanded="true" aria-controls={`${f}-body`}>{LABELS[f]}</button>
-                  </h2>
-                </div>
-                <div class="editor" id={`${f}-body`} ref={(el) => (hosts[f] = el)} />
+      <main class="app" data-view={foreign ? 'result' : 'code'}>
+        <div class="sheet" id="sheet">
+          <div class="code-sheet" ref={sheet}>
+            {FIELDS.map((f) => (
+              <section id={f} aria-labelledby={`${f}-label`}>
+                <h2 id={`${f}-label`}>{LABELS[f]}</h2>
+                <div ref={(el) => (hosts[f] = el)} />
               </section>
-            </>
-          ))}
-        </div>
-        <div role="separator" tabindex="0" aria-orientation="vertical" aria-label="Resize editors" aria-controls="editors" />
-        <section class="pane" id="result" aria-labelledby="result-label">
-          <div class="pane-head">
-            <h2 id="result-label">
-              <button type="button" aria-expanded="true" aria-controls="result-body">Result</button>
-            </h2>
+            ))}
           </div>
-          <div class="preview" id="result-body" ref={preview} />
+          {/* Filled by palette.ts. */}
+          <section id="dots" aria-label="Dots" tabindex="-1" hidden />
+        </div>
+        <div role="separator" tabindex="0" aria-label="Resize code and result" aria-controls="sheet" />
+        <section class="preview" id="result" aria-label="Result" ref={preview}>
+          <p class="blank" hidden={!blank()}>Your page shows up here</p>
         </section>
       </main>
+      <header class="bar">
+        <div class="name">
+          <h1>
+            <button type="button" class="logo" title="Dots and search (Ctrl or ⌘ K)" onClick={() => commands.openDots()}>
+              <img src={LOGO} alt="dotfivepen, dots" />
+            </button>
+          </h1>
+          <div class="about">
+            <input
+              class="title"
+              aria-label="Dot title"
+              value={title()}
+              autocomplete="off"
+              onInput={(e) => {
+                setTitle(e.currentTarget.value)
+                edit('title', e.currentTarget.value)
+              }}
+            />
+            <p class={status().problem ? 'status problem' : 'status'} hidden={!status().text}>{status().text}</p>
+          </div>
+        </div>
+        <div class="show" role="group" aria-label="Show">
+          {/* With a mouse, typing can go on at once. A finger would open the keyboard. */}
+          {PLACES.map(([id, name]) => <button type="button" class="pill" aria-pressed={place() === id ? 'true' : 'false'} onClick={(e) => layout.go(id, id !== 'result' && (e as unknown as PointerEvent).pointerType === 'mouse')}>{name}</button>)}
+        </div>
+        <button type="button" class="pill copy" onClick={() => commands.share()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={LINK} /></svg>Copy link</button>
+        {/* keyboard.ts adds the help for on-screen keyboards. */}
+      </header>
     </>
   )
 }

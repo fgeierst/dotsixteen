@@ -36,10 +36,19 @@ const MAX_FILE = 10_000_000
 
 const TOO_LARGE = 'Not saved: this dot is too large for a link'
 
-/** Everything that happens after an edit. The UI only reports edits and shows what comes back. */
-export function createSession(initial: Dot, previewHost: HTMLElement, steps: History, onSaved: (linkLength: number) => void, onProblem: (message: string) => void) {
+/** Beyond this, some chat apps and mail clients cut links off. */
+const LONG_LINK = 8000
+
+/** What to say about a dot. Nothing, most of the time: a save that works is not news. */
+export type Status = { text: string; problem?: boolean }
+
+/**
+ * Everything that happens after an edit. The UI only reports edits and shows what comes back.
+ * `foreign`: the dot came with a link, and this browser does not have it yet.
+ */
+export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLElement, steps: History, onStatus: (status: Status) => void) {
   const dot = { ...initial }
-  const preview = createPreview(previewHost, () => onProblem('Stopped a loop that ran too long'), () => queueRender())
+  const preview = createPreview(previewHost, () => report('Stopped a loop that ran too long'), () => queueRender())
   const mirror = createMirror(currentDot())
   let renderTimer = 0
   let saveTimer = 0
@@ -50,8 +59,24 @@ export function createSession(initial: Dot, previewHost: HTMLElement, steps: His
   // Counted, because edits and leaving can both happen while a save is under way.
   let edits = 0
   let savedEdits = 0
+  let linkLength = 0
+  /** What is shown is a problem: until the next edit, or until saving works again. */
+  let problem: 'said' | 'unsaved' | undefined
 
   let renders = 0
+
+  /** Says what there is to say. */
+  const refresh = () => {
+    problem = undefined
+    const origin = foreign && (edits ? 'Your copy' : 'From a link')
+    const length = linkLength > LONG_LINK && `${(linkLength / 1000).toFixed(1)} kB link, some apps may cut it off`
+    onStatus({ text: [origin, length].filter(Boolean).join(' · ') })
+  }
+  const report = (text: string, kind: typeof problem = 'said') => {
+    problem = kind
+    onStatus({ text, problem: true })
+    document.ariaNotify(text)
+  }
 
   const render = async () => {
     renderTimer = 0
@@ -85,12 +110,12 @@ export function createSession(initial: Dot, previewHost: HTMLElement, steps: His
   const write = async () => {
     const saving = edits
     try {
-      const length = await saveDot(dot)
+      linkLength = await saveDot(dot)
       savedEdits = saving
-      if (!saveTimer) onSaved(length)
+      if (problem !== 'said') refresh()
       return true
     } catch {
-      onProblem(TOO_LARGE)
+      report(TOO_LARGE, 'unsaved')
       return false
     }
   }
@@ -114,13 +139,15 @@ export function createSession(initial: Dot, previewHost: HTMLElement, steps: His
   })
   // Not on every save: it can be large. Leaving the page is when it is needed.
   addEventListener('pagehide', () => saveUndo(currentDot(), steps.save()))
-  steps.load(loadUndo(currentDot()))
+  /** Where the cursor was, if this browser knows. */
+  const cursor = steps.load(loadUndo(currentDot())) as Field | undefined
   // Pasting another dot link into this tab, or Back, only changes the hash.
   addEventListener('hashchange', async () => {
     await saveAll()
     location.reload()
   })
 
+  refresh()
   void render()
   setTimeout(warmUp, 500)
 
@@ -129,6 +156,7 @@ export function createSession(initial: Dot, previewHost: HTMLElement, steps: His
     if (dot[field] === value) return false
     dot[field] = value
     edits++
+    if (problem !== 'unsaved') refresh()
     clearTimeout(saveTimer)
     saveTimer = window.setTimeout(save, SAVE_DELAY)
     if (field === 'js') queueRender(EFFECTS.test(value) ? RENDER_DELAY : Math.min(RENDER_DELAY, Math.max(MIN_DELAY, 3 * preview.runTime())))
@@ -142,15 +170,18 @@ export function createSession(initial: Dot, previewHost: HTMLElement, steps: His
 
   return {
     dot: dot as Readonly<Dot>,
+    cursor,
+    report,
     save,
     edit,
     /** Goes on in a copy, and returns its title. The original keeps everything up to here. */
-    async fork() {
+    async duplicate() {
       if (!(await saveAll())) return
       saveUndo(currentDot(), steps.save())
       forkDot()
       mirror.move(currentDot())
-      edit('title', dot.title.replace(/(?: \(fork(?: (\d+))?\))?$/, (fork, n) => (fork ? ` (fork ${Number(n ?? 1) + 1})` : ' (fork)')))
+      foreign = false
+      edit('title', dot.title.replace(/(?: \(copy(?: (\d+))?\))?$/, (copy, n) => (copy ? ` (copy ${Number(n ?? 1) + 1})` : ' (copy)')))
       await save()
       return dot.title
     },
@@ -160,16 +191,16 @@ export function createSession(initial: Dot, previewHost: HTMLElement, steps: His
     },
     /** Opens an HTML file as a new dot. The one before stays in the recent dots, even if it was never edited. */
     async load(file: File) {
-      if (!/\.html?$/i.test(file.name) && file.type !== 'text/html') return onProblem('Not loaded: this is not an HTML file')
+      if (!/\.html?$/i.test(file.name) && file.type !== 'text/html') return report('Not loaded: this is not an HTML file')
       let next: Dot | undefined
       try {
         const { fromHtml } = await import('./file')
         if (file.size < MAX_FILE) next = fromHtml(await file.text(), file.name)
       } catch {
-        return onProblem('Not loaded: the file could not be read')
+        return report('Not loaded: the file could not be read')
       }
       const link = next && (await packDot(next).catch(() => ''))
-      if (!next || !link) return onProblem('Not loaded: this file is too large for a link')
+      if (!next || !link) return report('Not loaded: this file is too large for a link')
       if (FIELDS.some((f) => dot[f].trim()) && !(await save())) return
       if (!(await saveAll())) return
       const id = crypto.randomUUID()
@@ -187,36 +218,29 @@ export function createSession(initial: Dot, previewHost: HTMLElement, steps: His
 }
 export type Session = ReturnType<typeof createSession>
 
-/** Only this text is replaced by `savedText`, so a warning stays until the next edit. */
-export const SAVING = 'Saving…'
+// These return what was done, to be announced. Nothing, if it failed: then the session has reported it.
 
-/** Beyond this, some chat apps and mail clients cut links off. */
-const LONG_LINK = 8000
-
-export const savedText = (linkLength: number) =>
-  `Saved in link · ${(linkLength / 1000).toFixed(1)} kB${linkLength > LONG_LINK ? ' (long: some apps may cut it off)' : ''}`
-
-export async function copyLink(session: Session): Promise<string> {
-  if (!(await session.save())) return TOO_LARGE
+export async function copyLink(session: Session): Promise<string | void> {
+  if (!(await session.save())) return
   try {
     await navigator.clipboard.writeText(location.href)
     return 'Link copied'
   } catch {
-    return 'Copy failed. Copy the address bar instead.'
+    session.report('Copy failed. Copy the address bar instead.')
   }
 }
 
-export async function copyMarkdown({ dot }: Session): Promise<string> {
+export async function copyMarkdown({ dot, report }: Session): Promise<string | void> {
   try {
     const { toMarkdown } = await import('./file')
     await navigator.clipboard.writeText(toMarkdown(dot))
     return 'Copied as Markdown'
   } catch {
-    return 'Copy failed'
+    report('Copy failed')
   }
 }
 
-export async function saveHtml({ dot }: Session): Promise<string> {
+export async function saveHtml({ dot, report }: Session): Promise<string | void> {
   try {
     const { toHtml, fileName } = await import('./file')
     const a = document.createElement('a')
@@ -226,6 +250,6 @@ export async function saveHtml({ dot }: Session): Promise<string> {
     setTimeout(() => URL.revokeObjectURL(a.href), 60_000)
     return `Saved as ${a.download}`
   } catch {
-    return 'Saving the file failed'
+    report('Saving the file failed')
   }
 }

@@ -235,7 +235,7 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, rep
     }
     e.preventDefault()
   }, true)
-  area.parentElement!.addEventListener('scroll', close, { passive: true })
+  document.addEventListener('scroll', close, { capture: true, passive: true })
   // Not click: pressing must not take the focus, and with it the list, away.
   list.addEventListener('pointerdown', (e) => {
     e.preventDefault()

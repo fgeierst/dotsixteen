@@ -1,17 +1,23 @@
-// The command palette, modeled on GitHub's: it searches the recent dots and all commands,
-// and only commands after a ">". A combobox in a dialog: the focus stays in the field.
+// The dots, in the sheet: pictures of the recent ones, and one search through them, their code and
+// all commands, or only commands after a ">". They are a place of their own: while they are open, the bar
+// makes room for the way back and the search, which is a combobox: the focus stays in the field.
+// Also what is offered after copying the link, because those are commands too.
 import type { App } from './commands'
 import type { Theme } from './theme'
-import type { Field } from './dot'
+import type { Dot } from './dot'
+import { element, icon, style } from './element'
 import css from './palette.css?inline'
+
+export { helpTyping } from './keyboard'
 
 /** `lower` is what gets searched. */
 type Code = { label: string; text: string; lower: string }
 type Item = {
   title: string
-  icon: string
   /** Finds it again when the list changes. The title, if missing. */
   key?: string
+  /** Of a command. Dots have a picture. */
+  icon?: string
   /** For dots: their code, once it is unpacked. */
   code?: Code[]
   /** The line of code that matched. */
@@ -20,116 +26,107 @@ type Item = {
   words?: string
   /** On the right: a time, or keys. */
   hint?: string
-  keys?: string[]
   /** For Ctrl/⌘ Enter: opens in a new tab. */
   url?: () => string | undefined
   run: () => unknown
 }
 type Group = { name: string; items: Item[] }
 
-/** How many dots to list before anything is typed. */
-const RECENT = 5
-/** Like Raycast: opened again this soon, it is as you left it. */
+/** Like Raycast: opened again by key this soon, the search is as you left it. */
 const KEEP_MS = 90_000
 const SNIPPET = 120
+const GITHUB = 'https://github.com/fgeierst/dotfivepen'
 
 const ICONS = {
-  search: 'M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9M10.5 10.5 14 14',
-  dot: 'M9.5 1.5h-6v13h9v-10zM9.5 1.5v3h3',
-  plus: 'M8 3v10M3 8h10',
-  fork: 'M4 5v1.5L8 9l4-2.5V5M8 9v2M4 2a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M12 2a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M8 11a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3',
-  link: 'M6.5 9.5l3-3M7 4.5 9 2.7a3 3 0 0 1 4.3 4.3L11.5 9M9 11.5 7 13.3A3 3 0 0 1 2.7 9L4.5 7',
-  pencil: 'M2.5 13.5l.7-3.2 7.8-7.8 2.5 2.5-7.8 7.8zM9.5 4l2.5 2.5',
-  undo: 'M6 2.5 2.5 6 6 9.5M3 6h6.5a4 4 0 0 1 0 8H7',
-  redo: 'M10 2.5 13.5 6 10 9.5M13 6H6.5a4 4 0 0 0 0 8H9',
-  history: 'M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2M8 4.5V8l2.5 1.5',
-  pane: 'M2 3h12v10H2zM2 6h12',
-  go: 'M3 8h10M9 4l4 4-4 4',
-  load: 'M8 10.5v-8M5 5.5l3-3 3 3M3 10v3.5h10V10',
-  save: 'M8 2.5v8M5 7.5l3 3 3-3M3 10v3.5h10V10',
-  copy: 'M5.5 5.5h8v8h-8zM10.5 5.5v-3h-8v8h3',
-  out: 'M6.5 3H3v10h10V9.5M9.5 2.5h4v4M13.5 2.5 7.5 8.5',
+  back: 'M19 12H5M11 18l-6-6 6-6',
+  plus: 'M12 5v14M5 12h14',
+  copy: 'M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2',
+  open: 'M12 15V3M7 8l5-5 5 5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4',
+  link: 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7',
+  out: 'M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6',
+  save: 'M12 3v12M7 10l5 5 5-5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4',
+  send: 'M12 15V3M8 6l4-4 4 4M6 10H5v11h14V10h-1',
+  undo: 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
+  redo: 'm15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',
+  pencil: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
+  go: 'M5 12h14M13 6l6 6-6 6',
+}
+const THEMES: Record<Theme, { title: string; option: string; icon: string }> = {
+  system: { title: 'Theme like my device', option: 'Like my device', icon: 'M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M8 21h8M12 17v4' },
+  light: { title: 'Light theme', option: 'Light', icon: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4' },
+  dark: { title: 'Dark theme', option: 'Dark', icon: 'M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.500 10.500' },
 }
 
-/** Half and half, a sun, a moon. */
-const THEME_ICONS: Record<Theme, string> = {
-  system: 'M8 2a6 6 0 0 0 0 12 6 6 0 0 0 0-12v12a6 6 0 0 0 0-12',
-  light: 'M8 5a3 3 0 0 0 0 6 3 3 0 0 0 0-6M8 1v1M8 14v1M1 8h1M14 8h1M3 3l.7.7M12.3 12.3l.7.7M13 3l-.7.7M3.7 12.3 3 13',
-  dark: 'M13.5 9.5A6 6 0 1 1 6.5 2.5a5 5 0 0 0 7 7z',
-}
+const codeOf = ({ FIELDS, LABELS }: App, dot: Dot): Code[] => FIELDS.map((f) => ({ label: LABELS[f], text: dot[f], lower: dot[f].toLowerCase() }))
 
-const element = <K extends keyof HTMLElementTagNameMap>(tag: K, props: object = {}, ...children: (Node | string)[]) => {
-  const el = Object.assign(document.createElement(tag), props)
-  el.append(...children)
-  return el
-}
-
-const SVG = 'http://www.w3.org/2000/svg'
-const icon = (d: string, solid = false) => {
-  const svg = document.createElementNS(SVG, 'svg')
-  svg.setAttribute('viewBox', '0 0 16 16')
-  svg.setAttribute('aria-hidden', 'true')
-  if (solid) svg.classList.add('solid')
-  svg.appendChild(document.createElementNS(SVG, 'path')).setAttribute('d', d)
-  return svg
-}
-
-/** The code of the recent dots, by id. Unpacked when it is first searched, and again when a dot has changed. */
+/** The code of the recent dots, by id. Unpacked when it is first needed, and again when a dot has changed. */
 const unpacked = new Map<string, { url: string; code: Code[] }>()
 
 const isStale = ({ dotUrl }: App, id: string) => unpacked.get(id)?.url !== dotUrl(id)
 
-async function unpack({ recentDots, dotUrl, decodeDot, LABELS }: App) {
-  const dots = recentDots()
-  for (const id of unpacked.keys()) if (!dots.some((d) => d.id === id)) unpacked.delete(id)
-  for (const { id } of dots) {
-    const url = dotUrl(id)
-    if (!url || unpacked.get(id)?.url === url) continue
-    const dot = await decodeDot(url.slice(url.indexOf('=') + 1)).catch(() => null) // Damaged: only its title is found.
-    const code = dot ? (Object.keys(LABELS) as Field[]).map((f) => ({ label: LABELS[f], text: dot[f], lower: dot[f].toLowerCase() })) : []
-    unpacked.set(id, { url, code })
-  }
+async function unpack(app: App, id: string): Promise<Code[]> {
+  const url = app.dotUrl(id)
+  const known = unpacked.get(id)
+  if (!url || known?.url === url) return known?.code ?? []
+  const dot = await app.decodeDot(url.slice(url.indexOf('=') + 1)).catch(() => null) // Damaged: only its title is found.
+  const code = dot ? codeOf(app, dot) : []
+  unpacked.set(id, { url, code })
+  return code
 }
 
-const dotsOf = ({ recentDots, currentDot, timeAgo, dotUrl, session }: App, query: string): Item[] => {
-  const all = recentDots()
-  const listed = query ? all : all.filter(({ id }) => id !== currentDot()).slice(0, RECENT)
-  return listed.map(({ id, title, time }) => ({
+/**
+ * What a dot looks like: its code, rendered small, so that no pictures need to be kept. The sandbox
+ * allows nothing, so scripts do not run. A dot that a script makes has no HTML; that shows its code.
+ */
+function draw([html, css, js]: Code[]) {
+  const style = css.text.replace(/<\/(style)/gi, '<\\/$1')
+  const code = (js.text || css.text).slice(0, 1000).replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))
+  const el = element('iframe', { tabIndex: -1, inert: true })
+  el.setAttribute('sandbox', '')
+  el.srcdoc = `<!doctype html><html lang="en"><meta charset="utf-8"><style>${style}</style><body>${html.text.trim() ? html.text : `<pre style="font: 1.5rem/1.5 monospace">${code}</pre>`}`
+  return el
+}
+
+const dotsOf = ({ recentDots, currentDot, timeAgo, dotUrl, session }: App): Item[] =>
+  recentDots().map(({ id, title, time }) => ({
     key: id,
     title: title || 'Untitled',
     code: unpacked.get(id)?.code,
-    icon: ICONS.dot,
-    hint: id === currentDot() ? 'This dot' : timeAgo(time),
+    hint: id === currentDot() ? 'Open now' : timeAgo(time),
     url: () => dotUrl(id),
     run: () => session.open(id),
   }))
+
+const commandsOf = (app: App): Item[] => {
+  const { FIELDS, LABELS, MAC, history, session, layout, tell, move, duplicate, pickFile, previewLink, switchTheme } = app
+  const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!
+  const done = (message: string | void) => message && tell(message)
+  const theme = (to: Theme) => ({ title: THEMES[to].title, icon: THEMES[to].icon, words: 'theme: switch appearance color mode', run: () => switchTheme(to) })
+  return [
+    { title: 'New dot', icon: ICONS.plus, words: 'create', url: () => './', run: () => leave(app) },
+    { title: 'Duplicate', icon: ICONS.copy, words: 'copy fork', run: duplicate },
+    { title: 'Open HTML file…', icon: ICONS.open, words: 'load import upload', run: () => pickFile(session.load) },
+    { title: 'Copy link', icon: ICONS.link, words: 'share url', run: () => find('.copy').click() },
+    { title: 'Open result in a new tab', icon: ICONS.out, words: 'preview', url: previewLink, run: () => open(previewLink(), '_blank', 'noopener') },
+    { title: 'Save as HTML', icon: ICONS.save, words: 'download export file', run: async () => done(await app.saveHtml(session)) },
+    { title: 'Copy as Markdown', icon: ICONS.copy, words: 'export share', run: () => markdown(app) },
+    ...(history.can('undo') ? [{ title: 'Undo', icon: ICONS.undo, hint: MAC ? '⌘ Z' : 'Ctrl Z', run: () => move('undo') }] : []),
+    ...(history.can('redo') ? [{ title: 'Redo', icon: ICONS.redo, hint: MAC ? '⇧ ⌘ Z' : 'Shift Ctrl Z', run: () => move('redo') }] : []),
+    { title: 'Rename this dot', icon: ICONS.pencil, words: 'title', run: () => find<HTMLInputElement>('.title').select() },
+    ...FIELDS.map((f) => ({ title: `Go to ${LABELS[f]}`, icon: ICONS.go, words: 'focus', run: () => layout.go(f, true) })),
+    { title: 'Go to Result', icon: ICONS.go, words: 'focus', run: () => layout.go('result', true) },
+    theme('system'),
+    theme('light'),
+    theme('dark'),
+    { title: 'dotfivepen on GitHub', icon: ICONS.out, words: 'source about', run: () => open(GITHUB, '_blank', 'noopener') },
+  ]
 }
 
-const commandsOf = ({ LABELS, MAC, session, tell, move, fork, pickFile, copyLink, saveHtml, copyMarkdown, skipTo, openDrawer, switchTheme }: App): Item[] => {
-  const mod = MAC ? '⌘' : 'Ctrl'
-  const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!
-  const can = (name: string) => find(`header [aria-label="${name}"]`).ariaDisabled !== 'true'
-  const panes = Object.entries({ ...LABELS, result: 'Result' } satisfies Record<Field | 'result', string>)
-  return [
-    // The link itself, because it saves the last edits before it leaves.
-    { title: 'New dot', icon: ICONS.plus, words: 'create', url: () => './', run: () => find('header a.button').click() },
-    { title: 'Fork this dot', icon: ICONS.fork, words: 'copy duplicate', run: fork },
-    { title: 'Load HTML file…', icon: ICONS.load, words: 'open import upload', run: () => pickFile(session.load) },
-    { title: 'Copy link', icon: ICONS.link, words: 'share url', run: async () => tell(await copyLink(session)) },
-    { title: 'Save as HTML', icon: ICONS.save, words: 'download export file', run: async () => tell(await saveHtml(session)) },
-    { title: 'Copy as Markdown', icon: ICONS.copy, words: 'export share', run: async () => tell(await copyMarkdown(session)) },
-    { title: 'Rename this dot', icon: ICONS.pencil, words: 'title', run: () => find<HTMLInputElement>('.title input').select() },
-    ...(can('Undo') ? [{ title: 'Undo', icon: ICONS.undo, keys: [mod, 'Z'], run: () => move('undo') }] : []),
-    ...(can('Redo') ? [{ title: 'Redo', icon: ICONS.redo, keys: ['Shift', mod, 'Z'], run: () => move('redo') }] : []),
-    { title: 'Show recent dots', icon: ICONS.history, words: 'history drawer', run: openDrawer },
-    ...panes.map(([id, name]) => ({ title: `Go to ${name}`, icon: ICONS.go, words: 'focus pane', run: () => skipTo(id) })),
-    ...panes.map(([id, name]) => {
-      const button = find(`#${id} .pane-head button`)
-      return { key: `toggle ${id}`, title: `${button.ariaExpanded === 'true' ? 'Collapse' : 'Expand'} ${name}`, icon: ICONS.pane, words: 'toggle pane', run: () => button.click() }
-    }),
-    ...(['system', 'light', 'dark'] as Theme[]).map((theme) => ({ title: `Theme: ${theme}`, icon: THEME_ICONS[theme], words: 'switch appearance color mode', run: () => switchTheme(theme) })),
-    { title: 'See dotfivepen on GitHub', icon: ICONS.out, words: 'source about', run: () => open('https://github.com/fgeierst/dotfivepen', '_blank', 'noopener') },
-  ]
+/** To a new dot. A link, because the session saves the last edits before one is followed. */
+function leave({ session }: App) {
+  const a = element('a', { href: './' })
+  a.addEventListener('click', session.leave)
+  a.click()
 }
 
 /** 0 is best: the title starts with it, then a word does, then it is anywhere, then only in `words`, then only in the code. */
@@ -161,12 +158,12 @@ function snippetOf({ title, code = [] }: Item, terms: string[]) {
 }
 
 /** The matching groups, best first. Equal ones stay in order, so newer dots come before older. */
-function search(app: App, value: string): { groups: Group[]; terms: string[] } {
+function find(app: App, value: string): { groups: Group[]; terms: string[] } {
   const onlyCommands = value.trimStart().startsWith('>')
   const terms = value.replace(/^\s*>/, '').toLowerCase().split(/\s+/).filter(Boolean)
   const commands = { name: 'Commands', items: commandsOf(app) }
-  if (!terms.length) return { terms, groups: [...(onlyCommands ? [] : [{ name: 'Recent dots', items: dotsOf(app, '') }]), commands].filter((g) => g.items.length) }
-  const groups = [commands, ...(onlyCommands ? [] : [{ name: 'Dots', items: dotsOf(app, value) }])]
+  if (!terms.length) return { terms, groups: onlyCommands ? [commands] : [] }
+  const groups = [...(onlyCommands ? [] : [{ name: 'Dots', items: dotsOf(app) }]), commands]
     .map(({ name, items }) => {
       const scored = items.map((item) => ({ item, score: score(item, terms) })).filter((s) => s.score < Infinity).sort((a, b) => a.score - b.score)
       return { name, items: scored.map((s) => (s.score === 4 ? { ...s.item, snippet: snippetOf(s.item, terms) } : s.item)), best: scored[0]?.score }
@@ -177,7 +174,7 @@ function search(app: App, value: string): { groups: Group[]; terms: string[] } {
 }
 
 /** The title, with what was typed in bold. As text: titles come from links, which anyone can write. */
-function highlight(title: string, terms: string[], className = 'name') {
+function highlight(title: string, terms: string[], className = 'hit') {
   const span = element('span', { className })
   if (!terms.length) return span.append(title), span
   const pattern = new RegExp(`(${terms.map((t) => RegExp.escape(t)).join('|')})`, 'i')
@@ -185,10 +182,19 @@ function highlight(title: string, terms: string[], className = 'name') {
   return span
 }
 
-function createPalette() {
-  const sheet = new CSSStyleSheet()
-  sheet.replaceSync(css)
-  document.adoptedStyleSheets.push(sheet)
+/** Puts these children there, without taking out any that stay: their pictures would load again. */
+function arrange(parent: HTMLElement, children: HTMLElement[]) {
+  for (const old of [...parent.children]) if (!children.includes(old as HTMLElement)) old.remove()
+  children.forEach((child, i) => {
+    const at = parent.children[i] ?? null
+    if (at === child) return
+    if (child.isConnected && child.parentElement && 'moveBefore' in parent) (parent as unknown as { moveBefore: typeof parent.insertBefore }).moveBefore(child, at)
+    else parent.insertBefore(child, at)
+  })
+}
+
+function createDots() {
+  style(css)
 
   let app!: App
   let items: Item[] = []
@@ -198,20 +204,43 @@ function createPalette() {
   try {
     left = JSON.parse(sessionStorage.palette)
   } catch {} // Nothing kept yet, or storage is blocked.
+  /** What had the focus before. */
+  let back: HTMLElement | null = null
+  const known = new Map<string, HTMLElement>()
 
-  const input = element('input', { type: 'text', placeholder: 'Search dots or type > for commands', autocomplete: 'off', spellcheck: false, role: 'combobox', ariaLabel: 'Search dots and commands', ariaAutoComplete: 'list' })
+  const host = document.querySelector<HTMLElement>('#dots')!
+  const input = element('input', { type: 'text', placeholder: 'Search dots', autocomplete: 'off', spellcheck: false, role: 'combobox', ariaLabel: 'Search dots, code and commands', ariaAutoComplete: 'list', ariaExpanded: 'false' })
   input.setAttribute('aria-controls', 'palette-list')
   const list = element('div', { id: 'palette-list', role: 'listbox', ariaLabel: 'Results' })
   const empty = element('p', { className: 'empty', role: 'status' })
-  const close = element('button', { type: 'button' }, element('span', { className: 'visually-hidden' }, 'Close '), element('kbd', {}, 'Esc'))
-  const keys = element('p', { className: 'keys' })
-  const dialog = element('dialog', { className: 'palette', ariaLabel: 'Command palette' },
-    element('div', { className: 'field' }, icon(ICONS.search), input, close),
-    list,
-    empty,
-    element('footer', {}, element('p', {}, 'Type ', element('kbd', {}, '>'), ' for commands only'), keys),
-  )
-  document.body.append(dialog)
+  const tiles = element('ul')
+  const note = element('p')
+  const browse = element('div', { className: 'browse' }, tiles, note, createEnd(() => app, () => close()))
+  const exit = element('button', { type: 'button', className: 'back' }, icon(ICONS.back))
+  exit.addEventListener('click', () => close())
+  // First, so that Tab goes from the search to what it is for. It is shown at the bottom, near the thumb.
+  // The bar with the other heading is hidden.
+  host.append(element('h1', {}, 'Dots'), element('search', {}, exit, input), list, empty, browse)
+
+  // Pictures are drawn when they come into view, one after the other.
+  const code = new WeakMap<Element, () => Code[] | Promise<Code[]>>()
+  let drawing = Promise.resolve()
+  const seen = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries) {
+      if (!isIntersecting) continue
+      seen.unobserve(target)
+      drawing = drawing.then(async () => {
+        const found = await code.get(target)!()
+        if (found.length && target.isConnected) target.append(draw(found))
+      })
+    }
+  }, { scrollMargin: '100px' } as IntersectionObserverInit)
+  const picture = (of: () => Code[] | Promise<Code[]>) => {
+    const el = element('span', { className: 'picture', ariaHidden: 'true' })
+    code.set(el, of)
+    seen.observe(el)
+    return el
+  }
 
   const activate = (index: number) => {
     options[active]?.setAttribute('aria-selected', 'false')
@@ -223,8 +252,6 @@ function createPalette() {
     else list.scrollTop = 0
     if (option) input.setAttribute('aria-activedescendant', option.id)
     else input.removeAttribute('aria-activedescendant')
-    const hint = (key: string[], does: string) => element('span', {}, ...key.map((k) => element('kbd', {}, k)), ` ${does}`)
-    keys.replaceChildren(...(option ? [hint(['↵'], items[active].url ? 'open' : 'run')] : []), ...(items[active]?.url ? [hint([app.MAC ? '⌘' : 'Ctrl', '↵'], 'new tab')] : []))
   }
 
   const keyOf = (item?: Item) => item?.key ?? item?.title ?? ''
@@ -237,14 +264,17 @@ function createPalette() {
     } catch {} // Blocked or full: then only until the page is left.
   }
 
+  const close = () => {
+    app.layout.showDots(false)
+    back?.focus({ preventScroll: true })
+  }
+
   const choose = (index: number, newTab: boolean) => {
     const item = items[index]
     if (!item) return
     const url = newTab && item.url?.()
-    // Now, because the close event may come after the page has gone.
-    remember()
     // Closing first gives the focus back, so that a command can move it.
-    dialog.close()
+    close()
     if (url) open(url, '_blank', 'noopener')
     else void item.run()
   }
@@ -253,45 +283,106 @@ function createPalette() {
   /** Then shows what the code adds, without moving the selection. */
   const searchCode = async () => {
     unpacking = true
-    await unpack(app)
+    const dots = app.recentDots()
+    for (const id of unpacked.keys()) if (!dots.some((d) => d.id === id)) unpacked.delete(id)
+    for (const { id } of dots) await unpack(app, id)
     unpacking = false
-    if (dialog.open) render(keyOf(items[active]))
+    if (!host.hidden) search(keyOf(items[active]))
+  }
+
+  const optionOf = (item: Item) => {
+    const key = keyOf(item)
+    let option = known.get(key)
+    if (!option) {
+      const { key: id, icon: path, hint } = item
+      const here = !!id && id === app.currentDot()
+      option = element('div', { role: 'option' }, path ? icon(path) : picture(() => unpack(app, id!)), element('span', { className: 'text' }))
+      if (here) option.ariaCurrent = 'page'
+      if (hint) option.append(element('span', { className: 'hint' }, hint))
+      known.set(key, option)
+    }
+    return option
   }
 
   /** Selects the item with this key, or else the first. */
-  const render = (key = '') => {
+  const search = (key = '') => {
     if (!unpacking && /^\s*[^\s>]/.test(input.value) && app.recentDots().some(({ id }) => isStale(app, id))) void searchCode()
-    const { groups, terms } = search(app, input.value)
+    const { groups, terms } = find(app, input.value)
     items = groups.flatMap((g) => g.items)
-    options = []
-    list.replaceChildren(...groups.map(({ name, items }, g) => {
-      const heading = element('div', { id: `palette-group-${g}`, className: 'heading', role: 'presentation' }, name)
-      const group = element('div', { role: 'group' }, heading)
-      group.setAttribute('aria-labelledby', heading.id)
-      for (const item of items) {
-        const index = options.length
-        const option = element('div', { id: `palette-${index}`, role: 'option', ariaSelected: 'false' }, icon(item.icon, item.title.startsWith('Theme:')), element('span', { className: 'text' }, highlight(item.title, terms), ...(item.snippet ? [highlight(item.snippet, terms, 'snippet')] : [])))
-        if (item.hint) option.append(element('span', { className: 'hint' }, item.hint))
-        if (item.keys) option.append(element('span', { className: 'hint' }, ...item.keys.map((k) => element('kbd', {}, k))))
-        option.addEventListener('click', (e) => choose(index, e.ctrlKey || e.metaKey))
-        options.push(option)
-        group.append(option)
-      }
+    options = items.map(optionOf)
+    arrange(list, groups.map(({ name, items }) => {
+      const id = `palette-${name}`
+      const group = document.getElementById(id) ?? element('div', { id, role: 'group', ariaLabel: name })
+      group.firstChild ?? group.append(element('div', { className: 'heading', role: 'presentation' }, name))
+      arrange(group, [group.firstChild as HTMLElement, ...items.map(optionOf)])
       return group
     }))
+    items.forEach((item, index) => {
+      options[index].id = `palette-${index}`
+      options[index].ariaSelected = 'false'
+      options[index].querySelector('.text')!.replaceChildren(highlight(item.title, terms), ...(item.snippet ? [highlight(item.snippet, terms, 'snippet')] : []))
+    })
+    const searching = !!input.value.trim()
+    browse.hidden = searching
     list.hidden = !items.length
     input.ariaExpanded = String(!!items.length)
-    empty.textContent = items.length ? '' : unpacking ? 'Searching…' : 'Nothing matches in commands or recent dots.'
+    empty.textContent = items.length || !searching ? '' : unpacking ? 'Searching…' : `No dot or command matches “${input.value.trim()}”`
     active = 0
     activate(Math.max(0, items.findIndex((item) => keyOf(item) === key)))
   }
 
-  input.addEventListener('input', () => render())
-  dialog.addEventListener('close', remember)
+  /** New dot, this dot, and the others. */
+  const showTiles = () => {
+    const { session, currentDot, recentDots, dotUrl, timeAgo, duplicate, FIELDS } = app
+    const tile = (pic: HTMLElement, title: string, run: () => unknown, url: () => string | undefined, ...rest: HTMLElement[]) => {
+      const button = element('button', { type: 'button', className: 'tile' }, pic, element('span', {}, title), ...rest)
+      button.addEventListener('click', (e) => {
+        const to = (e.ctrlKey || e.metaKey) && url()
+        if (to) return open(to, '_blank', 'noopener')
+        close()
+        void run()
+      })
+      return button
+    }
+    const plus = element('span', { className: 'picture plus', ariaHidden: 'true' }, icon(ICONS.plus))
+    const rows = [element('li', {}, tile(plus, 'New dot', () => leave(app), () => './'))]
+    const dots = recentDots()
+    const here = dots.find(({ id }) => id === currentDot())
+    if (here || FIELDS.some((f) => session.dot[f].trim())) {
+      const current = tile(picture(() => codeOf(app, session.dot)), session.dot.title || 'Untitled', () => {}, () => undefined)
+      current.ariaCurrent = 'page'
+      const copy = element('button', { type: 'button', className: 'duplicate', title: 'Continue in a copy' }, 'Duplicate')
+      copy.addEventListener('click', () => {
+        close()
+        duplicate()
+      })
+      rows.push(element('li', {}, current, copy))
+    }
+    for (const { id, title, time } of dots) {
+      if (id === currentDot()) continue
+      const when = element('time', { dateTime: new Date(time).toISOString() }, timeAgo(time))
+      rows.push(element('li', {}, tile(picture(() => unpack(app, id)), title || 'Untitled', () => session.open(id), () => dotUrl(id), when)))
+    }
+    tiles.replaceChildren(...rows)
+    note.textContent = dots.length ? 'Kept only in this browser.' : 'Dots you edit show up here. They are kept only in this browser.'
+    browse.querySelector('select')!.value = app.currentTheme()
+    exit.ariaLabel = `Back to ${session.dot.title || 'Untitled'}`
+  }
+
+  input.addEventListener('input', () => search())
+  host.addEventListener('close', () => {
+    remember()
+    // Pictures take memory, and dots change.
+    known.clear()
+    list.replaceChildren()
+    tiles.replaceChildren()
+  })
   // A click in the list keeps the focus in the field.
   list.addEventListener('mousedown', (e) => e.preventDefault())
-  close.addEventListener('click', () => dialog.close())
-  dialog.addEventListener('click', (e) => e.target === dialog && dialog.close())
+  list.addEventListener('click', (e) => choose(options.indexOf((e.target as Element).closest<HTMLElement>('[role=option]')!), e.ctrlKey || e.metaKey))
+  host.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !e.isComposing) close()
+  })
   input.addEventListener('keydown', (e) => {
     if (e.isComposing) return
     const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]
@@ -301,20 +392,90 @@ function createPalette() {
     e.preventDefault()
   })
 
-  return (current: App, query: string) => {
-    if (dialog.open) return dialog.close()
+  return (current: App, query: string, byKey: boolean) => {
+    if (!host.hidden) return close()
     app = current
-    // The drawer would stay in the way of what a command does.
-    document.querySelector<HTMLDialogElement>('dialog[open]')?.close()
-    const kept = !query && Date.now() - left.time < KEEP_MS
+    back = document.activeElement as HTMLElement | null
+    const kept = byKey && !query && Date.now() - left.time < KEEP_MS
     input.value = kept ? left.query : query
-    dialog.showModal()
-    render(kept ? left.key : '')
+    showTiles()
+    popover?.hidePopover()
+    app.layout.showDots(true)
+    search(kept ? left.key : '')
+    // On a touch screen this would open the keyboard, over the pictures.
+    if (byKey || matchMedia('(pointer: fine)').matches) input.focus()
+    else host.focus()
     // So that typing starts a new search.
     if (kept) input.select()
   }
 }
 
-let toggle: ReturnType<typeof createPalette> | undefined
-/** Opens the palette, or closes it if it is open. */
-export const openPalette = (app: App, query: string) => (toggle ??= createPalette())(app, query)
+/** Below the pictures, for what is seldom needed. The theme is only here and in the search. */
+function createEnd(app: () => App, close: () => void) {
+  const file = element('button', { type: 'button', title: 'Or drop a file on the page' }, 'Open a file')
+  file.addEventListener('click', () => {
+    // The bar says it if the file cannot be used.
+    close()
+    app().pickFile(app().session.load)
+  })
+  return element('div', { className: 'end' }, file, createThemeSelect(app), element('a', { href: GITHUB }, 'GitHub'))
+}
+
+function createThemeSelect(app: () => App) {
+  const select = element('select', {}, ...Object.entries(THEMES).map(([value, { option }]) => element('option', { value }, option)))
+  select.addEventListener('change', () => app().switchTheme(select.value as Theme))
+  return element('label', {}, 'Theme', select)
+}
+
+let toggle: ReturnType<typeof createDots> | undefined
+/** Opens the dots, or closes them if they are open. */
+export const toggleDots = (app: App, query: string, byKey: boolean) => (toggle ??= createDots())(app, query, byKey)
+
+let popover: HTMLElement | undefined
+
+/** After copying: says so, and offers other ways to share. */
+export function offerMore(app: App, done: string) {
+  const { session, tell, previewLink, saveHtml } = app
+  // One of them was to copy something else. The focus stays where it is.
+  if (popover?.matches(':popover-open')) {
+    popover.ariaLabel = popover.querySelector('h2')!.textContent = done
+    popover.querySelector('p')?.remove()
+    return
+  }
+  popover?.remove()
+  const heading = element('h2', {}, done)
+  const row = (path: string, title: string, run: () => unknown) => {
+    const button = element('button', { type: 'button' }, icon(path), title)
+    button.addEventListener('click', run)
+    return button
+  }
+  const close = () => popover!.hidePopover()
+  // noopener: its own process, so a slow dot there does not slow down typing here.
+  const result = element('a', { href: previewLink(), target: '_blank', rel: 'noopener', title: 'Follows your edits while this editor is open' }, icon(ICONS.out), 'Open result in a new tab')
+  result.addEventListener('click', close)
+  popover = element('section', { className: 'more', popover: 'auto', ariaLabel: done }, heading,
+    ...(done.startsWith('Link') ? [element('p', {}, 'Whoever opens it sees the result first. What they change is their own copy.')] : []),
+    ...('share' in navigator ? [row(ICONS.send, 'Send with another app', async () => {
+      close()
+      await navigator.share({ title: session.dot.title, url: location.href }).catch(() => {}) // Canceled.
+    })] : []),
+    result,
+    row(ICONS.save, 'Save as HTML', async () => {
+      close()
+      const saved = await saveHtml(session)
+      if (saved) tell(saved)
+    }),
+    row(ICONS.copy, 'Copy as Markdown', () => markdown(app)),
+  )
+  const button = document.querySelector<HTMLElement>('.copy')!
+  popover.addEventListener('toggle', (e) => (button.lastChild!.textContent = (e as ToggleEvent).newState === 'open' ? 'Copied' : 'Copy link'))
+  button.after(popover)
+  popover.showPopover()
+}
+
+async function markdown(app: App) {
+  const done = await app.copyMarkdown(app.session)
+  if (!done) return
+  app.tell(done)
+  offerMore(app, done)
+}

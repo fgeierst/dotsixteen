@@ -107,7 +107,7 @@ Inlining the entry JS and CSS saves a round trip: first paint at 282 ms instead 
 
 - The result loads in a hidden frame and swaps in once painted, so edits never flash white.
 - HTML and CSS edits apply in place at once. Only a script needs a reload.
-- A pane shows its text and colors in the same frame as the key press.
+- An editor shows its text and colors in the same frame as the key press.
 
 ## From key press to result
 

@@ -4,7 +4,7 @@
 
 Most web editors bring their own text engine, compression, dialogs and layout, from a time when browsers had none.
 This one asks how far the platform itself gets us today, and measures every step.
-It is a small HTML/CSS/JS playground: three editors on the left, the live result on the right.
+It is a small HTML/CSS/JS playground: one sheet with the code, the live result, and one bar. In a wide window the two are side by side, in a tall one the result is on top.
 A "dot" is stored in its own link, so there is no server and no account.
 
 The whole app is one 32 kB page (gzipped). On a CPU slowed down 4x and simulated 4G it paints in about 0.3 s, and typing costs about 27 ms per key.
@@ -22,10 +22,11 @@ The whole app is one 32 kB page (gzipped). On a CPU slowed down 4x and simulated
 | A sandboxed, double-buffered `<iframe>` | Isolation, and no white flash when the result reloads |
 | HTML and CSS edits patched into the running page | They show in about one frame (9 to 17 ms) at full CPU speed; HTML used to take 166 ms |
 | A spare iframe, ready before it is needed | JS edits show in about 55 ms, down from 166 |
-| `BroadcastChannel` | A full-page preview in another tab follows edits, without a server |
-| `import()` when needed | Suggestions and Emmet (28 kB), the command palette (4 kB), and loading and saving files (2 kB) stay out of the startup |
-| View transitions | Panes slide and themes crossfade in a few lines, never while typing |
-| `<dialog>`, `popover`, anchor positioning, `base-select`, `field-sizing`, `ariaNotify`, CSS nesting, `light-dark()` | Things that used to need libraries or a lot of code |
+| `<iframe sandbox>` as a picture | The recent dots show what they look like, without storing or making images. Their scripts do not run |
+| `BroadcastChannel` | The full-page result in another tab follows edits, without a server |
+| `import()` when needed | Suggestions and Emmet (28 kB), the dots and their search (7 kB), and loading and saving files (2 kB) stay out of the startup |
+| View transitions | The result slides over the code and themes crossfade in a few lines, never while typing |
+| `popover`, anchor positioning, container queries, `field-sizing`, `ariaNotify`, CSS nesting, `light-dark()` | Things that used to need libraries or a lot of code |
 
 ## What we tried, and measured against
 
@@ -62,42 +63,54 @@ npm run deploy   # build and upload to Cloudflare
 |:--|:--|
 | `src/editor` | The code editor: a native `<textarea>` with highlighted lines painted below it |
 | `src/editor/complete.ts` | Suggestions and [Emmet](https://docs.emmet.io) on Tab; loads when an editor is first focused |
-| `src/core/palette.ts` | The command palette; `commands.ts` opens it and hands it what the app can do |
+| `src/core/palette.ts` | The dots, the search, and what follows on Copy link; `commands.ts` opens them and hands them what the app can do |
 | `src/core/session.ts` | What happens after an edit: render, save |
 | `src/core/preview.ts` | The sandboxed result: double buffered, with a spare frame |
-| `src/core/mirror.ts`, `src/core/follow.ts` | The preview tab: how the editor sends the dot, and the tab that shows it |
+| `src/core/mirror.ts`, `src/core/follow.ts` | The result in a tab of its own: how the editor sends the dot, and the tab that shows it |
 | `src/core/patch.ts` | Applies HTML edits to the running page |
 | `src/core/worker.ts` | Off the main thread: packing the link, and stopping endless loops |
 | `src/core/store.ts` | Loading and saving. **A server would go here** |
 | `src/core/file.ts` | Dots as HTML files and as Markdown |
 | `src/core/dots.ts` | The recent dots and their undo steps, in `localStorage` |
 | `src/editor/history.ts` | Undo and redo: one stack per dot, across its three editors |
-| `src/core/layout.ts` | Resizable and collapsible panes |
+| `src/core/layout.ts` | The sheet, the result and the divider |
+| `src/core/keyboard.ts` | Undo, redo and symbols above an on-screen keyboard |
 | `src/solid`, `src/svelte` | The same UI twice. Solid ships, because it measured faster |
 
 ## Limits
 
 - **A prototype:** tested automatically in Chromium only.
 - **Links** hold about 1 MB, which is several megabytes of code. Some chat and mail apps cut off long links, so the app warns from 8 kB (about 15 kB of code).
-- **Recent dots:** the logo opens the last 50 dots edited in this browser, each with its undo steps. When storage is full, the oldest go first. The link stays the real copy. New versions keep reading what older ones stored.
+- **Recent dots:** the last 50 dots edited in this browser are kept, each with its undo steps and where the cursor was. When storage is full, the oldest go first. The link stays the real copy. New versions keep reading what older ones stored.
 - **HTML edits** show at once, but new elements only react after the script has run again, 150 ms later. That resets the dot's state; dots without scripts keep it.
-- **Preview** opens only the result, full page, in a new tab that follows your edits. It needs the editor open in the same browser: its link holds no code, so it cannot be used to show others a full-page fake under this domain. Share dots with Copy link. While a preview is open the dot runs in both tabs, so `alert` and `fetch` happen twice. Opening another dot in the editor leaves the preview at its last result.
-- **Forks** are separate dots: Fork keeps the original in the recent dots, and Back returns to it.
-- **Files:** Load HTML file (or dropping one on the page) opens it as a new dot; the one before stays in the recent dots. All inline styles and scripts move to the CSS and JS editors, and scripts then run at the end of the page. Those that cannot move, such as modules with imports, stay in the HTML. Files that the page refers to by a relative path are not loaded.
+- **Pictures of dots** are their HTML and CSS, rendered small, without scripts. A dot that a script makes shows its code instead.
+- **Open result in a new tab** shows only the result, full page, and follows your edits. It needs the editor open in the same browser: its link holds no code, so it cannot be used to show others a full-page fake under this domain. Share dots with Copy link. While that tab is open the dot runs in both, so `alert` and `fetch` happen twice. Opening another dot in the editor leaves it at its last result.
+- **Duplicates** are separate dots: Duplicate keeps the original in the recent dots, and Back returns to it.
+- **Files:** Open a file, below the dots, (or dropping one on the page) opens it as a new dot; the one before stays in the recent dots. All inline styles and scripts move to the CSS and JS, and scripts then run at the end of the page. Those that cannot move, such as modules with imports, stay in the HTML. Files that the page refers to by a relative path are not loaded.
 - **Security:** dots run in an iframe with an opaque origin and cannot reach the app or its storage. Do not add `allow-same-origin` to it.
-- **Loops** in the JS pane stop after one second without a pause. Scripts written into the HTML pane are not guarded.
+- **Loops** in the JS stop after one second without a pause. Scripts written into the HTML are not guarded.
 - **Browsers:** uses features that became [Baseline](https://web.dev/baseline) up to September 2026 (`ariaNotify`, `field-sizing`, `Uint8Array.toBase64`), without fallbacks.
 
-## Command palette
+## How it works
 
-Ctrl K (⌘ K on a Mac), or the magnifier in the header, searches the recent dots, by title and by code, and all commands. Start with `>` for commands only.
-Enter opens or runs the selected one; Ctrl or ⌘ Enter opens a dot in a new tab. Opened again within 90 seconds, also after switching dots, it is as you left it. The shortcut does not work while the focus is inside the result, because that is a page of its own.
+- **The code** is one sheet that scrolls from HTML to CSS to JS. The bar shows where you are, leads to each of them, and to the result alone.
+- **A link** from someone else opens on its result. What you change is your own copy. Your own dots open on the code, with the cursor where you left it.
+- **Copy link** copies at once, and then offers other ways to share: another app, the result in a new tab, an HTML file, or Markdown.
+- **Saving** is silent. The bar only speaks up when there is something to know, such as a link that is too long.
+- **On a touch screen** undo, redo and the symbols that code needs are above the on-screen keyboard.
+
+## Dots and search
+
+The logo, or Ctrl K (⌘ K on a Mac), opens the dots. They take the place of the code and the bar; the arrow, Escape or Ctrl K lead back. Their pictures are grey, except for the dot that is open and the one you point at.
+The search below them goes through the dots, by title and by code, and all commands. Start with `>` for commands only.
+Enter opens or runs the selected one; Ctrl or ⌘ Enter opens a dot in a new tab. Opened again with the keys within 90 seconds, also after switching dots, the search is as you left it. The shortcut does not work while the focus is inside the result, because that is a page of its own.
+Below the dots are the theme, which follows your device unless you choose one, and Open a file.
 
 ## Accessibility
 
 Editors are labelled native text fields. Tab accepts a suggestion, expands an Emmet abbreviation (HTML and CSS) or indents; press Escape and then Tab to leave an editor.
-The first Tab stops on the page are skip links to the four panes.
-Suggestions are an ARIA listbox: arrow keys choose, Escape closes. The command palette works the same way, and gives the focus back when it closes.
-Panes collapse with the button in their heading, and resize by dragging or with the arrow keys, Home and End on the divider.
-Announcements are limited to results you asked for and problems. Light and dark follow the system, or the theme chosen in the drawer; high contrast follows the system.
+The first Tab stops on the page are skip links to the three editors and the result.
+Suggestions are an ARIA listbox: arrow keys choose, Escape closes. The search works the same way. The dots give the focus back when they close.
+The divider moves by dragging or with the arrow keys, Home and End.
+Announcements are limited to results you asked for and problems. Light and dark follow the device, or the theme chosen below the dots; high contrast follows the system.
 Automated checks (axe, keyboard) run in `npm test`; it has not been tested with real screen readers yet.

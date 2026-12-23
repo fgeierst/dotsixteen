@@ -1,12 +1,17 @@
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#f8f9fb, #0a0c11);
-  --panel: light-dark(#fff, #10131a);
-  --text: light-dark(#1f2328, #e6edf3);
-  --muted: light-dark(#59636e, #9198a1);
-  --line: light-dark(#d8dce4, #383d48);
-  --control-line: light-dark(#818895, #6e7583);
-  --accent: light-dark(#1d54e8, #5b8cff);
+  --bg: light-dark(#f1f1f3, #17171a);
+  /* What lies on top for a moment. */
+  --panel: light-dark(#fff, #26262b);
+  --text: light-dark(#09090b, #fafafa);
+  --muted: light-dark(#51515b, #b9b9c2);
+  /* Line numbers. */
+  --faint: light-dark(#6a6a74, #8b8b95);
+  --line: light-dark(#0000001a, #ffffff24);
+  /* What is chosen, or pointed at. */
+  --on: light-dark(#00000014, #ffffff24);
+  --problem: light-dark(#b3261e, #ffb4ab);
+  --shadow: 0 0.75rem 2.5rem #00000047;
 }
 
 * { box-sizing: border-box; }
@@ -16,235 +21,169 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 0.875rem/1.4 system-ui, sans-serif;
+  font: 0.9375rem/1.35 system-ui, sans-serif;
 }
 #app { display: flex; flex-direction: column; }
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
 
 /* Out of sight until one has the focus. */
 .skip {
   position: fixed;
-  inset: 0.375rem auto auto 0.75rem;
+  inset: 0.5rem auto auto 0.5rem;
   z-index: 4;
   display: flex;
-  gap: 0.25rem;
-  background: var(--bg);
-  outline: 0.375rem solid var(--bg);
+  padding: 0.25rem;
+  border-radius: 1.5rem;
+  background: var(--panel);
+  box-shadow: var(--shadow);
   &:not(:focus-within) { clip-path: inset(50%); pointer-events: none; }
 }
 
-/* An outline, because forced colors drop shadows; inset on panes, because they clip. */
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* An outline, because forced colors drop shadows. */
+:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 
-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 0.75rem;
-  padding: 0.375rem 0.75rem;
-}
 h1, h2, p { margin: 0; font-size: inherit; }
 h2 { font-weight: 600; }
 img { display: block; }
-.title { flex: 1 1 8rem; }
-.status { color: var(--muted); }
 
-input, button, select, .button {
-  min-height: 1.75rem;
-  padding: 0.125rem 0.625rem;
-  border: 1px solid var(--control-line);
-  border-radius: 0.375rem;
-  background: var(--panel);
+input, button {
+  padding: 0;
+  border: 0;
+  background: none;
   color: inherit;
   font: inherit;
-  text-decoration: none;
-  cursor: pointer;
 }
-/* Reads as a title; the focus outline and text cursor show that it is a field. */
-input { width: min(100%, 20rem); padding-inline: 0.25rem; border: 0; background: none; font-size: 1.125rem; cursor: text; }
-button:hover, select:hover, .button:hover { border-color: var(--accent); }
-.button { display: grid; align-items: center; }
-.logo { display: block; padding: 0; border: 0; background: none; }
-header button svg { width: 1rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.icon {
-  min-width: 1.75rem;
-  padding: 0;
-  border: 0;
-  background: none;
-  display: grid;
-  place-items: center;
-  &.redo svg { scale: -1 1; }
-  &:hover { background: var(--line); }
-  &[aria-disabled='true'] { background: none; color: var(--control-line); cursor: default; }
-}
-
-/* A button, and a chevron that opens a menu with what else it could do. */
-.split {
+button { cursor: pointer; }
+.pill {
   display: flex;
-  > :first-child { border-start-end-radius: 0; border-end-end-radius: 0; }
-  > [popovertarget] { display: grid; place-items: center; margin-left: -1px; padding: 0 0.25rem; border-start-start-radius: 0; border-end-start-radius: 0; }
-  > :is(:hover, :focus-visible) { z-index: 1; }
-}
-.menu {
-  inset: auto;
-  position-area: bottom span-left;
-  position-try-fallbacks: flip-inline;
-  margin: 0.25rem 0;
-  padding: 0.25rem;
-  border: 1px solid var(--control-line);
-  border-radius: 0.375rem;
-  background: var(--panel);
-  color: inherit;
-  button { display: block; width: 100%; min-height: 2rem; white-space: nowrap; border-color: transparent; text-align: start; &:hover { background: var(--bg); } }
-}
-
-/* Browsers without base-select show their own list. */
-select, ::picker(select) { appearance: base-select; }
-select { align-items: center; background: var(--panel); }
-::picker(select) { margin: 0.25rem 0; padding: 0.25rem; border: 1px solid var(--control-line); border-radius: 0.375rem; background: var(--panel); color: var(--text); }
-option {
-  min-height: 2rem;
-  padding: 0 0.375rem;
-  border-radius: 0.25rem;
-  &:hover, &:focus-visible { background: var(--bg); }
-  &:focus-visible { outline-offset: -2px; }
-}
-
-.drawer {
-  width: min(20rem, 85vw);
-  height: 100%;
-  max-height: none;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-right: 1px solid var(--line);
-  background: var(--panel);
-  color: inherit;
-  &::backdrop { background: #0006; }
-  > div { min-height: 100%; padding: 0.5rem 0.75rem; display: grid; grid-template: auto auto 1fr / 1fr auto; align-items: center; gap: 0.5rem; }
-  ul, .note { grid-column: 1 / -1; }
-  ul { margin: 0; padding: 0; list-style: none; }
-  /* At the bottom, also of a short list. Not sticky: the list of the select would open elsewhere. */
-  .note { grid-row: 3; align-self: end; display: grid; gap: 0.5rem; color: var(--muted); a { color: inherit; } label { display: flex; align-items: center; gap: 0.5rem; } select { color: var(--text); } }
-  li button {
-    width: 100%;
-    min-height: 2.5rem;
-    border-color: transparent;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 1rem;
-    text-align: start;
-    &:hover { background: var(--bg); }
-    &[aria-current] { background: var(--bg); font-weight: 600; }
-    span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    time { flex: none; color: var(--muted); font-weight: 400; }
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    transition: translate 0.1s ease-out, overlay 0.1s allow-discrete, display 0.1s allow-discrete;
-    translate: -100%;
-    &[open] { translate: 0; @starting-style { translate: -100%; } }
-  }
-}
-
-/* Themes crossfade. Panes slide: no fading, so a pane covers and uncovers what is in it. */
-::view-transition { pointer-events: none; }
-::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 0.1s; animation-timing-function: ease-out; }
-html:active-view-transition-type(panes) .pane { view-transition-name: match-element; view-transition-class: pane; }
-::view-transition-group(.pane) { overflow: clip; }
-::view-transition-old(.pane), ::view-transition-new(.pane) { animation: none; mix-blend-mode: normal; inset: 0; width: 100%; height: 100%; object-fit: none; object-position: 0 0; }
-
-main, .editors { display: flex; }
-main { flex: 1; min-height: 0; border-top: 1px solid var(--line); }
-
-.editors { flex-direction: column; }
-.editors, .pane { flex: var(--size, 1) 1 0; min-width: 0; min-height: 0; }
-.pane {
-  --head: 1.75rem;
-  display: flex;
-  flex-direction: column;
-  background: var(--bg);
-  /* A keystroke in one pane never lays out the others. */
-  contain: strict;
-}
-.pane-head {
-  flex: none;
-  display: flex;
-  justify-content: space-between;
+  justify-content: center;
   align-items: center;
-  gap: 1rem;
-  height: var(--head);
-  padding-right: 0.75rem;
-  overflow: hidden;
+  gap: 0.5rem;
+  height: 2.75rem;
+  padding: 0 1rem;
+  border-radius: 1.375rem;
+  color: var(--muted);
+  font-weight: 500;
   white-space: nowrap;
-}
-.pane-head button {
-  min-height: var(--head);
-  padding: 0 0.75rem;
-  border: 0;
-  background: none;
-  font-weight: 600;
-  &:focus-visible { outline-offset: -2px; border-radius: 0; }
-  &::before { content: '▾' / ''; display: inline-block; width: 1em; margin-right: 0.25rem; }
-  &[aria-expanded='false']::before { content: '▸' / ''; }
-  &:hover { color: var(--accent); }
-}
-.pane[data-collapsed] {
-  flex: 0 0 var(--head);
-  > :not(.pane-head) { display: none; }
-}
-/* The result collapses sideways, into a strip. */
-main > .pane[data-collapsed] { writing-mode: vertical-rl; > .pane-head { width: var(--head); height: 100%; padding: 0; } }
-
-[role='separator'] {
-  position: relative;
-  flex: 0 0 1px;
-  background: var(--line);
-  cursor: row-resize;
-  touch-action: none;
-  z-index: 2;
-  /* One pixel to look at, 13 to grab. */
-  &::after { content: ''; position: absolute; inset: -6px 0; }
-  &:hover, &:focus-visible { background: var(--accent); outline: 2px solid var(--accent); outline-offset: 0; }
-  &[aria-orientation='vertical'] { cursor: col-resize; &::after { inset: 0 -6px; } }
+  text-decoration: none;
+  &:hover, &[aria-pressed='true'] { color: var(--text); }
+  &[aria-pressed='true'] { background: var(--on); }
+  &:focus-visible { outline-offset: -2px; }
+  /* Without backgrounds, high contrast needs another sign. */
+  @media (forced-colors: active) { &[aria-pressed='true'] { text-decoration: underline; } }
 }
 
-/* The editor shows its focus on the whole pane. */
-.pane:has(textarea:focus) { outline: 2px solid var(--accent); outline-offset: -2px; z-index: 1; }
-
-.editor, .preview { flex: 1; min-width: 0; min-height: 0; display: grid; }
-
-.editor { background: var(--panel); }
-.preview { position: relative; background: #fff; isolation: isolate; }
+/* The sheet with the code or the dots, and the result: side by side, or in a tall window one above the other. */
+.app {
+  flex: 1;
+  /* Zoomed in this far, the page scrolls. */
+  min-height: 14rem;
+  display: flex;
+  flex-direction: column-reverse;
+  padding: 0.5rem 0.5rem 0;
+}
+.sheet { flex: 1 1 0; min-width: 0; min-height: 0; }
+.preview { position: relative; isolation: isolate; overflow: hidden; border-radius: 1.125rem; background: #fff; }
 .preview iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; z-index: 1; }
 .preview iframe[inert] { z-index: 0; }
+.app .preview { flex: 0 0 var(--tall); min-width: 0; min-height: 0; &:has(iframe:focus-visible) { outline: 2px solid var(--text); outline-offset: 2px; } }
+.blank { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; color: #5f5f69; pointer-events: none; }
+
+[role='separator'] {
+  flex: 0 0 1rem;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  cursor: row-resize;
+  &::after { content: ''; width: 2.25rem; height: 0.25rem; border-radius: 0.125rem; background: light-dark(#8a8a94, #75757f); }
+}
+
+@media (min-width: 40rem) and (min-aspect-ratio: 1) {
+  .app { flex-direction: row; }
+  .sheet { flex: 0 0 var(--wide); }
+  .app .preview { flex: 1 1 0; }
+  [role='separator'] {
+    cursor: col-resize;
+    &::after { width: 0.25rem; height: 2.25rem; }
+    &:not(:hover, :focus-visible, :active)::after { opacity: 0; }
+  }
+}
+.app[data-view='result']:not([data-dots]) {
+  .sheet, [role='separator'] { display: none; }
+  .preview { flex: 1 1 0; margin: 0; }
+}
+
+/* One sheet, read from top to bottom. Each editor has a set height, so a key press never lays out the others. */
+.code-sheet {
+  position: relative;
+  height: 100%;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  /* Below the headings, which stay in view. */
+  scroll-padding: 2.4rem 0 1.5rem;
+  h2 {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 0.875rem 1rem 0.375rem 1.25rem;
+    background: var(--bg);
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+  /* So that the last language can go up too. */
+  &::after { content: ''; display: block; height: 45%; }
+}
+
+.bar {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 1rem;
+  min-height: 3.75rem;
+  padding: 0 0.625rem;
+  anchor-name: --bar;
+  svg { flex: none; width: 1.125rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+}
+.name { display: flex; align-items: center; min-width: 0; }
+.logo {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  img { width: 1.875rem; height: 1.875rem; filter: grayscale(1); }
+  &:is(:hover, :focus-visible) img { filter: none; }
+}
+.about { flex: 1; min-width: 0; padding: 0 0.5rem; }
+.title { display: block; width: 100%; height: 1.5rem; border-radius: 0.25rem; font-weight: 500; text-overflow: ellipsis; }
+.status {
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.125rem;
+  &.problem { padding-bottom: 0.25rem; color: var(--problem); font-weight: 600; }
+}
+.show { display: flex; gap: 0.125rem; }
+.copy { justify-self: end; padding: 0 0.75rem; color: var(--text); }
+
+@media (max-width: 40rem) {
+  .bar { grid-template-columns: minmax(0, 1fr) auto; gap: 0.125rem 0; padding: 0.375rem 0.5rem 0.625rem; }
+  .show { grid-area: 2 / 1 / auto / -1; > * { flex: 1; padding: 0; } }
+}
+
+/* Themes crossfade. The result slides over the sheet: no fading, so it covers and uncovers what is in it. */
+::view-transition { pointer-events: none; }
+::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 0.1s; animation-timing-function: ease-out; }
+html:active-view-transition-type(panes) .preview { view-transition-name: result; }
+::view-transition-group(result) { overflow: clip; border-radius: 1.125rem; }
+::view-transition-old(result), ::view-transition-new(result) { animation: none; mix-blend-mode: normal; inset: 0; width: 100%; height: 100%; object-fit: none; object-position: 0 0; }
 
 /* While a file is dragged over the page. The result would keep the drop to itself. */
 [data-dropping] {
-  main { outline: 2px dashed var(--accent); outline-offset: -2px; }
+  main { outline: 2px dashed var(--text); outline-offset: -4px; }
   main > * { opacity: 0.5; }
   iframe { pointer-events: none; }
 }
 
-main.preview, .no-editor { border: 0; }
-/* A preview tab without an editor. */
-.no-editor { flex-direction: column; justify-content: center; align-items: center; gap: 1rem; padding: 1rem; text-align: center; h1 { font-size: 1.25rem; } p { max-width: 28rem; } }
-
-/* Narrow or zoomed in: one column, and the page scrolls. */
-@media (max-width: 40rem) {
-  main, main > .pane[data-collapsed] { writing-mode: horizontal-tb; }
-  main { flex: none; flex-direction: column; }
-  .editors { flex: none; }
-  .pane:not([data-collapsed]) { flex: 0 0 max(16rem, 45vh); }
-  .pane { border-bottom: 1px solid var(--line); }
-  main > .pane[data-collapsed] > .pane-head { width: auto; height: var(--head); }
-  [role='separator'] { display: none; }
-}
+/* A preview tab: the result alone. */
+main.preview { height: 100%; border-radius: 0; }

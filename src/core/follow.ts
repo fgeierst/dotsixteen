@@ -2,13 +2,14 @@
 // Loaded on demand. It must not import from the entry, which is inlined in the page, so that hands over what is needed.
 import type { Message, openChannel } from './mirror'
 import type { createPreview } from './preview'
+import css from './follow.css?inline'
 
 /** How long an editor gets to answer. A later answer still works. */
 const PATIENCE = 500
 
-const NO_EDITOR = `<main class="no-editor"><h1>This preview needs its editor</h1>
+const NO_EDITOR = `<style>${css}</style><main class="no-editor"><h1>This preview needs its editor</h1>
 <p>It shows a dot while that is open in another tab of this browser. To share a dot, use “Copy link” in the editor.</p>
-<a class="button" href="./">New dot</a></main>`
+<a class="pill" href="./">New dot</a></main>`
 
 export function follow(host: HTMLElement, id: string, tools: { openChannel: typeof openChannel; createPreview: typeof createPreview; param: string }) {
   let channel: BroadcastChannel
