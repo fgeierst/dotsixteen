@@ -348,6 +348,7 @@ describe('accessibility', { concurrency: 4 }, () => {
 
     scenario('enter the result, use it, and stay there when it reloads', async (page) => {
       await editor(page, 'HTML').fill('<button>one</button><button>two</button>')
+      await result(page).getByText('two').waitFor() // Else a slow computer reloads the result once for each edit, the second time during this test.
       await editor(page, 'JS').fill('document.body.dataset.ran = Date.now()')
       await result(page).locator('[data-ran]').waitFor()
       await page.getByRole('separator').focus()
