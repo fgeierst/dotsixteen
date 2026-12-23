@@ -1,9 +1,9 @@
 import { run, warmUp } from './background'
 import type { History } from '../editor/history'
-import type { Field, Dot } from './dot'
+import { FIELDS, type Field, type Dot } from './dot'
 import { createPreview } from './preview'
-import { loadUndo, openDot, saveUndo } from './dots'
-import { currentDot, forkDot, saveDot } from './store'
+import { loadUndo, openDot, rememberDot, saveUndo } from './dots'
+import { currentDot, forkDot, packDot, saveDot } from './store'
 
 /** Running the dot's script again resets its state, so wait for a short pause. */
 const RENDER_DELAY = 150
@@ -29,6 +29,9 @@ const parses = (js: string) => {
 const SAVE_DELAY = 300
 /** Dots without loops skip the guard, and with it the wait for the worker. */
 const HAS_LOOP = /\b(for|while)\b/
+
+/** In bytes. More would not fit in a link, and could freeze the page. */
+const MAX_FILE = 10_000_000
 
 const TOO_LARGE = 'Not saved: this dot is too large for a link'
 
@@ -132,6 +135,7 @@ export function createSession(initial: Dot, previewHost: HTMLElement, steps: His
   }
 
   return {
+    dot: dot as Readonly<Dot>,
     save,
     edit,
     /** Goes on in a copy, and returns its title. The original keeps everything up to here. */
@@ -146,6 +150,24 @@ export function createSession(initial: Dot, previewHost: HTMLElement, steps: His
     /** Switches to a recent dot, but never drops edits that could not be saved. */
     async open(id: string) {
       if (id !== currentDot() && (await saveAll())) openDot(id)
+    },
+    /** Opens an HTML file as a new dot. The one before stays in the recent dots, even if it was never edited. */
+    async load(file: File) {
+      if (!/\.html?$/i.test(file.name) && file.type !== 'text/html') return onProblem('Not loaded: this is not an HTML file')
+      let next: Dot | undefined
+      try {
+        const { fromHtml } = await import('./file')
+        if (file.size < MAX_FILE) next = fromHtml(await file.text(), file.name)
+      } catch {
+        return onProblem('Not loaded: the file could not be read')
+      }
+      const link = next && (await packDot(next).catch(() => ''))
+      if (!next || !link) return onProblem('Not loaded: this file is too large for a link')
+      if (FIELDS.some((f) => dot[f].trim()) && !(await save())) return
+      if (!(await saveAll())) return
+      const id = crypto.randomUUID()
+      rememberDot(id, next.title, link)
+      openDot(id, link)
     },
     /** For links that leave this dot: saves the last edits first. */
     async leave(e: MouseEvent) {
@@ -174,5 +196,29 @@ export async function copyLink(session: Session): Promise<string> {
     return 'Link copied'
   } catch {
     return 'Copy failed. Copy the address bar instead.'
+  }
+}
+
+export async function copyMarkdown({ dot }: Session): Promise<string> {
+  try {
+    const { toMarkdown } = await import('./file')
+    await navigator.clipboard.writeText(toMarkdown(dot))
+    return 'Copied as Markdown'
+  } catch {
+    return 'Copy failed'
+  }
+}
+
+export async function saveHtml({ dot }: Session): Promise<string> {
+  try {
+    const { toHtml, fileName } = await import('./file')
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob([toHtml(dot)], { type: 'text/html' }))
+    a.download = fileName(dot.title)
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 60_000)
+    return `Saved as ${a.download}`
+  } catch {
+    return 'Saving the file failed'
   }
 }

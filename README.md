@@ -7,7 +7,7 @@ This one asks how far the platform itself gets us today, and measures every step
 It is a small HTML/CSS/JS playground: three editors on the left, the live result on the right.
 A "dot" is stored in its own link, so there is no server and no account.
 
-The whole app is one 30 kB page (gzipped). On a CPU slowed down 4x and simulated 4G it paints in about 0.3 s, and typing costs about 27 ms per key.
+The whole app is one 31 kB page (gzipped). On a CPU slowed down 4x and simulated 4G it paints in about 0.3 s, and typing costs about 27 ms per key.
 
 ## The building blocks that make it fast
 
@@ -22,9 +22,9 @@ The whole app is one 30 kB page (gzipped). On a CPU slowed down 4x and simulated
 | A sandboxed, double-buffered `<iframe>` | Isolation, and no white flash when the result reloads |
 | HTML and CSS edits patched into the running page | They show in about one frame (9 to 17 ms) at full CPU speed; HTML used to take 166 ms |
 | A spare iframe, ready before it is needed | JS edits show in about 55 ms, down from 166 |
-| `import()` on first focus | Suggestions and Emmet (28 kB) cost nothing at startup |
+| `import()` on first use | Suggestions and Emmet (28 kB), and loading and saving files (2 kB), cost nothing at startup |
 | View transitions | Panes slide and themes crossfade in a few lines, never while typing |
-| `<dialog>`, `popover`, `field-sizing`, `ariaNotify`, CSS nesting, `light-dark()` | Things that used to need libraries or a lot of code |
+| `<dialog>`, `popover`, anchor positioning, `field-sizing`, `ariaNotify`, CSS nesting, `light-dark()` | Things that used to need libraries or a lot of code |
 
 ## What we tried, and measured against
 
@@ -66,6 +66,7 @@ npm run deploy   # build and upload to Cloudflare
 | `src/core/patch.ts` | Applies HTML edits to the running page |
 | `src/core/worker.ts` | Off the main thread: packing the link, and stopping endless loops |
 | `src/core/store.ts` | Loading and saving. **A server would go here** |
+| `src/core/file.ts` | Dots as HTML files and as Markdown |
 | `src/core/dots.ts` | The recent dots and their undo steps, in `localStorage` |
 | `src/editor/history.ts` | Undo and redo: one stack per dot, across its three editors |
 | `src/core/layout.ts` | Resizable and collapsible panes |
@@ -78,6 +79,7 @@ npm run deploy   # build and upload to Cloudflare
 - **Recent dots:** the logo opens the last 50 dots edited in this browser, each with its undo steps. When storage is full, the oldest go first. The link stays the real copy. New versions keep reading what older ones stored.
 - **HTML edits** show at once, but new elements only react after the script has run again, 150 ms later. That resets the dot's state; dots without scripts keep it.
 - **Forks** are separate dots: Fork keeps the original in the recent dots, and Back returns to it.
+- **Files:** Load HTML file (or dropping one on the page) opens it as a new dot; the one before stays in the recent dots. All inline styles and scripts move to the CSS and JS editors, and scripts then run at the end of the page. Those that cannot move, such as modules with imports, stay in the HTML. Files that the page refers to by a relative path are not loaded.
 - **Security:** dots run in an iframe with an opaque origin and cannot reach the app or its storage. Do not add `allow-same-origin` to it.
 - **Loops** in the JS pane stop after one second without a pause. Scripts written into the HTML pane are not guarded.
 - **Browsers:** uses features that became [Baseline](https://web.dev/baseline) up to September 2026 (`ariaNotify`, `field-sizing`, `Uint8Array.toBase64`), without fallbacks.

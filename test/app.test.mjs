@@ -265,6 +265,11 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     await page.getByRole('button', { name, exact: true }).click()
     await settled(page)
   }
+  /** An item in the menu of a split button. */
+  const choose = async (page, menu, name) => {
+    await press(page, `More ways to ${menu}`)
+    await press(page, name)
+  }
   const box = (page, name) => page.getByRole('region', { name, exact: true }).boundingBox()
 
   scenario('editors are on the left, the result on the right', async (page) => {
@@ -481,14 +486,14 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
   scenario('a fork is a copy of its own, with the undo steps so far', async (page) => {
     await makeDot(page, 'Tree', '<p>1</p>')
     await editor(page, 'HTML').fill('<p>2</p>') // Not saved yet when forking.
-    await press(page, 'Fork')
+    await choose(page, 'start', 'Fork')
     await page.getByText('Forked: this is now Tree (fork)').waitFor()
     assert.equal(await page.getByLabel('Dot title').inputValue(), 'Tree (fork)')
     await press(page, 'Undo')
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>1</p>')
     await editor(page, 'HTML').fill('<p>branch</p>')
     await saved(page)
-    await press(page, 'Fork')
+    await choose(page, 'start', 'Fork')
     await page.getByText('Forked: this is now Tree (fork 2)').waitFor()
     const items = (await openDrawer(page)).getByRole('listitem')
     assert.deepEqual((await items.allInnerTexts()).map((s) => s.split('\n')[0]), ['Tree (fork 2)', 'Tree (fork)', 'Tree'])
@@ -673,7 +678,7 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
 
   scenario('Back right after an edit keeps the edit, and the dot it goes to', async (page) => {
     await makeDot(page, 'Start', '<p>original</p>')
-    await press(page, 'Fork')
+    await choose(page, 'start', 'Fork')
     await page.getByText('Forked').waitFor()
     await page.evaluate(() => {
       const area = document.querySelector('#html textarea')
@@ -697,6 +702,175 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     assert.deepEqual(await page.evaluate(() => window.spoken), ['Link copied'])
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), page.url())
   })
+
+  const htmlFile = (text, name = 'page.html', mimeType = 'text/html') => ({ name, mimeType, buffer: Buffer.from(text) })
+  const load = async (page, file) => {
+    const chooser = page.waitForEvent('filechooser')
+    await choose(page, 'start', 'Load HTML file…')
+    await (await chooser).setFiles(file)
+  }
+  const panes = (page) => Promise.all(['HTML', 'CSS', 'JS'].map((name) => editor(page, name).inputValue()))
+  const PAGE = `<!DOCTYPE html>\r
+<html lang="de">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Caf&eacute; &amp; more</title>
+    <link rel="stylesheet" href="data:text/css,p{color:red}">
+    <style>
+      p { color: rgb(1, 2, 3) }
+    </style>
+    <script type="application/json" id="data">{"a": 1}</script>
+    <script>
+      const one = 1
+    </script>
+  </head>
+  <body class="a>b" data-x>
+    <!-- <style>not me</style> -->
+    <p id="out" hidden>Text &nbsp; <br/></p>
+    <style media="print">p { margin: 0 }</style>
+    <noscript><style>p { display: none }</style></noscript>
+    <script>out.hidden = false; out.append('one ' + one)</script>
+    <p>after</p>
+    <script type="module">
+      import x from 'data:text/javascript,export default 1'
+    </script>
+    <script type="module">out.append(' module')</script>
+  </body>
+</html>
+`
+
+  scenario('loads an HTML file, split into the three editors', async (page) => {
+    await makeDot(page, 'Before', '<p>before</p>')
+    await load(page, htmlFile(PAGE))
+    await reopened(page, 'Café & more')
+    const [html, css, js] = await panes(page)
+    assert.equal(html, `<html lang="de">
+    <script type="application/json" id="data">{"a": 1}</script>
+  <body class="a>b" data-x>
+    <!-- <style>not me</style> -->
+    <p id="out" hidden>Text &nbsp; <br/></p>
+    <noscript><style>p { display: none }</style></noscript>
+    <p>after</p>
+    <script type="module">
+      import x from 'data:text/javascript,export default 1'
+    </script>
+  </body>
+</html>`)
+    assert.equal(css, `@import url("data:text/css,p{color:red}");\n\np { color: rgb(1, 2, 3) }\n\n@media print {\np { margin: 0 }\n}`)
+    assert.equal(js, `const one = 1\n\nout.hidden = false; out.append('one ' + one)\n\nout.append(' module')`)
+    await result(page).getByText('one 1 module').waitFor()
+    assert.equal(await result(page).locator('#out').evaluate((p) => getComputedStyle(p).color), 'rgb(1, 2, 3)', 'the CSS still wins over the stylesheet')
+    assert.equal(await result(page).locator('body').getAttribute('class'), 'a>b')
+    const items = (await openDrawer(page)).getByRole('listitem')
+    assert.deepEqual((await items.allInnerTexts()).map((s) => s.split('\n')[0]), ['Café & more', 'Before'])
+    await page.keyboard.press('Escape')
+    await page.goBack()
+    await reopened(page, 'Before')
+    assert.equal((await panes(page))[0], '<p>before</p>')
+  })
+
+  scenario('loading keeps a dot that was only opened, and its last edit', async (page, context) => {
+    await makeDot(page, 'Shared', '<p>shared</p>')
+    const link = page.url()
+    await page.evaluate(() => localStorage.clear())
+    const other = await context.newPage()
+    await other.goto(link)
+    await reopened(other, 'Shared')
+    await load(other, htmlFile('<p>loaded</p>', 'my file.htm'))
+    await reopened(other, 'my file')
+    await editor(other, 'HTML').fill('<p>edited</p>')
+    await load(other, htmlFile('<p>third</p>', 'third.html'))
+    await reopened(other, 'third')
+    const items = (await openDrawer(other)).getByRole('listitem')
+    assert.deepEqual((await items.allInnerTexts()).map((s) => s.split('\n')[0]), ['third', 'my file', 'Shared'])
+    await items.getByText('my file').click()
+    await reopened(other, 'my file')
+    assert.equal((await panes(other))[0], '<p>edited</p>')
+  })
+
+  scenario('a dropped file loads, and other files do not', async (page) => {
+    const drop = (name, type) => editor(page, 'CSS').evaluate((area, [name, type]) => {
+      const dataTransfer = new DataTransfer()
+      dataTransfer.items.add(new File(['<b>dropped</b><style>b { top: 0 }</style>'], name, { type }))
+      const send = (type) => area.dispatchEvent(new DragEvent(type, { dataTransfer, bubbles: true, cancelable: true }))
+      const taken = !send('dragover')
+      const shown = document.documentElement.hasAttribute('data-dropping')
+      return [taken, shown, !send('drop'), document.documentElement.hasAttribute('data-dropping')]
+    }, [name, type])
+    assert.deepEqual(await drop('photo.png', 'image/png'), [true, true, true, false])
+    await page.getByText('Not loaded: this is not an HTML file').waitFor()
+    await drop('dropped.html', 'text/html')
+    await reopened(page, 'dropped')
+    assert.deepEqual(await panes(page), ['<b>dropped</b>', 'b { top: 0 }', ''])
+  })
+
+  scenario('a file that does not fit in a link leaves the dot alone', async (page) => {
+    await makeDot(page, 'Stays', '<p>stays</p>')
+    const noise = Array.from({ length: 1_200_000 }, () => String.fromCharCode(97 + Math.random() * 26)).join('')
+    await load(page, htmlFile(noise + noise))
+    await page.getByText('Not loaded: this file is too large').waitFor()
+    assert.equal((await panes(page))[0], '<p>stays</p>')
+  })
+
+  scenario('saves a page that works, and loads again as the same dot', async (page) => {
+    const save = async () => {
+      const download = page.waitForEvent('download')
+      await choose(page, 'share', 'Save as HTML')
+      const file = await download
+      return [file.suggestedFilename(), readFileSync(await file.path(), 'utf8')]
+    }
+    const code = ['<p id="x">\n  Grüße 👋 <br/>\n</p>', 'p { color: rgb(1, 2, 3) }\n\nb {}', 'x.append(" </script> `ok`")\n\n// two']
+    await page.getByLabel('Dot title').fill('A/B: <b> & c')
+    for (const [i, name] of ['HTML', 'CSS', 'JS'].entries()) await editor(page, name).fill(code[i])
+    const [name, text] = await save()
+    assert.equal(name, 'A-B- -b- & c.html')
+    await page.getByText(`Saved as ${name}`).waitFor()
+    const alone = await page.context().newPage()
+    await alone.setContent(text)
+    assert.equal(await alone.locator('p').innerText(), 'Grüße 👋\n</script> `ok`')
+    assert.equal(await alone.title(), 'A/B: <b> & c')
+    await alone.close()
+    await page.getByRole('link', { name: 'New dot' }).click()
+    await page.waitForFunction(() => !location.hash)
+    await load(page, htmlFile(text))
+    await reopened(page, 'A/B: <b> & c')
+    assert.deepEqual(await panes(page), [code[0], code[1], code[2].replace('</', '<\\/')])
+
+    // HTML that is a whole page takes in the rest, instead of going inside another page.
+    await editor(page, 'HTML').fill('<!doctype html><html lang="de"><head><title>Old</title></head><body class="k"><p id="x">hi</p></body></html>')
+    const [, whole] = await save()
+    for (const tag of ['<!doctype', '<html', '<head', '<title', '<body', '<style', '<script', 'charset', '"viewport"']) assert.equal(whole.split(tag).length, 2, `${tag} in ${whole}`)
+    await load(page, htmlFile(whole))
+    await page.waitForFunction(() => document.querySelector('#html textarea')?.value.startsWith('<html lang="de">'))
+    assert.deepEqual(await panes(page), ['<html lang="de">\n\n<body class="k"><p id="x">hi</p>\n</body></html>', code[1], code[2].replace('</', '<\\/')])
+  })
+
+  scenario('copies three Markdown code blocks', async (page) => {
+    await editor(page, 'HTML').fill('<p>x</p>')
+    await editor(page, 'JS').fill('// ```\nlet a')
+    await choose(page, 'share', 'Copy as Markdown')
+    await page.getByText('Copied as Markdown').waitFor()
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), '```html\n<p>x</p>\n```\n\n```css\n\n```\n\n````js\n// ```\nlet a\n````\n')
+  })
+
+  scenario('the menus of split buttons work by keyboard and fit on small screens', async (page) => {
+    for (const [menu, items] of [['start', ['Fork', 'Load HTML file…']], ['share', ['Save as HTML', 'Copy as Markdown']]]) {
+      const chevron = page.getByRole('button', { name: `More ways to ${menu}` })
+      await chevron.press('Enter')
+      for (const name of items) {
+        await page.keyboard.press('Tab')
+        const at = await page.getByRole('button', { name }).evaluate((b) => [b === document.activeElement, b.getBoundingClientRect().left >= 0, b.getBoundingClientRect().right <= innerWidth])
+        assert.deepEqual(at, [true, true, true], name)
+      }
+      await page.evaluate(axe)
+      const { violations } = await page.evaluate(() => axe.run({ exclude: ['iframe'] }, { iframes: false }))
+      assert.deepEqual(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html)}`), [])
+      await page.keyboard.press('Escape')
+      assert.equal(await page.getByRole('button', { name: items[0] }).count(), 0)
+      assert.ok(await chevron.evaluate((b) => b === document.activeElement), 'the focus returns')
+    }
+  }, { viewport: { width: 320, height: 700 } })
 
   for (const colorScheme of ['light', 'dark']) for (const width of [1280, 320]) {
     scenario(`no axe violations (${colorScheme}, ${width}px)`, async (page) => {

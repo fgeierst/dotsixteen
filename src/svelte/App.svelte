@@ -8,7 +8,8 @@
   import { FIELDS, LABELS, type Field, type Dot } from '../core/dot'
   import { recentDots, timeAgo, type Entry } from '../core/dots'
   import { currentDot } from '../core/store'
-  import { copyLink, createSession, savedText, SAVING, type Session } from '../core/session'
+  import { acceptDrops, pickFile } from '../core/pick'
+  import { copyLink, copyMarkdown, createSession, savedText, saveHtml, SAVING, type Session } from '../core/session'
   import LOGO from '../logo.svg'
 
   const props: { dot: Dot; notice: string } = $props()
@@ -71,6 +72,7 @@
         onMove: move,
       })
     session = createSession(dot, preview, history, (length) => (status = status === SAVING ? savedText(length) : status), tell)
+    acceptDrops(session.load)
     if (notice) document.ariaNotify(notice)
   })
 </script>
@@ -98,9 +100,26 @@
   <button type="button" class="icon redo" aria-label="Redo" title="Redo (Shift Ctrl or ⌘ Z)" aria-disabled={!canRedo} onmousedown={(e) => e.preventDefault()} onclick={() => move('redo')}>
     <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.5 2.5 6 6 9.5M3 6h6.5a4 4 0 0 1 0 8H7" /></svg>
   </button>
-  <a class="button" href="./" onclick={(e) => session!.leave(e)}>New dot</a>
-  <button type="button" title="Continue in a copy" onclick={fork}>Fork</button>
-  <button type="button" onclick={async () => tell(await copyLink(session!))}>Copy link</button>
+  <div class="split">
+    <a class="button" href="./" onclick={(e) => session!.leave(e)}>New dot</a>
+    <button type="button" aria-label="More ways to start" popovertarget="start-menu"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></button>
+    <!-- The click comes from the buttons inside. -->
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+    <div class="menu" id="start-menu" popover="auto" onclick={(e) => e.currentTarget.hidePopover()}>
+      <button type="button" title="Continue in a copy" onclick={fork}>Fork</button>
+      <button type="button" title="Or drop a file on the page" onclick={() => pickFile(session!.load)}>Load HTML file…</button>
+    </div>
+  </div>
+  <div class="split">
+    <button type="button" onclick={async () => tell(await copyLink(session!))}>Copy link</button>
+    <button type="button" aria-label="More ways to share" popovertarget="share-menu"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></button>
+    <!-- The click comes from the buttons inside. -->
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+    <div class="menu" id="share-menu" popover="auto" onclick={(e) => e.currentTarget.hidePopover()}>
+      <button type="button" onclick={async () => tell(await saveHtml(session!))}>Save as HTML</button>
+      <button type="button" onclick={async () => tell(await copyMarkdown(session!))}>Copy as Markdown</button>
+    </div>
+  </div>
   <button type="button" class="icon theme" aria-label="Theme: {theme}" title="Theme: {theme}" onclick={() => transition('theme', () => tell(`Theme: ${(theme = nextTheme())}`))}>
     <svg viewBox="0 0 16 16" aria-hidden="true"><path d={THEME_ICONS[theme]} /></svg>
   </button>
