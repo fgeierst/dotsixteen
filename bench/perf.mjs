@@ -3,7 +3,7 @@
 // against a baseline that ran at the same time on the same machine.
 //
 //   node bench/perf.mjs dist                    check budgets
-//   node bench/perf.mjs dist/svelte dist/solid  compare the first against the second
+//   node bench/perf.mjs builds/new builds/old   compare the first against the second
 //   --only=startup|editing   --seconds=55 per phase   --json=file   --gate (exit 1 on a regression)
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
@@ -16,7 +16,7 @@ import { median, quantile, ratioCI } from './lib/stats.mjs'
 // Budgets are for a 4x slower CPU and 4G. Times leave room for slower CI machines;
 // bytes do not vary, so they are tight. Raise one only with a reason in the commit.
 const METRICS = {
-  'startup bytes (gz)': { importance: 'critical', budget: 31_900 },
+  'startup bytes (gz)': { importance: 'critical', budget: 32_700 },
   'first paint ms': { importance: 'critical', budget: 600 },
   'editors ready ms': { importance: 'critical', budget: 700 },
   'result painted ms': { importance: 'critical', budget: 1000 },

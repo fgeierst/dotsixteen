@@ -9,28 +9,25 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "build:solid": "SHELL_UI=solid vite build --outDir builds/solid",
-    "build:svelte": "SHELL_UI=svelte vite build --outDir builds/svelte",
     "deploy": "npm run build && npx wrangler@4 deploy",
     "preview": "vite preview",
     "check": "tsc --noEmit",
-    "test": "npm run build:solid && npm run build:svelte && node --test test/*.test.mjs",
-    "perf": "npm run build && node bench/perf.mjs dist",
-    "perf:ui": "npm run build:solid && npm run build:svelte && node bench/perf.mjs builds/solid builds/svelte"
+    "test": "npm run build && node --test test/*.test.mjs",
+    "fuzz": "node --test test/fuzz-*.test.mjs",
+    "perf": "npm run build && node bench/perf.mjs dist"
   },
   "dependencies": {
     "@solidjs/web": "^2.0.6",
     "acorn": "^8.19.2",
     "emmet": "^2.4.11",
     "microlighter": "^2.2.0",
-    "solid-js": "^2.0.6",
-    "svelte": "^5.63.0"
+    "solid-js": "^2.0.6"
   },
   "devDependencies": {
     "@solidjs/vite-plugin": "^3.0.1",
-    "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@types/node": "^26.6.12",
     "axe-core": "^4.14.1",
+    "fast-check": "^5.0.1",
     "playwright": "^1.63.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.5"

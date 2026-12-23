@@ -1,8 +1,8 @@
-// Stages from a key press to the result, in the app: npm run build:solid && node bench/result/stages.mjs
+// Stages from a key press to the result, in the app: npm run build && node bench/result/stages.mjs
 import { deflateRawSync } from 'node:zlib'
 import { chromium } from 'playwright'
 import { serve } from '../lib/serve.mjs'
-const s=await serve('builds/solid'), b=await chromium.launch(), med=a=>a.sort((x,y)=>x-y)[a.length>>1]
+const s=await serve('dist'), b=await chromium.launch(), med=a=>a.sort((x,y)=>x-y)[a.length>>1]
 const link='/#dot=1'+deflateRawSync(JSON.stringify(['t','<h1>Hi</h1>\n<p>x</p>\n','h1 { color: teal }\n','let n = 1\nfor (const x of [1]) n += x\n'])).toString('base64url')
 for(const cpu of [1,4]){
  const c=await b.newContext(), p=await c.newPage(), cdp=await c.newCDPSession(p)

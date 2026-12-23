@@ -47,8 +47,8 @@ export function createHistory() {
   let last: string | undefined
   let changed = () => {}
 
-  /** Returns the field that changed. */
-  const move = (from: Edit[], to: Edit[], add: 'del' | 'ins', remove: 'del' | 'ins'): string | undefined => {
+  /** Returns what changed, and in which field. */
+  const move = (from: Edit[], to: Edit[], add: 'del' | 'ins', remove: 'del' | 'ins') => {
     const edit = from.pop()
     if (!edit) return
     edit.open = false
@@ -60,7 +60,7 @@ export function createHistory() {
     // Go where the change is, but never pull the focus off a button.
     if (document.activeElement !== area && [...areas.values()].includes(document.activeElement as HTMLTextAreaElement)) area.focus()
     changed()
-    return edit.field
+    return { field: edit.field, added: edit[add], removed: edit[remove] }
   }
   const undo = () => move(done, undone, 'del', 'ins')
   const redo = () => move(undone, done, 'ins', 'del')
@@ -138,8 +138,9 @@ export function createHistory() {
       changed()
       const area = areas.get(cursor?.[0])
       if (!area) return
+      last = cursor[0]
       area.setSelectionRange(cursor[1], cursor[1])
-      return cursor[0]
+      return last
     },
   }
 }

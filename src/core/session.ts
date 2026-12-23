@@ -35,12 +35,13 @@ const HAS_LOOP = /\b(for|while)\b/
 const MAX_FILE = 10_000_000
 
 const TOO_LARGE = 'Not saved: this dot is too large for a link'
+const LOOP = 'Stopped a loop that ran too long'
 
 /** Beyond this, some chat apps and mail clients cut links off. */
 const LONG_LINK = 8000
 
-/** What to say about a dot. Nothing, most of the time: a save that works is not news. */
-export type Status = { text: string; problem?: boolean }
+/** What to say about a dot. Nothing, most of the time: a save that works is not news. `saved`: the link has the last edit. */
+export type Status = { text: string; problem?: boolean; saved?: boolean }
 
 /**
  * Everything that happens after an edit. The UI only reports edits and shows what comes back.
@@ -48,7 +49,11 @@ export type Status = { text: string; problem?: boolean }
  */
 export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLElement, steps: History, onStatus: (status: Status) => void) {
   const dot = { ...initial }
-  const preview = createPreview(previewHost, () => report('Stopped a loop that ran too long'), () => queueRender())
+  const preview = createPreview(previewHost, () => {
+    // Every HTML edit runs the script again. Only news if the script is another one.
+    report(LOOP, loopTold ? '' : LOOP)
+    loopTold = true
+  }, () => queueRender())
   const mirror = createMirror(currentDot())
   let renderTimer = 0
   let saveTimer = 0
@@ -60,22 +65,26 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
   let edits = 0
   let savedEdits = 0
   let linkLength = 0
-  /** What is shown is a problem: until the next edit, or until saving works again. */
-  let problem: 'said' | 'unsaved' | undefined
+  let loopTold = false
+  /** The last save failed. That stays until saving works again. */
+  let tooLarge = false
+  /** What is shown is another problem. That stays until the next edit. */
+  let problem = false
 
   let renders = 0
 
   /** Says what there is to say. */
-  const refresh = () => {
-    problem = undefined
+  const refresh = (saved = false) => {
+    problem = false
     const origin = foreign && (edits ? 'Your copy' : 'From a link')
     const length = linkLength > LONG_LINK && `${(linkLength / 1000).toFixed(1)} kB link, some apps may cut it off`
-    onStatus({ text: [origin, length].filter(Boolean).join(' · ') })
+    onStatus({ text: [origin, length].filter(Boolean).join(' · '), saved })
   }
-  const report = (text: string, kind: typeof problem = 'said') => {
-    problem = kind
+  /** `spoken` is empty for what is shown again, but no news. */
+  const report = (text: string, spoken = text, priority: 'normal' | 'high' = 'normal') => {
+    problem = true
     onStatus({ text, problem: true })
-    document.ariaNotify(text)
+    if (spoken) document.ariaNotify(spoken, { priority })
   }
 
   const render = async () => {
@@ -107,42 +116,55 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
     htmlEdited = false
   }
 
-  const write = async () => {
+  const write = async (auto: boolean) => {
     const saving = edits
     try {
-      linkLength = await saveDot(dot)
+      const length = await saveDot({ ...dot })
       savedEdits = saving
-      if (problem !== 'said') refresh()
+      // Not if there was an edit in the meantime: its own save will tell.
+      if (saving === edits) {
+        linkLength = length
+        if (tooLarge) document.ariaNotify('Saved in the link again')
+        if (tooLarge || !problem) refresh(true)
+        tooLarge = false
+      }
       return true
     } catch {
-      report(TOO_LARGE, 'unsaved')
+      // Autosave says it once, not after every pause in typing. At once, because work may get lost.
+      report(TOO_LARGE, auto && tooLarge ? '' : TOO_LARGE, 'high')
+      tooLarge = true
       return false
     }
   }
   // One after the other: a small dot packs faster, and would be overwritten by the large one before it.
   let lastSave = Promise.resolve(true)
   /** Resolves with whether the link now holds the dot. */
-  const save = () => {
+  const save = (auto = false) => {
     clearTimeout(saveTimer)
     saveTimer = 0
-    return (lastSave = lastSave.then(write))
+    return (lastSave = lastSave.then(() => write(auto)))
   }
   /** Before leaving this dot. Again, if there was an edit during the save. False if it does not fit. */
   const saveAll = async () => {
-    while (edits !== savedEdits && (await save()));
-    return edits === savedEdits
+    while (edits !== savedEdits) {
+      const saving = edits
+      if (!(await save()) && saving === edits) return false
+    }
+    return true
   }
 
   addEventListener('visibilitychange', () => {
-    if (document.hidden && saveTimer) void save()
+    if (document.hidden && saveTimer) void save(true)
     if (document.hidden) saveUndo(currentDot(), steps.save())
   })
   // Not on every save: it can be large. Leaving the page is when it is needed.
   addEventListener('pagehide', () => saveUndo(currentDot(), steps.save()))
   /** Where the cursor was, if this browser knows. */
   const cursor = steps.load(loadUndo(currentDot())) as Field | undefined
+  let reloading = false
   // Pasting another dot link into this tab, or Back, only changes the hash.
   addEventListener('hashchange', async () => {
+    reloading = true
     await saveAll()
     location.reload()
   })
@@ -156,9 +178,10 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
     if (dot[field] === value) return false
     dot[field] = value
     edits++
-    if (problem !== 'unsaved') refresh()
+    if (!tooLarge) refresh()
     clearTimeout(saveTimer)
-    saveTimer = window.setTimeout(save, SAVE_DELAY)
+    saveTimer = window.setTimeout(save, SAVE_DELAY, true)
+    if (field === 'js') loopTold = false
     if (field === 'js') queueRender(EFFECTS.test(value) ? RENDER_DELAY : Math.min(RENDER_DELAY, Math.max(MIN_DELAY, 3 * preview.runTime())))
     else if (field === 'title') mirror.title(value)
     else {
@@ -172,13 +195,13 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
     dot: dot as Readonly<Dot>,
     cursor,
     report,
-    save,
+    save: () => save(),
     edit,
     /** Goes on in a copy, and returns its title. The original keeps everything up to here. */
     async duplicate() {
-      if (!(await saveAll())) return
+      if (!(await saveAll()) || reloading) return
       saveUndo(currentDot(), steps.save())
-      forkDot()
+      if (!forkDot()) return
       mirror.move(currentDot())
       foreign = false
       edit('title', dot.title.replace(/(?: \(copy(?: (\d+))?\))?$/, (copy, n) => (copy ? ` (copy ${Number(n ?? 1) + 1})` : ' (copy)')))
@@ -224,7 +247,7 @@ export async function copyLink(session: Session): Promise<string | void> {
   if (!(await session.save())) return
   try {
     await navigator.clipboard.writeText(location.href)
-    return 'Link copied'
+    return location.href.length > LONG_LINK ? 'Link copied. It is long: some apps may cut it off' : 'Link copied'
   } catch {
     session.report('Copy failed. Copy the address bar instead.')
   }

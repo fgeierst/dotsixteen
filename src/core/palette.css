@@ -1,11 +1,41 @@
 /* Added by palette.ts when it is first needed. */
-#dots:not([hidden]) { display: flex; flex-direction: column; height: 100%; padding: 0.625rem 0.75rem 0; outline: none; container-type: inline-size; }
+/* A bottom sheet over everything. With a mouse and room beside it: over the code, from the side. */
+#dots {
+  position: fixed;
+  inset: var(--above, 0) auto auto 0;
+  width: 100%;
+  max-width: none;
+  height: var(--room, 100%);
+  max-height: none;
+  margin: 0;
+  padding: 0.625rem 0.75rem 0;
+  border: 0;
+  background: var(--bg);
+  color: inherit;
+  outline: none;
+  container-type: inline-size;
+  overscroll-behavior: contain;
+  &[open] { display: flex; flex-direction: column; }
+  &::backdrop { background: #0000002e; }
+  /* The bar keeps its row. By [open], so that the logo can take the focus back at once. */
+  &[open] ~ .bar { visibility: hidden; }
+  @media (prefers-reduced-motion: no-preference) {
+    transition: translate 0.2s ease-out;
+    @starting-style { &[open] { translate: 0 100%; } }
+  }
+  /* WIDE of layout.ts, and a mouse. */
+  @media (min-width: 40rem) and (min-aspect-ratio: 1) and (pointer: fine) {
+    /* Up to the gap beside the result. */
+    width: calc(var(--wide) + 0.5rem);
+    min-width: 17.5rem;
+    padding-top: 0;
+    @media (prefers-reduced-motion: no-preference) { @starting-style { &[open] { translate: -100% 0; } } }
+  }
+}
 #dots h1 { position: absolute; clip-path: inset(50%); }
 :is(#dots, .more) svg { flex: none; width: 1.125rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
-/* Where the bar was, and as high. */
 #dots search {
-  order: 1;
   flex: none;
   display: flex;
   align-items: center;
@@ -17,15 +47,10 @@
   /* The line itself is the field: it shows the focus with its text cursor, and in high contrast with a line. */
   @media (forced-colors: active) { input:focus { outline: 2px solid Highlight; outline-offset: -2px; } }
 }
-@media (min-width: 40rem) and (min-aspect-ratio: 1) {
-  /* The result stays where it is. */
-  [data-dots] .preview { margin-bottom: 3.75rem; }
-}
-@media not ((min-width: 40rem) and (min-aspect-ratio: 1)) {
-  .app[data-dots] {
-    [role='separator'] { display: none; }
-    .preview { flex-basis: 20%; margin-bottom: 0.5rem; }
-  }
+/* Near the thumb, with the results next to it. */
+@media not ((min-width: 40rem) and (min-aspect-ratio: 1) and (pointer: fine)) {
+  #dots search { order: 1; }
+  #palette-list > :first-child, .empty:not(:empty) { margin-top: auto; }
 }
 
 /* Its own ring stays inside, because these clip. */
@@ -96,8 +121,7 @@
   option { background: var(--panel); }
 }
 
-/* Next to the search. */
-#palette-list:not([hidden]) { display: flex; flex-direction: column; padding: 0.5rem 0; scroll-padding: 0.5rem; > * { flex: none; } > :first-child { margin-top: auto; } }
+#palette-list:not([hidden]) { display: flex; flex-direction: column; padding: 0.5rem 0; scroll-padding: 0.5rem; > * { flex: none; } }
 .heading { padding: 0.75rem 0.625rem 0.375rem; color: var(--muted); font-size: 0.875rem; font-weight: 500; }
 [role='option'] {
   display: flex;
@@ -117,7 +141,7 @@
 }
 .hit, .snippet { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; b { font-weight: 700; } }
 .snippet { color: var(--muted); font: 0.8125rem/1.1875rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; b { color: var(--text); } }
-.empty { color: var(--muted); &:not(:empty) { margin-top: auto; padding: 0.75rem 0.625rem; } }
+.empty { color: var(--muted); &:not(:empty) { padding: 0.75rem 0.625rem; } }
 
 .more {
   inset: auto 0.75rem calc(anchor(--bar top) + 0.25rem) auto;

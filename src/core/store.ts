@@ -2,7 +2,7 @@
 import { run } from './background'
 import { decodeDot, encodeDot } from './codec'
 import type { Dot } from './dot'
-import { dotId, recentDots, rememberDot } from './dots'
+import { dotId, latestLink, recentDots, rememberDot } from './dots'
 import { VIEW } from './mirror'
 
 const PARAM = 'dot'
@@ -16,6 +16,12 @@ const linkedDot = () =>
 /** The address we last wrote. If it is another one now, this page is about to be replaced. */
 let address = location.href
 
+/** Puts a dot in the address, and when: see latestLink(). */
+function show(link: string) {
+  history.replaceState({ id: currentDot(), time: Date.now() }, '', `${location.pathname}#${PARAM}=${link}`)
+  address = location.href
+}
+
 let id = ''
 /** Which of the recent dots this page shows. Kept, because the address may already be the next dot's. */
 export const currentDot = () => (id ||= dotId(linkedDot()))
@@ -26,15 +32,19 @@ export const isKnown = () => recentDots().some(({ id }) => id === currentDot())
 /** Shows only the result. It holds no code, see mirror.ts. */
 export const previewLink = () => `./#${VIEW}=${currentDot()}`
 
-/** From here on this page is a new dot. Back returns to the one it came from. */
-export function forkDot() {
+/** From here on this page is a new dot. Back returns to the one it came from. False if this page is about to be replaced. */
+export function forkDot(): boolean {
+  if (location.href !== address) return false
   id = crypto.randomUUID()
   history.pushState({ id }, '')
+  return true
 }
 
 export async function loadDot(): Promise<Dot | null> {
-  const text = linkedDot()
-  return text ? decodeDot(text) : null
+  const text = latestLink(linkedDot())
+  if (!text) return null
+  if (text !== linkedDot()) show(text)
+  return decodeDot(text)
 }
 
 /** What the link holds. Throws if the dot does not fit. */
@@ -44,13 +54,12 @@ export async function packDot(dot: Dot): Promise<string> {
   return text
 }
 
-/** Resolves with the length of the link. Throws if the dot does not fit. */
+/** Resolves with the length of the link. Throws if the dot does not fit. The dot must not change meanwhile. */
 export async function saveDot(dot: Dot): Promise<number> {
+  // Not after the wait: by then this page may show a duplicate.
+  const id = currentDot()
   const text = await packDot(dot)
-  rememberDot(currentDot(), dot.title, text)
-  if (location.href === address) {
-    history.replaceState({ id: currentDot() }, '', `${location.pathname}#${PARAM}=${text}`)
-    address = location.href
-  }
+  rememberDot(id, dot.title, text)
+  if (location.href === address && id === currentDot()) show(text)
   return location.href.length
 }

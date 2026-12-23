@@ -1,6 +1,6 @@
-// The dots, in the sheet: pictures of the recent ones, and one search through them, their code and
-// all commands, or only commands after a ">". They are a place of their own: while they are open, the bar
-// makes room for the way back and the search, which is a combobox: the focus stays in the field.
+// The dots: pictures of the recent ones, and one search through them, their code and all commands, or
+// only commands after a ">". In a modal dialog, so the browser keeps the page behind it as it is, takes
+// Escape and Back, and returns the focus. The search is a combobox: the focus stays in the field.
 // Also what is offered after copying the link, because those are commands too.
 import type { App } from './commands'
 import type { Theme } from './theme'
@@ -35,6 +35,7 @@ type Group = { name: string; items: Item[] }
 /** Like Raycast: opened again by key this soon, the search is as you left it. */
 const KEEP_MS = 90_000
 const SNIPPET = 120
+const COUNT_DELAY = 800
 const GITHUB = 'https://github.com/fgeierst/dotfivepen'
 
 const ICONS = {
@@ -46,6 +47,7 @@ const ICONS = {
   out: 'M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6',
   save: 'M12 3v12M7 10l5 5 5-5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4',
   send: 'M12 15V3M8 6l4-4 4 4M6 10H5v11h14V10h-1',
+  size: 'M12 4v16M8 8l-4 4 4 4M16 8l4 4-4 4',
   undo: 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
   redo: 'm15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',
   pencil: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
@@ -101,7 +103,17 @@ const commandsOf = (app: App): Item[] => {
   const { FIELDS, LABELS, MAC, history, session, layout, tell, move, duplicate, pickFile, previewLink, switchTheme } = app
   const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!
   const done = (message: string | void) => message && tell(message)
-  const theme = (to: Theme) => ({ title: THEMES[to].title, icon: THEMES[to].icon, words: 'theme: switch appearance color mode', run: () => switchTheme(to) })
+  /** Moves the divider by keys: it knows its limits, and saves. Without dragging: for voice control, and for hands that cannot. */
+  const enlarge = (name: string, wide: string, tall: string) => {
+    const divider = find('[role=separator]')
+    if (!divider.checkVisibility()) return []
+    const key = divider.ariaOrientation === 'vertical' ? wide : tall
+    return [{ title: `Enlarge ${name}`, icon: ICONS.size, words: 'resize bigger wider taller grow', run: () => {
+      for (let i = 0; i < 2; i++) divider.dispatchEvent(new KeyboardEvent('keydown', { key }))
+      tell(`${name} enlarged`)
+    } }]
+  }
+  const theme = (to: Theme) => ({ title: THEMES[to].title, icon: THEMES[to].icon, words: 'theme: switch appearance color mode', run: () => (switchTheme(to), tell(`Theme: ${to}`)) })
   return [
     { title: 'New dot', icon: ICONS.plus, words: 'create', url: () => './', run: () => leave(app) },
     { title: 'Duplicate', icon: ICONS.copy, words: 'copy fork', run: duplicate },
@@ -115,6 +127,8 @@ const commandsOf = (app: App): Item[] => {
     { title: 'Rename this dot', icon: ICONS.pencil, words: 'title', run: () => find<HTMLInputElement>('.title').select() },
     ...FIELDS.map((f) => ({ title: `Go to ${LABELS[f]}`, icon: ICONS.go, words: 'focus', run: () => layout.go(f, true) })),
     { title: 'Go to Result', icon: ICONS.go, words: 'focus', run: () => layout.go('result', true) },
+    ...enlarge('code', 'ArrowRight', 'ArrowUp'),
+    ...enlarge('result', 'ArrowLeft', 'ArrowDown'),
     theme('system'),
     theme('light'),
     theme('dark'),
@@ -204,23 +218,26 @@ function createDots() {
   try {
     left = JSON.parse(sessionStorage.palette)
   } catch {} // Nothing kept yet, or storage is blocked.
-  /** What had the focus before. */
-  let back: HTMLElement | null = null
   const known = new Map<string, HTMLElement>()
 
-  const host = document.querySelector<HTMLElement>('#dots')!
+  const dialog = element('dialog', { id: 'dots', ariaLabel: 'Dots', tabIndex: -1 })
+  dialog.setAttribute('closedby', 'any')
   const input = element('input', { type: 'text', placeholder: 'Search dots', autocomplete: 'off', spellcheck: false, role: 'combobox', ariaLabel: 'Search dots, code and commands', ariaAutoComplete: 'list', ariaExpanded: 'false' })
   input.setAttribute('aria-controls', 'palette-list')
-  const list = element('div', { id: 'palette-list', role: 'listbox', ariaLabel: 'Results' })
+  input.setAttribute('aria-describedby', 'palette-hint')
+  const list = element('div', { id: 'palette-list', role: 'listbox', ariaLabel: 'Results', tabIndex: -1 }) // Else Tab stops there, because it scrolls.
   const empty = element('p', { className: 'empty', role: 'status' })
+  const hint = element('p', { id: 'palette-hint', hidden: true })
   const tiles = element('ul')
   const note = element('p')
   const browse = element('div', { className: 'browse' }, tiles, note, createEnd(() => app, () => close()))
   const exit = element('button', { type: 'button', className: 'back' }, icon(ICONS.back))
-  exit.addEventListener('click', () => close())
-  // First, so that Tab goes from the search to what it is for. It is shown at the bottom, near the thumb.
-  // The bar with the other heading is hidden.
-  host.append(element('h1', {}, 'Dots'), element('search', {}, exit, input), list, empty, browse)
+  const close = () => dialog.close()
+  exit.addEventListener('click', close)
+  // The search is first, so that Tab goes from there to what it is for. On touch screens it is shown at the bottom.
+  // The bar, which has the other heading, is hidden.
+  dialog.append(element('h1', {}, 'Dots'), element('search', {}, exit, input), list, empty, hint, browse)
+  document.querySelector('main')!.before(dialog)
 
   // Pictures are drawn when they come into view, one after the other.
   const code = new WeakMap<Element, () => Code[] | Promise<Code[]>>()
@@ -250,6 +267,8 @@ function createDots() {
     // The first one brings its heading along.
     if (active) option?.scrollIntoView({ block: 'nearest' })
     else list.scrollTop = 0
+    // Not again for the same one: it would be read out again.
+    if (option && input.getAttribute('aria-activedescendant') === option.id) return
     if (option) input.setAttribute('aria-activedescendant', option.id)
     else input.removeAttribute('aria-activedescendant')
   }
@@ -264,19 +283,25 @@ function createDots() {
     } catch {} // Blocked or full: then only until the page is left.
   }
 
-  const close = () => {
-    app.layout.showDots(false)
-    back?.focus({ preventScroll: true })
-  }
-
   const choose = (index: number, newTab: boolean) => {
     const item = items[index]
     if (!item) return
     const url = newTab && item.url?.()
+    // Not only when it has closed: a dot that opens replaces the page.
+    remember()
     // Closing first gives the focus back, so that a command can move it.
     close()
     if (url) open(url, '_blank', 'noopener')
     else void item.run()
+  }
+
+  let counting = 0
+  /** The list gets shorter while typing. Says so once, in a pause. If it is empty, `empty` does. */
+  const count = () => {
+    clearTimeout(counting)
+    counting = window.setTimeout(() => {
+      if (dialog.open && items.length) document.ariaNotify(`${items.length} ${items.length === 1 ? 'result' : 'results'}`)
+    }, COUNT_DELAY)
   }
 
   let unpacking = false
@@ -287,7 +312,9 @@ function createDots() {
     for (const id of unpacked.keys()) if (!dots.some((d) => d.id === id)) unpacked.delete(id)
     for (const { id } of dots) await unpack(app, id)
     unpacking = false
-    if (!host.hidden) search(keyOf(items[active]))
+    if (!dialog.open) return
+    search(keyOf(items[active]))
+    count()
   }
 
   const optionOf = (item: Item) => {
@@ -296,7 +323,7 @@ function createDots() {
     if (!option) {
       const { key: id, icon: path, hint } = item
       const here = !!id && id === app.currentDot()
-      option = element('div', { role: 'option' }, path ? icon(path) : picture(() => unpack(app, id!)), element('span', { className: 'text' }))
+      option = element('div', { id: `palette-${encodeURIComponent(key)}`, role: 'option' }, path ? icon(path) : picture(() => unpack(app, id!)), element('span', { className: 'text' }))
       if (here) option.ariaCurrent = 'page'
       if (hint) option.append(element('span', { className: 'hint' }, hint))
       known.set(key, option)
@@ -311,14 +338,13 @@ function createDots() {
     items = groups.flatMap((g) => g.items)
     options = items.map(optionOf)
     arrange(list, groups.map(({ name, items }) => {
-      const id = `palette-${name}`
+      const id = `palette-group-${name}`
       const group = document.getElementById(id) ?? element('div', { id, role: 'group', ariaLabel: name })
       group.firstChild ?? group.append(element('div', { className: 'heading', role: 'presentation' }, name))
       arrange(group, [group.firstChild as HTMLElement, ...items.map(optionOf)])
       return group
     }))
     items.forEach((item, index) => {
-      options[index].id = `palette-${index}`
       options[index].ariaSelected = 'false'
       options[index].querySelector('.text')!.replaceChildren(highlight(item.title, terms), ...(item.snippet ? [highlight(item.snippet, terms, 'snippet')] : []))
     })
@@ -326,7 +352,8 @@ function createDots() {
     browse.hidden = searching
     list.hidden = !items.length
     input.ariaExpanded = String(!!items.length)
-    empty.textContent = items.length || !searching ? '' : unpacking ? 'Searching…' : `No dot or command matches “${input.value.trim()}”`
+    const none = items.length || !searching ? '' : unpacking ? 'Searching…' : `No dot or command matches “${input.value.trim()}”`
+    if (empty.textContent !== none) empty.textContent = none
     active = 0
     activate(Math.max(0, items.findIndex((item) => keyOf(item) === key)))
   }
@@ -366,11 +393,16 @@ function createDots() {
     tiles.replaceChildren(...rows)
     note.textContent = dots.length ? 'Kept only in this browser.' : 'Dots you edit show up here. They are kept only in this browser.'
     browse.querySelector('select')!.value = app.currentTheme()
+    hint.textContent = `${app.MAC ? 'Command' : 'Control'} Enter opens a dot in a new tab`
     exit.ariaLabel = `Back to ${session.dot.title || 'Untitled'}`
   }
 
-  input.addEventListener('input', () => search())
-  host.addEventListener('close', () => {
+  input.addEventListener('input', () => {
+    search()
+    count()
+  })
+  dialog.addEventListener('close', () => {
+    if (dialog.open) return // Again, in the meantime.
     remember()
     // Pictures take memory, and dots change.
     known.clear()
@@ -380,8 +412,9 @@ function createDots() {
   // A click in the list keeps the focus in the field.
   list.addEventListener('mousedown', (e) => e.preventDefault())
   list.addEventListener('click', (e) => choose(options.indexOf((e.target as Element).closest<HTMLElement>('[role=option]')!), e.ctrlKey || e.metaKey))
-  host.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !e.isComposing) close()
+  // Where the browser does not know closedby. The page behind gets no clicks either way.
+  if (!('closedBy' in HTMLDialogElement.prototype)) dialog.addEventListener('click', ({ target, clientX }) => {
+    if (target === dialog && clientX > dialog.offsetWidth) close()
   })
   input.addEventListener('keydown', (e) => {
     if (e.isComposing) return
@@ -393,18 +426,17 @@ function createDots() {
   })
 
   return (current: App, query: string, byKey: boolean) => {
-    if (!host.hidden) return close()
+    if (dialog.open) return close()
     app = current
-    back = document.activeElement as HTMLElement | null
     const kept = byKey && !query && Date.now() - left.time < KEEP_MS
     input.value = kept ? left.query : query
     showTiles()
+    // Gives the focus back to its button, which can take it back from here.
     popover?.hidePopover()
-    app.layout.showDots(true)
+    dialog.showModal()
     search(kept ? left.key : '')
-    // On a touch screen this would open the keyboard, over the pictures.
-    if (byKey || matchMedia('(pointer: fine)').matches) input.focus()
-    else host.focus()
+    // On a touch screen the search would open the keyboard, over the pictures.
+    ;(byKey || matchMedia('(pointer: fine)').matches ? input : dialog).focus()
     // So that typing starts a new search.
     if (kept) input.select()
   }
@@ -468,6 +500,8 @@ export function offerMore(app: App, done: string) {
     row(ICONS.copy, 'Copy as Markdown', () => markdown(app)),
   )
   const button = document.querySelector<HTMLElement>('.copy')!
+  // Tab moves on past its end. Then it would only be in the way.
+  popover.addEventListener('focusout', ({ relatedTarget }) => relatedTarget && relatedTarget !== button && !popover!.contains(relatedTarget as Node) && close())
   popover.addEventListener('toggle', (e) => (button.lastChild!.textContent = (e as ToggleEvent).newState === 'open' ? 'Copied' : 'Copy link'))
   button.after(popover)
   popover.showPopover()

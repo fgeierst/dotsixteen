@@ -49,13 +49,14 @@ export function helpTyping({ history, move, replace }: App) {
   keys.addEventListener('mousedown', (e) => e.preventDefault())
   document.querySelector('header')!.append(keys)
 
-  // The keyboard covers the page, which then makes do with the part that is left.
+  // The keyboard covers the page, which then makes do with the part that is left. So do the dots, over a page that stays as it is.
   const fit = () => {
     const { height, offsetTop, scale } = visualViewport!
     const open = scale < 1.1 && document.documentElement.clientHeight - height > MIN_HEIGHT
-    app.style.height = open ? `${height}px` : ''
-    app.style.translate = open ? `0 ${offsetTop}px` : ''
-    app.toggleAttribute('data-keyboard', open)
+    const { style } = document.documentElement
+    style.setProperty('--room', open ? `${height}px` : '')
+    style.setProperty('--above', open ? `${offsetTop}px` : '')
+    app.toggleAttribute('data-keyboard', open && !document.querySelector('dialog[open]'))
     app.toggleAttribute('data-typing', open && code.contains(document.activeElement))
   }
   for (const type of ['resize', 'scroll']) visualViewport!.addEventListener(type, fit)

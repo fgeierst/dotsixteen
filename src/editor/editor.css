@@ -70,6 +70,8 @@
   margin: 0;
   padding: 0;
   inset: auto;
+  max-width: 100vw;
+  overflow: auto;
   border: 1px solid var(--line);
   border-radius: 0.75rem;
   background: var(--panel);

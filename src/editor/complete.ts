@@ -125,6 +125,7 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, rep
   list.role = 'listbox'
   list.ariaLabel = 'Suggestions'
   list.popover = 'manual'
+  list.tabIndex = -1 // Browsers let Tab stop at what scrolls.
   area.after(list)
   area.setAttribute('aria-autocomplete', 'list')
 
@@ -146,8 +147,11 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, rep
   const activate = (index: number) => {
     list.children[active]?.setAttribute('aria-selected', 'false')
     active = (index + options.length) % options.length
-    list.children[active].setAttribute('aria-selected', 'true')
-    area.setAttribute('aria-activedescendant', list.children[active].id)
+    const option = list.children[active]
+    option.setAttribute('aria-selected', 'true')
+    option.scrollIntoView({ block: 'nearest' })
+    // Not again for the same one: it would be read out again, after every letter.
+    if (area.getAttribute('aria-activedescendant') !== option.id) area.setAttribute('aria-activedescendant', option.id)
   }
   const accept = (index: number) => {
     const { selectionStart: caret, value } = area
@@ -159,6 +163,7 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, rep
     close()
     replace(area, start, caret, punctuate ? `${word}: ;` : word, start + word.length + (punctuate ? 2 : 0))
     close() // The insertion itself must not open the list again.
+    document.ariaNotify(`${word} inserted`)
   }
 
   const update = () => {
@@ -185,20 +190,33 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, rep
     }
     const wasOpen = options.length > 0
     options = [...found]
-    list.replaceChildren(...options.map((word, i) => {
+    const before = new Map([...list.children].map((option) => [option.id, option as HTMLElement]))
+    list.replaceChildren(...options.map((word) => {
+      // Named by its word, so that the same id is always the same suggestion.
+      const id = `${list.id}-${word}`
+      const known = before.get(id)
+      if (known) {
+        known.ariaSelected = 'false'
+        return known
+      }
       const option = document.createElement('div')
       option.role = 'option'
-      option.id = `${list.id}-${i}`
+      option.id = id
       option.textContent = word
       option.ariaSelected = 'false'
       return option
     }))
     if (!wasOpen) list.showPopover()
     area.setAttribute('aria-controls', list.id)
+    list.style.maxHeight = ''
+    // Zoomed in, neither side may have room for all of it. Then it scrolls, on the larger side.
+    const below = innerHeight - rect.bottom
+    const above = list.offsetHeight > below && rect.top > below
+    const height = Math.min(list.offsetHeight, above ? rect.top : below)
+    list.style.maxHeight = `${height}px`
+    list.style.left = `${Math.max(0, Math.min(rect.left, innerWidth - list.offsetWidth))}px`
+    list.style.top = `${above ? rect.top - height : rect.bottom}px`
     activate(0)
-    const height = list.offsetHeight
-    list.style.left = `${Math.min(rect.left, innerWidth - list.offsetWidth)}px`
-    list.style.top = `${rect.bottom + height > innerHeight ? rect.top - height : rect.bottom}px`
   }
 
   area.addEventListener('input', (e) => {
@@ -225,6 +243,8 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, rep
         const at = result.text.indexOf(CARET)
         const text = result.text.replaceAll(CARET, '')
         replace(area, result.start, caret, text, result.start + (at < 0 ? text.length : at))
+        const lines = text.split('\n').length
+        document.ariaNotify(`Expanded to ${lines > 1 ? `${lines} lines` : text.trim()}`)
       }
     } else if (options.length && plain && e.key === 'ArrowDown') activate(active + 1)
     else if (options.length && plain && e.key === 'ArrowUp') activate(active - 1)
@@ -235,10 +255,11 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, rep
     }
     e.preventDefault()
   }, true)
-  document.addEventListener('scroll', close, { capture: true, passive: true })
-  // Not click: pressing must not take the focus, and with it the list, away.
-  list.addEventListener('pointerdown', (e) => {
-    e.preventDefault()
+  document.addEventListener('scroll', (e) => e.target !== list && close(), { capture: true, passive: true })
+  // Pressing must not take the focus, and with it the list, away.
+  list.addEventListener('mousedown', (e) => e.preventDefault())
+  // Click: voice control and screen readers send nothing else.
+  list.addEventListener('click', (e) => {
     const index = [...list.children].indexOf(e.target as Element)
     if (index >= 0) accept(index)
   })

@@ -11,6 +11,12 @@ import { createSession, type Session, type Status } from '../core/session'
 import { LINK, PLACEHOLDERS } from '../core/ui'
 import LOGO from '../logo.svg'
 
+/** Long code would take too long to read out. */
+const inWords = (code: string, what: string) => {
+  const lines = code.split('\n').length
+  return code && `${lines > 1 ? `${lines} lines` : code.length > 60 ? `${code.length} characters` : code.trim() || 'space'} ${what}`
+}
+
 const PLACES = Object.entries({ ...LABELS, result: 'Result' }) as [Place, string][]
 
 export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
@@ -36,18 +42,16 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
   const tell = (message: string) => document.ariaNotify(message)
 
   const move = (action: 'undo' | 'redo') => {
-    const field = history[action]() as Field | undefined
+    const step = history[action]()
+    if (!step) return tell(`Nothing to ${action}`)
     // Names the language, because the change may be in another one, or behind the result.
-    if (field) tell(`${action === 'undo' ? 'Undone' : 'Redone'} in ${LABELS[field]}`)
+    tell(`${action === 'undo' ? 'Undone' : 'Redone'} in ${LABELS[step.field as Field]}: ${[inWords(step.removed, 'removed'), inWords(step.added, 'added')].filter(Boolean).join(', ')}`)
   }
   const duplicate = async () => {
     const name = await session.duplicate()
     if (name) tell(`Duplicated: this is now ${setTitle(name)}`)
   }
-  const switchTheme = (to: Theme) => {
-    transition('theme', () => applyTheme(to))
-    tell(`Theme: ${to}`)
-  }
+  const switchTheme = (to: Theme) => transition('theme', () => applyTheme(to))
 
   createEffect(title, (t) => {
     document.title = `${t || 'Untitled'} · dotfivepen`
@@ -68,12 +72,12 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
         onMove: move,
       })
     session = createSession(dot, foreign, preview, history, setStatus)
-    if (notice) session.report(notice)
+    if (notice) session.report(notice, notice, 'high') // Over the title of the page.
     setBlank(isBlank())
     commands = createCommands({ history, session, layout, tell, move, duplicate, switchTheme })
     acceptDrops((file) => {
       // The bar says it if the file cannot be used.
-      layout.showDots(false)
+      document.querySelector<HTMLDialogElement>('dialog[open]')?.close()
       void session.load(file)
     })
     // A dot from someone else is there to be looked at, all others to go on with.
@@ -96,8 +100,6 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
               </section>
             ))}
           </div>
-          {/* Filled by palette.ts. */}
-          <section id="dots" aria-label="Dots" tabindex="-1" hidden />
         </div>
         <div role="separator" tabindex="0" aria-label="Resize code and result" aria-controls="sheet" />
         <section class="preview" id="result" aria-label="Result" ref={preview}>

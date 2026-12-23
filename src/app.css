@@ -14,6 +14,10 @@
   --shadow: 0 0.75rem 2.5rem #00000047;
 }
 
+@media (prefers-contrast: more) {
+  :root { --muted: var(--text); --faint: var(--text); --line: var(--text); }
+}
+
 * { box-sizing: border-box; }
 html, body, #app { height: 100%; }
 [hidden] { display: none !important; }
@@ -28,9 +32,11 @@ body {
 /* Out of sight until one has the focus. */
 .skip {
   position: fixed;
-  inset: 0.5rem auto auto 0.5rem;
+  inset: 0.5rem 0.5rem auto;
+  width: fit-content;
   z-index: 4;
   display: flex;
+  flex-wrap: wrap;
   padding: 0.25rem;
   border-radius: 1.5rem;
   background: var(--panel);
@@ -72,7 +78,7 @@ button { cursor: pointer; }
   @media (forced-colors: active) { &[aria-pressed='true'] { text-decoration: underline; } }
 }
 
-/* The sheet with the code or the dots, and the result: side by side, or in a tall window one above the other. */
+/* The sheet with the code, and the result: side by side, or in a tall window one above the other. */
 .app {
   flex: 1;
   /* Zoomed in this far, the page scrolls. */
@@ -85,7 +91,7 @@ button { cursor: pointer; }
 .preview { position: relative; isolation: isolate; overflow: hidden; border-radius: 1.125rem; background: #fff; }
 .preview iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; z-index: 1; }
 .preview iframe[inert] { z-index: 0; }
-.app .preview { flex: 0 0 var(--tall); min-width: 0; min-height: 0; &:has(iframe:focus-visible) { outline: 2px solid var(--text); outline-offset: 2px; } }
+.app .preview { flex: 0 0 var(--tall); min-width: 0; min-height: 0; &[data-focused] { outline: 2px solid var(--text); outline-offset: 2px; } }
 .blank { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; color: #5f5f69; pointer-events: none; }
 
 [role='separator'] {
@@ -94,7 +100,7 @@ button { cursor: pointer; }
   place-items: center;
   touch-action: none;
   cursor: row-resize;
-  &::after { content: ''; width: 2.25rem; height: 0.25rem; border-radius: 0.125rem; background: light-dark(#8a8a94, #75757f); }
+  &::after { content: ''; width: 2.25rem; height: 0.25rem; border-radius: 0.125rem; background: light-dark(#8a8a94, #75757f); @media (forced-colors: active) { background: CanvasText; } }
 }
 
 @media (min-width: 40rem) and (min-aspect-ratio: 1) {
@@ -104,10 +110,10 @@ button { cursor: pointer; }
   [role='separator'] {
     cursor: col-resize;
     &::after { width: 0.25rem; height: 2.25rem; }
-    &:not(:hover, :focus-visible, :active)::after { opacity: 0; }
+    @media (forced-colors: none) { &:not(:hover, :focus-visible, :active)::after { opacity: 0; } }
   }
 }
-.app[data-view='result']:not([data-dots]) {
+.app[data-view='result'] {
   .sheet, [role='separator'] { display: none; }
   .preview { flex: 1 1 0; margin: 0; }
 }
@@ -122,6 +128,8 @@ button { cursor: pointer; }
   /* Below the headings, which stay in view. */
   scroll-padding: 2.4rem 0 1.5rem;
   h2 {
+    display: flex;
+    justify-content: space-between;
     position: sticky;
     top: 0;
     z-index: 1;
@@ -129,6 +137,11 @@ button { cursor: pointer; }
     background: var(--bg);
     color: var(--muted);
     font-size: 0.875rem;
+  }
+  /* The way out, for those who see. Others hear it, as the description of the field. */
+  @media (not (pointer: coarse)) {
+    section:has(textarea:focus) h2::after { content: 'Esc, then Tab to leave' / ''; font-weight: 400; }
+    section:has(textarea[data-leaving]) h2::after { content: 'Tab leaves now' / ''; color: var(--text); }
   }
   /* So that the last language can go up too. */
   &::after { content: ''; display: block; height: 45%; }

@@ -34,14 +34,24 @@ function adoptPens() {
 }
 export const recentDots = (): Entry[] => attempt(() => JSON.parse(localStorage.getItem(INDEX) ?? '[]')) ?? []
 attempt(adoptPens)
+const linkOf = (id: string) => attempt(() => localStorage.getItem(`dot:${id}`))
 
 /** The dot in this tab. A link that was opened by hand is recognized by what it holds. */
 export function dotId(link: string | null): string {
   if (history.state?.id) return history.state.id
-  const known = link && recentDots().find((p) => p.size === link.length && attempt(() => localStorage.getItem(`dot:${p.id}`)) === link)
-  const id = known ? known.id : crypto.randomUUID()
+  const known = recentDots().find((p) => p.size === link?.length && linkOf(p.id) === link)
+  const id = known?.id ?? crypto.randomUUID()
   history.replaceState({ id }, '')
   return id
+}
+
+/**
+ * What the dot in this tab holds now. An older entry of the history has an older link; then the
+ * recent dots have the newer one. Not the other way round, for when storage refused the last save.
+ */
+export function latestLink(link: string | null): string | null {
+  const { id, time = 0 } = history.state ?? {}
+  return (recentDots().some((p) => p.id === id && p.time > time) && linkOf(id)) || link
 }
 
 const forget = ({ id }: Entry) => {
@@ -54,23 +64,26 @@ export function rememberDot(id: string, title: string, link: string) {
     // Copying the link saves too, but does not make a dot newer.
     if (localStorage.getItem(`dot:${id}`) === link) return
     const others = recentDots().filter((p) => p.id !== id)
-    others.splice(LIMIT - 1).forEach(forget)
+    const store = (list: Entry[]) => localStorage.setItem(INDEX, JSON.stringify(list))
     for (;;) {
       try {
         localStorage.setItem(`dot:${id}`, link)
-        localStorage.setItem(INDEX, JSON.stringify([{ id, title, time: Date.now(), size: link.length }, ...others]))
+        store([{ id, title, time: Date.now(), size: link.length }, ...others.slice(0, LIMIT - 1)])
+        others.slice(LIMIT - 1).forEach(forget)
         return
       } catch (error) {
         // Full: make room, oldest first.
         const oldest = others.pop()
         if (!oldest) throw error
+        // The shorter list goes first. If not even that can be written, the problem is not space: delete nothing.
+        store(recentDots().filter((p) => p.id !== oldest.id))
         forget(oldest)
       }
     }
   })
 }
 
-export function dotUrl(id: string, link = attempt(() => localStorage.getItem(`dot:${id}`))) {
+export function dotUrl(id: string, link = linkOf(id)) {
   return link ? `${location.pathname}#dot=${link}` : undefined
 }
 
