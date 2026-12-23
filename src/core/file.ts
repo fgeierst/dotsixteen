@@ -17,7 +17,7 @@ const PARTS = new RegExp(
 const JS_TYPE = /^(|module|(text|application)\/(java|ecma)script)$/i
 /** Scripts that care about where they are. */
 const PLACED = /\bdocument\.(write(ln)?|currentScript)\b/
-const IMPORT = /\/\*[^]*?\*\/|@import\s+(?:url\((?:"[^"]*"|'[^']*'|[^)]*)\)|"[^"]*"|'[^']*')[^;]*;?\s*/gi
+const IMPORT = /\/\*[^]*?\*\/|@import\s+(?:url\((?:"[^"]*"|'[^']*'|[^)]*)\)|"[^"]*"|'[^']*')[^;]*;?(?:\s*\n)?/gi
 
 const element = (attrs: string) => new DOMParser().parseFromString(`<i ${attrs}>`, 'text/html').querySelector('i')!
 const decode = (text: string) => new DOMParser().parseFromString(`<title>${text}</title>`, 'text/html').title
@@ -31,10 +31,13 @@ const parses = (js: string) => {
   }
 }
 
+/** Where spaces and blank lines may be part of a text. */
+const EXACT = /`|\\\n|<pre|<textarea/i
+
 /** Without the indentation that all lines share, unless that could be part of a text. */
 function tidy(code: string) {
   const text = code.replace(/^(\s*\n)+/, '').trimEnd()
-  if (/`|<pre|<textarea/i.test(text)) return text
+  if (EXACT.test(text)) return text
   const shared = Math.min(...text.split('\n').filter((line) => line.trim()).map((line) => line.search(/\S/)))
   return shared > 0 && shared < Infinity ? text.replace(new RegExp(`^[ \\t]{1,${shared}}`, 'gm'), '') : text
 }
@@ -98,7 +101,7 @@ export function fromHtml(source: string, fileName: string): Dot {
   })
   return {
     title: title?.trim() || fileName.replace(/\.[^.]*$/, ''),
-    html: tidy(html.replace(/\n(?:[ \t]*\n){2,}/g, '\n\n')),
+    html: tidy(EXACT.test(html) ? html : html.replace(/\n(?:[ \t]*\n){2,}/g, '\n\n')),
     css: [imports.join('\n'), ...styles].filter(Boolean).join('\n\n'),
     js: scripts.join('\n\n'),
   }
@@ -134,7 +137,8 @@ export function toHtml({ title, html, css, js }: Dot): string {
     page.title = title
     if (style) add(page.head, 'style', style)
     if (script) add(page.body, 'script', script)
-    return `<!doctype html>\n${page.documentElement.outerHTML}\n`
+    // Comments may be outside of <html>, such as a license at the top.
+    return `<!doctype html>\n${[...page.childNodes].map((n) => (n === page.documentElement ? page.documentElement.outerHTML : n.nodeType === 8 ? `<!--${n.nodeValue}-->` : '')).filter(Boolean).join('\n')}\n`
   }
   return `<!doctype html>
 <html lang="en">

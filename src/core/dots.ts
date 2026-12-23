@@ -34,14 +34,24 @@ function adoptPens() {
 }
 export const recentDots = (): Entry[] => attempt(() => JSON.parse(localStorage.getItem(INDEX) ?? '[]')) ?? []
 attempt(adoptPens)
+const linkOf = (id: string) => attempt(() => localStorage.getItem(`dot:${id}`))
 
 /** The dot in this tab. A link that was opened by hand is recognized by what it holds. */
 export function dotId(link: string | null): string {
   if (history.state?.id) return history.state.id
-  const known = link && recentDots().find((p) => p.size === link.length && attempt(() => localStorage.getItem(`dot:${p.id}`)) === link)
-  const id = known ? known.id : crypto.randomUUID()
+  const known = recentDots().find((p) => p.size === link?.length && linkOf(p.id) === link)
+  const id = known?.id ?? crypto.randomUUID()
   history.replaceState({ id }, '')
   return id
+}
+
+/**
+ * What the dot in this tab holds now. An older entry of the history has an older link; then the
+ * recent dots have the newer one. Not the other way round, for when storage refused the last save.
+ */
+export function latestLink(link: string | null): string | null {
+  const { id, time = 0 } = history.state ?? {}
+  return (recentDots().some((p) => p.id === id && p.time > time) && linkOf(id)) || link
 }
 
 const forget = ({ id }: Entry) => {
@@ -73,7 +83,7 @@ export function rememberDot(id: string, title: string, link: string) {
   })
 }
 
-export function dotUrl(id: string, link = attempt(() => localStorage.getItem(`dot:${id}`))) {
+export function dotUrl(id: string, link = linkOf(id)) {
   return link ? `${location.pathname}#dot=${link}` : undefined
 }
 

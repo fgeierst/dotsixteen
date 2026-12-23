@@ -48,10 +48,11 @@ export function createBrowser({ script, boot, jobs }) {
     for (const c of [...channels]) if (c.page === page) channels.delete(c)
   }
   /** Leaves the page a moment later, as browsers do. A newer navigation replaces an older one. */
-  function navigate(tab, change) {
+  function navigate(tab, change, possible = () => true) {
     tab.leaving = true
     lanes.delete(`${tab.page.id}:navigation`)
     post(`${tab.page.id}:navigation`, () => {
+      if (!possible()) return void (tab.leaving = false)
       unload(tab)
       change()
       load(tab)
@@ -136,7 +137,8 @@ export function createBrowser({ script, boot, jobs }) {
     scope.window = scope
     page.scope = scope
     const context = vm.createContext(scope)
-    vm.runInContext('Date.now = () => performance.now() + 1e12', context)
+    scope.clock = () => ++now // No two saves in the same millisecond.
+    vm.runInContext('Date.now = clock', context)
     script.runInContext(context)
     boot(page)
   }
@@ -159,13 +161,13 @@ export function createBrowser({ script, boot, jobs }) {
       unload(tab)
       tabs.splice(tabs.indexOf(tab), 1)
     },
-    /** To an entry of the same page this only changes the address, and tells the page. */
-    back(tab) {
-      if (!tab.at) return false
-      const [from, to] = [tab.entries[tab.at], tab.entries[tab.at - 1]]
-      if (from.page !== to.page) navigate(tab, () => tab.at--)
+    /** Back (-1) or Forward (1). To an entry of the same page this only changes the address, and tells the page. */
+    go(tab, by) {
+      const [from, to] = [tab.entries[tab.at], tab.entries[tab.at + by]]
+      if (!to) return false
+      if (from.page !== to.page) navigate(tab, () => (tab.at = tab.entries.indexOf(to)), () => tab.entries.includes(to)) // Gone, if the page adds an entry first.
       else {
-        tab.at--
+        tab.at += by
         const { page } = tab
         if (from.url !== to.url) page.later('events', () => page.fire('hashchange'))
       }

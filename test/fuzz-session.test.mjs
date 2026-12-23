@@ -74,7 +74,7 @@ const createPreview = (page) => (_host, _onLoop, onStale) => {
   }
 }
 
-const newStats = () => ({ links: 0, saved: 0, left: 0, forks: 0, copied: 0, results: 0, previews: 0, shared: 0, unloaded: 0, copiedElsewhere: 0, olderEntries: 0 })
+const newStats = () => ({ links: 0, saved: 0, left: 0, forks: 0, copied: 0, results: 0, previews: 0, shared: 0, unloaded: 0, copiedElsewhere: 0 })
 
 async function simulate(actions, stats) {
   const problems = []
@@ -106,15 +106,13 @@ async function simulate(actions, stats) {
       if (openElsewhere(page.dot, page)) known.shared = true
       const at = known.versions.findLastIndex((v) => same(v, list(dot)))
       if (at < 0) problem(`${page.dot} came back with text that was never typed`)
-      else if (page.tab.cameBack && at < known.versions.length - 1 && !same(list(dot), known.versions.at(-1))) {
-        // KNOWN LIMIT: an entry of the browser's history holds the dot as it was then. The next edit
-        // goes on from there, and replaces the newer version among the recent dots.
-        known.edited = false
-        stats.olderEntries++
-      } else if (at < known.promised && !known.shared) problem(`${page.dot} came back older than it was when it was "Saved"`)
+      // Also when an older entry of the browser's history is opened again.
+      else if (!known.shared && stored(page.dot) && !same(stored(page.dot), list(dot))) problem(`${page.dot} came back as ${JSON.stringify(list(dot))}, but was stored as ${JSON.stringify(stored(page.dot))}`)
+      else if (at < known.promised && !known.shared) problem(`${page.dot} came back older than it was when it was "Saved"`)
       known.versions.push(list(dot))
+      // See the known limit in checkLeft: its edits were never saved.
+      if (!stored(page.dot)) known.edited = false
     }
-    page.tab.cameBack = false
     page.onPush = (state) => {
       if (!page.forking) {
         if (openElsewhere(state.id, page)) dots.get(state.id).shared = true
@@ -229,9 +227,9 @@ async function simulate(actions, stats) {
       const event = { preventDefault: () => (left = false), currentTarget: { href: './' } }
       void page.session.leave(event).then(() => (page.going = false))
       if (left) page.scope.location.href = './'
-    } else if (a.do === 'back') {
-      if (!browser.back(page.tab)) return
-      page.wentBack = page.tab.cameBack = true
+    } else if (a.do === 'back' || a.do === 'forward') {
+      if (!browser.go(page.tab, a.do === 'back' ? -1 : 1)) return
+      page.wentBack = true
       page.unloads = page.tab.leaving
     }
     else if (a.do === 'copy link') {
@@ -336,6 +334,7 @@ const actions = fc.array(fc.oneof(
   act(2, 'open', { which: fc.nat(9) }),
   act(1, 'new dot'),
   act(2, 'back'),
+  act(2, 'forward'),
   act(1, 'copy link'),
   act(1, 'hide'),
   act(1, 'worker fails', { which: fc.nat(1) }),
@@ -347,7 +346,7 @@ test('fuzz: saves and previews converge in any order of events', async (t) => {
   const stats = newStats()
   await check(t, 400, fc.property(actions, (actions) => simulate(actions, stats)))
   t.diagnostic(JSON.stringify(stats))
-  mostlyChecked(stats.links + stats.left + stats.copied, stats.shared + stats.unloaded + stats.copiedElsewhere + stats.olderEntries, 0.1)
+  mostlyChecked(stats.links + stats.left + stats.copied, stats.shared + stats.unloaded + stats.copiedElsewhere, 0.1)
 })
 
 /** What the fuzz test found, as it shrank it. */
@@ -359,6 +358,7 @@ const FOUND = {
     { do: 'fork' }, { do: 'wait', steps: [5] }, { do: 'fork' }, { do: 'wait', steps: [5] }, { do: 'open', which: 0 }, { do: 'wait', steps: [5] },
     { do: 'back' }, { do: 'edit', field: 'html', value: '<script>#</script>' }, { do: 'fork' }, { do: 'back' }, { do: 'edit', field: 'html', value: '' },
   ],
+  'Back and Forward show a dot as it is now, not as it was then': [{ do: 'fork' }, { do: 'edit', field: 'html', value: '<p>#</p>' }, { do: 'back' }, { do: 'become quiet' }, { do: 'forward' }],
   'an edit while a dot that is too large is being saved is tried as well': [
     { do: 'fork' }, { do: 'edit', field: 'html', value: `${HUGE}#` }, { do: 'wait', steps: [0, 0, 0, 0] }, { do: 'wait', steps: [0] },
     { do: 'back' }, { do: 'wait', steps: [0, 0] }, { do: 'edit', field: 'html', value: '<p>#</p>' },
