@@ -1,0 +1,32 @@
+<!doctype html><meta charset=utf-8><style>body{margin:0}#h{position:relative;height:700px}iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}</style><div id=h></div>
+<script>
+const SB='allow-scripts allow-forms allow-modals allow-popups', h=document.getElementById('h')
+const P=`const p=()=>requestAnimationFrame(()=>setTimeout(()=>parent.postMessage('painted','*')));`
+const BR=`<script>{${P}addEventListener('DOMContentLoaded',p);addEventListener('message',e=>{const d=e.data;
+if(d.css!=null){document.querySelector('style').textContent=d.css;p()}
+if(d.set!=null){document.body.innerHTML=d.set;p()}
+if(d.text!=null){const w=document.createTreeWalker(document.body,4);w.nextNode();w.currentNode.data=d.text;p()}
+if(d.morph!=null){const n=new DOMParser().parseFromString(d.morph,'text/html').body;const m=(a,b)=>{let x=a.firstChild,y=b.firstChild;while(y){const yn=y.nextSibling;if(!x)a.append(y);else{const xn=x.nextSibling;if(x.nodeName!==y.nodeName)x.replaceWith(y);else if(x.nodeType===3){if(x.data!==y.data)x.data=y.data}else if(!x.isEqualNode(y)){for(const t of [...x.attributes])if(!y.hasAttribute(t.name))x.removeAttribute(t.name);for(const t of y.attributes)if(x.getAttribute(t.name)!==t.value)x.setAttribute(t.name,t.value);m(x,y)}x=xn}y=yn}while(x){const n=x.nextSibling;x.remove();x=n}};m(document.body,n);p()}
+if(d.write!=null){document.open();document.write(d.write);document.close();}
+})}<\/script>`
+const doc=(b,js)=>`<!doctype html><html><head><style>p{color:teal}</style>${BR}</head><body>${b}<script>${js}<\/script></body></html>`
+const mk=(s)=>{const f=document.createElement('iframe');f.setAttribute('sandbox',SB);f.srcdoc=s;return f}
+const painted=(f)=>new Promise(r=>{addEventListener('message',function l(e){if(e.data==='painted'&&(!f||e.source===f.contentWindow)){removeEventListener('message',l);r(performance.now())}});setTimeout(()=>r(NaN),4000)})
+const idle=(ms)=>new Promise(r=>setTimeout(r,ms))
+const body=(n,i)=>'<h1>Hi '+i+'</h1>'+'<div class="c"><p>Some text <b>here</b> and <a href="#">there</a></p></div>\n'.repeat(n)
+const JS='for(const p of document.querySelectorAll("p"))p.onclick=()=>{}'
+async function run(n){
+  let live=mk(doc(body(n,0),JS));h.prepend(live);await painted(live);await idle(150)
+  const o={};const t=async(k,fn)=>{(o[k]??=[]).push(await fn());await idle(120)}
+  for(let i=1;i<9;i++){
+    await t('new iframe (now)',async()=>{const a=performance.now();const f=mk(doc(body(n,i),JS));f.inert=true;h.prepend(f);const e=await painted(f);live.remove();live=f;f.inert=false;return e-a})
+    let w=mk(doc('',''));w.inert=true;h.prepend(w);await painted(w);await idle(100)
+    await t('spare iframe + document.write',async()=>{const a=performance.now();const q=painted(w);w.contentWindow.postMessage({write:doc(body(n,i),JS)},'*');const e=await q;live.remove();live=w;w.inert=false;return e-a})
+    await t('innerHTML in place',async()=>{const a=performance.now();const q=painted(live);live.contentWindow.postMessage({set:body(n,i+.1)},'*');return await q-a})
+    await t('morph in place',async()=>{const a=performance.now();const q=painted(live);live.contentWindow.postMessage({morph:body(n,i+.2)},'*');return await q-a})
+    await t('one text node (floor)',async()=>{const a=performance.now();const q=painted(live);live.contentWindow.postMessage({text:'Hi '+i},'*');return await q-a})
+    await t('css in place',async()=>{const a=performance.now();const q=painted(live);live.contentWindow.postMessage({css:'p{color:rgb('+i+',0,0)}'},'*');return await q-a})
+  }
+  live.remove();return Object.fromEntries(Object.entries(o).map(([k,v])=>[k,v.slice(1).sort((a,b)=>a-b)[3].toFixed(1)]))
+}
+</script>

@@ -1,7 +1,45 @@
 # dotfivepen
 
-A small, fast HTML/CSS/JS playground: three editors on the left, the live result on the right.
-A dot is stored in its own link, so there is no server and no account.
+**A research prototype: what could a browser-first code editor look like, built with modern web techniques?**
+
+Most web editors bring their own text engine, compression, dialogs and layout, from a time when browsers had none.
+This one asks how far the platform itself gets us today, and measures every step.
+It is a small HTML/CSS/JS playground: three editors on the left, the live result on the right.
+A "dot" is stored in its own link, so there is no server and no account.
+
+The whole app is one 29 kB page (gzipped). On a CPU slowed down 4x and simulated 4G it paints in about 0.3 s, and typing costs about 27 ms per key.
+
+## The building blocks that make it fast
+
+| Building block | What it gives us |
+|:--|:--|
+| A native `<textarea>` over highlighted lines | Editing, touch, IME and screen reader support for free; our editor code only paints |
+| Only visible lines in the DOM, only changed lines rewritten | Typing stays quick in long code: 27 ms per key in a small dot, 65 in one of 50 KB |
+| A tokenizer that resumes at the changed line | 76 to 56 ms per key in a 50 KB dot |
+| JS and CSS inlined in the page | One request instead of a chain: first paint 17% sooner |
+| `CompressionStream` and `Uint8Array.toBase64` | Dots fit in links without a compression library |
+| A web worker | Compressing and checking for endless loops never block typing |
+| A sandboxed, double-buffered `<iframe>` | Isolation, and no white flash when the result reloads |
+| CSS applied in place | A CSS edit shows in about 11 ms on a fast machine, and keeps the dot's state |
+| `import()` on first focus | Suggestions and Emmet (28 kB) cost nothing at startup |
+| `<dialog>`, `popover`, `field-sizing`, `ariaNotify`, CSS nesting, `light-dark()` | Things that used to need libraries or a lot of code |
+
+## What we tried, and measured against
+
+| Question | Compared | Outcome |
+|:--|:--|:--|
+| UI framework | Solid, Svelte | Solid, narrowly: 14% fewer bytes, first paint 5% sooner, same typing speed |
+| Editor | Plain `<textarea>`, MicroLighter, CodeJar, prism-code-editor, CodeMirror 6, Ace, Monaco | Our own, on MicroLighter's tokenizer: 9 kB against 161 kB for CodeMirror and 710 kB for Monaco, and faster per key |
+| Painting colors | CSS custom highlights, spans | Spans: 14 ms per key instead of 24 |
+| Undo | The browser's own, ours | Ours: scripted native edits took 3.5 s on 2,000 lines |
+| WebAssembly | Brotli in WASM, fflate, lz-string, native deflate | Native: Brotli's links are 6 to 15% shorter, but it costs a 563 kB download |
+| Web worker | On and off the main thread | Worker: 1 to 3 ms blocked instead of 8 to 65 |
+| A custom interface font | Excalifont as a file, inlined, none | None: it delayed first paint by 30 to 40 ms |
+| Updating the result | New iframe, spare iframe, patching in place | Open: patching is about 3 to 7 times faster, see [what is next](docs/PERFORMANCE.md#from-key-press-to-result) |
+
+All numbers, methods and caveats: [docs/PERFORMANCE.md](docs/PERFORMANCE.md). Speed budgets, modeled on [Zed's](https://github.com/zed-industries/zed/tree/main/tooling/perf), run in CI.
+
+## Run it
 
 ```sh
 npm install
@@ -15,7 +53,7 @@ npm run deploy   # build and upload to Cloudflare
 
 `dist/` works on any static host at the root of a domain.
 
-## How it works
+## Where things are
 
 | Where | What |
 |:--|:--|
@@ -30,10 +68,9 @@ npm run deploy   # build and upload to Cloudflare
 | `src/core/layout.ts` | Resizable and collapsible panes |
 | `src/solid`, `src/svelte` | The same UI twice. Solid ships, because it measured faster |
 
-Why it is built this way, with numbers: [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+## Limits
 
-## Good to know
-
+- **A prototype:** tested automatically in Chromium only.
 - **Links** hold about 1 MB, which is several megabytes of code. Some chat and mail apps cut off long links, so the app warns from 8 kB (about 15 kB of code).
 - **Recent dots:** the logo opens the last 50 dots edited in this browser, each with its undo steps. When storage is full, the oldest go first. The link stays the real copy.
 - **Security:** dots run in an iframe with an opaque origin and cannot reach the app or its storage. Do not add `allow-same-origin` to it.
