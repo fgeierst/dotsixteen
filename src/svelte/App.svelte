@@ -8,7 +8,7 @@
   import { transition } from '../core/transition'
   import { FIELDS, LABELS, type Field, type Dot } from '../core/dot'
   import { recentDots, timeAgo, type Entry } from '../core/dots'
-  import { currentDot } from '../core/store'
+  import { currentDot, previewLink } from '../core/store'
   import { copyLink, createSession, savedText, SAVING, type Session } from '../core/session'
   import LOGO from '../logo.svg'
 
@@ -16,6 +16,7 @@
   // The dot is only read once: the editors own the text from here on.
   const { dot, notice } = untrack(() => props)
   let title = $state(dot.title)
+  let view = $state(previewLink())
   let status = $state(notice || 'Edits are saved in the link')
   let canUndo = $state(false)
   let canRedo = $state(false)
@@ -53,6 +54,7 @@
 
   const fork = async () => {
     const name = await session!.fork()
+    view = previewLink()
     if (name) tell(`Forked: this is now ${(title = name)}`)
   }
 
@@ -108,6 +110,8 @@
   </button>
   <a class="button" href="./" onclick={(e) => session!.leave(e)}>New dot</a>
   <button type="button" title="Continue in a copy" onclick={fork}>Fork</button>
+  <!-- noopener: its own process, so a slow dot there does not slow down typing here. -->
+  <a class="button" href={view} target="_blank" rel="noopener" title="Show only the result, in a new tab that follows your edits">Preview</a>
   <button type="button" onclick={async () => tell(await copyLink(session!))}>Copy link</button>
   <button type="button" class="icon theme" aria-label="Theme: {theme}" title="Theme: {theme}" onclick={() => switchTheme(NEXT_THEME[theme])}>
     <svg viewBox="0 0 16 16" aria-hidden="true"><path d={THEME_ICONS[theme]} /></svg>

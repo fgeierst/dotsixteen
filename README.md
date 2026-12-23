@@ -22,6 +22,7 @@ The whole app is one 30 kB page (gzipped). On a CPU slowed down 4x and simulated
 | A sandboxed, double-buffered `<iframe>` | Isolation, and no white flash when the result reloads |
 | HTML and CSS edits patched into the running page | They show in about one frame (9 to 17 ms) at full CPU speed; HTML used to take 166 ms |
 | A spare iframe, ready before it is needed | JS edits show in about 55 ms, down from 166 |
+| `BroadcastChannel` | A full-page preview in another tab follows edits, without a server |
 | `import()` when needed | Suggestions and Emmet (28 kB) and the command palette (4 kB) stay out of the startup |
 | View transitions | Panes slide and themes crossfade in a few lines, never while typing |
 | `<dialog>`, `popover`, `field-sizing`, `ariaNotify`, CSS nesting, `light-dark()` | Things that used to need libraries or a lot of code |
@@ -64,6 +65,7 @@ npm run deploy   # build and upload to Cloudflare
 | `src/core/palette.ts` | The command palette; `commands.ts` opens it and hands it what the app can do |
 | `src/core/session.ts` | What happens after an edit: render, save |
 | `src/core/preview.ts` | The sandboxed result: double buffered, with a spare frame |
+| `src/core/mirror.ts`, `src/core/follow.ts` | The preview tab: how the editor sends the dot, and the tab that shows it |
 | `src/core/patch.ts` | Applies HTML edits to the running page |
 | `src/core/worker.ts` | Off the main thread: packing the link, and stopping endless loops |
 | `src/core/store.ts` | Loading and saving. **A server would go here** |
@@ -78,6 +80,7 @@ npm run deploy   # build and upload to Cloudflare
 - **Links** hold about 1 MB, which is several megabytes of code. Some chat and mail apps cut off long links, so the app warns from 8 kB (about 15 kB of code).
 - **Recent dots:** the logo opens the last 50 dots edited in this browser, each with its undo steps. When storage is full, the oldest go first. The link stays the real copy. New versions keep reading what older ones stored.
 - **HTML edits** show at once, but new elements only react after the script has run again, 150 ms later. That resets the dot's state; dots without scripts keep it.
+- **Preview** opens only the result, full page, in a new tab that follows your edits. It needs the editor open in the same browser: its link holds no code, so it cannot be used to show others a full-page fake under this domain. Share dots with Copy link. While a preview is open the dot runs in both tabs, so `alert` and `fetch` happen twice. Opening another dot in the editor leaves the preview at its last result.
 - **Forks** are separate dots: Fork keeps the original in the recent dots, and Back returns to it.
 - **Security:** dots run in an iframe with an opaque origin and cannot reach the app or its storage. Do not add `allow-same-origin` to it.
 - **Loops** in the JS pane stop after one second without a pause. Scripts written into the HTML pane are not guarded.

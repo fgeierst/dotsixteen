@@ -3,6 +3,7 @@ import { run } from './background'
 import { decodeDot, encodeDot } from './codec'
 import type { Dot } from './dot'
 import { dotId, rememberDot } from './dots'
+import { VIEW } from './mirror'
 
 const PARAM = 'dot'
 /** Firefox refuses URLs above 1 MiB, Chrome above 2 MiB. That is several megabytes of code. */
@@ -18,6 +19,9 @@ let address = location.href
 let id = ''
 /** Which of the recent dots this page shows. Kept, because the address may already be the next dot's. */
 export const currentDot = () => (id ||= dotId(linkedDot()))
+
+/** Shows only the result. It holds no code, see mirror.ts. */
+export const previewLink = () => `./#${VIEW}=${currentDot()}`
 
 /** From here on this page is a new dot. Back returns to the one it came from. */
 export function forkDot() {
