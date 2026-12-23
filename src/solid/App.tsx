@@ -12,6 +12,17 @@ import { acceptDrops, pickFile } from '../core/pick'
 import { copyLink, copyMarkdown, createSession, savedText, saveHtml, SAVING, type Session } from '../core/session'
 import LOGO from '../logo.svg'
 
+/** Long code would take too long to read out. */
+const inWords = (code: string, what: string) => {
+  const lines = code.split('\n').length
+  return code && `${lines > 1 ? `${lines} lines` : code.length > 60 ? `${code.length} characters` : code.trim() || 'space'} ${what}`
+}
+
+/** Tab moves on past the end of a menu. Then it would only be in the way. */
+const closeBehind = (e: FocusEvent & { currentTarget: HTMLElement }) => {
+  if (e.relatedTarget && !e.currentTarget.parentElement!.contains(e.relatedTarget as Node)) e.currentTarget.hidePopover()
+}
+
 export function App(props: { dot: Dot; notice: string }) {
   // The dot is only read once: the editors own the text from here on.
   const { dot, notice } = props
@@ -37,15 +48,18 @@ export function App(props: { dot: Dot; notice: string }) {
     if (session?.edit(field, value)) setStatus(SAVING)
   }
   // Only for results and problems. Autosave stays silent: it would talk over typing.
-  const tell = (message: string) => {
-    setStatus(message)
-    document.ariaNotify(message)
+  // `spoken` adds what others see in the page, or is empty for what is no news.
+  const tell = (message: string, spoken = message, priority: 'normal' | 'high' = 'normal') => {
+    if (message) setStatus(message)
+    if (spoken) document.ariaNotify(spoken, { priority })
   }
 
   const move = (action: 'undo' | 'redo') => {
-    const field = history[action]() as Field | undefined
+    const step = history[action]()
+    if (!step) return tell(`Nothing to ${action}`)
     // Names the pane, because the change may be in another one, or in a collapsed one.
-    if (field) tell(`${action === 'undo' ? 'Undone' : 'Redone'} in ${LABELS[field]}`)
+    const message = `${action === 'undo' ? 'Undone' : 'Redone'} in ${LABELS[step.field as Field]}`
+    tell(message, `${message}: ${[inWords(step.removed, 'removed'), inWords(step.added, 'added')].filter(Boolean).join(', ')}`)
   }
   const openDrawer = () => {
     setDots(recentDots())
@@ -76,10 +90,13 @@ export function App(props: { dot: Dot; notice: string }) {
         history,
         onMove: move,
       })
-    session = createSession(dot, preview, history, (length) => setStatus((s) => (s === SAVING ? savedText(length) : s)), tell)
+    session = createSession(dot, preview, history, (length, again) => {
+      setStatus((s) => (s === SAVING ? savedText(length) : s))
+      if (again) document.ariaNotify('Saved in the link again')
+    }, tell)
     openPalette = createCommands({ session, tell, move, fork, openDrawer, switchTheme: (to) => { switchTheme(to); tell(`Theme: ${to}`) } })
     acceptDrops(session.load)
-    if (notice) document.ariaNotify(notice)
+    if (notice) tell(notice, notice, 'high') // Over the title of the page.
   })
 
   return (
@@ -117,8 +134,8 @@ export function App(props: { dot: Dot; notice: string }) {
         </button>
         <div class="split">
           <a class="button" href="./" onClick={(e) => session.leave(e)}>New dot</a>
-          <button type="button" aria-label="More ways to start" popovertarget="start-menu"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></button>
-          <div class="menu" id="start-menu" popover="auto" onClick={(e) => e.currentTarget.hidePopover()}>
+          <button type="button" aria-label="More ways to start" title="More ways to start" popovertarget="start-menu"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></button>
+          <div class="menu" id="start-menu" popover="auto" onFocusOut={closeBehind} onClick={(e) => e.currentTarget.hidePopover()}>
             <button type="button" title="Continue in a copy" onClick={fork}>Fork</button>
             <button type="button" title="Or drop a file on the page" onClick={() => pickFile(session.load)}>Load HTML file…</button>
           </div>
@@ -127,8 +144,8 @@ export function App(props: { dot: Dot; notice: string }) {
         <a class="button" href={view()} target="_blank" rel="noopener" title="Show only the result, in a new tab that follows your edits">Preview</a>
         <div class="split">
           <button type="button" onClick={async () => tell(await copyLink(session))}>Copy link</button>
-          <button type="button" aria-label="More ways to share" popovertarget="share-menu"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></button>
-          <div class="menu" id="share-menu" popover="auto" onClick={(e) => e.currentTarget.hidePopover()}>
+          <button type="button" aria-label="More ways to share" title="More ways to share" popovertarget="share-menu"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></button>
+          <div class="menu" id="share-menu" popover="auto" onFocusOut={closeBehind} onClick={(e) => e.currentTarget.hidePopover()}>
             <button type="button" onClick={async () => tell(await saveHtml(session))}>Save as HTML</button>
             <button type="button" onClick={async () => tell(await copyMarkdown(session))}>Copy as Markdown</button>
           </div>

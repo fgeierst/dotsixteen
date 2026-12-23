@@ -36,11 +36,20 @@ const MAX_FILE = 10_000_000
 
 const TOO_LARGE = 'Not saved: this dot is too large for a link'
 
+const LOOP = 'Stopped a loop that ran too long'
+
 /** Everything that happens after an edit. The UI only reports edits and shows what comes back. */
-export function createSession(initial: Dot, previewHost: HTMLElement, steps: History, onSaved: (linkLength: number) => void, onProblem: (message: string) => void) {
+export function createSession(initial: Dot, previewHost: HTMLElement, steps: History, onSaved: (linkLength: number, again: boolean) => void, onProblem: (message: string, spoken?: string, priority?: 'high') => void) {
   const dot = { ...initial }
-  const preview = createPreview(previewHost, () => onProblem('Stopped a loop that ran too long'), () => queueRender())
+  const preview = createPreview(previewHost, () => {
+    // Every HTML edit runs the script again. Only news if the script is another one.
+    onProblem(LOOP, loopTold ? '' : LOOP)
+    loopTold = true
+  }, () => queueRender())
   const mirror = createMirror(currentDot())
+  let loopTold = false
+  /** The last save failed. */
+  let tooLarge = false
   let renderTimer = 0
   let saveTimer = 0
   let updateFrame = 0
@@ -82,26 +91,31 @@ export function createSession(initial: Dot, previewHost: HTMLElement, steps: His
     htmlEdited = false
   }
 
-  const write = async () => {
+  const write = async (auto: boolean) => {
     const saving = edits
     try {
       const length = await saveDot({ ...dot })
       savedEdits = saving
       // Not if there was an edit in the meantime: its own save will tell.
-      if (saving === edits) onSaved(length)
+      if (saving === edits) {
+        onSaved(length, tooLarge)
+        tooLarge = false
+      }
       return true
     } catch {
-      onProblem(TOO_LARGE)
+      // Autosave says it once, not after every pause in typing. At once, because work may get lost.
+      onProblem(TOO_LARGE, auto && tooLarge ? '' : TOO_LARGE, 'high')
+      tooLarge = true
       return false
     }
   }
   // One after the other: a small dot packs faster, and would be overwritten by the large one before it.
   let lastSave = Promise.resolve(true)
   /** Resolves with whether the link now holds the dot. */
-  const save = () => {
+  const save = (auto = false) => {
     clearTimeout(saveTimer)
     saveTimer = 0
-    return (lastSave = lastSave.then(write))
+    return (lastSave = lastSave.then(() => write(auto)))
   }
   /** Before leaving this dot. Again, if there was an edit during the save. False if it does not fit. */
   const saveAll = async () => {
@@ -113,7 +127,7 @@ export function createSession(initial: Dot, previewHost: HTMLElement, steps: His
   }
 
   addEventListener('visibilitychange', () => {
-    if (document.hidden && saveTimer) void save()
+    if (document.hidden && saveTimer) void save(true)
     if (document.hidden) saveUndo(currentDot(), steps.save())
   })
   // Not on every save: it can be large. Leaving the page is when it is needed.
@@ -136,7 +150,8 @@ export function createSession(initial: Dot, previewHost: HTMLElement, steps: His
     dot[field] = value
     edits++
     clearTimeout(saveTimer)
-    saveTimer = window.setTimeout(save, SAVE_DELAY)
+    saveTimer = window.setTimeout(save, SAVE_DELAY, true)
+    if (field === 'js') loopTold = false
     if (field === 'js') queueRender(EFFECTS.test(value) ? RENDER_DELAY : Math.min(RENDER_DELAY, Math.max(MIN_DELAY, 3 * preview.runTime())))
     else if (field === 'title') mirror.title(value)
     else {
@@ -148,7 +163,7 @@ export function createSession(initial: Dot, previewHost: HTMLElement, steps: His
 
   return {
     dot: dot as Readonly<Dot>,
-    save,
+    save: () => save(),
     edit,
     /** Goes on in a copy, and returns its title. The original keeps everything up to here. */
     async fork() {
@@ -202,11 +217,12 @@ const LONG_LINK = 8000
 export const savedText = (linkLength: number) =>
   `Saved in link · ${(linkLength / 1000).toFixed(1)} kB${linkLength > LONG_LINK ? ' (long: some apps may cut it off)' : ''}`
 
+/** Resolves with what to tell. Nothing, if the save has told its problem already. */
 export async function copyLink(session: Session): Promise<string> {
-  if (!(await session.save())) return TOO_LARGE
+  if (!(await session.save())) return ''
   try {
     await navigator.clipboard.writeText(location.href)
-    return 'Link copied'
+    return location.href.length > LONG_LINK ? 'Link copied. It is long: some apps may cut it off' : 'Link copied'
   } catch {
     return 'Copy failed. Copy the address bar instead.'
   }

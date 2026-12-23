@@ -13,7 +13,7 @@ const MAC = /Mac|iP/.test(navigator.platform)
 
 type Shell = {
   session: Session
-  tell: (message: string) => void
+  tell: (message: string, spoken?: string) => void
   move: (action: 'undo' | 'redo') => void
   fork: () => void
   openDrawer: () => void

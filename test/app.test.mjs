@@ -1,47 +1,11 @@
-// Runs the built app in Chromium: `npm test` builds it first.
+// Runs the built app in Chromium: `npm test` builds it first. Every scenario ends with a check by axe, see harness.mjs.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { after, before, describe, test } from 'node:test'
-import { chromium } from 'playwright'
-import { serve } from '../bench/lib/serve.mjs'
-
-const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
-let browser
-before(async () => { browser = await chromium.launch() })
-after(() => browser.close())
+import { describe } from 'node:test'
+import { accessible, choose, createScenarios, drawer, editor, leaveClipboard, makeDot, openDrawer, openPalette, palette, press, reopened, result, saved, settled, write } from './harness.mjs'
 
 describe('app', { concurrency: 4 }, () => {
-  let srv
-  before(async () => { srv = await serve('dist') })
-  after(() => srv.close())
-
-  const editor = (page, name) => page.getByRole('textbox', { name: `${name} code` })
-  const result = (page) => page.frameLocator('iframe:not([inert])')
-  const saved = (page) => page.getByText('Saved in link').waitFor()
-
-  /** Tests run side by side but share the system's clipboard. Only the test that reads it may write to it. */
-  const leaveClipboard = (page) => page.evaluate(() => { navigator.clipboard.writeText = async () => {} })
-
-  /** Opens a page, runs the test, and fails on any uncaught error in it. */
-  const scenario = (name, fn, { path = '/', ...options } = {}) => test(name, { timeout: 30_000 }, async () => {
-    const context = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'], ...options })
-    const page = await context.newPage()
-    const errors = []
-    page.on('pageerror', (e) => { if (!e.stack?.includes('srcdoc')) errors.push(e.message) }) // errors of the dot are fine
-    await page.addInitScript(() => {
-      window.spoken = []
-      Document.prototype.ariaNotify = (m) => window.spoken.push(m)
-    })
-    try {
-      await page.goto(srv.url + path)
-      await result(page).locator('body').waitFor({ state: 'attached' }) // Empty, so not visible.
-      await fn(page, context)
-      assert.deepEqual(errors, [])
-    } finally {
-      await context.close()
-    }
-  })
+  const { scenario, srv, stranger: newStranger } = createScenarios()
 
   scenario('edits show in the result and survive a reload', async (page) => {
     await editor(page, 'HTML').fill('<p id="x">Grüße 👋</p>')
@@ -262,17 +226,6 @@ describe('app', { concurrency: 4 }, () => {
     assert.equal(await page.evaluate(() => document.activeElement.matches('iframe:not([inert])')), true)
   })
 
-  /** Collapsing panes and switching the theme apply in a view transition. */
-  const settled = (page) => page.evaluate(() => document.activeViewTransition?.finished.then(() => {}))
-  const press = async (page, name) => {
-    await page.getByRole('button', { name, exact: true }).click()
-    await settled(page)
-  }
-  /** An item in the menu of a split button. */
-  const choose = async (page, menu, name) => {
-    await press(page, `More ways to ${menu}`)
-    await press(page, name)
-  }
   const box = (page, name) => page.getByRole('region', { name, exact: true }).boundingBox()
 
   scenario('editors are on the left, the result on the right', async (page) => {
@@ -338,7 +291,7 @@ describe('app', { concurrency: 4 }, () => {
     await page.keyboard.press('ControlOrMeta+z')
     assert.equal(await js.inputValue(), '//one ', 'the last change was in the other editor')
     assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'JS code', 'and the focus follows it')
-    assert.equal((await page.evaluate(() => window.spoken)).at(-1), 'Undone in JS')
+    assert.equal((await page.evaluate(() => window.spoken)).at(-1), 'Undone in JS: two removed')
     await press(page, 'Undo')
     assert.equal(await js.inputValue(), '//one')
     assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'JS code', 'a click leaves the caret in the editor')
@@ -351,19 +304,6 @@ describe('app', { concurrency: 4 }, () => {
     for (let i = 0; i < 4; i++) await press(page, 'Redo')
     assert.deepEqual([await js.inputValue(), await css.inputValue()], ['//one two', 'p {}'])
   })
-
-  const drawer = (page) => page.getByRole('dialog', { name: 'Recent dots' })
-  const openDrawer = async (page) => {
-    await page.getByRole('button', { name: 'dotfivepen, recent dots' }).click()
-    await drawer(page).waitFor()
-    return drawer(page)
-  }
-  const makeDot = async (page, title, html) => {
-    await page.getByLabel('Dot title').fill(title)
-    await editor(page, 'HTML').fill(html)
-    await saved(page)
-  }
-  const reopened = (page, title) => page.waitForFunction((t) => document.querySelector('.title input')?.value === t, title)
 
   scenario('the drawer lists edited dots and switches between them, each with its own undo', async (page) => {
     await (await openDrawer(page)).getByText('Dots you edit show up here').waitFor()
@@ -378,9 +318,7 @@ describe('app', { concurrency: 4 }, () => {
     const items = list.getByRole('listitem')
     assert.deepEqual((await items.allInnerTexts()).map((s) => s.split(/\s+/).join(' ')), ['Second just now', 'First just now'])
     assert.equal(await items.first().getByRole('button').getAttribute('aria-current'), 'page')
-    await page.evaluate(axe)
-    const { violations } = await page.evaluate(() => axe.run('dialog'))
-    assert.deepEqual(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html)}`), [])
+    await accessible(page)
     // Switching at once must not lose the last edit.
     await page.keyboard.press('Escape')
     await editor(page, 'HTML').fill('<p>2b</p>')
@@ -402,12 +340,6 @@ describe('app', { concurrency: 4 }, () => {
     await drawer(page).waitFor({ state: 'hidden' }) // A click beside it closes it.
   })
 
-  const palette = (page) => page.getByRole('dialog', { name: 'Command palette' })
-  const openPalette = async (page, query = '') => {
-    await page.keyboard.press('Control+k')
-    await palette(page).waitFor()
-    await page.keyboard.type(query)
-  }
   const found = (page) => palette(page).getByRole('option').locator('.name').allInnerTexts()
   const selected = (page) => palette(page).getByRole('combobox').evaluate((i) => document.getElementById(i.getAttribute('aria-activedescendant'))?.querySelector('.name').textContent)
 
@@ -419,13 +351,7 @@ describe('app', { concurrency: 4 }, () => {
     await editor(page, 'CSS').focus()
     await openPalette(page)
     assert.deepEqual((await found(page)).slice(0, 2), ['Brave <b>otter</b>', 'New dot'], 'other dots first, without this one')
-    await page.evaluate(axe)
-    const check = async () => {
-      const { violations } = await page.evaluate(() => axe.run('dialog[open]'))
-      assert.deepEqual(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html)}`), [])
-    }
-    await palette(page).evaluate((d) => Promise.all(d.getAnimations().map((a) => a.finished)).then(() => {}))
-    await check()
+    await accessible(page)
     await page.keyboard.press('ArrowUp')
     assert.equal(await selected(page), 'See dotfivepen on GitHub', 'wraps around')
     await page.keyboard.type('fork')
@@ -434,7 +360,7 @@ describe('app', { concurrency: 4 }, () => {
     await page.keyboard.type('>otter')
     assert.deepEqual(await found(page), [])
     await palette(page).getByText('Nothing matches').waitFor()
-    await check()
+    await accessible(page)
     await page.keyboard.press('Enter')
     await page.keyboard.press('Escape')
     await palette(page).waitFor({ state: 'hidden' })
@@ -655,9 +581,7 @@ describe('app', { concurrency: 4 }, () => {
     await theme.press('Enter')
     const [list, select] = [await theme.getByRole('option', { name: 'Dark' }).boundingBox(), await theme.boundingBox()]
     assert.ok(Math.abs(list.y + list.height - select.y) < 20, 'the list opens next to it')
-    await page.evaluate(axe)
-    const { violations } = await page.evaluate(() => axe.run({ exclude: ['iframe'] }, { iframes: false }))
-    assert.deepEqual(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html)}`), [])
+    await accessible(page)
     await page.keyboard.press('ArrowDown')
     await page.keyboard.press('Enter')
     await settled(page)
@@ -745,30 +669,13 @@ describe('app', { concurrency: 4 }, () => {
     await (await openDrawer(page)).getByText('Dots you edit show up here').waitFor()
   })
 
-  /** Fills an editor, with the caret where | is, and types. */
-  const write = async (page, name, start, text) => {
-    const area = editor(page, name)
-    const loaded = area.evaluate((a) => new Promise((done) => {
-      const check = () => (a.hasAttribute('aria-autocomplete') ? done() : setTimeout(check, 20))
-      check()
-    }))
-    await area.focus()
-    await loaded
-    await area.fill(start.replace('|', ''))
-    await area.evaluate((a, i) => a.setSelectionRange(i, i), start.indexOf('|'))
-    await page.keyboard.type(text)
-    return area
-  }
-
   scenario('Tab accepts a suggestion; Escape, Tab still leaves', async (page) => {
     const css = await write(page, 'CSS', 'p {\n  |\n}', 'backgr')
     const list = page.getByRole('listbox', { name: 'Suggestions' })
     await list.waitFor()
     const active = () => css.evaluate((a) => document.getElementById(a.getAttribute('aria-activedescendant'))?.textContent)
     assert.equal(await active(), 'background')
-    await page.evaluate(axe)
-    const { violations } = await page.evaluate(() => axe.run({ exclude: ['iframe'] }, { iframes: false }))
-    assert.deepEqual(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html)}`), [])
+    await accessible(page)
     await page.keyboard.press('ArrowDown')
     assert.notEqual(await active(), 'background')
     await page.keyboard.press('ArrowUp')
@@ -1064,9 +971,7 @@ describe('app', { concurrency: 4 }, () => {
         const at = await page.getByRole('button', { name }).evaluate((b) => [b === document.activeElement, b.getBoundingClientRect().left >= 0, b.getBoundingClientRect().right <= innerWidth])
         assert.deepEqual(at, [true, true, true], name)
       }
-      await page.evaluate(axe)
-      const { violations } = await page.evaluate(() => axe.run({ exclude: ['iframe'] }, { iframes: false }))
-      assert.deepEqual(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html)}`), [])
+      await accessible(page)
       await page.keyboard.press('Escape')
       assert.equal(await page.getByRole('button', { name: items[0] }).count(), 0)
       assert.ok(await chevron.evaluate((b) => b === document.activeElement), 'the focus returns')
@@ -1142,7 +1047,7 @@ describe('app', { concurrency: 4 }, () => {
     await result(tab).getByText('one').waitFor()
 
     // Someone else, also when code is put into the link.
-    const stranger = await browser.newContext()
+    const stranger = await newStranger()
     try {
       const other = await stranger.newPage()
       await other.goto(tab.url() + '&dot=' + link.split('#dot=')[1])
@@ -1155,21 +1060,16 @@ describe('app', { concurrency: 4 }, () => {
     await page.goto('about:blank')
     await tab.reload()
     await tab.getByRole('heading', { name: NO_EDITOR }).waitFor()
-    await tab.evaluate(axe)
-    const { violations } = await tab.evaluate(() => axe.run())
-    assert.deepEqual(violations.map((v) => v.id), [])
+    await accessible(tab)
     await page.goBack()
     await result(tab).getByText('one').waitFor()
     assert.equal(await tab.getByText(NO_EDITOR).count(), 0)
   })
 
   for (const colorScheme of ['light', 'dark']) for (const width of [1280, 320]) {
-    scenario(`no axe violations (${colorScheme}, ${width}px)`, async (page) => {
+    scenario(`fits the screen (${colorScheme}, ${width}px)`, async (page) => {
       await editor(page, 'CSS').focus()
-      await page.evaluate(axe)
-      // The dot itself is the author's responsibility.
-      const { violations } = await page.evaluate(() => axe.run({ exclude: ['iframe'] }, { iframes: false }))
-      assert.deepEqual(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target + ' ' + n.any[0]?.message)}`), [])
+      await accessible(page)
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scrolling')
     }, { colorScheme, viewport: { width, height: 700 } })
   }

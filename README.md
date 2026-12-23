@@ -7,7 +7,7 @@ This one asks how far the platform itself gets us today, and measures every step
 It is a small HTML/CSS/JS playground: three editors on the left, the live result on the right.
 A "dot" is stored in its own link, so there is no server and no account.
 
-The whole app is one 32 kB page (gzipped). On a CPU slowed down 4x and simulated 4G it paints in about 0.3 s, and typing costs about 27 ms per key.
+The whole app is one 33 kB page (gzipped). On a CPU slowed down 4x and simulated 4G it paints in about 0.3 s, and typing costs about 27 ms per key.
 
 ## The building blocks that make it fast
 
@@ -115,9 +115,25 @@ Enter opens or runs the selected one; Ctrl or ⌘ Enter opens a dot in a new tab
 
 ## Accessibility
 
-Editors are labelled native text fields. Tab accepts a suggestion, expands an Emmet abbreviation (HTML and CSS) or indents; press Escape and then Tab to leave an editor.
-The first Tab stops on the page are skip links to the four panes.
-Suggestions are an ARIA listbox: arrow keys choose, Escape closes. The command palette works the same way, and gives the focus back when it closes.
-Panes collapse with the button in their heading, and resize by dragging or with the arrow keys, Home and End on the divider.
-Announcements are limited to results you asked for and problems. Light and dark follow the system, or the theme chosen in the drawer; high contrast follows the system.
-Automated checks (axe, keyboard) run in `npm test`; it has not been tested with real screen readers yet.
+**By keyboard.** Tab accepts a suggestion, expands an Emmet abbreviation (HTML and CSS) or indents; press Escape and then Tab to leave an editor. The heading of the focused editor shows this, and when Tab is about to leave.
+The first Tab stops on the page are skip links to the four panes. Suggestions are an ARIA listbox: arrow keys choose, Escape closes. The command palette works the same way.
+Panes collapse with the button in their heading, and resize with the arrow keys, Home and End on the divider. The focus always goes back to where it was, or to the heading of a pane that collapsed around it.
+
+**By screen reader.** Editors are labelled native text fields. The app speaks (`ariaNotify`) when:
+
+| When | Because |
+|:--|:--|
+| An action has a result that is not where the focus is: copied, saved, forked, collapsed from the palette | Others see it in the header or the page |
+| A key changed the text: a suggestion, Emmet, indenting, commenting, a closing tag, undo (with what changed) | Screen readers only read out what is typed |
+| A key did nothing, or Tab changed its meaning | Silence sounds like a broken key, or a trap |
+| Something went wrong: a loop was stopped, a dot is too large to save | Once, not after every pause in typing, and again when it is over |
+| The search in the palette has settled: how many results | The list gets shorter without a word |
+
+It stays silent about autosave, about every update of the result, and where a control says it itself.
+
+**By voice.** Names contain what is visible, and are unique. Everything works with a plain click; the palette has "Enlarge HTML" and the like in place of dragging.
+
+**Zoomed in and high contrast.** Works in a window of 320 by 256 pixels, which is 1280 by 1024 at 400%. Light and dark follow the system, or the theme chosen in the drawer; high contrast and more contrast follow the system.
+
+`npm test` checks all this. Every test of the app ends with a check by axe; `test/a11y.test.mjs` opens every view in seven modes, and walks through the keyboard flows, where after each key the focus must be visible, marked and named.
+It checks what screen readers and voice control are given, not what they make of it: **it has not been tested with real ones yet.**

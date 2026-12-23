@@ -32,8 +32,12 @@ export function createLayout(main: HTMLElement) {
   const describe = () => {
     for (const s of separators) {
       const [before, after] = [neighbor(s, 'previousElementSibling'), neighbor(s, 'nextElementSibling')]
-      s.hidden = !before || !after
-      if (before && after) s.ariaValueNow = String(Math.round((sizeOf(before) / (sizeOf(before) + sizeOf(after))) * 100))
+      // One divider is enough around a collapsed pane: two would do, and be called, the same.
+      s.hidden = !after || !before || before !== s.previousElementSibling
+      if (!s.hidden) {
+        s.ariaValueNow = String(Math.round((sizeOf(before!) / (sizeOf(before!) + sizeOf(after!))) * 100))
+        s.ariaValueText = `${s.ariaValueNow}%` // Some would work out 0% for the minimum of 10.
+      }
     }
   }
 
@@ -89,10 +93,14 @@ export function createLayout(main: HTMLElement) {
   }
 
   for (const pane of panes) {
-    pane.querySelector(':scope > .pane-head button')?.addEventListener('click', () => {
+    const button = pane.querySelector<HTMLElement>(':scope > .pane-head button')
+    button?.addEventListener('click', () => {
       transition('panes', () => {
+        const focused = document.activeElement
         collapse(pane, isOpen(pane))
         describe()
+        // The command palette can collapse the pane that has the focus, or hide the divider that has it.
+        if (!focused?.checkVisibility()) button.focus()
         save()
       })
     })

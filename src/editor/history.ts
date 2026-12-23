@@ -46,8 +46,8 @@ export function createHistory(onChange: (canUndo: boolean, canRedo: boolean) => 
   let undone: Edit[] = []
   const changed = () => onChange(done.length > 0, undone.length > 0)
 
-  /** Returns the field that changed. */
-  const move = (from: Edit[], to: Edit[], add: 'del' | 'ins', remove: 'del' | 'ins'): string | undefined => {
+  /** Returns what changed, and in which field. */
+  const move = (from: Edit[], to: Edit[], add: 'del' | 'ins', remove: 'del' | 'ins') => {
     const edit = from.pop()
     if (!edit) return
     edit.open = false
@@ -59,7 +59,7 @@ export function createHistory(onChange: (canUndo: boolean, canRedo: boolean) => 
     // Go where the change is, but never pull the focus off a button.
     if (document.activeElement !== area && [...areas.values()].includes(document.activeElement as HTMLTextAreaElement)) area.focus()
     changed()
-    return edit.field
+    return { field: edit.field, added: edit[add], removed: edit[remove] }
   }
   const undo = () => move(done, undone, 'del', 'ins')
   const redo = () => move(undone, done, 'ins', 'del')

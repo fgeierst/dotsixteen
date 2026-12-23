@@ -18,8 +18,12 @@ export function replace(area: HTMLTextAreaElement, start: number, end: number, t
   area.dispatchEvent(new InputEvent('input'))
 }
 
-/** Rewrites each selected line. */
-function mapLines(area: HTMLTextAreaElement, change: (lines: string[]) => string[]) {
+const WAY_OUT = 'Press Escape, then Tab to leave the editor'
+/** For what a script changes in the text: screen readers only read out what is typed. */
+const say = (message: string) => document.ariaNotify(message)
+
+/** Rewrites each selected line, and says which way it went. */
+function mapLines(area: HTMLTextAreaElement, change: (lines: string[]) => string[], longer: string, shorter: string) {
   const { value, selectionStart: a, selectionEnd: b } = area
   const start = value.lastIndexOf('\n', a - 1) + 1
   // A selection that ends at the start of a line does not include that line.
@@ -29,7 +33,9 @@ function mapLines(area: HTMLTextAreaElement, change: (lines: string[]) => string
   const lines = before.split('\n')
   const after = change(lines)
   const text = after.join('\n')
-  if (text === before) return
+  // Without a word, the key would seem to be broken, or the focus stuck.
+  if (text === before) return say(WAY_OUT)
+  say(text.length > before.length ? longer : shorter)
   if (a !== b) return replace(area, start, end, text, start, start + text.length)
   // The caret stays with its text, or at the end of the line.
   const body = (text.length < before.length ? text : before).trim()
@@ -81,6 +87,7 @@ function typed(area: HTMLTextAreaElement, char: string, language: Language): boo
     const tag = /<([a-z][\w-]*)(?:\s(?:[^<>"']|"[^"]*"|'[^']*')*)?$/i.exec(value.slice(Math.max(0, a - 500), a))
     if (tag && before !== '/' && !VOID_TAGS.test(tag[1])) {
       replace(area, a, a, `></${tag[1]}>`, a + 1)
+      say(`</${tag[1]}> added`) // Else it gets typed again.
       return true
     }
   }
@@ -89,21 +96,31 @@ function typed(area: HTMLTextAreaElement, char: string, language: Language): boo
 
 export function addKeys(area: HTMLTextAreaElement, language: Language) {
   // Tab indents, so keyboard users need a way out (WCAG 2.1.2): Escape, then Tab.
-  let leaving = false
-  area.addEventListener('blur', () => (leaving = false))
+  // An attribute, so that the hint in the heading can show it.
+  const isLeaving = () => area.hasAttribute('data-leaving')
+  const leave = (on: boolean) => area.toggleAttribute('data-leaving', on)
+  area.addEventListener('blur', () => leave(false))
+  /** Nothing typed yet: Tab may have been meant to pass by. */
+  let passing = false
+  area.addEventListener('focus', () => (passing = true))
+  area.addEventListener('input', () => (passing = false))
 
   area.addEventListener('keydown', (e) => {
     if (e.isComposing || e.defaultPrevented || e.key === 'Shift') return
-    const wasLeaving = leaving
-    leaving = e.key === 'Escape'
+    const wasLeaving = isLeaving()
+    leave(e.key === 'Escape')
+    if (e.key === 'Escape' && !wasLeaving) say('Tab now leaves the editor')
     const mod = e.ctrlKey || e.metaKey
     const { value, selectionStart: a, selectionEnd: b } = area
     if (e.key === 'Tab' && !mod && !e.altKey && !wasLeaving) {
-      if (e.shiftKey) mapLines(area, outdent)
-      else if (value.slice(a, b).includes('\n')) mapLines(area, indent)
-      else replace(area, a, b, INDENT)
+      if (e.shiftKey) mapLines(area, outdent, '', 'Outdented')
+      else if (value.slice(a, b).includes('\n')) mapLines(area, indent, 'Indented', '')
+      else {
+        say(passing ? `Indented. ${WAY_OUT}` : 'Indented')
+        replace(area, a, b, INDENT)
+      }
     } else if (e.key === 'Enter' && !mod && !e.altKey) newLine(area)
-    else if (e.key === '/' && mod) mapLines(area, toggleComment(language))
+    else if (e.key === '/' && mod) mapLines(area, toggleComment(language), 'Commented out', 'Uncommented')
     else if (e.key === 'Backspace' && !mod && !e.altKey && a === b && a > 0 && PAIRS[value[a - 1]] === value[a] && value[a]) {
       replace(area, a - 1, a + 1, '')
     } else return

@@ -32,6 +32,7 @@ const RECENT = 5
 /** Like Raycast: opened again this soon, it is as you left it. */
 const KEEP_MS = 90_000
 const SNIPPET = 120
+const COUNT_DELAY = 800
 
 const ICONS = {
   search: 'M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9M10.5 10.5 14 14',
@@ -106,6 +107,16 @@ const dotsOf = ({ recentDots, currentDot, timeAgo, dotUrl, session }: App, query
 }
 
 const commandsOf = ({ LABELS, MAC, session, tell, move, fork, pickFile, copyLink, saveHtml, copyMarkdown, skipTo, openDrawer, switchTheme }: App): Item[] => {
+  /** Moves dividers by keys: they know their limits, and save. */
+  const enlarge = (name: string, moves: [divider: string, key: string][]) => {
+    const dividers = moves.map(([divider, key]) => ({ el: find(`[aria-label="Resize ${divider}"]`), key })).filter(({ el }) => el.checkVisibility())
+    if (!dividers.length || !find(`#${name.toLowerCase()} .pane-head + *`).checkVisibility()) return []
+    const run = () => {
+      for (const { el, key } of [...dividers, ...dividers]) el.dispatchEvent(new KeyboardEvent('keydown', { key }))
+      tell(`${name} enlarged`)
+    }
+    return [{ title: `Enlarge ${name}`, icon: ICONS.pane, words: 'resize bigger wider taller grow pane', run }]
+  }
   const mod = MAC ? '⌘' : 'Ctrl'
   const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!
   const can = (name: string) => find(`header [aria-label="${name}"]`).ariaDisabled !== 'true'
@@ -125,8 +136,17 @@ const commandsOf = ({ LABELS, MAC, session, tell, move, fork, pickFile, copyLink
     ...panes.map(([id, name]) => ({ title: `Go to ${name}`, icon: ICONS.go, words: 'focus pane', run: () => skipTo(id) })),
     ...panes.map(([id, name]) => {
       const button = find(`#${id} .pane-head button`)
-      return { key: `toggle ${id}`, title: `${button.ariaExpanded === 'true' ? 'Collapse' : 'Expand'} ${name}`, icon: ICONS.pane, words: 'toggle pane', run: () => button.click() }
+      return { key: `toggle ${id}`, title: `${button.ariaExpanded === 'true' ? 'Collapse' : 'Expand'} ${name}`, icon: ICONS.pane, words: 'toggle pane', run: () => {
+        // If the focus is in there, it moves to the heading, which says the same.
+        if (!find(`#${id}`).contains(document.activeElement)) tell(`${name} ${button.ariaExpanded === 'true' ? 'collapsed' : 'expanded'}`)
+        button.click()
+      } }
     }),
+    // Without dragging: for voice control, and for hands that cannot.
+    ...enlarge('HTML', [['HTML', 'ArrowDown']]),
+    ...enlarge('CSS', [['HTML', 'ArrowUp'], ['CSS', 'ArrowDown']]),
+    ...enlarge('JS', [[find('[aria-label="Resize CSS"]').checkVisibility() ? 'CSS' : 'HTML', 'ArrowUp']]),
+    ...enlarge('Result', [['editors', 'ArrowLeft']]),
     ...(['system', 'light', 'dark'] as Theme[]).map((theme) => ({ title: `Theme: ${theme}`, icon: THEME_ICONS[theme], words: 'switch appearance color mode', run: () => switchTheme(theme) })),
     { title: 'See dotfivepen on GitHub', icon: ICONS.out, words: 'source about', run: () => open('https://github.com/fgeierst/dotfivepen', '_blank', 'noopener') },
   ]
@@ -201,14 +221,18 @@ function createPalette() {
 
   const input = element('input', { type: 'text', placeholder: 'Search dots or type > for commands', autocomplete: 'off', spellcheck: false, role: 'combobox', ariaLabel: 'Search dots and commands', ariaAutoComplete: 'list' })
   input.setAttribute('aria-controls', 'palette-list')
-  const list = element('div', { id: 'palette-list', role: 'listbox', ariaLabel: 'Results' })
+  input.setAttribute('aria-describedby', 'palette-hint')
+  const list = element('div', { id: 'palette-list', role: 'listbox', ariaLabel: 'Results', tabIndex: -1 }) // Else Tab stops there, because it scrolls.
   const empty = element('p', { className: 'empty', role: 'status' })
   const close = element('button', { type: 'button' }, element('span', { className: 'visually-hidden' }, 'Close '), element('kbd', {}, 'Esc'))
+  // The keys that the footer shows change with the selection, and are symbols.
+  const spokenHint = element('p', { id: 'palette-hint', hidden: true })
   const keys = element('p', { className: 'keys' })
   const dialog = element('dialog', { className: 'palette', ariaLabel: 'Command palette' },
     element('div', { className: 'field' }, icon(ICONS.search), input, close),
     list,
     empty,
+    spokenHint,
     element('footer', {}, element('p', {}, 'Type ', element('kbd', {}, '>'), ' for commands only'), keys),
   )
   document.body.append(dialog)
@@ -221,6 +245,8 @@ function createPalette() {
     // The first one brings its heading along.
     if (active) option?.scrollIntoView({ block: 'nearest' })
     else list.scrollTop = 0
+    // Not again for the same one: it would be read out again.
+    if (option && input.getAttribute('aria-activedescendant') === option.id) return
     if (option) input.setAttribute('aria-activedescendant', option.id)
     else input.removeAttribute('aria-activedescendant')
     const hint = (key: string[], does: string) => element('span', {}, ...key.map((k) => element('kbd', {}, k)), ` ${does}`)
@@ -249,13 +275,24 @@ function createPalette() {
     else void item.run()
   }
 
+  let counting = 0
+  /** The list gets shorter while typing. Says so once, in a pause. If it is empty, `empty` does. */
+  const count = () => {
+    clearTimeout(counting)
+    counting = window.setTimeout(() => {
+      if (dialog.open && items.length) document.ariaNotify(`${items.length} ${items.length === 1 ? 'result' : 'results'}`)
+    }, COUNT_DELAY)
+  }
+
   let unpacking = false
   /** Then shows what the code adds, without moving the selection. */
   const searchCode = async () => {
     unpacking = true
     await unpack(app)
     unpacking = false
-    if (dialog.open) render(keyOf(items[active]))
+    if (!dialog.open) return
+    render(keyOf(items[active]))
+    count()
   }
 
   /** Selects the item with this key, or else the first. */
@@ -270,7 +307,7 @@ function createPalette() {
       group.setAttribute('aria-labelledby', heading.id)
       for (const item of items) {
         const index = options.length
-        const option = element('div', { id: `palette-${index}`, role: 'option', ariaSelected: 'false' }, icon(item.icon, item.title.startsWith('Theme:')), element('span', { className: 'text' }, highlight(item.title, terms), ...(item.snippet ? [highlight(item.snippet, terms, 'snippet')] : [])))
+        const option = element('div', { id: `palette-${encodeURIComponent(keyOf(item))}`, role: 'option', ariaSelected: 'false' }, icon(item.icon, item.title.startsWith('Theme:')), element('span', { className: 'text' }, highlight(item.title, terms), ...(item.snippet ? [highlight(item.snippet, terms, 'snippet')] : [])))
         if (item.hint) option.append(element('span', { className: 'hint' }, item.hint))
         if (item.keys) option.append(element('span', { className: 'hint' }, ...item.keys.map((k) => element('kbd', {}, k))))
         option.addEventListener('click', (e) => choose(index, e.ctrlKey || e.metaKey))
@@ -281,12 +318,16 @@ function createPalette() {
     }))
     list.hidden = !items.length
     input.ariaExpanded = String(!!items.length)
-    empty.textContent = items.length ? '' : unpacking ? 'Searching…' : 'Nothing matches in commands or recent dots.'
+    const none = items.length ? '' : unpacking ? 'Searching…' : 'Nothing matches in commands or recent dots.'
+    if (empty.textContent !== none) empty.textContent = none
     active = 0
     activate(Math.max(0, items.findIndex((item) => keyOf(item) === key)))
   }
 
-  input.addEventListener('input', () => render())
+  input.addEventListener('input', () => {
+    render()
+    count()
+  })
   dialog.addEventListener('close', remember)
   // A click in the list keeps the focus in the field.
   list.addEventListener('mousedown', (e) => e.preventDefault())
@@ -306,6 +347,9 @@ function createPalette() {
     app = current
     // The drawer would stay in the way of what a command does.
     document.querySelector<HTMLDialogElement>('dialog[open]')?.close()
+    // A menu gives the focus back to its button, which can take it back from here.
+    document.querySelector<HTMLElement>('.menu:popover-open')?.hidePopover()
+    spokenHint.textContent = `${app.MAC ? 'Command' : 'Control'} Enter opens a dot in a new tab`
     const kept = !query && Date.now() - left.time < KEEP_MS
     input.value = kept ? left.query : query
     dialog.showModal()

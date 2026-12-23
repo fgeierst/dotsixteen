@@ -1,0 +1,124 @@
+// Runs the built app in Chromium, for the tests of the app. Every scenario ends with a check by axe.
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { after, before, test } from 'node:test'
+import { chromium } from 'playwright'
+import { serve } from '../bench/lib/serve.mjs'
+
+const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
+
+export const editor = (page, name) => page.getByRole('textbox', { name: `${name} code` })
+export const result = (page) => page.frameLocator('iframe:not([inert])')
+export const saved = (page) => page.getByText('Saved in link').waitFor()
+
+/** Tests run side by side but share the system's clipboard. Only the test that reads it may write to it. */
+export const leaveClipboard = (page) => page.evaluate(() => { navigator.clipboard.writeText = async () => {} })
+
+/** What the app said with ariaNotify since the page loaded. */
+export const spoken = (page) => page.evaluate(() => window.spoken)
+
+/** Until nothing moves: axe would measure half-faded colors. */
+export const settled = (page) => page.evaluate(async () => {
+  await document.activeViewTransition?.finished
+  await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {})))
+})
+
+/** Fails on any violation in what the page shows now. The dot itself is the author's responsibility. */
+export async function accessible(page, view = 'at the end') {
+  await settled(page)
+  await page.evaluate(`window.axe || (() => { ${axe} })()`)
+  const violations = await page.evaluate(async () => {
+    // Off by default: the first because it is experimental, the second because it is new in WCAG 2.2.
+    const rules = { 'label-content-name-mismatch': { enabled: true }, 'target-size': { enabled: true } }
+    const { violations } = await window.axe.run({ exclude: ['iframe'] }, { iframes: false, rules })
+    // Lets a list scroll that a combobox controls, but does not see that a textarea with aria-activedescendant does the same.
+    const field = document.activeElement
+    const list = field?.hasAttribute('aria-activedescendant') && field.getAttribute('aria-controls')
+    const scroll = violations.find((v) => v.id === 'scrollable-region-focusable')
+    if (scroll?.nodes.every((n) => n.target.join() === `#${list}`)) violations.splice(violations.indexOf(scroll), 1)
+    return violations.map((v) => `${v.id}: ${v.nodes.map((n) => `${n.html} ${n.failureSummary}`).join('\n')}`)
+  })
+  assert.deepEqual(violations, [], `axe, ${view}`)
+}
+
+/** Call inside describe(). Returns `scenario`, which opens a page, runs the test, and fails on any uncaught error in it. */
+export function createScenarios() {
+  let browser
+  const srv = {}
+  before(async () => {
+    browser = await chromium.launch()
+    Object.assign(srv, await serve('dist'))
+  })
+  after(async () => {
+    await browser.close()
+    srv.close()
+  })
+  const scenario = (name, fn, { path = '/', ...options } = {}) => test(name, { timeout: 30_000 }, async () => {
+    const context = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'], ...options })
+    await context.addInitScript(() => {
+      window.spoken = []
+      window.urgent = []
+      Document.prototype.ariaNotify = (message, { priority } = {}) => {
+        window.spoken.push(message)
+        if (priority === 'high') window.urgent.push(message)
+      }
+    })
+    const page = await context.newPage()
+    const errors = []
+    page.on('pageerror', (e) => { if (!e.stack?.includes('srcdoc')) errors.push(e.message) }) // errors of the dot are fine
+    try {
+      await page.goto(srv.url + path)
+      await result(page).locator('body').waitFor({ state: 'attached' }) // Empty, so not visible.
+      await fn(page, context)
+      for (const open of context.pages()) if (open.url().startsWith(srv.url)) await accessible(open)
+      assert.deepEqual(errors, [])
+    } finally {
+      await context.close()
+    }
+  })
+  return { scenario, srv, stranger: () => browser.newContext() }
+}
+
+export const press = async (page, name) => {
+  await page.getByRole('button', { name, exact: true }).click()
+  await settled(page)
+}
+/** An item in the menu of a split button. */
+export const choose = async (page, menu, name) => {
+  await press(page, `More ways to ${menu}`)
+  await press(page, name)
+}
+export const drawer = (page) => page.getByRole('dialog', { name: 'Recent dots' })
+export const openDrawer = async (page) => {
+  await page.getByRole('button', { name: 'dotfivepen, recent dots' }).click()
+  await drawer(page).waitFor()
+  return drawer(page)
+}
+export const makeDot = async (page, title, html) => {
+  await page.getByLabel('Dot title').fill(title)
+  await editor(page, 'HTML').fill(html)
+  await saved(page)
+}
+export const reopened = (page, title) => page.waitForFunction((t) => document.querySelector('.title input')?.value === t, title)
+
+export const palette = (page) => page.getByRole('dialog', { name: 'Command palette' })
+export const openPalette = async (page, query = '') => {
+  await page.keyboard.press('Control+k')
+  await palette(page).waitFor()
+  await page.keyboard.type(query)
+}
+/** Fills an editor, with the caret where | is, and types. */
+export const write = async (page, name, start, text) => {
+  const area = editor(page, name)
+  const loaded = area.evaluate((a) => new Promise((done) => {
+    const check = () => (a.hasAttribute('aria-autocomplete') ? done() : setTimeout(check, 20))
+    check()
+  }))
+  await area.focus()
+  await loaded
+  await area.fill(start.replace('|', ''))
+  await area.evaluate((a, i) => a.setSelectionRange(i, i), start.indexOf('|'))
+  await page.keyboard.type(text)
+  return area
+}

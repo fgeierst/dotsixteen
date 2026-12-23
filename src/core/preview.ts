@@ -94,6 +94,10 @@ export function createPreview(host: HTMLElement, onLoopStopped: () => void, onSt
   }
   addEventListener('message', onMessage)
 
+  // An iframe does not match :focus while its page has the focus.
+  const showFocus = () => host.toggleAttribute('data-focused', host.contains(document.activeElement))
+  for (const event of ['blur', 'focus', 'focusin']) addEventListener(event, showFocus)
+
   // Some browsers let a page take the focus although its iframe is inert. Give it back.
   addEventListener('focusout', ({ target }) =>
     setTimeout(() => {
