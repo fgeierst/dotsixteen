@@ -77,16 +77,11 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     await result(page).getByText('first').waitFor()
   })
 
-  scenario('links from when dots were called pens still open', async (page) => {
-    await editor(page, 'HTML').fill('<p>old</p>')
+  scenario('a link with ?dot= opens too', async (page) => {
+    await editor(page, 'HTML').fill('<p>query</p>')
     await saved(page)
-    const { origin, hash } = new URL(page.url())
-    assert.match(hash, /^#dot=1/)
-    for (const old of [hash.replace('dot', 'pen'), hash.replace('#dot', '?pen'), hash.replace('#', '?')]) {
-      await page.goto('about:blank')
-      await page.goto(`${origin}/${old}`)
-      await result(page).getByText('old').waitFor()
-    }
+    await page.goto(page.url().replace('#', '?'))
+    await result(page).getByText('query').waitFor()
   })
 
   scenario('a damaged link says so and opens a new dot', async (page) => {

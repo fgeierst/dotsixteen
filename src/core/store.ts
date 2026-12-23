@@ -8,11 +8,9 @@ const PARAM = 'dot'
 /** Firefox refuses URLs above 1 MiB, Chrome above 2 MiB. That is several megabytes of code. */
 const MAX_LINK = 1_000_000
 
-/** `#dot=` is what we write (never sent to a server, no length limit there). `?dot=` is read too, and `pen`, the name in the first links. */
-const linkedDot = () => {
-  const params = new URLSearchParams(`${location.hash.slice(1)}&${location.search.slice(1)}`)
-  return params.get(PARAM) ?? params.get('pen')
-}
+/** `#dot=` is what we write (never sent to a server, no length limit there); `?dot=` is read too. */
+const linkedDot = () =>
+  new URLSearchParams(location.hash.slice(1)).get(PARAM) ?? new URLSearchParams(location.search).get(PARAM)
 
 let id = ''
 /** Which of the recent dots this page shows. Kept, because the address may already be the next dot's. */
