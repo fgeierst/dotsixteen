@@ -23,10 +23,12 @@ export const currentDot = () => (id ||= dotId(linkedDot()))
 /** Shows only the result. It holds no code, see mirror.ts. */
 export const previewLink = () => `./#${VIEW}=${currentDot()}`
 
-/** From here on this page is a new dot. Back returns to the one it came from. */
-export function forkDot() {
+/** From here on this page is a new dot. Back returns to the one it came from. False if this page is about to be replaced. */
+export function forkDot(): boolean {
+  if (location.href !== address) return false
   id = crypto.randomUUID()
   history.pushState({ id }, '')
+  return true
 }
 
 export async function loadDot(): Promise<Dot | null> {
@@ -34,13 +36,15 @@ export async function loadDot(): Promise<Dot | null> {
   return text ? decodeDot(text) : null
 }
 
-/** Resolves with the length of the link. Throws if the dot does not fit. */
+/** Resolves with the length of the link. Throws if the dot does not fit. The dot must not change meanwhile. */
 export async function saveDot(dot: Dot): Promise<number> {
+  // Not after the wait: by then this page may show a fork.
+  const id = currentDot()
   const text = await run('encodeDot', dot).catch(() => encodeDot(dot))
   if (text.length > MAX_LINK) throw new Error('Dot does not fit in a link')
-  rememberDot(currentDot(), dot.title, text)
-  if (location.href === address) {
-    history.replaceState({ id: currentDot() }, '', `${location.pathname}#${PARAM}=${text}`)
+  rememberDot(id, dot.title, text)
+  if (location.href === address && id === currentDot()) {
+    history.replaceState({ id }, '', `${location.pathname}#${PARAM}=${text}`)
     address = location.href
   }
   return location.href.length

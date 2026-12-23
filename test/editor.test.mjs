@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { chromium } from 'playwright'
 import { serve } from '../bench/lib/serve.mjs'
+import { iterations, seed as firstSeed } from './fuzz.mjs'
 import { createTokenizer, tokenize } from '../src/editor/tokenize.ts'
 
 let browser, page, srv
@@ -83,7 +84,7 @@ test('resuming gives the same colors as starting from the top', () => {
     js: 'const a = `x${b + 1}`\n// c\nfoo(/r[/]/g, "s", 1)\n/* d\n */\nif (a) { b.c = 2 }\n',
   }
   const snippets = ['`', '"', '/*', '*/', '{', '}', '<', '>', '<!--', '-->', 'let x', '\n', '${', '</style>']
-  let seed = 1
+  let seed
   const random = (n) => (seed = (seed * 48271) % 2147483647) % n
   /** The color of each character of text[from, to). */
   const paint = (tokens, from, to) => {
@@ -92,16 +93,17 @@ test('resuming gives the same colors as starting from the top', () => {
     return colors.join()
   }
   for (const [language, sample] of Object.entries(samples)) {
+    seed = (firstSeed % 2147483646) + 1
     let text = sample.repeat(60)
     const resume = createTokenizer(language)
-    for (let i = 0; i < 300; i++) {
+    for (let i = 0; i < iterations(300); i++) {
       const at = random(text.length)
       // Mostly insert and take it out again, as typing does, so that the text stays realistic.
       const edited = text.slice(0, at) + snippets[random(snippets.length)] + text.slice(at + random(3))
       for (const version of [edited, text]) {
         const from = random(version.length)
         const to = Math.min(version.length, from + 1500)
-        assert.equal(paint(resume(version, from, to), from, to), paint(tokenize(version, language, to), from, to), `${language} edit ${i} at ${at}`)
+        assert.equal(paint(resume(version, from, to), from, to), paint(tokenize(version, language, to), from, to), `${language} edit ${i} at ${at}\nReplay it:  SEED=${firstSeed} ITERATIONS=${i + 1} node --test --test-name-pattern=resuming test/editor.test.mjs`)
       }
       if (i % 50 === 0) text = edited
     }

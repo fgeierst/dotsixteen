@@ -15,6 +15,7 @@
     "preview": "vite preview",
     "check": "tsc --noEmit",
     "test": "npm run build:solid && npm run build:svelte && node --test test/*.test.mjs",
+    "fuzz": "node --test test/fuzz-*.test.mjs",
     "perf": "npm run build && node bench/perf.mjs dist",
     "perf:ui": "npm run build:solid && npm run build:svelte && node bench/perf.mjs builds/solid builds/svelte"
   },
@@ -31,6 +32,7 @@
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@types/node": "^26.6.12",
     "axe-core": "^4.14.1",
+    "fast-check": "^5.0.1",
     "playwright": "^1.63.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.5"

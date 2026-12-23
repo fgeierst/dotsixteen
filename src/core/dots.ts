@@ -54,16 +54,19 @@ export function rememberDot(id: string, title: string, link: string) {
     // Copying the link saves too, but does not make a dot newer.
     if (localStorage.getItem(`dot:${id}`) === link) return
     const others = recentDots().filter((p) => p.id !== id)
-    others.splice(LIMIT - 1).forEach(forget)
+    const store = (list: Entry[]) => localStorage.setItem(INDEX, JSON.stringify(list))
     for (;;) {
       try {
         localStorage.setItem(`dot:${id}`, link)
-        localStorage.setItem(INDEX, JSON.stringify([{ id, title, time: Date.now(), size: link.length }, ...others]))
+        store([{ id, title, time: Date.now(), size: link.length }, ...others.slice(0, LIMIT - 1)])
+        others.slice(LIMIT - 1).forEach(forget)
         return
       } catch (error) {
         // Full: make room, oldest first.
         const oldest = others.pop()
         if (!oldest) throw error
+        // The shorter list goes first. If not even that can be written, the problem is not space: delete nothing.
+        store(recentDots().filter((p) => p.id !== oldest.id))
         forget(oldest)
       }
     }

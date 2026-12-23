@@ -82,9 +82,10 @@ export function createSession(initial: Dot, previewHost: HTMLElement, steps: His
   const write = async () => {
     const saving = edits
     try {
-      const length = await saveDot(dot)
+      const length = await saveDot({ ...dot })
       savedEdits = saving
-      if (!saveTimer) onSaved(length)
+      // Not if there was an edit in the meantime: its own save will tell.
+      if (saving === edits) onSaved(length)
       return true
     } catch {
       onProblem(TOO_LARGE)
@@ -101,8 +102,11 @@ export function createSession(initial: Dot, previewHost: HTMLElement, steps: His
   }
   /** Before leaving this dot. Again, if there was an edit during the save. False if it does not fit. */
   const saveAll = async () => {
-    while (edits !== savedEdits && (await save()));
-    return edits === savedEdits
+    while (edits !== savedEdits) {
+      const saving = edits
+      if (!(await save()) && saving === edits) return false
+    }
+    return true
   }
 
   addEventListener('visibilitychange', () => {
@@ -112,8 +116,10 @@ export function createSession(initial: Dot, previewHost: HTMLElement, steps: His
   // Not on every save: it can be large. Leaving the page is when it is needed.
   addEventListener('pagehide', () => saveUndo(currentDot(), steps.save()))
   steps.load(loadUndo(currentDot()))
+  let reloading = false
   // Pasting another dot link into this tab, or Back, only changes the hash.
   addEventListener('hashchange', async () => {
+    reloading = true
     await saveAll()
     location.reload()
   })
@@ -142,9 +148,9 @@ export function createSession(initial: Dot, previewHost: HTMLElement, steps: His
     edit,
     /** Goes on in a copy, and returns its title. The original keeps everything up to here. */
     async fork() {
-      if (!(await saveAll())) return
+      if (!(await saveAll()) || reloading) return
       saveUndo(currentDot(), steps.save())
-      forkDot()
+      if (!forkDot()) return
       mirror.move(currentDot())
       edit('title', dot.title.replace(/(?: \(fork(?: (\d+))?\))?$/, (fork, n) => (fork ? ` (fork ${Number(n ?? 1) + 1})` : ' (fork)')))
       await save()

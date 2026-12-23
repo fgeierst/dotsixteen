@@ -49,6 +49,7 @@ npm install
 npm run dev      # develop
 npm run build    # static site in dist/
 npm test         # both UIs, in Chromium
+npm run fuzz     # only the fuzz tests, see below
 npm run perf     # check the performance budgets
 npm run perf:ui  # compare Solid with Svelte
 npm run deploy   # build and upload to Cloudflare
@@ -73,6 +74,26 @@ npm run deploy   # build and upload to Cloudflare
 | `src/editor/history.ts` | Undo and redo: one stack per dot, across its three editors |
 | `src/core/layout.ts` | Resizable and collapsible panes |
 | `src/solid`, `src/svelte` | The same UI twice. Solid ships, because it measured faster |
+
+## Fuzz tests
+
+`npm test` also runs random cases against rules that must always hold, with a fixed seed and in a few seconds:
+
+| Test | Rules |
+|:--|:--|
+| `test/fuzz-editor.test.mjs` | Undoing everything restores the start, redoing it the end; edits leave the rest alone; what is painted is the text |
+| `test/fuzz-session.test.mjs` | In any order of edits, slow saves, forks, Back and reloads, the link, the recent dots and the preview tabs end up with what was typed. Runs in a simulated browser, `test/browser-sim.mjs` |
+| `test/fuzz-dots.test.mjs` | The recent dots match a simple list, also when storage is full or refuses to write |
+| `test/fuzz-loops.test.mjs` | Code with the loop guard behaves the same, and the guard runs once per round |
+
+Search longer, with other cases, for example before a release:
+
+```sh
+SEED=random ITERATIONS=5000 npm run fuzz
+```
+
+A failure prints the smallest case it found and the command that replays it (`SEED=<seed>:<path> …`). Turn a real bug into an ordinary test, like those at the end of `test/fuzz-session.test.mjs`.
+`SEED` and `ITERATIONS` also work for the random tests in `test/patch.test.mjs` and `test/editor.test.mjs`.
 
 ## Limits
 
