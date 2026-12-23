@@ -23,7 +23,7 @@ The whole app is one 30 kB page (gzipped). On a CPU slowed down 4x and simulated
 | HTML and CSS edits patched into the running page | They show in about one frame (9 to 17 ms) at full CPU speed; HTML used to take 166 ms |
 | A spare iframe, ready before it is needed | JS edits show in about 55 ms, down from 166 |
 | `BroadcastChannel` | A full-page preview in another tab follows edits, without a server |
-| `import()` on first focus | Suggestions and Emmet (28 kB) cost nothing at startup |
+| `import()` when needed | Suggestions and Emmet (28 kB) and the command palette (4 kB) stay out of the startup |
 | View transitions | Panes slide and themes crossfade in a few lines, never while typing |
 | `<dialog>`, `popover`, `field-sizing`, `ariaNotify`, CSS nesting, `light-dark()` | Things that used to need libraries or a lot of code |
 
@@ -62,6 +62,7 @@ npm run deploy   # build and upload to Cloudflare
 |:--|:--|
 | `src/editor` | The code editor: a native `<textarea>` with highlighted lines painted below it |
 | `src/editor/complete.ts` | Suggestions and [Emmet](https://docs.emmet.io) on Tab; loads when an editor is first focused |
+| `src/core/palette.ts` | The command palette; `commands.ts` opens it and hands it what the app can do |
 | `src/core/session.ts` | What happens after an edit: render, save |
 | `src/core/preview.ts` | The sandboxed result: double buffered, with a spare frame |
 | `src/core/mirror.ts`, `src/core/follow.ts` | The preview tab: how the editor sends the dot, and the tab that shows it |
@@ -85,11 +86,16 @@ npm run deploy   # build and upload to Cloudflare
 - **Loops** in the JS pane stop after one second without a pause. Scripts written into the HTML pane are not guarded.
 - **Browsers:** uses features that became [Baseline](https://web.dev/baseline) up to September 2026 (`ariaNotify`, `field-sizing`, `Uint8Array.toBase64`), without fallbacks.
 
+## Command palette
+
+Ctrl K (⌘ K on a Mac), or the magnifier in the header, searches the recent dots, by title and by code, and all commands. Start with `>` for commands only.
+Enter opens or runs the selected one; Ctrl or ⌘ Enter opens a dot in a new tab. Opened again within 90 seconds, also after switching dots, it is as you left it. The shortcut does not work while the focus is inside the result, because that is a page of its own.
+
 ## Accessibility
 
 Editors are labelled native text fields. Tab accepts a suggestion, expands an Emmet abbreviation (HTML and CSS) or indents; press Escape and then Tab to leave an editor.
 The first Tab stops on the page are skip links to the four panes.
-Suggestions are an ARIA listbox: arrow keys choose, Escape closes.
+Suggestions are an ARIA listbox: arrow keys choose, Escape closes. The command palette works the same way, and gives the focus back when it closes.
 Panes collapse with the button in their heading, and resize by dragging or with the arrow keys, Home and End on the divider.
 Announcements are limited to results you asked for and problems. Light and dark follow the system, or the theme button; high contrast follows the system.
 Automated checks (axe, keyboard) run in `npm test`; it has not been tested with real screen readers yet.
