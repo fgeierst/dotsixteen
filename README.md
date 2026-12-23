@@ -124,12 +124,12 @@ Panes collapse with the button in their heading, and resize with the arrow keys,
 | When | Because |
 |:--|:--|
 | An action has a result that is not where the focus is: copied, saved, forked, collapsed from the palette | Others see it in the header or the page |
-| A key changed the text: a suggestion, Emmet, indenting, commenting, a closing tag, undo (with what changed) | Screen readers only read out what is typed |
+| A key changed the text: a suggestion, Emmet, commenting, a closing tag, undo (with what changed) | Screen readers only read out what is typed |
 | A key did nothing, or Tab changed its meaning | Silence sounds like a broken key, or a trap |
 | Something went wrong: a loop was stopped, a dot is too large to save | Once, not after every pause in typing, and again when it is over |
 | The search in the palette has settled: how many results | The list gets shorter without a word |
 
-It stays silent about autosave, about every update of the result, and where a control says it itself.
+It stays silent about indenting, about autosave, about every update of the result, and where a control says it itself.
 
 **By voice.** Names contain what is visible, and are unique. Everything works with a plain click; the palette has "Enlarge HTML" and the like in place of dragging.
 

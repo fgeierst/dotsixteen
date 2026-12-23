@@ -172,10 +172,9 @@ describe('accessibility', { concurrency: 4 }, () => {
       // Someone who only wanted to pass by.
       await keys(page, 'Shift+Tab')
       assert.equal(await lastSpoken(page), 'Press Escape, then Tab to leave the editor')
-      await keys(page, 'Tab')
-      assert.equal(await lastSpoken(page), 'Indented. Press Escape, then Tab to leave the editor')
-      await keys(page, 'Tab')
-      assert.equal(await lastSpoken(page), 'Indented', 'once is enough')
+      await quiet(page)
+      await keys(page, 'Tab', 'Tab')
+      assert.deepEqual(await spoken(page), ['Press Escape, then Tab to leave the editor'], 'once is enough')
       await keys(page, 'Escape')
       assert.equal(await lastSpoken(page), 'Tab now leaves the editor')
       assert.match(await hint(), /Tab leaves now/)
@@ -408,10 +407,9 @@ describe('accessibility', { concurrency: 4 }, () => {
       assert.equal(await lastSpoken(page), 'Commented out')
       await keys(page, 'Control+/')
       assert.equal(await lastSpoken(page), 'Uncommented')
-      await keys(page, 'Control+a', 'Tab')
-      assert.equal(await lastSpoken(page), 'Indented')
-      await keys(page, 'Shift+Tab')
-      assert.equal(await lastSpoken(page), 'Outdented')
+      await quiet(page)
+      await keys(page, 'Control+a', 'Tab', 'Shift+Tab')
+      assert.deepEqual(await spoken(page), [], 'indenting is not announced')
     })
 
     scenario('undo tells what changed, but does not read out long code', async (page) => {

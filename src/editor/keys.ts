@@ -22,8 +22,8 @@ const WAY_OUT = 'Press Escape, then Tab to leave the editor'
 /** For what a script changes in the text: screen readers only read out what is typed. */
 const say = (message: string) => document.ariaNotify(message)
 
-/** Rewrites each selected line, and says which way it went. */
-function mapLines(area: HTMLTextAreaElement, change: (lines: string[]) => string[], longer: string, shorter: string) {
+/** Rewrites each selected line, and says which way it went, if given words for it. */
+function mapLines(area: HTMLTextAreaElement, change: (lines: string[]) => string[], longer = '', shorter = '') {
   const { value, selectionStart: a, selectionEnd: b } = area
   const start = value.lastIndexOf('\n', a - 1) + 1
   // A selection that ends at the start of a line does not include that line.
@@ -35,7 +35,8 @@ function mapLines(area: HTMLTextAreaElement, change: (lines: string[]) => string
   const text = after.join('\n')
   // Without a word, the key would seem to be broken, or the focus stuck.
   if (text === before) return say(WAY_OUT)
-  say(text.length > before.length ? longer : shorter)
+  const message = text.length > before.length ? longer : shorter
+  if (message) say(message)
   if (a !== b) return replace(area, start, end, text, start, start + text.length)
   // The caret stays with its text, or at the end of the line.
   const body = (text.length < before.length ? text : before).trim()
@@ -113,10 +114,10 @@ export function addKeys(area: HTMLTextAreaElement, language: Language) {
     const mod = e.ctrlKey || e.metaKey
     const { value, selectionStart: a, selectionEnd: b } = area
     if (e.key === 'Tab' && !mod && !e.altKey && !wasLeaving) {
-      if (e.shiftKey) mapLines(area, outdent, '', 'Outdented')
-      else if (value.slice(a, b).includes('\n')) mapLines(area, indent, 'Indented', '')
+      if (e.shiftKey) mapLines(area, outdent)
+      else if (value.slice(a, b).includes('\n')) mapLines(area, indent)
       else {
-        say(passing ? `Indented. ${WAY_OUT}` : 'Indented')
+        if (passing) say(WAY_OUT) // Indenting itself is not announced.
         replace(area, a, b, INDENT)
       }
     } else if (e.key === 'Enter' && !mod && !e.altKey) newLine(area)
