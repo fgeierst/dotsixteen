@@ -47,6 +47,12 @@ const cases = [
   ['uncomments JS', 'JS', '  // a|', ['ControlOrMeta+/'], '  a|'],
   ['comments HTML', 'HTML', '<p>|', ['ControlOrMeta+/'], '<!-- <p> -->|'],
   ['uncomments CSS', 'CSS', '/* a: b; */|', ['ControlOrMeta+/'], 'a: b;|'],
+  ['uncomments only the start of the line', 'JS', '//foo // bar|', ['ControlOrMeta+/'], 'foo // bar|'],
+  ['uncomments CSS without spaces', 'CSS', '/*a*/|', ['ControlOrMeta+/'], 'a|'],
+  ['keeps the caret in its place when commenting', 'CSS', 'col|or: red', ['ControlOrMeta+/'], '/* col|or: red */'],
+  ['and when uncommenting', 'CSS', '  /* col|or: red */', ['ControlOrMeta+/'], '  col|or: red'],
+  ['does not close a tag inside an attribute', 'HTML', '<p title="a|"', ['>'], '<p title="a>|"'],
+  ['closes a tag with > in an attribute', 'HTML', '<p title="a>b"|', ['>'], '<p title="a>b">|</p>'],
   ['undoes a closed pair in one step', 'JS', 'f|', ['(', 'ControlOrMeta+z'], 'f|'],
   ['undoes a block', 'JS', '{|}', ['Enter', 'ControlOrMeta+z'], '{|}'],
 ]

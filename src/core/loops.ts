@@ -10,14 +10,15 @@ export function guardLoops(code: string): string {
     return code // Does not parse, so it will not run either.
   }
   const inserts: [at: number, text: string][] = []
-  const visit = (value: unknown) => {
-    if (Array.isArray(value)) return value.forEach(visit)
-    if (!value || typeof (value as Node).type !== 'string') return
+  // Not recursive: a long `a + b + c…` is nested deeper than the call stack allows.
+  const todo: unknown[] = [ast]
+  while (todo.length) {
+    const value = todo.pop()
+    if (!value || typeof value !== 'object') continue
     const { type, body } = value as Node & { body: Node }
     if (/^(While|DoWhile|For|ForIn|ForOf)Statement$/.test(type)) inserts.push([body.start, `{${GUARD}();`], [body.end, '}'])
-    Object.values(value).forEach(visit)
+    for (const child of Object.values(value)) todo.push(child)
   }
-  visit(ast)
   let out = ''
   let at = 0
   for (const [pos, text] of inserts.sort((a, b) => a[0] - b[0])) {

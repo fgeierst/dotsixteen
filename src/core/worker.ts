@@ -6,5 +6,10 @@ const jobs = { encodeDot, guardLoops }
 export type Jobs = typeof jobs
 
 addEventListener('message', async ({ data: { id, job, input } }) => {
-  postMessage({ id, result: await jobs[job as keyof Jobs](input as never) })
+  // An error in here would not reach `onerror`, and the caller would wait forever.
+  try {
+    postMessage({ id, result: await jobs[job as keyof Jobs](input as never) })
+  } catch (error) {
+    postMessage({ id, error: String(error) }) // As text: not every error can be copied.
+  }
 })

@@ -40,6 +40,8 @@ export function createSession(initial: Dot, previewHost: HTMLElement, steps: His
   let saveTimer = 0
   let updateFrame = 0
   let htmlEdited = false
+  /** Whether the page shown has run scripts of its HTML. Taking them out does not undo what they did. */
+  let scripted = false
   // Counted, because edits and leaving can both happen while a save is under way.
   let edits = 0
   let savedEdits = 0
@@ -50,7 +52,9 @@ export function createSession(initial: Dot, previewHost: HTMLElement, steps: His
     renderTimer = 0
     const turn = ++renders
     const js = HAS_LOOP.test(dot.js) ? await run('guardLoops', dot.js).catch(() => dot.js) : dot.js
-    if (turn === renders) preview.render({ ...dot, js })
+    if (turn !== renders) return
+    scripted = NEEDS_RUN.test(dot.html)
+    preview.render({ ...dot, js })
   }
   const queueRender = (delay = RENDER_DELAY) => {
     clearTimeout(renderTimer)
@@ -64,15 +68,13 @@ export function createSession(initial: Dot, previewHost: HTMLElement, steps: His
   const update = () => {
     updateFrame = 0
     const halfTyped = HALF_TYPED.test(dot.html)
+    scripted ||= NEEDS_RUN.test(dot.html)
     const shown = preview.update(dot.css, halfTyped ? undefined : dot.html)
-    if (!shown || (htmlEdited && (halfTyped || dot.js.trim() || NEEDS_RUN.test(dot.html)))) queueRender()
+    if (!shown || (htmlEdited && (halfTyped || dot.js.trim() || scripted))) queueRender()
     htmlEdited = false
   }
 
-  /** Resolves with whether the link now holds the dot. */
-  const save = async () => {
-    clearTimeout(saveTimer)
-    saveTimer = 0
+  const write = async () => {
     const saving = edits
     try {
       const length = await saveDot(dot)
@@ -84,6 +86,19 @@ export function createSession(initial: Dot, previewHost: HTMLElement, steps: His
       return false
     }
   }
+  // One after the other: a small dot packs faster, and would be overwritten by the large one before it.
+  let lastSave = Promise.resolve(true)
+  /** Resolves with whether the link now holds the dot. */
+  const save = () => {
+    clearTimeout(saveTimer)
+    saveTimer = 0
+    return (lastSave = lastSave.then(write))
+  }
+  /** Before leaving this dot. Again, if there was an edit during the save. False if it does not fit. */
+  const saveAll = async () => {
+    while (edits !== savedEdits && (await save()));
+    return edits === savedEdits
+  }
 
   addEventListener('visibilitychange', () => {
     if (document.hidden && saveTimer) void save()
@@ -92,8 +107,11 @@ export function createSession(initial: Dot, previewHost: HTMLElement, steps: His
   // Not on every save: it can be large. Leaving the page is when it is needed.
   addEventListener('pagehide', () => saveUndo(currentDot(), steps.save()))
   steps.load(loadUndo(currentDot()))
-  // Pasting another dot link into this tab only changes the hash.
-  addEventListener('hashchange', () => location.reload())
+  // Pasting another dot link into this tab, or Back, only changes the hash.
+  addEventListener('hashchange', async () => {
+    await saveAll()
+    location.reload()
+  })
 
   void render()
   setTimeout(warmUp, 500)
@@ -118,7 +136,7 @@ export function createSession(initial: Dot, previewHost: HTMLElement, steps: His
     edit,
     /** Goes on in a copy, and returns its title. The original keeps everything up to here. */
     async fork() {
-      if (edits !== savedEdits && !(await save())) return
+      if (!(await saveAll())) return
       saveUndo(currentDot(), steps.save())
       forkDot()
       edit('title', dot.title.replace(/(?: \(fork(?: (\d+))?\))?$/, (fork, n) => (fork ? ` (fork ${Number(n ?? 1) + 1})` : ' (fork)')))
@@ -127,14 +145,14 @@ export function createSession(initial: Dot, previewHost: HTMLElement, steps: His
     },
     /** Switches to a recent dot, but never drops edits that could not be saved. */
     async open(id: string) {
-      if (id !== currentDot() && (edits === savedEdits || (await save()))) openDot(id)
+      if (id !== currentDot() && (await saveAll())) openDot(id)
     },
     /** For links that leave this dot: saves the last edits first. */
     async leave(e: MouseEvent) {
       if (edits === savedEdits || e.ctrlKey || e.metaKey || e.shiftKey) return
       e.preventDefault()
       const { href } = e.currentTarget as HTMLAnchorElement
-      if (await save()) location.href = href
+      if (await saveAll()) location.href = href
     },
   }
 }

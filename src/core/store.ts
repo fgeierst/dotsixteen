@@ -12,6 +12,9 @@ const MAX_LINK = 1_000_000
 const linkedDot = () =>
   new URLSearchParams(location.hash.slice(1)).get(PARAM) ?? new URLSearchParams(location.search).get(PARAM)
 
+/** The address we last wrote. If it is another one now, this page is about to be replaced. */
+let address = location.href
+
 let id = ''
 /** Which of the recent dots this page shows. Kept, because the address may already be the next dot's. */
 export const currentDot = () => (id ||= dotId(linkedDot()))
@@ -31,7 +34,10 @@ export async function loadDot(): Promise<Dot | null> {
 export async function saveDot(dot: Dot): Promise<number> {
   const text = await run('encodeDot', dot).catch(() => encodeDot(dot))
   if (text.length > MAX_LINK) throw new Error('Dot does not fit in a link')
-  history.replaceState({ id: currentDot() }, '', `${location.pathname}#${PARAM}=${text}`)
   rememberDot(currentDot(), dot.title, text)
+  if (location.href === address) {
+    history.replaceState({ id: currentDot() }, '', `${location.pathname}#${PARAM}=${text}`)
+    address = location.href
+  }
   return location.href.length
 }

@@ -610,6 +610,84 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     assert.equal(await after('JS', '|', 'ul>li'), 'ul>li  |')
   })
 
+  scenario('a click elsewhere closes the suggestions', async (page) => {
+    const js = editor(page, 'JS')
+    await js.fill('keep this\nline two\n')
+    await js.press('Control+End')
+    await js.pressSequentially('cons', { delay: 30 })
+    await page.getByRole('listbox').waitFor()
+    await js.click({ position: { x: 60, y: 5 } })
+    await page.getByRole('listbox').waitFor({ state: 'hidden' })
+    await page.keyboard.press('Tab') // Must not replace what lies between the caret and the word.
+    assert.equal((await js.inputValue()).replace(/ +/g, ' '), 'keep this\nline two\ncons')
+  })
+
+  scenario('an edit brings the dot back after a link in it was followed', async (page) => {
+    await editor(page, 'HTML').fill('<a href="data:text/html,elsewhere">go</a>')
+    await result(page).getByText('go').click()
+    await result(page).getByText('elsewhere').waitFor()
+    await editor(page, 'HTML').fill('<b>back</b>')
+    await result(page).getByText('back').waitFor()
+  })
+
+  scenario('taking a script out of the HTML also takes out what it did', async (page) => {
+    await editor(page, 'HTML').fill('<p>x</p><script>document.body.append("made")</script>')
+    await result(page).getByText('made').waitFor()
+    await editor(page, 'HTML').fill('<p>x</p>')
+    await result(page).getByText('made').waitFor({ state: 'detached' })
+  })
+
+  scenario('a dot does not hear the messages that update it, and may contain <!--', async (page) => {
+    await editor(page, 'JS').fill('addEventListener("message", () => document.body.append("heard")); document.body.append(/<!--/u.test("<!--"))')
+    await result(page).getByText('true').waitFor()
+    await page.evaluate(() => performance.clearMarks('patch-painted'))
+    await editor(page, 'CSS').fill('p {}')
+    await page.waitForFunction(() => performance.getEntriesByName('patch-painted').length)
+    assert.equal(await result(page).locator('body').innerText(), 'true')
+  })
+
+  scenario('runs a loop next to deeply nested code', async (page) => {
+    await editor(page, 'JS').fill(`for (let i = 0; i < 1; i++); document.body.append("sum " + (${Array(3000).fill('1').join('+')}))`)
+    await result(page).getByText('sum 3000').waitFor()
+  })
+
+  scenario('a slow save never overwrites a later one', async (page) => {
+    await page.waitForTimeout(700) // The worker has started.
+    await page.evaluate(async () => {
+      const area = document.querySelector('#html textarea')
+      const type = (text) => {
+        area.value = text
+        area.dispatchEvent(new InputEvent('input'))
+      }
+      type(Array.from({ length: 60_000 }, () => Math.random().toString(36)).join('').slice(0, 700_000))
+      const copy = [...document.querySelectorAll('button')].find((b) => b.textContent === 'Copy link')
+      copy.click()
+      type('tiny')
+      copy.click()
+    })
+    await page.waitForTimeout(1500)
+    assert.ok(page.url().length < 200, `link has ${page.url().length} characters`)
+    await page.reload()
+    await result(page).getByText('tiny').waitFor()
+  })
+
+  scenario('Back right after an edit keeps the edit, and the dot it goes to', async (page) => {
+    await makeDot(page, 'Start', '<p>original</p>')
+    await press(page, 'Fork')
+    await page.getByText('Forked').waitFor()
+    await page.evaluate(() => {
+      const area = document.querySelector('#html textarea')
+      area.value = '<p>last edit</p>'
+      area.dispatchEvent(new InputEvent('input'))
+      history.back()
+    })
+    await reopened(page, 'Start')
+    assert.equal(await editor(page, 'HTML').inputValue(), '<p>original</p>')
+    await (await openDrawer(page)).getByRole('button', { name: 'Start (fork)' }).click()
+    await reopened(page, 'Start (fork)')
+    assert.equal(await editor(page, 'HTML').inputValue(), '<p>last edit</p>')
+  })
+
   scenario('announces what was asked for, and nothing else', async (page) => {
     await editor(page, 'HTML').fill('<b>x</b>')
     await saved(page)

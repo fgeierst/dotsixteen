@@ -8,8 +8,8 @@ const waiting = new Map<number, PromiseWithResolvers<never>>()
 export function warmUp() {
   if (worker) return
   worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
-  worker.onmessage = ({ data: { id, result } }) => {
-    waiting.get(id)?.resolve(result)
+  worker.onmessage = ({ data: { id, result, error } }) => {
+    waiting.get(id)?.[error ? 'reject' : 'resolve'](error ?? result)
     waiting.delete(id)
   }
   worker.onerror = () => {

@@ -208,6 +208,8 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, rep
     else close()
   })
   area.addEventListener('blur', close)
+  // The caret goes elsewhere, and the suggestions are for where it was.
+  area.addEventListener('pointerdown', close)
   // Capture: these keys are ours before the editor's own handlers see them.
   area.addEventListener('keydown', (e) => {
     if (e.isComposing || e.key === 'Shift') return

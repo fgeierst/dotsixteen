@@ -4,7 +4,12 @@ export type Language = 'html' | 'css' | 'js'
 const INDENT = '  '
 const PAIRS: Record<string, string> = { '(': ')', '[': ']', '{': '}', '"': '"', "'": "'", '`': '`' }
 const VOID_TAGS = /^(area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)$/i
-const COMMENTS: Record<Language, [string, string]> = { html: ['<!-- ', ' -->'], css: ['/* ', ' */'], js: ['// ', ''] }
+/** What to put around a line, and how to find it again. */
+const COMMENTS: Record<Language, [string, string, RegExp, RegExp]> = {
+  html: ['<!-- ', ' -->', /(?<=^\s*)<!-- ?/, / ?-->\s*$/],
+  css: ['/* ', ' */', /(?<=^\s*)\/\* ?/, / ?\*\/\s*$/],
+  js: ['// ', '', /(?<=^\s*)\/\/ ?/, /$/],
+}
 
 /** Replaces [start, end) and puts the selection at [from, to). */
 export function replace(area: HTMLTextAreaElement, start: number, end: number, text: string, from = start + text.length, to = from) {
@@ -26,22 +31,19 @@ function mapLines(area: HTMLTextAreaElement, change: (lines: string[]) => string
   const text = after.join('\n')
   if (text === before) return
   if (a !== b) return replace(area, start, end, text, start, start + text.length)
-  const caret = Math.max(start, a + text.length - before.length)
-  replace(area, start, end, text, caret)
+  // The caret stays with its text, or at the end of the line.
+  const body = (text.length < before.length ? text : before).trim()
+  const caret = a === end ? text.length : a - start + text.indexOf(body) - before.indexOf(body)
+  replace(area, start, end, text, start + Math.min(text.length, Math.max(0, caret)))
 }
 
 const indent = (lines: string[]) => lines.map((l) => (l ? INDENT + l : l))
 const outdent = (lines: string[]) => lines.map((l) => l.replace(/^( {1,2}|\t)/, ''))
 
 const toggleComment = (language: Language) => (lines: string[]) => {
-  const [open, close] = COMMENTS[language]
-  const [o, c] = [open.trim(), close.trim()]
+  const [open, close, opened, closed] = COMMENTS[language]
   const used = lines.filter((l) => l.trim())
-  if (used.length && used.every((l) => l.trimStart().startsWith(o) && l.trimEnd().endsWith(c)))
-    return lines.map((l) => {
-      const body = l.replace(o + ' ', '').replace(new RegExp(` ?${c.replace(/[*/]/g, '\\$&')}\\s*$`), '')
-      return body === l ? l.replace(o, '') : body
-    })
+  if (used.length && used.every((l) => opened.test(l) && closed.test(l))) return lines.map((l) => l.replace(opened, '').replace(closed, ''))
   return lines.map((l) => (l.trim() ? l.replace(/^\s*/, `$&${open}`) + close : l))
 }
 
@@ -75,7 +77,8 @@ function typed(area: HTMLTextAreaElement, char: string, language: Language): boo
     return true
   }
   if (char === '>' && language === 'html') {
-    const tag = /<([a-z][\w-]*)(?:\s[^<>]*)?$/i.exec(value.slice(Math.max(0, a - 500), a))
+    // Not inside a quoted attribute.
+    const tag = /<([a-z][\w-]*)(?:\s(?:[^<>"']|"[^"]*"|'[^']*')*)?$/i.exec(value.slice(Math.max(0, a - 500), a))
     if (tag && before !== '/' && !VOID_TAGS.test(tag[1])) {
       replace(area, a, a, `></${tag[1]}>`, a + 1)
       return true
