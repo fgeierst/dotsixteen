@@ -6,7 +6,7 @@ import { currentTheme, nextTheme, THEME_ICONS } from '../core/theme'
 import { transition } from '../core/transition'
 import { FIELDS, LABELS, type Field, type Dot } from '../core/dot'
 import { recentDots, timeAgo, type Entry } from '../core/dots'
-import { currentDot } from '../core/store'
+import { currentDot, previewLink } from '../core/store'
 import { copyLink, createSession, savedText, SAVING, type Session } from '../core/session'
 import LOGO from '../logo.svg'
 
@@ -18,6 +18,7 @@ export function App(props: { dot: Dot; notice: string }) {
   const [canUndo, setCanUndo] = createSignal(false)
   const [canRedo, setCanRedo] = createSignal(false)
   const [theme, setTheme] = createSignal(currentTheme())
+  const [view, setView] = createSignal(previewLink())
   const [dots, setDots] = createSignal<Entry[]>([])
   const history = createHistory((undo, redo) => {
     setCanUndo(undo)
@@ -50,6 +51,7 @@ export function App(props: { dot: Dot; notice: string }) {
 
   const fork = async () => {
     const name = await session.fork()
+    setView(previewLink())
     if (name) tell(`Forked: this is now ${setTitle(name)}`)
   }
 
@@ -105,6 +107,8 @@ export function App(props: { dot: Dot; notice: string }) {
         </button>
         <a class="button" href="./" onClick={(e) => session.leave(e)}>New dot</a>
         <button type="button" title="Continue in a copy" onClick={fork}>Fork</button>
+        {/* noopener: its own process, so a slow dot there does not slow down typing here. */}
+        <a class="button" href={view()} target="_blank" rel="noopener" title="Show only the result, in a new tab that follows your edits">Preview</a>
         <button type="button" onClick={async () => tell(await copyLink(session))}>Copy link</button>
         <button type="button" class="icon theme" aria-label={`Theme: ${theme()}`} title={`Theme: ${theme()}`} onClick={() => transition('theme', () => tell(`Theme: ${setTheme(nextTheme())}`))}>
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d={THEME_ICONS[theme()]} /></svg>

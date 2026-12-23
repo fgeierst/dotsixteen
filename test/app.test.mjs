@@ -698,6 +698,95 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), page.url())
   })
 
+  const openPreview = async (page, context) => {
+    const [tab] = await Promise.all([context.waitForEvent('page'), page.getByRole('link', { name: 'Preview' }).click()])
+    tab.on('pageerror', (e) => { if (!e.stack?.includes('srcdoc')) assert.fail(e.message) })
+    return tab
+  }
+  const NO_EDITOR = 'This preview needs its editor'
+
+  scenario('a preview tab shows only the result, and follows edits', async (page, context) => {
+    await editor(page, 'HTML').fill('<p>one</p><input>')
+    await result(page).getByText('one').waitFor()
+    const tab = await openPreview(page, context)
+    await result(tab).getByText('one').waitFor()
+    assert.equal(await tab.getByRole('textbox', { name: 'HTML code' }).count(), 0)
+    assert.equal(await tab.evaluate(() => opener), null)
+    assert.match(tab.url(), /#view=[\w-]+$/, 'the link holds no code')
+
+    // HTML and CSS are patched in: what was typed into the dot stays.
+    await result(tab).locator('input').fill('kept')
+    await editor(page, 'CSS').fill('p { color: rgb(1, 2, 3) }')
+    await editor(page, 'HTML').fill('<p>two</p><input>')
+    await result(tab).getByText('two').waitFor()
+    assert.equal(await result(tab).getByText('two').evaluate((p) => getComputedStyle(p).color), 'rgb(1, 2, 3)')
+    assert.equal(await result(tab).locator('input').inputValue(), 'kept')
+
+    await editor(page, 'JS').fill('for (const p of document.querySelectorAll("p")) p.append(" ran")')
+    await result(tab).getByText('two ran').waitFor()
+    await page.getByLabel('Dot title').fill('Named')
+    await tab.waitForFunction(() => document.title === 'Named · Preview')
+  })
+
+  scenario('a preview tab survives reloads of both tabs, and follows into a fork', async (page, context) => {
+    await makeDot(page, 'Start', '<p>one</p>')
+    const tab = await openPreview(page, context)
+    await result(tab).getByText('one').waitFor()
+    await tab.reload()
+    await result(tab).getByText('one').waitFor()
+    await page.reload()
+    await result(page).getByText('one').waitFor()
+    await editor(page, 'HTML').fill('<p>two</p>')
+    await result(tab).getByText('two').waitFor()
+
+    const before = tab.url()
+    await press(page, 'Fork')
+    await page.getByText('Forked').waitFor()
+    await editor(page, 'HTML').fill('<p>three</p>')
+    await result(tab).getByText('three').waitFor()
+    assert.notEqual(tab.url(), before)
+    assert.equal(tab.url(), await page.getByRole('link', { name: 'Preview' }).evaluate((a) => a.href))
+    await tab.waitForFunction(() => document.title === 'Start (fork) · Preview')
+  })
+
+  scenario('a preview tab comes back after the dot has left its page', async (page, context) => {
+    await editor(page, 'HTML').fill('<a href="about:blank">leave</a>')
+    await result(page).getByText('leave').waitFor()
+    const tab = await openPreview(page, context)
+    await result(tab).getByText('leave').click()
+    await result(tab).getByText('leave').waitFor({ state: 'detached' })
+    await editor(page, 'HTML').fill('<p>back</p>')
+    await result(tab).getByText('back').waitFor()
+  })
+
+  scenario('a preview without its editor shows no dot, until the editor opens', async (page, context) => {
+    await makeDot(page, 'Mine', '<p>one</p>')
+    const link = page.url()
+    const tab = await openPreview(page, context)
+    await result(tab).getByText('one').waitFor()
+
+    // Someone else, also when code is put into the link.
+    const stranger = await browser.newContext()
+    try {
+      const other = await stranger.newPage()
+      await other.goto(tab.url() + '&dot=' + link.split('#dot=')[1])
+      await other.getByRole('heading', { name: NO_EDITOR }).waitFor()
+      assert.equal(await other.locator('iframe').count(), 0)
+    } finally {
+      await stranger.close()
+    }
+
+    await page.goto('about:blank')
+    await tab.reload()
+    await tab.getByRole('heading', { name: NO_EDITOR }).waitFor()
+    await tab.evaluate(axe)
+    const { violations } = await tab.evaluate(() => axe.run())
+    assert.deepEqual(violations.map((v) => v.id), [])
+    await page.goBack()
+    await result(tab).getByText('one').waitFor()
+    assert.equal(await tab.getByText(NO_EDITOR).count(), 0)
+  })
+
   for (const colorScheme of ['light', 'dark']) for (const width of [1280, 320]) {
     scenario(`no axe violations (${colorScheme}, ${width}px)`, async (page) => {
       await editor(page, 'CSS').focus()
