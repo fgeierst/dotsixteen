@@ -453,22 +453,43 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>one</p>')
   })
 
-  scenario('one button switches between the system, light and dark theme', async (page) => {
+  scenario('the drawer switches between the system, light and dark theme', async (page) => {
     const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor)
     const [LIGHT, DARK] = ['rgb(248, 249, 251)', 'rgb(10, 12, 17)']
+    const theme = page.getByLabel('Theme')
+    const choose = async (name) => {
+      await theme.click()
+      await theme.getByRole('option', { name }).click()
+      await settled(page)
+    }
     await page.emulateMedia({ colorScheme: 'dark' })
     assert.equal(await background(), DARK, 'follows the system')
-    await press(page, 'Theme: system')
+    await openDrawer(page)
+    assert.equal(await theme.inputValue(), 'system')
+    await choose('Light')
     assert.equal(await background(), LIGHT)
     await page.reload()
-    await page.getByRole('button', { name: 'Theme: light' }).waitFor()
+    await openDrawer(page)
+    assert.equal(await theme.inputValue(), 'light')
     assert.equal(await background(), LIGHT, 'is remembered')
     await page.emulateMedia({ colorScheme: 'light' })
-    await press(page, 'Theme: light')
+    // By keyboard.
+    await theme.press('Enter')
+    const [list, select] = [await theme.getByRole('option', { name: 'Dark' }).boundingBox(), await theme.boundingBox()]
+    assert.ok(Math.abs(list.y + list.height - select.y) < 20, 'the list opens next to it')
+    await page.evaluate(axe)
+    const { violations } = await page.evaluate(() => axe.run({ exclude: ['iframe'] }, { iframes: false }))
+    assert.deepEqual(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html)}`), [])
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await settled(page)
     assert.equal(await background(), DARK)
-    await press(page, 'Theme: dark')
-    await page.getByRole('button', { name: 'Theme: system' }).waitFor()
+    await theme.press('Enter')
+    await page.keyboard.press('Escape')
+    assert.ok(await drawer(page).isVisible(), 'Escape closes the list only')
+    await choose('System')
     assert.equal(await background(), LIGHT)
+    assert.equal(await page.evaluate(() => localStorage.theme), undefined)
   })
 
   scenario('nothing moves for people who prefer that', async (page) => {

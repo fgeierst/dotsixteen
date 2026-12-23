@@ -2,7 +2,7 @@ import { createEffect, createSignal, onSettled } from 'solid-js'
 import { createEditor } from '../editor/editor'
 import { createHistory } from '../editor/history'
 import { createLayout, skipTo } from '../core/layout'
-import { currentTheme, nextTheme, THEME_ICONS } from '../core/theme'
+import { currentTheme, setTheme, THEMES, type Theme } from '../core/theme'
 import { transition } from '../core/transition'
 import { FIELDS, LABELS, type Field, type Dot } from '../core/dot'
 import { recentDots, timeAgo, type Entry } from '../core/dots'
@@ -18,7 +18,6 @@ export function App(props: { dot: Dot; notice: string }) {
   const [status, setStatus] = createSignal(notice || 'Edits are saved in the link')
   const [canUndo, setCanUndo] = createSignal(false)
   const [canRedo, setCanRedo] = createSignal(false)
-  const [theme, setTheme] = createSignal(currentTheme())
   const [dots, setDots] = createSignal<Entry[]>([])
   const history = createHistory((undo, redo) => {
     setCanUndo(undo)
@@ -121,9 +120,6 @@ export function App(props: { dot: Dot; notice: string }) {
             <button type="button" onClick={async () => tell(await copyMarkdown(session))}>Copy as Markdown</button>
           </div>
         </div>
-        <button type="button" class="icon theme" aria-label={`Theme: ${theme()}`} title={`Theme: ${theme()}`} onClick={() => transition('theme', () => tell(`Theme: ${setTheme(nextTheme())}`))}>
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d={THEME_ICONS[theme()]} /></svg>
-        </button>
       </header>
       <dialog class="drawer" ref={drawer} aria-labelledby="drawer-title" onClick={(e) => e.target === drawer && drawer.close()}>
         <div>
@@ -142,6 +138,12 @@ export function App(props: { dot: Dot; notice: string }) {
           )}
           <div class="note">
             <p>{dots().length ? 'Kept only in this browser.' : 'Dots you edit show up here. They are kept only in this browser.'}</p>
+            <label>
+              Theme
+              <select onChange={(e) => { const theme = e.currentTarget.value as Theme; transition('theme', () => setTheme(theme)) }}>
+                {THEMES.map((t) => <option value={t} selected={t === currentTheme()}>{t[0].toUpperCase() + t.slice(1)}</option>)}
+              </select>
+            </label>
             <p>dotfivepen is a research prototype. <a href="https://github.com/fgeierst/dotfivepen">See it on GitHub</a></p>
           </div>
         </div>

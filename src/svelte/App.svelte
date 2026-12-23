@@ -3,7 +3,7 @@
   import { createEditor } from '../editor/editor'
   import { createHistory } from '../editor/history'
   import { createLayout, skipTo } from '../core/layout'
-  import { currentTheme, nextTheme, THEME_ICONS } from '../core/theme'
+  import { currentTheme, setTheme, THEMES, type Theme } from '../core/theme'
   import { transition } from '../core/transition'
   import { FIELDS, LABELS, type Field, type Dot } from '../core/dot'
   import { recentDots, timeAgo, type Entry } from '../core/dots'
@@ -20,7 +20,6 @@
   let canUndo = $state(false)
   let canRedo = $state(false)
   let dots = $state<Entry[]>([])
-  let theme = $state(currentTheme())
   const history = createHistory((undo, redo) => {
     canUndo = undo
     canRedo = redo
@@ -120,9 +119,6 @@
       <button type="button" onclick={async () => tell(await copyMarkdown(session!))}>Copy as Markdown</button>
     </div>
   </div>
-  <button type="button" class="icon theme" aria-label="Theme: {theme}" title="Theme: {theme}" onclick={() => transition('theme', () => tell(`Theme: ${(theme = nextTheme())}`))}>
-    <svg viewBox="0 0 16 16" aria-hidden="true"><path d={THEME_ICONS[theme]} /></svg>
-  </button>
 </header>
 <!-- The click is only for the backdrop; the keyboard has Escape and the button. -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
@@ -143,6 +139,12 @@
     {/if}
     <div class="note">
       <p>{dots.length ? 'Kept only in this browser.' : 'Dots you edit show up here. They are kept only in this browser.'}</p>
+      <label>
+        Theme
+        <select onchange={(e) => { const theme = e.currentTarget.value as Theme; transition('theme', () => setTheme(theme)) }}>
+          {#each THEMES as t (t)}<option value={t} selected={t === currentTheme()}>{t[0].toUpperCase() + t.slice(1)}</option>{/each}
+        </select>
+      </label>
       <p>dotfivepen is a research prototype. <a href="https://github.com/fgeierst/dotfivepen">See it on GitHub</a></p>
     </div>
   </div>

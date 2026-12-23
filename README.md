@@ -24,7 +24,7 @@ The whole app is one 31 kB page (gzipped). On a CPU slowed down 4x and simulated
 | A spare iframe, ready before it is needed | JS edits show in about 55 ms, down from 166 |
 | `import()` on first use | Suggestions and Emmet (28 kB), and loading and saving files (2 kB), cost nothing at startup |
 | View transitions | Panes slide and themes crossfade in a few lines, never while typing |
-| `<dialog>`, `popover`, anchor positioning, `field-sizing`, `ariaNotify`, CSS nesting, `light-dark()` | Things that used to need libraries or a lot of code |
+| `<dialog>`, `popover`, anchor positioning, `base-select`, `field-sizing`, `ariaNotify`, CSS nesting, `light-dark()` | Things that used to need libraries or a lot of code |
 
 ## What we tried, and measured against
 
@@ -90,5 +90,5 @@ Editors are labelled native text fields. Tab accepts a suggestion, expands an Em
 The first Tab stops on the page are skip links to the four panes.
 Suggestions are an ARIA listbox: arrow keys choose, Escape closes.
 Panes collapse with the button in their heading, and resize by dragging or with the arrow keys, Home and End on the divider.
-Announcements are limited to results you asked for and problems. Light and dark follow the system, or the theme button; high contrast follows the system.
+Announcements are limited to results you asked for and problems. Light and dark follow the system, or the theme chosen in the drawer; high contrast follows the system.
 Automated checks (axe, keyboard) run in `npm test`; it has not been tested with real screen readers yet.
