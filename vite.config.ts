@@ -35,8 +35,15 @@ const inlineEntry = (): Plugin => ({
   },
 })
 
+/** Vite wraps every import() to preload what it needs. Ours need nothing, so leave the helper out. */
+const noPreload = (): Plugin => ({
+  name: 'no-preload',
+  enforce: 'pre',
+  load: { order: 'pre', handler: (id) => (id === '\0vite/preload-helper.js' ? 'export const __vitePreload = (load) => load()' : null) },
+})
+
 export default defineConfig({
-  plugins: [ui === 'solid' ? solid() : svelte(), process.env.NO_INLINE ? null : inlineEntry()],
+  plugins: [noPreload(), ui === 'solid' ? solid() : svelte(), process.env.NO_INLINE ? null : inlineEntry()],
   resolve: { alias: { '#shell': fileURLToPath(new URL(shell, import.meta.url)) } },
   build: { target: 'es2023', modulePreload: { polyfill: false } },
   worker: { format: 'es' },

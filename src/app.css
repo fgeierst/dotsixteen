@@ -43,7 +43,19 @@ h1, h2, p { margin: 0; font-size: inherit; }
 h2 { font-weight: 600; }
 img { display: block; }
 .title { flex: 1 1 8rem; }
-.status, .hint { color: var(--muted); }
+.hint { color: var(--muted); }
+
+footer {
+  display: flex;
+  gap: 1rem;
+  padding: 0.25rem 0.75rem;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  a { color: inherit; }
+}
+.status { flex: 1; }
 
 input, button, .button {
   min-height: 1.75rem;
@@ -178,6 +190,9 @@ main > .pane[data-collapsed] { writing-mode: vertical-rl; > .pane-head { width: 
 @media (max-width: 40rem) {
   main, main > .pane[data-collapsed] { writing-mode: horizontal-tb; }
   main { flex: none; flex-direction: column; }
+  /* Stays in view, without covering what has the focus. */
+  footer { position: sticky; bottom: 0; z-index: 3; }
+  html { scroll-padding-bottom: 3rem; }
   .editors { flex: none; }
   .pane:not([data-collapsed]) { flex: 0 0 max(16rem, 45vh); }
   .pane { border-bottom: 1px solid var(--line); }

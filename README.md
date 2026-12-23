@@ -20,7 +20,8 @@ The whole app is one 29 kB page (gzipped). On a CPU slowed down 4x and simulated
 | `CompressionStream` and `Uint8Array.toBase64` | Dots fit in links without a compression library |
 | A web worker | Compressing and checking for endless loops never block typing |
 | A sandboxed, double-buffered `<iframe>` | Isolation, and no white flash when the result reloads |
-| CSS applied in place | A CSS edit shows in about one frame (11 to 17 ms) at full CPU speed, and keeps the dot's state |
+| HTML and CSS edits patched into the running page | They show in about one frame (9 to 17 ms) at full CPU speed; HTML used to take 166 ms |
+| A spare iframe, ready before it is needed | JS edits show in about 55 ms, down from 166 |
 | `import()` on first focus | Suggestions and Emmet (28 kB) cost nothing at startup |
 | `<dialog>`, `popover`, `field-sizing`, `ariaNotify`, CSS nesting, `light-dark()` | Things that used to need libraries or a lot of code |
 
@@ -35,7 +36,7 @@ The whole app is one 29 kB page (gzipped). On a CPU slowed down 4x and simulated
 | WebAssembly | Brotli in WASM, fflate, lz-string, native deflate | Native: Brotli's links are 6 to 15% shorter, but it costs a 563 kB download |
 | Web worker | On and off the main thread | Worker: 1 to 3 ms blocked instead of 8 to 65 |
 | A custom interface font | Excalifont as a file, inlined, none | None: it delayed first paint by 30 to 40 ms |
-| Updating the result | New iframe, spare iframe, patching in place | Open: patching is about 3 to 7 times faster, see [what is next](docs/PERFORMANCE.md#from-key-press-to-result) |
+| Updating the result | New iframe, spare iframe, `innerHTML`, patching in place | Patching for HTML and CSS, a spare iframe for JS: 3 to 10 times faster, see [how](docs/PERFORMANCE.md#from-key-press-to-result) |
 
 All numbers, methods and caveats: [docs/PERFORMANCE.md](docs/PERFORMANCE.md). Speed budgets, modeled on [Zed's](https://github.com/zed-industries/zed/tree/main/tooling/perf), run in CI.
 
@@ -60,7 +61,8 @@ npm run deploy   # build and upload to Cloudflare
 | `src/editor` | The code editor: a native `<textarea>` with highlighted lines painted below it |
 | `src/editor/complete.ts` | Suggestions and [Emmet](https://docs.emmet.io) on Tab; loads when an editor is first focused |
 | `src/core/session.ts` | What happens after an edit: render, save |
-| `src/core/preview.ts` | The sandboxed result; double buffered, and CSS applies without a reload |
+| `src/core/preview.ts` | The sandboxed result: double buffered, with a spare frame |
+| `src/core/patch.ts` | Applies HTML edits to the running page |
 | `src/core/worker.ts` | Off the main thread: packing the link, and stopping endless loops |
 | `src/core/store.ts` | Loading and saving. **A server would go here** |
 | `src/core/dots.ts` | The recent dots and their undo steps, in `localStorage` |
@@ -73,6 +75,8 @@ npm run deploy   # build and upload to Cloudflare
 - **A prototype:** tested automatically in Chromium only.
 - **Links** hold about 1 MB, which is several megabytes of code. Some chat and mail apps cut off long links, so the app warns from 8 kB (about 15 kB of code).
 - **Recent dots:** the logo opens the last 50 dots edited in this browser, each with its undo steps. When storage is full, the oldest go first. The link stays the real copy.
+- **HTML edits** show at once, but new elements only react after the script has run again, 150 ms later. That resets the dot's state; dots without scripts keep it.
+- **Forks** are separate dots: Fork keeps the original in the recent dots, and Back returns to it.
 - **Security:** dots run in an iframe with an opaque origin and cannot reach the app or its storage. Do not add `allow-same-origin` to it.
 - **Loops** in the JS pane stop after one second without a pause. Scripts written into the HTML pane are not guarded.
 - **Browsers:** uses features that became [Baseline](https://web.dev/baseline) up to September 2026 (`ariaNotify`, `field-sizing`, `Uint8Array.toBase64`), without fallbacks.

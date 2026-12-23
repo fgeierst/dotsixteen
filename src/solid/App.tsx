@@ -45,6 +45,11 @@ export function App(props: { dot: Dot; notice: string }) {
     drawer.showModal()
   }
 
+  const fork = async () => {
+    const name = await session.fork()
+    if (name) tell(`Forked: this is now ${setTitle(name)}`)
+  }
+
   createEffect(title, (t) => {
     document.title = `${t || 'Untitled'} · dotfivepen`
   })
@@ -84,7 +89,6 @@ export function App(props: { dot: Dot; notice: string }) {
             }}
           />
         </label>
-        <p class="status">{status()}</p>
         {/* Not `disabled`: that would drop the focus at the last step. Pressing keeps the caret in the editor. */}
         <button type="button" class="icon" aria-label="Undo" title="Undo (Ctrl or ⌘ Z)" aria-disabled={canUndo() ? 'false' : 'true'} onMouseDown={(e) => e.preventDefault()} onClick={() => move('undo')}>
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.5 2.5 6 6 9.5M3 6h6.5a4 4 0 0 1 0 8H7" /></svg>
@@ -93,6 +97,7 @@ export function App(props: { dot: Dot; notice: string }) {
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.5 2.5 6 6 9.5M3 6h6.5a4 4 0 0 1 0 8H7" /></svg>
         </button>
         <a class="button" href="./" onClick={(e) => session.leave(e)}>New dot</a>
+        <button type="button" title="Continue in a copy" onClick={fork}>Fork</button>
         <button type="button" onClick={async () => tell(await copyLink(session))}>Copy link</button>
       </header>
       <dialog class="drawer" ref={drawer} aria-labelledby="drawer-title" onClick={(e) => e.target === drawer && drawer.close()}>
@@ -140,6 +145,11 @@ export function App(props: { dot: Dot; notice: string }) {
           <div class="preview" id="result-body" ref={preview} />
         </section>
       </main>
+      <footer>
+        <p class="status">{status()}</p>
+        <p>Research prototype</p>
+        <a href="https://github.com/fgeierst/dotfivepen">GitHub</a>
+      </footer>
     </>
   )
 }

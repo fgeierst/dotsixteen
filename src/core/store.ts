@@ -16,6 +16,12 @@ let id = ''
 /** Which of the recent dots this page shows. Kept, because the address may already be the next dot's. */
 export const currentDot = () => (id ||= dotId(linkedDot()))
 
+/** From here on this page is a new dot. Back returns to the one it came from. */
+export function forkDot() {
+  id = crypto.randomUUID()
+  history.pushState({ id }, '')
+}
+
 export async function loadDot(): Promise<Dot | null> {
   const text = linkedDot()
   return text ? decodeDot(text) : null

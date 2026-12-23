@@ -3,10 +3,29 @@ import type { History } from '../editor/history'
 import type { Field, Dot } from './dot'
 import { createPreview } from './preview'
 import { loadUndo, openDot, saveUndo } from './dots'
-import { currentDot, saveDot } from './store'
+import { currentDot, forkDot, saveDot } from './store'
 
-/** Reloading runs the dot's script again, so wait for a short pause. CSS needs no pause. */
+/** Running the dot's script again resets its state, so wait for a short pause. */
 const RENDER_DELAY = 150
+/** The shortest pause, for JS that ran quickly the last time. */
+const MIN_DELAY = 50
+/** Code that does not parse is half-typed. The last good result stays until this much later. */
+const BROKEN_DELAY = 500
+/** These act on the outside world, so they keep the full pause. */
+const EFFECTS = /\b(alert|confirm|prompt|print|fetch|open)\b/
+/** An unfinished tag swallows what follows. Not worth showing at once. */
+const HALF_TYPED = /<[a-z!/][^<>]*(<|$)/i
+/** HTML that needs a new page to work, or whose changes inside patching does not see. */
+const NEEDS_RUN = /<(script|template)/i
+
+const parses = (js: string) => {
+  try {
+    new Function(js)
+    return true
+  } catch {
+    return false
+  }
+}
 const SAVE_DELAY = 300
 /** Dots without loops skip the guard, and with it the wait for the worker. */
 const HAS_LOOP = /\b(for|while)\b/
@@ -16,10 +35,11 @@ const TOO_LARGE = 'Not saved: this dot is too large for a link'
 /** Everything that happens after an edit. The UI only reports edits and shows what comes back. */
 export function createSession(initial: Dot, previewHost: HTMLElement, steps: History, onSaved: (linkLength: number) => void, onProblem: (message: string) => void) {
   const dot = { ...initial }
-  const preview = createPreview(previewHost, () => onProblem('Stopped a loop that ran too long'))
+  const preview = createPreview(previewHost, () => onProblem('Stopped a loop that ran too long'), () => queueRender())
   let renderTimer = 0
   let saveTimer = 0
-  let cssFrame = 0
+  let updateFrame = 0
+  let htmlEdited = false
   // Counted, because edits and leaving can both happen while a save is under way.
   let edits = 0
   let savedEdits = 0
@@ -32,9 +52,21 @@ export function createSession(initial: Dot, previewHost: HTMLElement, steps: His
     const js = HAS_LOOP.test(dot.js) ? await run('guardLoops', dot.js).catch(() => dot.js) : dot.js
     if (turn === renders) preview.render({ ...dot, js })
   }
-  const queueRender = () => {
+  const queueRender = (delay = RENDER_DELAY) => {
     clearTimeout(renderTimer)
-    renderTimer = window.setTimeout(render, RENDER_DELAY)
+    preview.prepare()
+    renderTimer = window.setTimeout(() => {
+      if (parses(dot.js)) void render()
+      else renderTimer = window.setTimeout(render, BROKEN_DELAY)
+    }, delay)
+  }
+  /** HTML and CSS edits go straight into the running page. Its script runs again after a pause. */
+  const update = () => {
+    updateFrame = 0
+    const halfTyped = HALF_TYPED.test(dot.html)
+    const shown = preview.update(dot.css, halfTyped ? undefined : dot.html)
+    if (!shown || (htmlEdited && (halfTyped || dot.js.trim() || NEEDS_RUN.test(dot.html)))) queueRender()
+    htmlEdited = false
   }
 
   /** Resolves with whether the link now holds the dot. */
@@ -66,8 +98,33 @@ export function createSession(initial: Dot, previewHost: HTMLElement, steps: His
   void render()
   setTimeout(warmUp, 500)
 
+  /** Returns false if nothing changed. */
+  const edit = (field: Field | 'title', value: string): boolean => {
+    if (dot[field] === value) return false
+    dot[field] = value
+    edits++
+    clearTimeout(saveTimer)
+    saveTimer = window.setTimeout(save, SAVE_DELAY)
+    if (field === 'js') queueRender(EFFECTS.test(value) ? RENDER_DELAY : Math.min(RENDER_DELAY, Math.max(MIN_DELAY, 3 * preview.runTime())))
+    else if (field !== 'title') {
+      htmlEdited ||= field === 'html'
+      updateFrame ||= requestAnimationFrame(update)
+    }
+    return true
+  }
+
   return {
     save,
+    edit,
+    /** Goes on in a copy, and returns its title. The original keeps everything up to here. */
+    async fork() {
+      if (edits !== savedEdits && !(await save())) return
+      saveUndo(currentDot(), steps.save())
+      forkDot()
+      edit('title', dot.title.replace(/(?: \(fork(?: (\d+))?\))?$/, (fork, n) => (fork ? ` (fork ${Number(n ?? 1) + 1})` : ' (fork)')))
+      await save()
+      return dot.title
+    },
     /** Switches to a recent dot, but never drops edits that could not be saved. */
     async open(id: string) {
       if (id !== currentDot() && (edits === savedEdits || (await save()))) openDot(id)
@@ -78,21 +135,6 @@ export function createSession(initial: Dot, previewHost: HTMLElement, steps: His
       e.preventDefault()
       const { href } = e.currentTarget as HTMLAnchorElement
       if (await save()) location.href = href
-    },
-    /** Returns false if nothing changed. */
-    edit(field: Field | 'title', value: string): boolean {
-      if (dot[field] === value) return false
-      dot[field] = value
-      edits++
-      clearTimeout(saveTimer)
-      saveTimer = window.setTimeout(save, SAVE_DELAY)
-      if (field === 'css') {
-        cssFrame ||= requestAnimationFrame(() => {
-          cssFrame = 0
-          if (!renderTimer && !preview.restyle(dot.css)) queueRender()
-        })
-      } else if (field !== 'title') queueRender()
-      return true
     },
   }
 }

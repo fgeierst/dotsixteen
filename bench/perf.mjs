@@ -25,7 +25,8 @@ const METRICS = {
   'typing latency p95 ms': { importance: 'important', budget: 60 },
   'typing ms/key, 50 KB dot': { importance: 'important', budget: 100 },
   'CSS edit to result ms': { importance: 'important', budget: 100 },
-  'JS edit to result ms': { importance: 'important', budget: 500 },
+  'HTML edit to result ms': { importance: 'important', budget: 100 },
+  'JS edit to result ms': { importance: 'important', budget: 200 },
 }
 /** A change must be at least this large, and clear of the noise, to count. */
 const THRESHOLD = { critical: 0.05, important: 0.1 }
@@ -41,7 +42,7 @@ if (!dirs.length || !dirs.every((d) => existsSync(join(d, 'index.html')))) {
 
 const link = (dot) => '/#dot=1' + deflateRawSync(JSON.stringify(dot)).toString('base64url')
 const LINE = 'function area(w, h) {\n  // width times height\n  return `${w * h} px`\n}\n'
-const SMALL = link(['Small', '<h1 id="t">Hi</h1>', 'h1 { color: teal }\n', LINE.repeat(8)])
+const SMALL = link(['Small', '<h1 id="t">Hi</h1>\n<p>there</p>\n', 'h1 { color: teal }\n', LINE.repeat(8)])
 const LARGE = link(['Large', '<h1 id="t">Hi</h1>', 'h1 { color: teal }\n', LINE.repeat(Math.ceil(50_000 / LINE.length))])
 
 const at = (page, name) =>
@@ -86,7 +87,8 @@ async function measureEditing(browser, url) {
   const typing = await typeAndMeasure(page, cdp, ' // words', 30, 400)
   result['typing ms/key'] = typing.cost
   result['typing latency p95 ms'] = quantile(typing.latency, 0.95)
-  result['CSS edit to result ms'] = await editToResult('CSS', 'css-painted')
+  result['CSS edit to result ms'] = await editToResult('CSS', 'patch-painted')
+  result['HTML edit to result ms'] = await editToResult('HTML', 'patch-painted')
   result['JS edit to result ms'] = await editToResult('JS', 'preview-painted')
 
   await page.goto('about:blank')

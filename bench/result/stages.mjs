@@ -8,13 +8,12 @@ for(const cpu of [1,4]){
  const c=await b.newContext(), p=await c.newPage(), cdp=await c.newCDPSession(p)
  await p.addInitScript(()=>{ if(self!==top) return; const T=window.T={}; addEventListener('keydown',e=>{for(const k in T)delete T[k];T.key=e.timeStamp},true)
   addEventListener('input',()=>T.input??=performance.now(),true)
-  const d=Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype,'srcdoc');Object.defineProperty(HTMLIFrameElement.prototype,'srcdoc',{...d,set(v){T.frame=performance.now();d.set.call(this,v)}})
-  addEventListener('message',e=>{if(e.data==='painted'){T.painted=performance.now()}},true) })
+  addEventListener('message',e=>{if(e.data==='painted'){T.shown??=performance.now();T.settled=performance.now()}},true) })
  await p.goto(s.url+link); await p.waitForTimeout(1500); await cdp.send('Emulation.setCPUThrottlingRate',{rate:cpu})
  for(const f of ['CSS','HTML','JS']){ const R=[]
   const a=p.getByRole('textbox',{name:f+' code'}); await a.focus(); await a.evaluate(a=>a.setSelectionRange(a.value.length,a.value.length)); await p.waitForTimeout(500)
   for(let i=0;i<9;i++){ await p.keyboard.press('Space'); await p.waitForTimeout(700); R.push(await p.evaluate(()=>({...T}))) }
   const v=k=>med(R.map(k)).toFixed(1)
-  console.log(cpu+'x',f,'key→input',v(r=>r.input-r.key),f==='CSS'?'':'| input→iframe created '+v(r=>r.frame-r.input)+' | iframe→painted '+v(r=>r.painted-r.frame),'| total',v(r=>r.painted-r.key)) }
+  console.log(cpu+'x',f,'key to input',v(r=>r.input-r.key),'| shown',v(r=>r.shown-r.key),'| script has run again',v(r=>r.settled-r.key)) }
  await c.close() }
 await b.close(); s.close()

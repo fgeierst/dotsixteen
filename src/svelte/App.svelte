@@ -46,6 +46,11 @@
     drawer.showModal()
   }
 
+  const fork = async () => {
+    const name = await session!.fork()
+    if (name) tell(`Forked: this is now ${(title = name)}`)
+  }
+
   $effect(() => {
     document.title = `${title || 'Untitled'} · dotfivepen`
   })
@@ -77,7 +82,6 @@
     <span class="visually-hidden">Dot title</span>
     <input bind:value={title} autocomplete="off" oninput={() => edit('title', title)} />
   </label>
-  <p class="status">{status}</p>
   <!-- Not `disabled`: that would drop the focus at the last step. Pressing keeps the caret in the editor. -->
   <button type="button" class="icon" aria-label="Undo" title="Undo (Ctrl or ⌘ Z)" aria-disabled={!canUndo} onmousedown={(e) => e.preventDefault()} onclick={() => move('undo')}>
     <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.5 2.5 6 6 9.5M3 6h6.5a4 4 0 0 1 0 8H7" /></svg>
@@ -86,6 +90,7 @@
     <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.5 2.5 6 6 9.5M3 6h6.5a4 4 0 0 1 0 8H7" /></svg>
   </button>
   <a class="button" href="./" onclick={(e) => session!.leave(e)}>New dot</a>
+  <button type="button" title="Continue in a copy" onclick={fork}>Fork</button>
   <button type="button" onclick={async () => tell(await copyLink(session!))}>Copy link</button>
 </header>
 <!-- The click is only for the backdrop; the keyboard has Escape and the button. -->
@@ -138,3 +143,8 @@
     <div class="preview" id="result-body" bind:this={preview}></div>
   </section>
 </main>
+<footer>
+  <p class="status">{status}</p>
+  <p>Research prototype</p>
+  <a href="https://github.com/fgeierst/dotfivepen">GitHub</a>
+</footer>

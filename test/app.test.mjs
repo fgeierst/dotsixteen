@@ -61,8 +61,60 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     await result(page).getByRole('button').click()
     await editor(page, 'CSS').fill('button { color: rgb(1, 2, 3) }')
     const button = result(page).getByRole('button', { name: 'Clicked 1 times' })
-    await page.waitForFunction(() => performance.getEntriesByName('css-painted').length)
+    await page.waitForFunction(() => performance.getEntriesByName('patch-painted').length)
     assert.equal(await button.evaluate((b) => getComputedStyle(b).color), 'rgb(1, 2, 3)')
+  })
+
+  scenario('an HTML edit shows at once and keeps the state of the dot', async (page) => {
+    const html = editor(page, 'HTML')
+    await html.fill('<h1>One</h1>\n<details><summary>More</summary>text</details>')
+    await result(page).getByText('One').waitFor()
+    await result(page).locator('summary').click()
+    await html.fill('<h1 class="big">Two</h1>\n<details><summary>More</summary>text</details>')
+    await result(page).locator('h1.big').getByText('Two').waitFor()
+    await page.waitForTimeout(400)
+    assert.equal(await result(page).locator('details').evaluate((d) => d.open), true, 'nothing to run, so no reload')
+  })
+
+  scenario('an HTML edit leaves alone what the script made, then runs it again', async (page) => {
+    const html = editor(page, 'HTML')
+    await html.fill('<h1>One</h1><div id="app"></div>')
+    await editor(page, 'JS').fill('app.append("made by script")')
+    await result(page).getByText('made by script').waitFor()
+    await page.waitForTimeout(700)
+    const [text, app] = await page.evaluate(async () => {
+      const area = document.querySelector('#html textarea')
+      const frame = document.querySelector('iframe:not([inert])')
+      performance.clearMarks()
+      area.value = area.value.replace('One', 'Two')
+      area.dispatchEvent(new InputEvent('input'))
+      while (!performance.getEntriesByName('patch-painted').length) await new Promise(requestAnimationFrame)
+      return [frame.isConnected, performance.getEntriesByName('preview-painted').length]
+    })
+    assert.deepEqual([text, app], [true, 0], 'shown before the reload')
+    await page.waitForFunction(() => performance.getEntriesByName('preview-painted').length)
+    assert.equal(await result(page).locator('body').innerText(), 'Two\nmade by script')
+    // A script that takes the page apart: patching cannot work, reloading does.
+    await editor(page, 'JS').fill('document.body.replaceChildren("all gone")')
+    await result(page).getByText('all gone').waitFor()
+    await html.fill('<h1>Three</h1>')
+    await editor(page, 'JS').fill('')
+    await result(page).getByText('Three').waitFor()
+  })
+
+  scenario('half-typed JS keeps the last result for a moment', async (page) => {
+    const js = editor(page, 'JS')
+    await js.fill('document.body.append("works")')
+    await result(page).getByText('works').waitFor()
+    await page.waitForTimeout(400)
+    await js.fill('document.body.append("works"')
+    await page.waitForTimeout(300)
+    assert.equal(await result(page).locator('body').innerText(), 'works')
+    await js.fill('document.body.append("works again")')
+    await result(page).getByText('works again').waitFor()
+    await js.fill('document.body.append(')
+    await page.waitForTimeout(900)
+    assert.equal(await result(page).locator('body').innerText(), '', 'but not for long')
   })
 
   scenario('opening another dot link in the same tab loads it', async (page) => {
@@ -340,6 +392,43 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
       assert.ok(kept.includes(text), `${wait} ms: ${kept}`)
       await openDrawer(page)
     }
+  })
+
+  scenario('the status line shows messages and what this is', async (page) => {
+    const line = page.getByRole('contentinfo')
+    await line.getByText('Research prototype').waitFor()
+    assert.equal(await line.getByRole('link', { name: 'GitHub' }).getAttribute('href'), 'https://github.com/fgeierst/dotfivepen')
+    await editor(page, 'HTML').fill('<p>x</p>')
+    await line.getByText('Saved in link').waitFor()
+    await page.setViewportSize({ width: 360, height: 600 })
+    await line.waitFor()
+    const box = await line.boundingBox()
+    assert.ok(Math.abs(box.y + box.height - 600) < 1, 'in view on narrow screens')
+  })
+
+  scenario('a fork is a copy of its own, with the undo steps so far', async (page) => {
+    await makeDot(page, 'Tree', '<p>1</p>')
+    await editor(page, 'HTML').fill('<p>2</p>') // Not saved yet when forking.
+    await press(page, 'Fork')
+    await page.getByText('Forked: this is now Tree (fork)').waitFor()
+    assert.equal(await page.getByLabel('Dot title').inputValue(), 'Tree (fork)')
+    await press(page, 'Undo')
+    assert.equal(await editor(page, 'HTML').inputValue(), '<p>1</p>')
+    await editor(page, 'HTML').fill('<p>branch</p>')
+    await saved(page)
+    await press(page, 'Fork')
+    await page.getByText('Forked: this is now Tree (fork 2)').waitFor()
+    const items = (await openDrawer(page)).getByRole('listitem')
+    assert.deepEqual((await items.allInnerTexts()).map((s) => s.split('\n')[0]), ['Tree (fork 2)', 'Tree (fork)', 'Tree'])
+    await page.keyboard.press('Escape')
+    await page.goBack()
+    await reopened(page, 'Tree (fork)')
+    assert.equal(await editor(page, 'HTML').inputValue(), '<p>branch</p>')
+    await page.goBack()
+    await reopened(page, 'Tree')
+    assert.equal(await editor(page, 'HTML').inputValue(), '<p>2</p>')
+    await press(page, 'Undo')
+    assert.equal(await editor(page, 'HTML').inputValue(), '<p>1</p>')
   })
 
   scenario('a dot opened from its link again is the same recent dot', async (page, context) => {

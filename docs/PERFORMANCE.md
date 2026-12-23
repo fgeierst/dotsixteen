@@ -106,36 +106,38 @@ Inlining the entry JS and CSS saves a round trip: first paint at 282 ms instead 
 ## Perceived speed
 
 - The result loads in a hidden frame and swaps in once painted, so edits never flash white.
-- CSS edits apply in place, without a reload, and keep the dot's state.
+- HTML and CSS edits apply in place at once. Only a script needs a reload.
 - A pane shows its text and colors in the same frame as the key press.
 
 ## From key press to result
 
-One key press in a small dot (`bench/result/stages.mjs`), median of 9, CPU at full speed / slowed down 4x:
+One key press in a small dot until the result shows it (`bench/result/stages.mjs`), median of 9, CPU at full speed / slowed down 4x:
 
-| | Key to input | Waiting for a pause | New iframe until painted | Total |
-|:--|--:|--:|--:|--:|
-| CSS | 1 / 4 ms | none | none, applied in place | **11 to 17 / 24 to 29 ms** |
-| HTML | 1 / 3 ms | 152 / 153 ms | 14 / 43 ms | **166 / 199 ms** |
-| JS | 1 / 4 ms | 151 / 153 ms | 15 / 49 ms | **167 / 205 ms** |
+| | Before | Now |
+|:--|--:|--:|
+| CSS | 11 to 17 / 24 to 29 ms | 9 / 16 ms (same path, so the difference is noise) |
+| HTML | 166 / 199 ms | **17 / 18 ms** |
+| JS | 167 / 205 ms | **55 / 69 ms** |
 
-So the bottleneck is our own 150 ms pause (75 to 90%), then building a new iframe. The editor itself is not.
-The pause is there because every reload runs the dot's script again and loses its state.
+Before, 75 to 90% of the time was our own 150 ms pause, and most of the rest was building a new iframe.
+The pause was there because every reload runs the dot's script again and loses its state.
 
 Other ways to get new HTML on screen, from sending it until painted (`bench/result/strategies.mjs`, a prototype outside the app, median of 7):
 
 | | 5 rows, 1x | 5 rows, 4x | 500 rows, 1x | 500 rows, 4x |
 |:--|--:|--:|--:|--:|
-| New iframe (today) | 18 ms | 37 ms | 23 ms | 99 ms |
+| New iframe (before) | 18 ms | 37 ms | 23 ms | 99 ms |
 | Spare iframe, ready before the edit | 2.8 ms | 11 ms | 15 ms | 67 ms |
 | `innerHTML` in place | 2.4 ms | 7.6 ms | 18 ms | 68 ms |
 | Patch only what differs, in place | 2.5 ms | 6.7 ms | 6.4 ms | 30 ms |
 | Change one text node, the floor | 2.3 ms | 5.3 ms | 2.7 ms | 10 ms |
 
-What follows from this, not built yet:
+What we built on this:
 
-1. **HTML: patch the running page at once**, without the pause, and run the script again only after one. Elements that are new have no listeners until then.
-2. **JS: keep a spare iframe ready**, and shorten the pause when the dot's last run was quick. Some pause has to stay: half-typed code should not run.
-3. **CSS** is near the floor. It waits for a frame before sending; sending at once could save part of one.
+1. **HTML: patched into the running page at once.** We compare the old source with the new one, not with the page, so what a script changed elsewhere stays. If the page no longer matches, it reloads. The script runs again after the 150 ms pause, and dots without one never reload.
+2. **JS: written into a spare iframe** that was prepared before. The pause adapts to how long the last run took: 50 to 150 ms.
+3. **Half-typed code waits.** JS that does not parse keeps the last good result for 500 ms more, and code that calls `alert` or `fetch` keeps the full pause. HTML with an unfinished tag is not patched.
+
+`test/patch.test.mjs` makes random edits and checks that patching gives the same page as a reload.
 
 In this Chromium the sandboxed iframe shares our process, so a slow dot also slows typing down.
