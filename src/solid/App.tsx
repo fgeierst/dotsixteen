@@ -106,7 +106,7 @@ export function App(props: { dot: Dot; notice: string }) {
         <a class="button" href="./" onClick={(e) => session.leave(e)}>New dot</a>
         <button type="button" title="Continue in a copy" onClick={fork}>Fork</button>
         <button type="button" onClick={async () => tell(await copyLink(session))}>Copy link</button>
-        <button type="button" class="icon theme" aria-label={`Theme: ${theme()}`} title={`Theme: ${theme()}`} onClick={() => transition(() => tell(`Theme: ${setTheme(nextTheme())}`))}>
+        <button type="button" class="icon theme" aria-label={`Theme: ${theme()}`} title={`Theme: ${theme()}`} onClick={() => transition('theme', () => tell(`Theme: ${setTheme(nextTheme())}`))}>
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d={THEME_ICONS[theme()]} /></svg>
         </button>
       </header>

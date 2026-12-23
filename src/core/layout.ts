@@ -90,7 +90,7 @@ export function createLayout(main: HTMLElement) {
 
   for (const pane of panes) {
     pane.querySelector(':scope > .pane-head button')?.addEventListener('click', () => {
-      transition(() => {
+      transition('panes', () => {
         collapse(pane, isOpen(pane))
         describe()
         save()

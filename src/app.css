@@ -118,17 +118,18 @@ button:hover, .button:hover { border-color: var(--accent); }
     time { flex: none; color: var(--muted); font-weight: 400; }
   }
   @media (prefers-reduced-motion: no-preference) {
-    transition: translate 0.15s ease-out, overlay 0.15s allow-discrete, display 0.15s allow-discrete;
+    transition: translate 0.1s ease-out, overlay 0.1s allow-discrete, display 0.1s allow-discrete;
     translate: -100%;
     &[open] { translate: 0; @starting-style { translate: -100%; } }
   }
 }
 
-/* Panes glide when one collapses or opens; their text keeps its size. */
-.pane { view-transition-name: match-element; }
+/* Themes crossfade. Panes slide: no fading, so a pane covers and uncovers what is in it. */
 ::view-transition { pointer-events: none; }
-::view-transition-group(*) { animation-duration: 0.15s; overflow: clip; }
-::view-transition-old(*), ::view-transition-new(*) { height: 100%; object-fit: none; object-position: 0 0; }
+::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 0.1s; animation-timing-function: ease-out; }
+html:active-view-transition-type(panes) .pane { view-transition-name: match-element; view-transition-class: pane; }
+::view-transition-group(.pane) { overflow: clip; }
+::view-transition-old(.pane), ::view-transition-new(.pane) { animation: none; mix-blend-mode: normal; inset: 0; width: 100%; height: 100%; object-fit: none; object-position: 0 0; }
 
 main, .editors { display: flex; }
 main { flex: 1; min-height: 0; border-top: 1px solid var(--line); }
@@ -139,6 +140,7 @@ main { flex: 1; min-height: 0; border-top: 1px solid var(--line); }
   --head: 1.75rem;
   display: flex;
   flex-direction: column;
+  background: var(--bg);
   /* A keystroke in one pane never lays out the others. */
   contain: strict;
 }
