@@ -17,6 +17,8 @@ const inlineEntry = (): Plugin => ({
     if (page?.type !== 'asset') return
     page.source = String(page.source)
       .replace(/>\s+</g, '><')
+      // Next to the logo, which has the same shapes: gzip only looks back 32 KB.
+      .replace(/(<link rel="icon" href="[^"]*"[^>]*>)(.*)(?=<\/head>)/s, '$2$1')
       .replace(/<link rel="stylesheet"[^>]*href="\/([^"]+)"[^>]*>/g, (tag, file) => {
         const css = bundle[file]
         if (css?.type !== 'asset') return tag
@@ -31,6 +33,8 @@ const inlineEntry = (): Plugin => ({
         const code = js.dynamicImports.reduce((c, f) => c.replaceAll(`./${f.split('/').at(-1)}`, `/${f}`), js.code)
           // Vite fills this in later, but only in chunks that still exist. Ours have nothing to preload.
           .replace(/__VITE_PRELOAD__\w*/g, 'void 0')
+          // Written like the favicon, so that they compress together.
+          .replace(/data:image\/svg\+xml,[^"`]*/g, (svg) => svg.replace(/%(20|3c|3e)/gi, decodeURIComponent))
         return `<script type="module">${code.replace(/<(\/script|!--)/gi, '\\x3C$1')}</script>`
       })
   },

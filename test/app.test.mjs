@@ -199,7 +199,7 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     await editor(page, 'HTML').fill('<p>x</p>')
     await saved(page)
     const url = page.url()
-    await page.getByRole('button', { name: 'CSS', exact: true }).click() // Collapses it.
+    await press(page, 'CSS') // Collapses it.
     for (const [i, name] of ['HTML', 'CSS', 'JS', 'Result'].entries()) {
       await page.reload()
       await editor(page, 'HTML').waitFor()
@@ -208,6 +208,7 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
       const link = page.getByRole('button', { name: `Skip to ${name}` })
       assert.ok(await link.evaluate((e) => e === document.activeElement && e.checkVisibility()))
       await page.keyboard.press('Enter')
+      await settled(page)
       assert.equal(await page.evaluate(() => document.activeElement.ariaLabel ?? document.activeElement.title), name === 'Result' ? name : `${name} code`)
     }
     assert.equal(page.url(), url, 'the dot stays in the address')
@@ -258,6 +259,12 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     assert.equal(await page.evaluate(() => document.activeElement.matches('iframe:not([inert])')), true)
   })
 
+  /** Collapsing panes and switching the theme apply in a view transition. */
+  const settled = (page) => page.evaluate(() => document.activeViewTransition?.finished.then(() => {}))
+  const press = async (page, name) => {
+    await page.getByRole('button', { name, exact: true }).click()
+    await settled(page)
+  }
   const box = (page, name) => page.getByRole('region', { name, exact: true }).boundingBox()
 
   scenario('editors are on the left, the result on the right', async (page) => {
@@ -294,22 +301,22 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     const before = await box(page, 'JS')
     const css = page.getByRole('button', { name: 'CSS', exact: true })
     await css.press('Enter')
+    await settled(page)
     assert.equal(await css.getAttribute('aria-expanded'), 'false')
     assert.equal(await editor(page, 'CSS').count(), 0, 'a collapsed editor is not reachable')
     assert.ok((await box(page, 'JS')).height > before.height * 1.3)
     // The separator still works, on the open panes around the collapsed one.
     await page.getByRole('separator', { name: 'Resize HTML' }).press('End')
     assert.ok((await box(page, 'HTML')).height > (await box(page, 'JS')).height * 5)
-    await page.getByRole('button', { name: 'Result', exact: true }).click()
+    await press(page, 'Result')
     assert.ok((await box(page, 'HTML')).width > 1200)
     assert.equal(await page.getByRole('separator', { name: 'Resize editors' }).count(), 0)
     // Edits made meanwhile show when it opens again.
     await editor(page, 'HTML').fill('<p>while closed</p>')
-    await page.getByRole('button', { name: 'Result', exact: true }).click()
+    await press(page, 'Result')
     await result(page).getByText('while closed').waitFor()
   })
 
-  const press = (page, name) => page.getByRole('button', { name, exact: true }).click()
 
   scenario('undo covers the whole dot, by key and by button', async (page) => {
     const [css, js] = [editor(page, 'CSS'), editor(page, 'JS')]
@@ -457,6 +464,12 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     await press(page, 'Theme: dark')
     await page.getByRole('button', { name: 'Theme: system' }).waitFor()
     assert.equal(await background(), LIGHT)
+  })
+
+  scenario('nothing moves for people who prefer that', async (page) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const expanded = await page.getByRole('button', { name: 'CSS', exact: true }).evaluate((b) => (b.click(), [b.ariaExpanded, document.activeViewTransition]))
+    assert.deepEqual(expanded, ['false', null])
   })
 
   scenario('the drawer says what this is', async (page) => {

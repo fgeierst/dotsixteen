@@ -23,6 +23,7 @@ The whole app is one 30 kB page (gzipped). On a CPU slowed down 4x and simulated
 | HTML and CSS edits patched into the running page | They show in about one frame (9 to 17 ms) at full CPU speed; HTML used to take 166 ms |
 | A spare iframe, ready before it is needed | JS edits show in about 55 ms, down from 166 |
 | `import()` on first focus | Suggestions and Emmet (28 kB) cost nothing at startup |
+| View transitions | Panes glide and themes crossfade in a few lines, never while typing |
 | `<dialog>`, `popover`, `field-sizing`, `ariaNotify`, CSS nesting, `light-dark()` | Things that used to need libraries or a lot of code |
 
 ## What we tried, and measured against

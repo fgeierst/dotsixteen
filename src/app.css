@@ -124,6 +124,12 @@ button:hover, .button:hover { border-color: var(--accent); }
   }
 }
 
+/* Panes glide when one collapses or opens; their text keeps its size. */
+.pane { view-transition-name: match-element; }
+::view-transition { pointer-events: none; }
+::view-transition-group(*) { animation-duration: 0.15s; overflow: clip; }
+::view-transition-old(*), ::view-transition-new(*) { height: 100%; object-fit: none; object-position: 0 0; }
+
 main, .editors { display: flex; }
 main { flex: 1; min-height: 0; border-top: 1px solid var(--line); }
 

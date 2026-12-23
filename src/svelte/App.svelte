@@ -4,6 +4,7 @@
   import { createHistory } from '../editor/history'
   import { createLayout, skipTo } from '../core/layout'
   import { currentTheme, nextTheme, THEME_ICONS } from '../core/theme'
+  import { transition } from '../core/transition'
   import { FIELDS, LABELS, type Field, type Dot } from '../core/dot'
   import { recentDots, timeAgo, type Entry } from '../core/dots'
   import { currentDot } from '../core/store'
@@ -100,7 +101,7 @@
   <a class="button" href="./" onclick={(e) => session!.leave(e)}>New dot</a>
   <button type="button" title="Continue in a copy" onclick={fork}>Fork</button>
   <button type="button" onclick={async () => tell(await copyLink(session!))}>Copy link</button>
-  <button type="button" class="icon theme" aria-label="Theme: {theme}" title="Theme: {theme}" onclick={() => tell(`Theme: ${(theme = nextTheme())}`)}>
+  <button type="button" class="icon theme" aria-label="Theme: {theme}" title="Theme: {theme}" onclick={() => transition(() => tell(`Theme: ${(theme = nextTheme())}`))}>
     <svg viewBox="0 0 16 16" aria-hidden="true"><path d={THEME_ICONS[theme]} /></svg>
   </button>
 </header>

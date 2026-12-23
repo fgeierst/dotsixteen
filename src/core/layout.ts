@@ -1,6 +1,8 @@
 // Resizable and collapsible panes. Works on the markup alone:
 //   .pane            grows by --size among its siblings; its heading holds a button
 //   [role=separator] resizes the nearest open pane on each side of it
+import { transition } from './transition'
+
 const KEY = 'layout'
 const [MIN, MAX, STEP] = [10, 90, 5]
 
@@ -88,9 +90,11 @@ export function createLayout(main: HTMLElement) {
 
   for (const pane of panes) {
     pane.querySelector(':scope > .pane-head button')?.addEventListener('click', () => {
-      collapse(pane, isOpen(pane))
-      describe()
-      save()
+      transition(() => {
+        collapse(pane, isOpen(pane))
+        describe()
+        save()
+      })
     })
   }
 
@@ -106,8 +110,9 @@ export function createLayout(main: HTMLElement) {
 }
 
 /** The skip links. Not `href="#css"`, because the address holds the dot. */
-export function skipTo(pane: string) {
+export async function skipTo(pane: string) {
   const el = document.getElementById(pane)!
   el.querySelector<HTMLElement>('.pane-head [aria-expanded="false"]')?.click()
+  await document.activeViewTransition?.updateCallbackDone
   el.querySelector<HTMLElement>('textarea, iframe:not([inert])')?.focus()
 }

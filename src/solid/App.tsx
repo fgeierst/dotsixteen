@@ -3,6 +3,7 @@ import { createEditor } from '../editor/editor'
 import { createHistory } from '../editor/history'
 import { createLayout, skipTo } from '../core/layout'
 import { currentTheme, nextTheme, THEME_ICONS } from '../core/theme'
+import { transition } from '../core/transition'
 import { FIELDS, LABELS, type Field, type Dot } from '../core/dot'
 import { recentDots, timeAgo, type Entry } from '../core/dots'
 import { currentDot } from '../core/store'
@@ -105,7 +106,7 @@ export function App(props: { dot: Dot; notice: string }) {
         <a class="button" href="./" onClick={(e) => session.leave(e)}>New dot</a>
         <button type="button" title="Continue in a copy" onClick={fork}>Fork</button>
         <button type="button" onClick={async () => tell(await copyLink(session))}>Copy link</button>
-        <button type="button" class="icon theme" aria-label={`Theme: ${theme()}`} title={`Theme: ${theme()}`} onClick={() => tell(`Theme: ${setTheme(nextTheme())}`)}>
+        <button type="button" class="icon theme" aria-label={`Theme: ${theme()}`} title={`Theme: ${theme()}`} onClick={() => transition(() => tell(`Theme: ${setTheme(nextTheme())}`))}>
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d={THEME_ICONS[theme()]} /></svg>
         </button>
       </header>
