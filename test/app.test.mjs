@@ -317,6 +317,31 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     await drawer(page).waitFor({ state: 'hidden' }) // A click beside it closes it.
   })
 
+  scenario('switching while a save is under way keeps the last edit', async (page) => {
+    await makeDot(page, 'A', '<p>a</p>')
+    await page.getByRole('link', { name: 'New dot' }).click()
+    await page.waitForFunction(() => !location.hash)
+    await makeDot(page, 'B', '<p>b</p>')
+    await openDrawer(page)
+    // Around the moment the autosave starts.
+    for (const wait of [280, 298, 300, 302, 306, 320]) {
+      const text = `<p>${wait}</p>`
+      await page.evaluate(([text, wait]) => {
+        const area = document.querySelector('#html textarea')
+        area.value = text
+        area.dispatchEvent(new InputEvent('input'))
+        setTimeout(() => document.querySelector('.drawer li button:not([aria-current])').click(), wait)
+      }, [text, wait])
+      await page.waitForFunction((t) => (document.querySelector('#html textarea')?.value ?? t) !== t, text)
+      const kept = await page.evaluate(() => Promise.all(Object.keys(localStorage).filter((k) => k.startsWith('dot:')).map(async (k) => {
+        const bytes = Uint8Array.fromBase64(localStorage[k].slice(1), { alphabet: 'base64url' })
+        return (await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).json())[1]
+      })))
+      assert.ok(kept.includes(text), `${wait} ms: ${kept}`)
+      await openDrawer(page)
+    }
+  })
+
   scenario('a dot opened from its link again is the same recent dot', async (page, context) => {
     await makeDot(page, 'Linked', '<p>x</p>')
     await page.reload()

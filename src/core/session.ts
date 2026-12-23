@@ -20,7 +20,9 @@ export function createSession(initial: Dot, previewHost: HTMLElement, steps: His
   let renderTimer = 0
   let saveTimer = 0
   let cssFrame = 0
-  let unsaved = false
+  // Counted, because edits and leaving can both happen while a save is under way.
+  let edits = 0
+  let savedEdits = 0
 
   let renders = 0
 
@@ -39,13 +41,13 @@ export function createSession(initial: Dot, previewHost: HTMLElement, steps: His
   const save = async () => {
     clearTimeout(saveTimer)
     saveTimer = 0
-    unsaved = false
+    const saving = edits
     try {
       const length = await saveDot(dot)
+      savedEdits = saving
       if (!saveTimer) onSaved(length)
       return true
     } catch {
-      unsaved = true
       onProblem(TOO_LARGE)
       return false
     }
@@ -68,11 +70,11 @@ export function createSession(initial: Dot, previewHost: HTMLElement, steps: His
     save,
     /** Switches to a recent dot, but never drops edits that could not be saved. */
     async open(id: string) {
-      if (id !== currentDot() && (!unsaved || (await save()))) openDot(id)
+      if (id !== currentDot() && (edits === savedEdits || (await save()))) openDot(id)
     },
     /** For links that leave this dot: saves the last edits first. */
     async leave(e: MouseEvent) {
-      if (!unsaved || e.ctrlKey || e.metaKey || e.shiftKey) return
+      if (edits === savedEdits || e.ctrlKey || e.metaKey || e.shiftKey) return
       e.preventDefault()
       const { href } = e.currentTarget as HTMLAnchorElement
       if (await save()) location.href = href
@@ -81,7 +83,7 @@ export function createSession(initial: Dot, previewHost: HTMLElement, steps: His
     edit(field: Field | 'title', value: string): boolean {
       if (dot[field] === value) return false
       dot[field] = value
-      unsaved = true
+      edits++
       clearTimeout(saveTimer)
       saveTimer = window.setTimeout(save, SAVE_DELAY)
       if (field === 'css') {
