@@ -85,6 +85,7 @@ npm run deploy   # build and upload to Cloudflare
 | `test/fuzz-editor.test.mjs` | Undoing everything restores the start, redoing it the end; edits leave the rest alone; what is painted is the text |
 | `test/fuzz-session.test.mjs` | In any order of edits, slow saves, forks, Back and reloads, the link, the recent dots and the preview tabs end up with what was typed. Runs in a simulated browser, `test/browser-sim.mjs` |
 | `test/fuzz-dots.test.mjs` | The recent dots match a simple list, also when storage is full or refuses to write |
+| `test/fuzz-file.test.mjs` | Loading an HTML file loses no text; saving a dot and loading it again keeps its meaning |
 | `test/fuzz-loops.test.mjs` | Code with the loop guard behaves the same, and the guard runs once per round |
 
 Search longer, with other cases, for example before a release:

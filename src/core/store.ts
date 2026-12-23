@@ -2,7 +2,7 @@
 import { run } from './background'
 import { decodeDot, encodeDot } from './codec'
 import type { Dot } from './dot'
-import { dotId, rememberDot } from './dots'
+import { dotId, latestLink, rememberDot } from './dots'
 import { VIEW } from './mirror'
 
 const PARAM = 'dot'
@@ -15,6 +15,12 @@ const linkedDot = () =>
 
 /** The address we last wrote. If it is another one now, this page is about to be replaced. */
 let address = location.href
+
+/** Puts a dot in the address, and when: see latestLink(). */
+function show(link: string) {
+  history.replaceState({ id: currentDot(), time: Date.now() }, '', `${location.pathname}#${PARAM}=${link}`)
+  address = location.href
+}
 
 let id = ''
 /** Which of the recent dots this page shows. Kept, because the address may already be the next dot's. */
@@ -32,8 +38,10 @@ export function forkDot(): boolean {
 }
 
 export async function loadDot(): Promise<Dot | null> {
-  const text = linkedDot()
-  return text ? decodeDot(text) : null
+  const text = latestLink(linkedDot())
+  if (!text) return null
+  if (text !== linkedDot()) show(text)
+  return decodeDot(text)
 }
 
 /** What the link holds. Throws if the dot does not fit. */
@@ -50,8 +58,7 @@ export async function saveDot(dot: Dot): Promise<number> {
   const text = await packDot(dot)
   rememberDot(id, dot.title, text)
   if (location.href === address && id === currentDot()) {
-    history.replaceState({ id }, '', `${location.pathname}#${PARAM}=${text}`)
-    address = location.href
+    show(text)
   }
   return location.href.length
 }
