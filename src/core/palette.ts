@@ -502,7 +502,8 @@ export function offerMore(app: App, done: string) {
   const button = document.querySelector<HTMLElement>('.copy')!
   // Tab moves on past its end. Then it would only be in the way.
   popover.addEventListener('focusout', ({ relatedTarget }) => relatedTarget && relatedTarget !== button && !popover!.contains(relatedTarget as Node) && close())
-  popover.addEventListener('toggle', (e) => (button.lastChild!.textContent = (e as ToggleEvent).newState === 'open' ? 'Copied' : 'Copy link'))
+  // Not `toggle`: that comes after the focus is back on the button, which would be read out with the old name.
+  popover.addEventListener('beforetoggle', (e) => (button.lastChild!.textContent = (e as ToggleEvent).newState === 'open' ? 'Copied' : 'Copy link'))
   button.after(popover)
   popover.showPopover()
 }
