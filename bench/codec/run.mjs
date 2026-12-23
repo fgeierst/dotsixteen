@@ -1,7 +1,7 @@
 import { launch, openPage } from '../lib/browser.mjs'
 import { serve } from '../lib/serve.mjs'
 const srv = await serve('dist'), browser = await launch(), f = (n) => n.toFixed(1)
-console.log('| codec | download KB (gz) | load ms | link, 2 KB pen | link, 20 KB pen | encode ms 2 / 20 KB | decode ms 2 / 20 KB |\n|:--|--:|--:|--:|--:|--:|--:|')
+console.log('| codec | download KB (gz) | load ms | link, 2 KB dot | link, 20 KB dot | encode ms 2 / 20 KB | decode ms 2 / 20 KB |\n|:--|--:|--:|--:|--:|--:|--:|')
 const names = await (async () => { const p = await openPage(browser, { network: null }); await p.page.goto(srv.url); const n = await p.page.evaluate(() => window.names); await p.context.close(); return n })()
 for (const name of names) {
   const p = await openPage(browser)

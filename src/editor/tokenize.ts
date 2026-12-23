@@ -33,7 +33,7 @@ const grammars = { html, css, js } as unknown as Record<string, Grammar>
 const [cssRules, jsRules] = [grammars.css.repository!, grammars.js.repository!]
 cssRules['rule-set'].begin = cssRules['rule-set'].begin!.replace('[^@{};<]*?', '[^@{};<]{0,200}?')
 jsRules.properties.match = jsRules.properties.match!.replace('|', '|(?<![\\w$])')
-// Pens are plain JS, where `i<n` is a comparison and not the start of a JSX tag.
+// Dots are plain JS, where `i<n` is a comparison and not the start of a JSX tag.
 grammars.js.patterns = grammars.js.patterns.filter((r) => !r.include?.startsWith('#jsx'))
 
 const byScope = new Map(Object.values(grammars).map((g) => [g.scopeName, g]))

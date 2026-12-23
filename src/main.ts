@@ -1,19 +1,19 @@
 import './app.css'
 import { mount } from '#shell'
 import { afterPaint, mark, watchSlowInteractions } from './core/perf'
-import type { Pen } from './core/pen'
+import type { Dot } from './core/dot'
 import { randomName } from './core/name'
-import { loadPen } from './core/store'
+import { loadDot } from './core/store'
 
-let pen: Pen | null = null
+let dot: Dot | null = null
 let notice = ''
 try {
-  pen = await loadPen()
+  dot = await loadDot()
 } catch {
-  notice = 'This link is damaged, so here is a new pen'
+  notice = 'This link is damaged, so here is a new dot'
 }
 
-mount(document.getElementById('app')!, pen ?? { title: randomName(), html: '', css: '', js: '' }, notice)
+mount(document.getElementById('app')!, dot ?? { title: randomName(), html: '', css: '', js: '' }, notice)
 mark('editors-mounted')
 afterPaint(() => mark('editors-ready'))
 watchSlowInteractions()

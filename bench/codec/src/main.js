@@ -1,4 +1,4 @@
-// Which compressor should pack a pen into its link? Native, JS or WebAssembly.
+// Which compressor should pack a dot into its link? Native, JS or WebAssembly.
 import { acorn } from './acorn.js'
 const pump = (bytes, t) => new Response(new Blob([bytes]).stream().pipeThrough(t)).bytes()
 const te = new TextEncoder()
@@ -19,7 +19,7 @@ window.runCodec = async (name, sizes, reps) => {
   const [load, codec] = await time(CODECS[name])
   const out = { load, sizes: {} }
   for (const size of sizes) {
-    const text = JSON.stringify(['Pen', '', '', acorn.slice(20_000, 20_000 + size)])
+    const text = JSON.stringify(['Dot', '', '', acorn.slice(20_000, 20_000 + size)])
     const e = [], d = []
     let bytes
     for (let i = 0; i < reps; i++) {

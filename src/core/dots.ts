@@ -1,26 +1,27 @@
-// The pens edited in this browser, in localStorage:
-//   pens         a small index, newest first, so that listing does not read every pen
+// The dots edited in this browser, in localStorage:
+//   pens         a small index, newest first, so that listing does not read every dot
 //   pen:<id>     what the link holds
 //   undo:<id>    its undo steps
-// A tab knows its pen by the id in history.state, which survives a reload and Back.
+// The keys say pen, as dots were called at first; new names would lose what people have.
+// A tab knows its dot by the id in history.state, which survives a reload and Back.
 export type Entry = { id: string; title: string; time: number; size: number }
 
 const INDEX = 'pens'
 const LIMIT = 50
 
-/** Storage may be blocked or full. The link still holds the pen, so carry on without. */
+/** Storage may be blocked or full. The link still holds the dot, so carry on without. */
 const attempt = <T>(fn: () => T): T | undefined => {
   try {
     return fn()
   } catch {}
 }
 
-export const recentPens = (): Entry[] => attempt(() => JSON.parse(localStorage.getItem(INDEX) ?? '[]')) ?? []
+export const recentDots = (): Entry[] => attempt(() => JSON.parse(localStorage.getItem(INDEX) ?? '[]')) ?? []
 
-/** The pen in this tab. A link that was opened by hand is recognized by what it holds. */
-export function penId(link: string | null): string {
+/** The dot in this tab. A link that was opened by hand is recognized by what it holds. */
+export function dotId(link: string | null): string {
   if (history.state?.id) return history.state.id
-  const known = link && recentPens().find((p) => p.size === link.length && attempt(() => localStorage.getItem(`pen:${p.id}`)) === link)
+  const known = link && recentDots().find((p) => p.size === link.length && attempt(() => localStorage.getItem(`pen:${p.id}`)) === link)
   const id = known ? known.id : crypto.randomUUID()
   history.replaceState({ id }, '')
   return id
@@ -31,11 +32,11 @@ const forget = ({ id }: Entry) => {
   localStorage.removeItem(`undo:${id}`)
 }
 
-export function rememberPen(id: string, title: string, link: string) {
+export function rememberDot(id: string, title: string, link: string) {
   attempt(() => {
-    // Copying the link saves too, but does not make a pen newer.
+    // Copying the link saves too, but does not make a dot newer.
     if (localStorage.getItem(`pen:${id}`) === link) return
-    const others = recentPens().filter((p) => p.id !== id)
+    const others = recentDots().filter((p) => p.id !== id)
     others.splice(LIMIT - 1).forEach(forget)
     for (;;) {
       try {
@@ -52,11 +53,11 @@ export function rememberPen(id: string, title: string, link: string) {
   })
 }
 
-/** Loads a pen into this tab. Back returns to the one before. */
-export function openPen(id: string) {
+/** Loads a dot into this tab. Back returns to the one before. */
+export function openDot(id: string) {
   const link = attempt(() => localStorage.getItem(`pen:${id}`))
   if (!link) return
-  history.pushState({ id }, '', `${location.pathname}#pen=${link}`)
+  history.pushState({ id }, '', `${location.pathname}#dot=${link}`)
   location.reload()
 }
 

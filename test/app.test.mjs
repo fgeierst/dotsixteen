@@ -25,7 +25,7 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     const context = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'], ...options })
     const page = await context.newPage()
     const errors = []
-    page.on('pageerror', (e) => { if (!e.stack?.includes('srcdoc')) errors.push(e.message) }) // errors of the pen are fine
+    page.on('pageerror', (e) => { if (!e.stack?.includes('srcdoc')) errors.push(e.message) }) // errors of the dot are fine
     await page.addInitScript(() => {
       window.spoken = []
       Document.prototype.ariaNotify = (m) => window.spoken.push(m)
@@ -43,18 +43,18 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
   scenario('edits show in the result and survive a reload', async (page) => {
     await editor(page, 'HTML').fill('<p id="x">Grüße 👋</p>')
     await editor(page, 'JS').fill('document.querySelector("#x").append(" </script> ok")')
-    await page.getByLabel('Pen title').fill('My pen')
+    await page.getByLabel('Dot title').fill('My dot')
     await result(page).getByText('Grüße 👋 </script> ok').waitFor()
     await saved(page)
     await page.reload()
     await result(page).getByText('Grüße 👋 </script> ok').waitFor()
-    assert.equal(await page.title(), 'My pen · dotfivepen')
+    assert.equal(await page.title(), 'My dot · dotfivepen')
     // The other form of the parameter works too.
     await page.goto(page.url().replace('/#', '/?'))
     await result(page).getByText('Grüße 👋 </script> ok').waitFor()
   })
 
-  scenario('a CSS edit restyles in place and keeps the state of the pen', async (page) => {
+  scenario('a CSS edit restyles in place and keeps the state of the dot', async (page) => {
     await editor(page, 'HTML').fill('<button>Clicked 0 times</button>')
     await editor(page, 'JS').fill('let n = 0; document.querySelector("button").onclick = (e) => { e.target.textContent = `Clicked ${++n} times` }')
     await saved(page)
@@ -65,7 +65,7 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     assert.equal(await button.evaluate((b) => getComputedStyle(b).color), 'rgb(1, 2, 3)')
   })
 
-  scenario('opening another pen link in the same tab loads it', async (page) => {
+  scenario('opening another dot link in the same tab loads it', async (page) => {
     const starter = page.url()
     await editor(page, 'HTML').fill('<p>first</p>')
     await saved(page)
@@ -77,12 +77,24 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     await result(page).getByText('first').waitFor()
   })
 
-  scenario('a damaged link says so and opens a new pen', async (page) => {
+  scenario('links from when dots were called pens still open', async (page) => {
+    await editor(page, 'HTML').fill('<p>old</p>')
+    await saved(page)
+    const { origin, hash } = new URL(page.url())
+    assert.match(hash, /^#dot=1/)
+    for (const old of [hash.replace('dot', 'pen'), hash.replace('#dot', '?pen'), hash.replace('#', '?')]) {
+      await page.goto('about:blank')
+      await page.goto(`${origin}/${old}`)
+      await result(page).getByText('old').waitFor()
+    }
+  })
+
+  scenario('a damaged link says so and opens a new dot', async (page) => {
     await page.getByText('This link is damaged').waitFor()
     assert.equal((await page.evaluate(() => window.spoken)).length, 1)
-  }, { path: '/#pen=1garbage' })
+  }, { path: '/#dot=1garbage' })
 
-  scenario('a pen that does not fit in a link says so', async (page) => {
+  scenario('a dot that does not fit in a link says so', async (page) => {
     const before = page.url()
     await editor(page, 'CSS').evaluate((a) => {
       // Random, so that it does not compress.
@@ -90,11 +102,11 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
       a.setRangeText(`/*${noise}*/`, 0, a.value.length)
       a.dispatchEvent(new InputEvent('input'))
     })
-    await page.getByText('Not saved: this pen is too large').waitFor()
+    await page.getByText('Not saved: this dot is too large').waitFor()
     assert.equal(page.url(), before)
   })
 
-  scenario('a pen cannot reach the app', async (page) => {
+  scenario('a dot cannot reach the app', async (page) => {
     await editor(page, 'JS').fill('let r; try { r = parent.document.title } catch (e) { r = e.name } document.body.textContent = r + " " + origin')
     await result(page).getByText('SecurityError null').waitFor()
   })
@@ -107,7 +119,7 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     await result(page).getByText('sum 300').waitFor()
   })
 
-  scenario('a pen that focuses itself does not steal focus from the editor', async (page) => {
+  scenario('a dot that focuses itself does not steal focus from the editor', async (page) => {
     await editor(page, 'HTML').fill('<input autofocus id="i"><p>done</p>')
     await editor(page, 'JS').fill('i.focus()')
     await result(page).getByText('done').waitFor()
@@ -163,8 +175,8 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     assert.equal(await page.evaluate(() => document.activeElement.tagName), 'IFRAME')
   })
 
-  scenario('a new pen is empty, with a random name that is kept in its link', async (page) => {
-    const name = () => page.getByLabel('Pen title').inputValue()
+  scenario('a new dot is empty, with a random name that is kept in its link', async (page) => {
+    const name = () => page.getByLabel('Dot title').inputValue()
     const first = await name()
     for (const pane of ['HTML', 'CSS', 'JS']) assert.equal(await editor(page, pane).inputValue(), '')
     assert.match(first, /^[A-Z][a-z]+ [a-z]+$/)
@@ -234,7 +246,7 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
 
   const press = (page, name) => page.getByRole('button', { name, exact: true }).click()
 
-  scenario('undo covers the whole pen, by key and by button', async (page) => {
+  scenario('undo covers the whole dot, by key and by button', async (page) => {
     const [css, js] = [editor(page, 'CSS'), editor(page, 'JS')]
     const enabled = (name) => page.getByRole('button', { name, exact: true }).getAttribute('aria-disabled').then((d) => d === 'false')
     assert.deepEqual([await enabled('Undo'), await enabled('Redo')], [false, false])
@@ -260,28 +272,28 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     assert.deepEqual([await js.inputValue(), await css.inputValue()], ['//one two', 'p {}'])
   })
 
-  const drawer = (page) => page.getByRole('dialog', { name: 'Recent pens' })
+  const drawer = (page) => page.getByRole('dialog', { name: 'Recent dots' })
   const openDrawer = async (page) => {
-    await page.getByRole('button', { name: 'dotfivepen, recent pens' }).click()
+    await page.getByRole('button', { name: 'dotfivepen, recent dots' }).click()
     await drawer(page).waitFor()
     return drawer(page)
   }
-  const makePen = async (page, title, html) => {
-    await page.getByLabel('Pen title').fill(title)
+  const makeDot = async (page, title, html) => {
+    await page.getByLabel('Dot title').fill(title)
     await editor(page, 'HTML').fill(html)
     await saved(page)
   }
   const reopened = (page, title) => page.waitForFunction((t) => document.querySelector('.title input')?.value === t, title)
 
-  scenario('the drawer lists edited pens and switches between them, each with its own undo', async (page) => {
-    await (await openDrawer(page)).getByText('Pens you edit show up here').waitFor()
+  scenario('the drawer lists edited dots and switches between them, each with its own undo', async (page) => {
+    await (await openDrawer(page)).getByText('Dots you edit show up here').waitFor()
     await page.keyboard.press('Escape')
     assert.equal(await page.evaluate(() => document.activeElement.className), 'logo', 'the focus returns')
-    await makePen(page, 'First', '<p>1</p>')
+    await makeDot(page, 'First', '<p>1</p>')
     await editor(page, 'HTML').fill('<p>1b</p>') // Not saved yet when leaving.
-    await page.getByRole('link', { name: 'New pen' }).click()
+    await page.getByRole('link', { name: 'New dot' }).click()
     await page.waitForFunction(() => !location.hash)
-    await makePen(page, 'Second', '<p>2</p>')
+    await makeDot(page, 'Second', '<p>2</p>')
     const list = await openDrawer(page)
     const items = list.getByRole('listitem')
     assert.deepEqual((await items.allInnerTexts()).map((s) => s.split(/\s+/).join(' ')), ['Second just now', 'First just now'])
@@ -310,8 +322,8 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     await drawer(page).waitFor({ state: 'hidden' }) // A click beside it closes it.
   })
 
-  scenario('a pen opened from its link again is the same recent pen', async (page, context) => {
-    await makePen(page, 'Linked', '<p>x</p>')
+  scenario('a dot opened from its link again is the same recent dot', async (page, context) => {
+    await makeDot(page, 'Linked', '<p>x</p>')
     await page.reload()
     await reopened(page, 'Linked')
     const other = await context.newPage()
@@ -322,11 +334,11 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
   })
 
   scenario('works when storage is full or blocked', async (page) => {
-    // Room for two of these pens, not three.
+    // Room for two of these dots, not three.
     for (const title of ['One', 'Two', 'Three']) {
       await page.goto(srv.url)
-      await reopened(page, await page.getByLabel('Pen title').inputValue())
-      await page.getByLabel('Pen title').fill(title)
+      await reopened(page, await page.getByLabel('Dot title').inputValue())
+      await page.getByLabel('Dot title').fill(title)
       await editor(page, 'JS').evaluate((a) => {
         const noise = Array.from({ length: 40 }, () => crypto.getRandomValues(new Uint8Array(12_000)).toBase64()).join('')
         a.value = `/*${noise}*/`
@@ -345,7 +357,7 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     await page.goto(srv.url)
     await editor(page, 'HTML').fill('<p>still works</p>')
     await saved(page)
-    await (await openDrawer(page)).getByText('Pens you edit show up here').waitFor()
+    await (await openDrawer(page)).getByText('Dots you edit show up here').waitFor()
   })
 
   /** Fills an editor, with the caret where | is, and types. */
@@ -390,7 +402,7 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     assert.equal(await css.inputValue(), 'p {\n  marg\n}')
   })
 
-  scenario('suggests what fits the language and the pen', async (page) => {
+  scenario('suggests what fits the language and the dot', async (page) => {
     const js = await write(page, 'JS', '|', 'document.querySelectorA')
     await page.keyboard.press('Tab')
     assert.equal(await js.inputValue(), 'document.querySelectorAll')
@@ -431,7 +443,7 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     scenario(`no axe violations (${colorScheme}, ${width}px)`, async (page) => {
       await editor(page, 'CSS').focus()
       await page.evaluate(axe)
-      // The pen itself is the author's responsibility.
+      // The dot itself is the author's responsibility.
       const { violations } = await page.evaluate(() => axe.run({ exclude: ['iframe'] }, { iframes: false }))
       assert.deepEqual(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target + ' ' + n.any[0]?.message)}`), [])
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scrolling')

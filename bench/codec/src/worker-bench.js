@@ -1,6 +1,6 @@
 // What the worker saves: main-thread time for one save + loop guard, inline and off-thread.
 import { acorn } from './acorn.js'
-import { encodePen } from '../../../src/core/codec.ts'
+import { encodeDot } from '../../../src/core/codec.ts'
 import { guardLoops } from '../../../src/core/loops.ts'
 import { run } from '../../../src/core/background.ts'
 const median = (xs) => xs.sort((a, b) => a - b)[xs.length >> 1]
@@ -17,12 +17,12 @@ async function measure(f) {
 window.compare = async (size) => {
   // A whole number of top-level statements, so that it parses.
   const js = 'function area(w, h) {\n  for (let i = 0; i < w; i++) h += `${w * i} px`.length\n  return h\n}\n'.repeat(Math.ceil(size / 95))
-  const pen = { title: '', html: '', css: '', js }
+  const dot = { title: '', html: '', css: '', js }
   const inline = [], off = []
   await run('guardLoops', js)
   for (let i = 0; i < 9; i++) {
-    inline.push(await measure(async () => { guardLoops(js); await encodePen(pen) }))
-    off.push(await measure(() => Promise.all([run('guardLoops', js), run('encodePen', pen)])))
+    inline.push(await measure(async () => { guardLoops(js); await encodeDot(dot) }))
+    off.push(await measure(() => Promise.all([run('guardLoops', js), run('encodeDot', dot)])))
   }
   return [inline, off].map((x) => [median(x.map((r) => r[0])), median(x.map((r) => r[1]))])
 }

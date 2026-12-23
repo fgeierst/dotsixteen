@@ -58,28 +58,28 @@ What made the difference:
 - **Spans instead of CSS custom highlights.** With the highlight API every change repainted all lines it touched: 24 ms per key instead of 14 at 1 KB, in the same editor.
 - **Own undo history.** Chrome splits native undo into single characters when other DOM changes while typing, and its scripted `insertText` takes 3.5 s for 2,000 lines.
 
-- **Highlighting resumes at the changed line** and stops where the result is the same as before. In the app with a 50 KB pen this took typing from 76 to 56 ms per key.
+- **Highlighting resumes at the changed line** and stops where the result is the same as before. In the app with a 50 KB dot this took typing from 76 to 56 ms per key.
 
 The table predates that last change and completion.
 
 ### Completion and Emmet
 
 About 28 kB (gz), mostly Emmet, in a chunk that loads when an editor is first focused, so startup pays under 1 kB.
-Names come from the browser itself (`CSS.supports`, the prototypes of DOM classes) and from the words in the pen, not from bundled lists; only HTML tags and attributes are listed.
+Names come from the browser itself (`CSS.supports`, the prototypes of DOM classes) and from the words in the dot, not from bundled lists; only HTML tags and attributes are listed.
 
 | | With | Without | |
 |:--|--:|--:|:--|
 | Typing, per key | 26.9 ms | 25.8 ms | noise |
 | Typing latency, p95 | 32.8 ms | 28.6 ms | slower by 0.5 to 20% |
-| Typing, 50 KB pen | 63.4 ms | 63.9 ms | noise |
+| Typing, 50 KB dot | 63.4 ms | 63.9 ms | noise |
 
 The price of our own editor is about 780 lines, 240 of them completion, that we maintain. If we ever need multiple cursors, folding or search within the editor, CodeMirror 6 is the one to switch to; `createEditor()` is the only place to change.
 
 ## WebAssembly: no
 
-Candidates were the pen's link compression (`bench/codec`). Brotli makes links 6 to 15% shorter, but has to load before a pen can open.
+Candidates were the dot's link compression (`bench/codec`). Brotli makes links 6 to 15% shorter, but has to load before a dot can open.
 
-| | Download (gz) | Load | Link, 20 KB pen | Encode | Decode |
+| | Download (gz) | Load | Link, 20 KB dot | Encode | Decode |
 |:--|--:|--:|--:|--:|--:|
 | **Native `CompressionStream`** | **0** | **1 ms** | **9.1 kB** | **4.7 ms** | **2.6 ms** |
 | fflate (JS) | 4.3 kB | 84 ms | 9.4 kB | 3.9 ms | 1.6 ms |
@@ -97,7 +97,7 @@ It packs the link and parses the JS to guard loops. The parser is bigger than th
 | 20 KB | 18.3 ms | 1.2 ms |
 | 100 KB | 65.2 ms | 3.0 ms |
 
-The loop guard is needed because sandboxed iframes can share our process: an endless loop in a pen, such as a half-typed `while`, froze the editor in testing.
+The loop guard is needed because sandboxed iframes can share our process: an endless loop in a dot, such as a half-typed `while`, froze the editor in testing.
 
 ## One HTML file
 
@@ -106,5 +106,5 @@ Inlining the entry JS and CSS saves a round trip: first paint at 282 ms instead 
 ## Perceived speed
 
 - The result loads in a hidden frame and swaps in once painted, so edits never flash white.
-- CSS edits apply in place, without a reload, and keep the pen's state.
+- CSS edits apply in place, without a reload, and keep the dot's state.
 - A pane shows its text and colors in the same frame as the key press.

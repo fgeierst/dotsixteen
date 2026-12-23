@@ -1,21 +1,21 @@
 import { run, warmUp } from './background'
 import type { History } from '../editor/history'
-import type { Field, Pen } from './pen'
+import type { Field, Dot } from './dot'
 import { createPreview } from './preview'
-import { loadUndo, openPen, saveUndo } from './pens'
-import { currentPen, savePen } from './store'
+import { loadUndo, openDot, saveUndo } from './dots'
+import { currentDot, saveDot } from './store'
 
-/** Reloading runs the pen's script again, so wait for a short pause. CSS needs no pause. */
+/** Reloading runs the dot's script again, so wait for a short pause. CSS needs no pause. */
 const RENDER_DELAY = 150
 const SAVE_DELAY = 300
-/** Pens without loops skip the guard, and with it the wait for the worker. */
+/** Dots without loops skip the guard, and with it the wait for the worker. */
 const HAS_LOOP = /\b(for|while)\b/
 
-const TOO_LARGE = 'Not saved: this pen is too large for a link'
+const TOO_LARGE = 'Not saved: this dot is too large for a link'
 
 /** Everything that happens after an edit. The UI only reports edits and shows what comes back. */
-export function createSession(initial: Pen, previewHost: HTMLElement, steps: History, onSaved: (linkLength: number) => void, onProblem: (message: string) => void) {
-  const pen = { ...initial }
+export function createSession(initial: Dot, previewHost: HTMLElement, steps: History, onSaved: (linkLength: number) => void, onProblem: (message: string) => void) {
+  const dot = { ...initial }
   const preview = createPreview(previewHost, () => onProblem('Stopped a loop that ran too long'))
   let renderTimer = 0
   let saveTimer = 0
@@ -27,21 +27,21 @@ export function createSession(initial: Pen, previewHost: HTMLElement, steps: His
   const render = async () => {
     renderTimer = 0
     const turn = ++renders
-    const js = HAS_LOOP.test(pen.js) ? await run('guardLoops', pen.js).catch(() => pen.js) : pen.js
-    if (turn === renders) preview.render({ ...pen, js })
+    const js = HAS_LOOP.test(dot.js) ? await run('guardLoops', dot.js).catch(() => dot.js) : dot.js
+    if (turn === renders) preview.render({ ...dot, js })
   }
   const queueRender = () => {
     clearTimeout(renderTimer)
     renderTimer = window.setTimeout(render, RENDER_DELAY)
   }
 
-  /** Resolves with whether the link now holds the pen. */
+  /** Resolves with whether the link now holds the dot. */
   const save = async () => {
     clearTimeout(saveTimer)
     saveTimer = 0
     unsaved = false
     try {
-      const length = await savePen(pen)
+      const length = await saveDot(dot)
       if (!saveTimer) onSaved(length)
       return true
     } catch {
@@ -53,12 +53,12 @@ export function createSession(initial: Pen, previewHost: HTMLElement, steps: His
 
   addEventListener('visibilitychange', () => {
     if (document.hidden && saveTimer) void save()
-    if (document.hidden) saveUndo(currentPen(), steps.save())
+    if (document.hidden) saveUndo(currentDot(), steps.save())
   })
   // Not on every save: it can be large. Leaving the page is when it is needed.
-  addEventListener('pagehide', () => saveUndo(currentPen(), steps.save()))
-  steps.load(loadUndo(currentPen()))
-  // Pasting another pen link into this tab only changes the hash.
+  addEventListener('pagehide', () => saveUndo(currentDot(), steps.save()))
+  steps.load(loadUndo(currentDot()))
+  // Pasting another dot link into this tab only changes the hash.
   addEventListener('hashchange', () => location.reload())
 
   void render()
@@ -66,11 +66,11 @@ export function createSession(initial: Pen, previewHost: HTMLElement, steps: His
 
   return {
     save,
-    /** Switches to a recent pen, but never drops edits that could not be saved. */
+    /** Switches to a recent dot, but never drops edits that could not be saved. */
     async open(id: string) {
-      if (id !== currentPen() && (!unsaved || (await save()))) openPen(id)
+      if (id !== currentDot() && (!unsaved || (await save()))) openDot(id)
     },
-    /** For links that leave this pen: saves the last edits first. */
+    /** For links that leave this dot: saves the last edits first. */
     async leave(e: MouseEvent) {
       if (!unsaved || e.ctrlKey || e.metaKey || e.shiftKey) return
       e.preventDefault()
@@ -79,15 +79,15 @@ export function createSession(initial: Pen, previewHost: HTMLElement, steps: His
     },
     /** Returns false if nothing changed. */
     edit(field: Field | 'title', value: string): boolean {
-      if (pen[field] === value) return false
-      pen[field] = value
+      if (dot[field] === value) return false
+      dot[field] = value
       unsaved = true
       clearTimeout(saveTimer)
       saveTimer = window.setTimeout(save, SAVE_DELAY)
       if (field === 'css') {
         cssFrame ||= requestAnimationFrame(() => {
           cssFrame = 0
-          if (!renderTimer && !preview.restyle(pen.css)) queueRender()
+          if (!renderTimer && !preview.restyle(dot.css)) queueRender()
         })
       } else if (field !== 'title') queueRender()
       return true

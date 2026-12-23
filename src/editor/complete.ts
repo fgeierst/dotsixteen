@@ -29,14 +29,14 @@ const membersOf = (object: object | null) => {
   for (let o = object; o && o !== Object.prototype; o = Object.getPrototypeOf(o)) names.push(...Object.getOwnPropertyNames(o))
   return names.filter((n) => /^[a-z]\w*$/i.test(n) && n !== 'constructor')
 }
-/** What a value of unknown type may have: the members of the types pens use most. */
+/** What a value of unknown type may have: the members of the types dots use most. */
 const jsMembers = once(() => {
   const types = [Document, HTMLInputElement, HTMLCanvasElement, CanvasRenderingContext2D, DOMTokenList, CSSStyleDeclaration, KeyboardEvent, PointerEvent, Response, Array, String, Map, Set, Promise, Number, Date]
   return [...new Set(types.flatMap((t) => membersOf(t.prototype)))].sort()
 })
 
 /** The words in all three panes, so that classes and ids complete across languages. */
-const penWords = () => {
+const dotWords = () => {
   const words = new Set<string>()
   for (const area of document.querySelectorAll<HTMLTextAreaElement>('.code textarea')) {
     for (const [word] of area.value.matchAll(/[a-z_$][\w$-]{2,}/gi)) words.add(word)
@@ -61,21 +61,21 @@ function suggest(value: string, caret: number, language: Language): Suggestions 
     if (/<\/?$/.test(before)) return { start, words: [TAGS] }
     const tag = value.slice(open, start)
     const quoted = (tag.split('"').length - 1) % 2 === 1
-    return quoted ? { start, words: [penWords()] } : /\s$/.test(tag) ? { start, words: [ATTRIBUTES] } : null
+    return quoted ? { start, words: [dotWords()] } : /\s$/.test(tag) ? { start, words: [ATTRIBUTES] } : null
   }
   if (language === 'css') {
     if (value.lastIndexOf('/*', caret) > value.lastIndexOf('*/', caret)) return null
     const inRule = value.lastIndexOf('{', caret - 1) > value.lastIndexOf('}', caret - 1)
     if (inRule && /(^|[;{])\s*$/.test(before)) return { start, words: [cssProperties()], property: true }
-    return { start, words: [penWords()] }
+    return { start, words: [dotWords()] }
   }
   if (/\/\/|^\s*\*/.test(before)) return null
   const member = /([\w$]*)\??\.$/.exec(before)
-  if (!member) return { start, words: [penWords(), jsGlobals()] }
+  if (!member) return { start, words: [dotWords(), jsGlobals()] }
   const known = Object.getOwnPropertyDescriptor(window, member[1])
   // Reading `value` runs no getter. `document` and the like are getters, but safe ones.
   const object = known?.value ?? (/^(document|navigator|localStorage|performance|history|location)$/.test(member[1]) ? window[member[1] as 'document'] : null)
-  return { start, words: object ? [membersOf(object).sort()] : [penWords(), jsMembers()] }
+  return { start, words: object ? [membersOf(object).sort()] : [dotWords(), jsMembers()] }
 }
 
 /** Marks where the caret goes; not a character anyone types. */

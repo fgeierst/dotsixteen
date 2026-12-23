@@ -1,8 +1,8 @@
 // Work that must not compete with typing. Loaded after startup, so its size does not delay the first paint.
-import { encodePen } from './codec'
+import { encodeDot } from './codec'
 import { guardLoops } from './loops'
 
-const jobs = { encodePen, guardLoops }
+const jobs = { encodeDot, guardLoops }
 export type Jobs = typeof jobs
 
 addEventListener('message', async ({ data: { id, job, input } }) => {

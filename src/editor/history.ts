@@ -1,4 +1,4 @@
-// Undo and redo, one stack for all editors of a pen. Not the browser's own, because in
+// Undo and redo, one stack for all editors of a dot. Not the browser's own, because in
 // Chrome that splits into single characters as soon as anything else on the page changes
 // while typing, and the scripted edits that feed it take seconds on a few thousand lines.
 type Edit = { field: string; at: number; del: string; ins: string; time: number; open: boolean }

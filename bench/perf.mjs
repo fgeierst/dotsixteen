@@ -23,7 +23,7 @@ const METRICS = {
   'startup main thread ms': { importance: 'important', budget: 500 },
   'typing ms/key': { importance: 'critical', budget: 50 },
   'typing latency p95 ms': { importance: 'important', budget: 60 },
-  'typing ms/key, 50 KB pen': { importance: 'important', budget: 100 },
+  'typing ms/key, 50 KB dot': { importance: 'important', budget: 100 },
   'CSS edit to result ms': { importance: 'important', budget: 100 },
   'JS edit to result ms': { importance: 'important', budget: 500 },
 }
@@ -39,7 +39,7 @@ if (!dirs.length || !dirs.every((d) => existsSync(join(d, 'index.html')))) {
   process.exit(2)
 }
 
-const link = (pen) => '/#pen=1' + deflateRawSync(JSON.stringify(pen)).toString('base64url')
+const link = (dot) => '/#dot=1' + deflateRawSync(JSON.stringify(dot)).toString('base64url')
 const LINE = 'function area(w, h) {\n  // width times height\n  return `${w * h} px`\n}\n'
 const SMALL = link(['Small', '<h1 id="t">Hi</h1>', 'h1 { color: teal }\n', LINE.repeat(8)])
 const LARGE = link(['Large', '<h1 id="t">Hi</h1>', 'h1 { color: teal }\n', LINE.repeat(Math.ceil(50_000 / LINE.length))])
@@ -94,7 +94,7 @@ async function measureEditing(browser, url) {
   await at(page, 'preview-painted')
   await page.waitForTimeout(600)
   await focus('JS')
-  result['typing ms/key, 50 KB pen'] = (await typeAndMeasure(page, cdp, ' // words', 30, 400)).cost
+  result['typing ms/key, 50 KB dot'] = (await typeAndMeasure(page, cdp, ' // words', 30, 400)).cost
   if (errors.length) throw new Error(errors.join('\n'))
   await context.close()
   return result
@@ -103,7 +103,7 @@ async function measureEditing(browser, url) {
 const builds = await Promise.all(dirs.slice(0, 2).map(async (dir) => ({
   name: dir === 'dist' ? 'dist' : basename(dir),
   ...(await serve(dir)),
-  // Everything needed before the pen shows; the worker and completion come later.
+  // Everything needed before the dot shows; the worker and completion come later.
   samples: { 'startup bytes (gz)': [
     ['index.html', ...readdirSync(join(dir, 'assets')).filter((f) => !/^(worker|complete)/.test(f)).map((f) => join('assets', f))]
       .reduce((sum, f) => sum + gzipSync(readFileSync(join(dir, f)), { level: 9 }).length, 0),
