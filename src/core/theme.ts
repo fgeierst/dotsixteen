@@ -1,15 +1,14 @@
 export type Theme = 'system' | 'light' | 'dark'
 
 /** What the button changes each theme to. */
-const NEXT = { system: 'light', light: 'dark', dark: 'system' } as const
+export const NEXT_THEME = { system: 'light', light: 'dark', dark: 'system' } as const
 
 /** index.html applies a stored theme before the first paint. Colors follow from light-dark(). */
 const root = document.documentElement.style
 
 export const currentTheme = () => (root.colorScheme || 'system') as Theme
 
-export function nextTheme(): Theme {
-  const theme = NEXT[currentTheme()]
+export function applyTheme(theme: Theme): Theme {
   root.colorScheme = theme === 'system' ? '' : theme
   try {
     if (theme === 'system') localStorage.removeItem('theme')

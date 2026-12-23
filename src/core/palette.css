@@ -1,0 +1,85 @@
+/* Added by palette.ts when the palette first opens. */
+.palette {
+  width: min(40rem, 100vw - 2rem);
+  max-height: min(32rem, 100dvh - 2rem);
+  margin: min(12vh, 6rem) auto auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--panel);
+  color: inherit;
+  box-shadow: 0 0.5rem 1.5rem #0104093d, 0 1.5rem 4rem #0104093d;
+  overflow: hidden;
+  &[open] { display: flex; flex-direction: column; }
+  &::backdrop { background: light-dark(#c8d1da66, #010409b3); }
+
+  svg { flex: none; width: 1rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; color: var(--muted); }
+  svg.solid { fill: currentColor; fill-rule: evenodd; }
+  kbd {
+    display: inline-block;
+    min-width: 1.25rem;
+    padding: 0 0.25rem;
+    border: 1px solid var(--line);
+    border-radius: 0.25rem;
+    background: var(--bg);
+    font: 0.6875rem/1.125rem system-ui, sans-serif;
+    text-align: center;
+  }
+
+  .field {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 1rem;
+    border-bottom: 1px solid var(--line);
+    input { flex: 1; width: auto; min-width: 0; min-height: 2rem; padding: 0; font-size: 1rem; outline: none; }
+    input::placeholder { color: var(--muted); opacity: 1; }
+    button { padding: 0 0.25rem; border: 0; background: none; color: var(--muted); }
+  }
+
+  [role='listbox'] { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scroll-padding: 0.5rem; }
+  [role='group'] { padding: 0.5rem; }
+  [role='group'] + [role='group'] { border-top: 1px solid var(--line); }
+  .heading { padding: 0.25rem 0.5rem; color: var(--muted); font-size: 0.75rem; font-weight: 600; }
+  [role='option'] {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2rem;
+    padding: 0.375rem 0.5rem;
+    border-radius: 0.375rem;
+    cursor: pointer;
+    &:hover { background: var(--bg); }
+    &[aria-selected='true'] {
+      background: light-dark(#818b981f, #656c7633);
+      /* The bar beside the active item, as in GitHub's lists. */
+      &::before { content: ''; position: absolute; inset: 0.25rem auto 0.25rem -0.5rem; width: 0.25rem; border-radius: 0.375rem; background: var(--accent); }
+    }
+  }
+  .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; b { font-weight: 600; } }
+  .hint { flex: none; display: flex; gap: 0.25rem; color: var(--muted); font-size: 0.75rem; }
+
+  .empty { color: var(--muted); text-align: center; &:not(:empty) { padding: 2rem 1rem; } }
+  footer {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    padding: 0.5rem 1rem;
+    border-top: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--muted);
+    font-size: 0.75rem;
+  }
+  .keys { display: flex; gap: 1rem; kbd { margin-right: 0.125rem; } }
+  @media (pointer: coarse) { .keys { display: none; } }
+
+  @media (forced-colors: active) { [aria-selected='true'] { outline: 2px solid Highlight; outline-offset: -2px; } }
+  @media (prefers-reduced-motion: no-preference) {
+    &[open] { animation: palette 0.1s ease-out; }
+  }
+}
+@keyframes palette { from { opacity: 0; scale: 0.98; } }
