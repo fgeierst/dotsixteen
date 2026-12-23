@@ -16,6 +16,7 @@ const inlineEntry = (): Plugin => ({
     const page = bundle['index.html']
     if (page?.type !== 'asset') return
     page.source = String(page.source)
+      .replace(/>\s+</g, '><')
       .replace(/<link rel="stylesheet"[^>]*href="\/([^"]+)"[^>]*>/g, (tag, file) => {
         const css = bundle[file]
         if (css?.type !== 'asset') return tag
@@ -45,6 +46,6 @@ const noPreload = (): Plugin => ({
 export default defineConfig({
   plugins: [noPreload(), ui === 'solid' ? solid() : svelte(), process.env.NO_INLINE ? null : inlineEntry()],
   resolve: { alias: { '#shell': fileURLToPath(new URL(shell, import.meta.url)) } },
-  build: { target: 'es2023', modulePreload: { polyfill: false } },
+  build: { target: ['chrome150', 'firefox150', 'safari26.5'], modulePreload: { polyfill: false } },
   worker: { format: 'es' },
 })

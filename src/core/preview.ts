@@ -89,6 +89,13 @@ export function createPreview(host: HTMLElement, onLoopStopped: () => void, onSt
   }
   addEventListener('message', onMessage)
 
+  // Some browsers let a page take the focus although its iframe is inert. Give it back.
+  addEventListener('focusout', ({ target }) =>
+    setTimeout(() => {
+      if (document.activeElement?.matches('iframe[inert]')) (target as HTMLElement).focus({ preventScroll: true })
+    }),
+  )
+
   return {
     /** An edit has begun: have a page ready for when it runs. */
     prepare() {

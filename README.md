@@ -7,7 +7,7 @@ This one asks how far the platform itself gets us today, and measures every step
 It is a small HTML/CSS/JS playground: three editors on the left, the live result on the right.
 A "dot" is stored in its own link, so there is no server and no account.
 
-The whole app is one 29 kB page (gzipped). On a CPU slowed down 4x and simulated 4G it paints in about 0.3 s, and typing costs about 27 ms per key.
+The whole app is one 30 kB page (gzipped). On a CPU slowed down 4x and simulated 4G it paints in about 0.3 s, and typing costs about 27 ms per key.
 
 ## The building blocks that make it fast
 
@@ -74,7 +74,7 @@ npm run deploy   # build and upload to Cloudflare
 
 - **A prototype:** tested automatically in Chromium only.
 - **Links** hold about 1 MB, which is several megabytes of code. Some chat and mail apps cut off long links, so the app warns from 8 kB (about 15 kB of code).
-- **Recent dots:** the logo opens the last 50 dots edited in this browser, each with its undo steps. When storage is full, the oldest go first. The link stays the real copy.
+- **Recent dots:** the logo opens the last 50 dots edited in this browser, each with its undo steps. When storage is full, the oldest go first. The link stays the real copy. New versions keep reading what older ones stored.
 - **HTML edits** show at once, but new elements only react after the script has run again, 150 ms later. That resets the dot's state; dots without scripts keep it.
 - **Forks** are separate dots: Fork keeps the original in the recent dots, and Back returns to it.
 - **Security:** dots run in an iframe with an opaque origin and cannot reach the app or its storage. Do not add `allow-same-origin` to it.
@@ -84,7 +84,8 @@ npm run deploy   # build and upload to Cloudflare
 ## Accessibility
 
 Editors are labelled native text fields. Tab accepts a suggestion, expands an Emmet abbreviation (HTML and CSS) or indents; press Escape and then Tab to leave an editor.
+The first Tab stops on the page are skip links to the four panes.
 Suggestions are an ARIA listbox: arrow keys choose, Escape closes.
 Panes collapse with the button in their heading, and resize by dragging or with the arrow keys, Home and End on the divider.
-Announcements are limited to results you asked for and problems. Light, dark and high contrast modes follow the system.
+Announcements are limited to results you asked for and problems. Light and dark follow the system, or the theme button; high contrast follows the system.
 Automated checks (axe, keyboard) run in `npm test`; it has not been tested with real screen readers yet.

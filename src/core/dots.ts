@@ -2,6 +2,8 @@
 //   dots         a small index, newest first, so that listing does not read every dot
 //   dot:<id>     what the link holds
 //   undo:<id>    its undo steps
+// People's work is in here, so new versions must keep reading what older ones wrote:
+// add keys and fields, or convert them like adoptPens(). test/app.test.mjs holds samples.
 // A tab knows its dot by the id in history.state, which survives a reload and Back.
 export type Entry = { id: string; title: string; time: number; size: number }
 
@@ -15,7 +17,23 @@ const attempt = <T>(fn: () => T): T | undefined => {
   } catch {}
 }
 
+/** Dots were called pens at first. A key of the same length, so this works in full storage too. */
+function adoptPens() {
+  const pens: Entry[] = JSON.parse(localStorage.getItem('pens') ?? '[]')
+  if (!pens.length) return
+  for (const { id } of pens) {
+    const link = localStorage.getItem(`pen:${id}`)
+    if (!link) continue
+    localStorage.removeItem(`pen:${id}`)
+    localStorage.setItem(`dot:${id}`, link)
+  }
+  const dots = recentDots()
+  const all = [...dots, ...pens.filter((p) => !dots.some((d) => d.id === p.id))].sort((a, b) => b.time - a.time)
+  localStorage.removeItem('pens')
+  localStorage.setItem(INDEX, JSON.stringify(all))
+}
 export const recentDots = (): Entry[] => attempt(() => JSON.parse(localStorage.getItem(INDEX) ?? '[]')) ?? []
+attempt(adoptPens)
 
 /** The dot in this tab. A link that was opened by hand is recognized by what it holds. */
 export function dotId(link: string | null): string {

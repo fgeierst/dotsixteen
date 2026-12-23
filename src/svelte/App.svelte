@@ -2,7 +2,8 @@
   import { onMount, untrack } from 'svelte'
   import { createEditor } from '../editor/editor'
   import { createHistory } from '../editor/history'
-  import { createLayout } from '../core/layout'
+  import { createLayout, skipTo } from '../core/layout'
+  import { currentTheme, nextTheme, THEME_ICONS } from '../core/theme'
   import { FIELDS, LABELS, type Field, type Dot } from '../core/dot'
   import { recentDots, timeAgo, type Entry } from '../core/dots'
   import { currentDot } from '../core/store'
@@ -17,6 +18,7 @@
   let canUndo = $state(false)
   let canRedo = $state(false)
   let dots = $state<Entry[]>([])
+  let theme = $state(currentTheme())
   const history = createHistory((undo, redo) => {
     canUndo = undo
     canRedo = redo
@@ -62,7 +64,7 @@
         language: f,
         value: dot[f],
         label: `${LABELS[f]} code`,
-        describedBy: `${f}-hint`,
+        describedBy: 'hint',
         onInput: (value) => edit(f, value),
         history,
         onMove: move,
@@ -72,6 +74,11 @@
   })
 </script>
 
+<nav class="skip" aria-label="Skip to">
+  {#each Object.entries({ ...LABELS, result: 'Result' }) as [id, name] (id)}
+    <button type="button" onclick={() => skipTo(id)}>Skip to {name}</button>
+  {/each}
+</nav>
 <header>
   <h1>
     <button type="button" class="logo" aria-haspopup="dialog" title="Recent dots" onclick={openDrawer}>
@@ -82,6 +89,7 @@
     <span class="visually-hidden">Dot title</span>
     <input bind:value={title} autocomplete="off" oninput={() => edit('title', title)} />
   </label>
+  <p class="status">{status}</p>
   <!-- Not `disabled`: that would drop the focus at the last step. Pressing keeps the caret in the editor. -->
   <button type="button" class="icon" aria-label="Undo" title="Undo (Ctrl or ⌘ Z)" aria-disabled={!canUndo} onmousedown={(e) => e.preventDefault()} onclick={() => move('undo')}>
     <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.5 2.5 6 6 9.5M3 6h6.5a4 4 0 0 1 0 8H7" /></svg>
@@ -92,6 +100,9 @@
   <a class="button" href="./" onclick={(e) => session!.leave(e)}>New dot</a>
   <button type="button" title="Continue in a copy" onclick={fork}>Fork</button>
   <button type="button" onclick={async () => tell(await copyLink(session!))}>Copy link</button>
+  <button type="button" class="icon theme" aria-label="Theme: {theme}" title="Theme: {theme}" onclick={() => tell(`Theme: ${(theme = nextTheme())}`)}>
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path d={THEME_ICONS[theme]} /></svg>
+  </button>
 </header>
 <!-- The click is only for the backdrop; the keyboard has Escape and the button. -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
@@ -110,9 +121,13 @@
         {/each}
       </ul>
     {/if}
-    <p class="note">{dots.length ? 'Kept only in this browser.' : 'Dots you edit show up here. They are kept only in this browser.'}</p>
+    <div class="note">
+      <p>{dots.length ? 'Kept only in this browser.' : 'Dots you edit show up here. They are kept only in this browser.'}</p>
+      <p>dotfivepen is a research prototype. <a href="https://github.com/fgeierst/dotfivepen">See it on GitHub</a></p>
+    </div>
   </div>
 </dialog>
+<p id="hint" hidden>Press Escape, then Tab to leave the editor</p>
 <main bind:this={main}>
   <div class="editors" id="editors">
     {#each FIELDS as f, i (f)}
@@ -126,7 +141,6 @@
           <h2 id="{f}-label">
             <button type="button" aria-expanded="true" aria-controls="{f}-body">{LABELS[f]}</button>
           </h2>
-          <p class="hint" id="{f}-hint">Press Escape, then Tab to leave the editor</p>
         </div>
         <div class="editor" id="{f}-body" bind:this={hosts[f]}></div>
       </section>
@@ -143,8 +157,3 @@
     <div class="preview" id="result-body" bind:this={preview}></div>
   </section>
 </main>
-<footer>
-  <p class="status">{status}</p>
-  <p>Research prototype</p>
-  <a href="https://github.com/fgeierst/dotfivepen">GitHub</a>
-</footer>

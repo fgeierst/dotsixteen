@@ -104,3 +104,10 @@ export function createLayout(main: HTMLElement) {
   } catch {} // Blocked or damaged: use the default.
   describe()
 }
+
+/** The skip links. Not `href="#css"`, because the address holds the dot. */
+export function skipTo(pane: string) {
+  const el = document.getElementById(pane)!
+  el.querySelector<HTMLElement>('.pane-head [aria-expanded="false"]')?.click()
+  el.querySelector<HTMLElement>('textarea, iframe:not([inert])')?.focus()
+}

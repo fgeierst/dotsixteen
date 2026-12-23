@@ -195,6 +195,24 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     assert.equal(caret, 0, 'the painted lines sit exactly on the textarea')
   })
 
+  scenario('skip links lead to the four panes', async (page) => {
+    await editor(page, 'HTML').fill('<p>x</p>')
+    await saved(page)
+    const url = page.url()
+    await page.getByRole('button', { name: 'CSS', exact: true }).click() // Collapses it.
+    for (const [i, name] of ['HTML', 'CSS', 'JS', 'Result'].entries()) {
+      await page.reload()
+      await editor(page, 'HTML').waitFor()
+      await result(page).getByText('x').waitFor()
+      for (let n = 0; n <= i; n++) await page.keyboard.press('Tab')
+      const link = page.getByRole('button', { name: `Skip to ${name}` })
+      assert.ok(await link.evaluate((e) => e === document.activeElement && e.checkVisibility()))
+      await page.keyboard.press('Enter')
+      assert.equal(await page.evaluate(() => document.activeElement.ariaLabel ?? document.activeElement.title), name === 'Result' ? name : `${name} code`)
+    }
+    assert.equal(page.url(), url, 'the dot stays in the address')
+  })
+
   scenario('works by keyboard alone', async (page) => {
     const focused = () => page.evaluate(() => {
       const e = document.activeElement
@@ -204,7 +222,7 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     await js.fill('')
     await page.keyboard.press('Tab')
     assert.equal(await js.inputValue(), '  ', 'Tab indents')
-    assert.ok(await page.locator('#js-hint').isVisible(), 'the way out is shown')
+    assert.match(await editor(page, 'JS').evaluate((e) => document.getElementById(e.getAttribute('aria-describedby')).textContent), /Escape, then Tab/, 'the way out is read out')
     await page.keyboard.press('Escape')
     await page.keyboard.press('Shift+Tab')
     assert.equal(await focused(), 'JS', 'the heading that collapses the pane')
@@ -282,12 +300,12 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     // The separator still works, on the open panes around the collapsed one.
     await page.getByRole('separator', { name: 'Resize HTML' }).press('End')
     assert.ok((await box(page, 'HTML')).height > (await box(page, 'JS')).height * 5)
-    await page.getByRole('button', { name: 'Result' }).click()
+    await page.getByRole('button', { name: 'Result', exact: true }).click()
     assert.ok((await box(page, 'HTML')).width > 1200)
     assert.equal(await page.getByRole('separator', { name: 'Resize editors' }).count(), 0)
     // Edits made meanwhile show when it opens again.
     await editor(page, 'HTML').fill('<p>while closed</p>')
-    await page.getByRole('button', { name: 'Result' }).click()
+    await page.getByRole('button', { name: 'Result', exact: true }).click()
     await result(page).getByText('while closed').waitFor()
   })
 
@@ -394,16 +412,57 @@ for (const ui of (process.env.TEST_UI ?? 'solid,svelte').split(',')) describe(ui
     }
   })
 
-  scenario('the status line shows messages and what this is', async (page) => {
-    const line = page.getByRole('contentinfo')
-    await line.getByText('Research prototype').waitFor()
-    assert.equal(await line.getByRole('link', { name: 'GitHub' }).getAttribute('href'), 'https://github.com/fgeierst/dotfivepen')
-    await editor(page, 'HTML').fill('<p>x</p>')
-    await line.getByText('Saved in link').waitFor()
-    await page.setViewportSize({ width: 360, height: 600 })
-    await line.waitFor()
-    const box = await line.boundingBox()
-    assert.ok(Math.abs(box.y + box.height - 600) < 1, 'in view on narrow screens')
+  // Written by released versions. Never change these samples: people's browsers hold data like this.
+  for (const [version, stored] of Object.entries({
+    'the first version, with pens': {
+      pens: '[{"id":"6a6edc15","title":"Kept","time":1797986380445,"size":36}]',
+      'pen:6a6edc15': '1i1byTi0oUdJRsimwKynPt9EvsFPSUQKhWAA',
+      'undo:6a6edc15': '[711269610,[["html",0,"","<p>one</p>"],["html",3,"one","two"]],[]]',
+    },
+    'the second version': {
+      dots: '[{"id":"6a6edc15","title":"Kept","time":1797986380445,"size":36}]',
+      'dot:6a6edc15': '1i1byTi0oUdJRsimwKynPt9EvsFPSUQKhWAA',
+      'undo:6a6edc15': '[711269610,[["html",0,"","<p>one</p>"],["html",3,"one","two"]],[]]',
+    },
+  })) scenario(`dots saved by ${version} are still there`, async (page) => {
+    await makeDot(page, 'Newer', '<p>new</p>')
+    await page.evaluate((stored) => {
+      const dots = JSON.parse(localStorage.dots)
+      Object.assign(localStorage, stored)
+      if (stored.dots) localStorage.dots = JSON.stringify([...JSON.parse(stored.dots), ...dots])
+    }, stored)
+    await page.reload()
+    const items = (await openDrawer(page)).getByRole('listitem')
+    assert.deepEqual((await items.allInnerTexts()).map((s) => s.split('\n')[0]).sort(), ['Kept', 'Newer'])
+    await items.getByText('Kept').click()
+    await reopened(page, 'Kept')
+    assert.equal(await editor(page, 'HTML').inputValue(), '<p>two</p>')
+    await press(page, 'Undo')
+    assert.equal(await editor(page, 'HTML').inputValue(), '<p>one</p>')
+  })
+
+  scenario('one button switches between the system, light and dark theme', async (page) => {
+    const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+    const [LIGHT, DARK] = ['rgb(248, 249, 251)', 'rgb(10, 12, 17)']
+    await page.emulateMedia({ colorScheme: 'dark' })
+    assert.equal(await background(), DARK, 'follows the system')
+    await press(page, 'Theme: system')
+    assert.equal(await background(), LIGHT)
+    await page.reload()
+    await page.getByRole('button', { name: 'Theme: light' }).waitFor()
+    assert.equal(await background(), LIGHT, 'is remembered')
+    await page.emulateMedia({ colorScheme: 'light' })
+    await press(page, 'Theme: light')
+    assert.equal(await background(), DARK)
+    await press(page, 'Theme: dark')
+    await page.getByRole('button', { name: 'Theme: system' }).waitFor()
+    assert.equal(await background(), LIGHT)
+  })
+
+  scenario('the drawer says what this is', async (page) => {
+    const drawer = await openDrawer(page)
+    await drawer.getByText('dotfivepen is a research prototype.').waitFor()
+    assert.equal(await drawer.getByRole('link', { name: 'GitHub' }).getAttribute('href'), 'https://github.com/fgeierst/dotfivepen')
   })
 
   scenario('a fork is a copy of its own, with the undo steps so far', async (page) => {

@@ -1,7 +1,8 @@
 import { createEffect, createSignal, onSettled } from 'solid-js'
 import { createEditor } from '../editor/editor'
 import { createHistory } from '../editor/history'
-import { createLayout } from '../core/layout'
+import { createLayout, skipTo } from '../core/layout'
+import { currentTheme, nextTheme, THEME_ICONS } from '../core/theme'
 import { FIELDS, LABELS, type Field, type Dot } from '../core/dot'
 import { recentDots, timeAgo, type Entry } from '../core/dots'
 import { currentDot } from '../core/store'
@@ -15,6 +16,7 @@ export function App(props: { dot: Dot; notice: string }) {
   const [status, setStatus] = createSignal(notice || 'Edits are saved in the link')
   const [canUndo, setCanUndo] = createSignal(false)
   const [canRedo, setCanRedo] = createSignal(false)
+  const [theme, setTheme] = createSignal(currentTheme())
   const [dots, setDots] = createSignal<Entry[]>([])
   const history = createHistory((undo, redo) => {
     setCanUndo(undo)
@@ -61,7 +63,7 @@ export function App(props: { dot: Dot; notice: string }) {
         language: f,
         value: dot[f],
         label: `${LABELS[f]} code`,
-        describedBy: `${f}-hint`,
+        describedBy: 'hint',
         onInput: (value) => edit(f, value),
         history,
         onMove: move,
@@ -72,6 +74,9 @@ export function App(props: { dot: Dot; notice: string }) {
 
   return (
     <>
+      <nav class="skip" aria-label="Skip to">
+        {Object.entries({ ...LABELS, result: 'Result' }).map(([id, name]) => <button type="button" onClick={() => skipTo(id)}>Skip to {name}</button>)}
+      </nav>
       <header>
         <h1>
           <button type="button" class="logo" aria-haspopup="dialog" title="Recent dots" onClick={openDrawer}>
@@ -89,6 +94,7 @@ export function App(props: { dot: Dot; notice: string }) {
             }}
           />
         </label>
+        <p class="status">{status()}</p>
         {/* Not `disabled`: that would drop the focus at the last step. Pressing keeps the caret in the editor. */}
         <button type="button" class="icon" aria-label="Undo" title="Undo (Ctrl or ⌘ Z)" aria-disabled={canUndo() ? 'false' : 'true'} onMouseDown={(e) => e.preventDefault()} onClick={() => move('undo')}>
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.5 2.5 6 6 9.5M3 6h6.5a4 4 0 0 1 0 8H7" /></svg>
@@ -99,6 +105,9 @@ export function App(props: { dot: Dot; notice: string }) {
         <a class="button" href="./" onClick={(e) => session.leave(e)}>New dot</a>
         <button type="button" title="Continue in a copy" onClick={fork}>Fork</button>
         <button type="button" onClick={async () => tell(await copyLink(session))}>Copy link</button>
+        <button type="button" class="icon theme" aria-label={`Theme: ${theme()}`} title={`Theme: ${theme()}`} onClick={() => tell(`Theme: ${setTheme(nextTheme())}`)}>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d={THEME_ICONS[theme()]} /></svg>
+        </button>
       </header>
       <dialog class="drawer" ref={drawer} aria-labelledby="drawer-title" onClick={(e) => e.target === drawer && drawer.close()}>
         <div>
@@ -115,9 +124,13 @@ export function App(props: { dot: Dot; notice: string }) {
               ))}
             </ul>
           )}
-          <p class="note">{dots().length ? 'Kept only in this browser.' : 'Dots you edit show up here. They are kept only in this browser.'}</p>
+          <div class="note">
+            <p>{dots().length ? 'Kept only in this browser.' : 'Dots you edit show up here. They are kept only in this browser.'}</p>
+            <p>dotfivepen is a research prototype. <a href="https://github.com/fgeierst/dotfivepen">See it on GitHub</a></p>
+          </div>
         </div>
       </dialog>
+      <p id="hint" hidden>Press Escape, then Tab to leave the editor</p>
       <main ref={main}>
         <div class="editors" id="editors">
           {FIELDS.map((f, i) => (
@@ -128,7 +141,6 @@ export function App(props: { dot: Dot; notice: string }) {
                   <h2 id={`${f}-label`}>
                     <button type="button" aria-expanded="true" aria-controls={`${f}-body`}>{LABELS[f]}</button>
                   </h2>
-                  <p class="hint" id={`${f}-hint`}>Press Escape, then Tab to leave the editor</p>
                 </div>
                 <div class="editor" id={`${f}-body`} ref={(el) => (hosts[f] = el)} />
               </section>
@@ -145,11 +157,6 @@ export function App(props: { dot: Dot; notice: string }) {
           <div class="preview" id="result-body" ref={preview} />
         </section>
       </main>
-      <footer>
-        <p class="status">{status()}</p>
-        <p>Research prototype</p>
-        <a href="https://github.com/fgeierst/dotfivepen">GitHub</a>
-      </footer>
     </>
   )
 }
