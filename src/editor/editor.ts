@@ -182,7 +182,7 @@ export function createEditor(host: HTMLElement, { scroller = host, language, val
     // Not before the first second is over: a page may open with the focus in here.
     setTimeout(async () => {
       const { addCompletion } = await import('./complete')
-      addCompletion(area, language, replace, rectAt)
+      addCompletion(area, language, replace, rectAt, () => import('./typescript'))
     }, Math.max(0, 1000 - performance.now()))
   }, { once: true })
   update()

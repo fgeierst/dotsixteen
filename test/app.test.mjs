@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe } from 'node:test'
-import { accessible, catchCopies, closed, completing, createScenarios, dots, editor, keyboard, leaveClipboard, makeDot, newDot, openDots, press, reopened, result, run, said, saved, search, settled, time, tile, write } from './harness.mjs'
+import { accessible, catchCopies, closed, completing, createScenarios, dots, editor, keyboard, leaveClipboard, makeDot, newDot, openDots, press, reopened, result, run, said, saved, search, settled, spoken, time, tile, write } from './harness.mjs'
 
 describe('app', { concurrency: 4 }, () => {
   const { scenario, srv, stranger: newStranger } = createScenarios()
@@ -1239,6 +1239,79 @@ describe('app', { concurrency: 4 }, () => {
       const options = await page.locator('.code-suggestions:popover-open [role=option]').allTextContents()
       for (const word of expected) assert.equal(options.includes(word.replace('!', '')), !word.startsWith('!'), `${word}, after ${text} in ${start}: ${options}`)
     }
+  })
+
+  scenario('TypeScript suggests by type, and loads only once it is turned on', async (page, context) => {
+    const loaded = []
+    context.on('request', (r) => { if (/typescript|tsc-/.test(r.url())) loaded.push(r.url()) })
+    const options = page.locator('.code-suggestions:popover-open [role=option]')
+    const code = 'const list = [1].map((n) => ({ zebra: n, label: "" }))\nlist[0].label.|'
+    await write(page, 'JS', code, 'to')
+    assert.ok(!(await options.allTextContents()).includes('toUpperCase'))
+    assert.deepEqual(loaded, [], 'nothing before it is turned on')
+
+    await run(page, 'turn on typescript')
+    await said(page, 'TypeScript is on')
+    await write(page, 'JS', code, 'to')
+    await options.getByText('toUpperCase', { exact: true }).waitFor()
+    await page.keyboard.press('Escape')
+
+    await page.reload()
+    await editor(page, 'HTML').focus()
+    await completing(editor(page, 'HTML'))
+    loaded.length = 0
+    await editor(page, 'JS').focus()
+    await completing(editor(page, 'JS'))
+    await write(page, 'JS', code, 'to')
+    await options.getByText('toUpperCase', { exact: true }).waitFor()
+    assert.ok(loaded.length, 'is remembered, and loads with the JS editor')
+
+    await run(page, 'turn off typescript')
+    await write(page, 'JS', code, 'to')
+    await page.waitForTimeout(300)
+    assert.ok(!(await options.allTextContents()).includes('toUpperCase'))
+  })
+
+  scenario('the TypeScript switch names the size, and agrees with the command', async (page, context) => {
+    const toggle = () => dots(page).getByRole('switch', { name: 'TypeScript 14 MB download' })
+    let release
+    const held = new Promise((done) => (release = done))
+    await context.route(/tsc-.*bin/, async (route) => { await held; await route.continue() })
+    await openDots(page)
+    assert.equal(await toggle().isChecked(), false)
+    await toggle().click()
+    await dots(page).getByText('loading 14 MB…').waitFor()
+    await accessible(page)
+    // Changed their mind while it loads: no error, and it stays off.
+    await dots(page).getByRole('switch').click()
+    await toggle().waitFor()
+    assert.equal(await toggle().isChecked(), false)
+    assert.ok(!(await spoken(page)).some((s) => s.includes('did not load')))
+    release()
+    await toggle().click()
+    await said(page, 'TypeScript is on')
+    assert.equal(await toggle().isChecked(), true)
+    await page.keyboard.press('Escape')
+    await closed(page)
+    await page.reload()
+    await openDots(page)
+    assert.equal(await toggle().isChecked(), true, 'is remembered')
+    await page.keyboard.press('Escape')
+    await run(page, 'turn off typescript')
+    await openDots(page)
+    assert.equal(await toggle().isChecked(), false, 'follows the command')
+  })
+
+  scenario('without the TypeScript compiler, suggestions are as before', async (page, context) => {
+    await context.route(/tsc-.*bin/, (route) => route.fulfill({ status: 404 }))
+    await run(page, 'turn on typescript')
+    await said(page, 'TypeScript did not load')
+    await openDots(page)
+    assert.equal(await dots(page).getByRole('switch', { name: 'TypeScript 14 MB, did not load' }).isChecked(), false)
+    await page.keyboard.press('Escape')
+    await write(page, 'JS', '|', 'document.querySelectorA')
+    await page.keyboard.press('Tab')
+    assert.equal(await editor(page, 'JS').inputValue(), 'document.querySelectorAll')
   })
 
   scenario('a suggestion with an argument leaves the caret in it', async (page) => {

@@ -38,11 +38,13 @@ export async function bundle(global, source, plugins = []) {
   const { config } = await loadConfigFromFile({ command: 'build', mode: 'production' }, undefined, root)
   const names = config.plugins.flat().find((p) => p?.name === 'names')
   const entry = '\0fuzz-entry'
+  // Never turned on in here, and packing it takes seconds.
+  const typescript = { name: 'no-typescript', enforce: 'pre', resolveId: (id) => (id === 'virtual:typescript' ? '\0typescript' : null), load: (id) => (id === '\0typescript' ? 'export const compiler = ""' : null) }
   const { output } = (await build({
     configFile: false,
     logLevel: 'error',
     root,
-    plugins: [{ name: 'entry', enforce: 'pre', resolveId: (id) => (id.endsWith('fuzz-entry') ? entry : null), load: (id) => (id === entry ? source : null) }, names, ...plugins],
+    plugins: [{ name: 'entry', enforce: 'pre', resolveId: (id) => (id.endsWith('fuzz-entry') ? entry : null), load: (id) => (id === entry ? source : null) }, names, typescript, ...plugins],
     build: { write: false, minify: false, target: 'esnext', lib: { entry: 'fuzz-entry', formats: ['iife'], name: global, fileName: 'fuzz', cssFileName: 'fuzz' } },
   }))[0]
   return { js: output.find((o) => o.type === 'chunk').code, css: output.find((o) => o.fileName.endsWith('.css'))?.source ?? '' }

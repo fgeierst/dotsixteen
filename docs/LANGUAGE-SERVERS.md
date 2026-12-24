@@ -1,6 +1,6 @@
 # Research: language servers for better suggestions
 
-**Status: step 1 is built, steps 2 and 3 are not.** This records what we found in December 2026: what language servers would add to the editor, what they cost, and how Monaco and Zed use them.
+**Status: step 1 is built, and step 3 with TypeScript 7 instead of 6. Step 2 is not.** This records what we found in December 2026: what language servers would add to the editor, what they cost, and how Monaco and Zed use them.
 
 ## Recommendation
 
@@ -8,8 +8,7 @@
 
 1. **Built:** the table, a scan for custom properties, and better JS members, all in `src/editor/complete.ts`. It finds 17 of 17 expected suggestions, against 8 before.
 2. **If descriptions, hover or error checking are wanted:** run the HTML and CSS services in their own worker, loaded on first focus.
-3. **If typed JavaScript is wanted:** offer TypeScript 6 as an opt-in setting. It costs 1.1 MB and about 100 MB of memory.
-4. **Not yet:** TypeScript 7 in WebAssembly. It works in the browser, but is a 13.6 MB download and marked experimental.
+3. **Built, as an opt-in setting:** TypeScript 7 in WebAssembly. We first advised TypeScript 6, a 1.1 MB download, because version 7 is 13.6 MB and marked experimental. We chose 7 because 6 is a dead end, and because a setting that is off costs the others nothing.
 
 Keep the list of words in the dot in every case. It completes classes and ids across HTML, CSS and JS, which none of the servers did in this setup.
 
@@ -147,9 +146,8 @@ flowchart LR
     words["The dot<br>classes, ids, other words"] --> complete
   end
   complete <-.-> services["Step 2: HTML and CSS services<br>own worker, on first focus"]
-  complete <-.-> typescript["Step 3: TypeScript 6<br>own worker, only if the setting is on"]
+  complete <--> typescript["Step 3: TypeScript 7<br>own worker, only if the setting is on"]
   style services stroke-dasharray: 5 4
-  style typescript stroke-dasharray: 5 4
 ```
 
 **Step 1: better names, no server (built).** The build makes the table (`vite.config.ts`), and the browser drops the CSS names it does not know. Custom properties are collected with their `--`. In JS, `new AudioContext()` leads to that class's members.
@@ -162,18 +160,21 @@ flowchart LR
 4. Fetch the description of the selected row only.
 5. Show CSS errors after a pause of 500 ms, as Monaco does.
 
-**Step 3: TypeScript as a setting**
+**Step 3: TypeScript 7 as a setting (built)**, in `src/editor/typescript.ts` and its worker
 
-1. Load it only when the setting is on, warm it up, and keep it alive while the page is open.
-2. Put names from types first and the dot's words after them.
+1. It loads when it is turned on, and on later visits when the JS editor is first focused. A tiny request warms it up, and it stays alive while the page is open.
+2. It is asked once per word. Names from types come first, those that were there at once after them.
+3. The build packs the compiler with gzip and the worker unpacks it, because Cloudflare takes files up to 25 MiB and it has 54 MB. Not Brotli: Chromium 159 cannot unpack that in a script.
+4. `typescript` and its WebAssembly package have the same fixed version. The build fails if they differ.
+5. After an error the compiler is started again, at most three times. The usual suggestions stay.
 
-For both, add the new chunk's name to the pattern in `bench/perf.mjs` that lists what loads later. Otherwise CI counts it as startup size.
+For step 2, add the new chunk's name to the pattern in `bench/perf.mjs` that lists what loads later. Otherwise CI counts it as startup size.
 
 ## Risks and open questions
 
-- **TypeScript 6 is a dead end in the long run.** Version 7 no longer ships the JavaScript library that browsers can run, only native programs and the experimental WebAssembly build.
-- **The quality test is small.** Before step 2 or 3, try real dots and more cases.
-- **Steps 2 and 3 were not measured inside the app**, nor on a real phone.
+- **The WebAssembly build of TypeScript 7 is experimental.** An update may change its interface. TypeScript 6 is no way out in the long run: version 7 no longer ships the JavaScript library that browsers can run, only native programs and the experimental WebAssembly build.
+- **The quality test is small.** Before step 2, try real dots and more cases.
+- **Step 2 was not measured inside the app**, and neither step on a real phone.
 - **Screen readers need a decision.** Descriptions and signatures are more to read out while typing.
 - **Open:** is the aim better names, or teaching and error checking? The first needs only step 1; the second is the reason to do step 2.
 
