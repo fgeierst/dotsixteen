@@ -6,7 +6,7 @@ const { chromium } = createRequire(import.meta.url)('playwright')
 export const CPU_SLOWDOWN = 4
 export const NETWORK = { offline: false, latency: 60, downloadThroughput: (9e6 / 8), uploadThroughput: (1.5e6 / 8) }
 
-export const launch = () => chromium.launch()
+export const launch = (options) => chromium.launch(options)
 
 /** A fresh context = cold HTTP cache. */
 export async function openPage(browser, { cpu = CPU_SLOWDOWN, network = NETWORK } = {}) {

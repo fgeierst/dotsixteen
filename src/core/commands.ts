@@ -22,6 +22,9 @@ type Shell = {
   move: (action: 'undo' | 'redo') => void
   duplicate: () => void
   switchTheme: (theme: Theme) => void
+  /** Whether Tab moves the focus out of the editors, instead of indenting. */
+  tabMoves: () => boolean
+  toggleTab: () => void
 }
 const shared = { FIELDS, LABELS, MAC, copyLink, copyMarkdown, currentDot, currentTheme, decodeDot, dotUrl, pickFile, previewLink, recentDots, replace, saveHtml, timeAgo }
 export type App = Shell & typeof shared
@@ -47,6 +50,11 @@ export function createCommands(shell: Shell) {
     }
   }
   addEventListener('keydown', (e) => {
+    // As in VS Code, which also wants Shift on a Mac.
+    if (e.key.toLowerCase() === 'm' && e.ctrlKey && !e.metaKey && !e.altKey && (MAC || !e.shiftKey)) {
+      e.preventDefault()
+      return shell.toggleTab()
+    }
     // Not Ctrl K on a Mac: there it deletes to the end of the line.
     if (e.key !== 'k' || !(MAC ? e.metaKey : e.ctrlKey)) return
     e.preventDefault()

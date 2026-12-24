@@ -11,7 +11,7 @@ const INDEX = 'dots'
 const LIMIT = 50
 
 /** Storage may be blocked or full. The link still holds the dot, so carry on without. */
-const attempt = <T>(fn: () => T): T | undefined => {
+export const attempt = <T>(fn: () => T): T | undefined => {
   try {
     return fn()
   } catch {}

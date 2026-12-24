@@ -114,6 +114,15 @@ function emmet(value: string, caret: number, language: Language): { start: numbe
   }
 }
 
+/** People who listen to the code, or dictate it, may not want a list that opens by itself and takes the arrow keys. */
+const opensByItself = () => {
+  try {
+    return localStorage.getItem('suggestions') !== 'asked'
+  } catch {
+    return true // Storage is blocked.
+  }
+}
+
 let lists = 0
 
 export function addCompletion(area: HTMLTextAreaElement, language: Language, replace: typeof Replace, rectAt: (offset: number) => DOMRect | null) {
@@ -135,9 +144,12 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, rep
   let words: Iterable<string>[] = []
   let wordStart = -1
   let escaped = false
+  /** With Ctrl Space. Then Enter accepts too, because the list did not come between typing and a new line. */
+  let asked = false
 
   const close = () => {
     wordStart = -1
+    asked = false
     if (!options.length) return
     options = []
     list.hidePopover()
@@ -169,7 +181,7 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, rep
   const update = () => {
     const { selectionStart: caret, selectionEnd, value } = area
     current = caret === selectionEnd ? suggest(value, caret, language) : null
-    if (!current || (caret - current.start < MIN_PREFIX && !(language === 'js' && value[current.start - 1] === '.' && caret > current.start))) return close()
+    if (!current || (!asked && caret - current.start < MIN_PREFIX && !(language === 'js' && value[current.start - 1] === '.' && caret > current.start))) return close()
     // Collect once per word; the later letters only narrow it down.
     if (current.start !== wordStart) words = current.words.map((w) => [...w])
     wordStart = current.start
@@ -178,7 +190,7 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, rep
     const found = new Set<string>()
     for (const source of words) for (const word of source) {
       // The first letter's case counts: `li` does not mean `LinearAccelerationSensor`.
-      if (word !== prefix && word[0] === prefix[0] && word.toLowerCase().startsWith(lower)) found.add(word)
+      if (word !== prefix && (!prefix || word[0] === prefix[0]) && word.toLowerCase().startsWith(lower)) found.add(word)
       if (found.size === MAX) break
     }
     const rect = found.size ? rectAt(current.start) : null
@@ -222,6 +234,7 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, rep
   area.addEventListener('input', (e) => {
     // Only while typing words, not after a paste, undo or an edit of ours.
     const { inputType, data } = e as InputEvent
+    if (!asked && !opensByItself()) return
     if (inputType === 'deleteContentBackward' ? options.length : inputType === 'insertText' && /[\w$.-]/.test(data ?? '')) update()
     else close()
   })
@@ -234,7 +247,17 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, rep
     const wasEscaped = escaped
     escaped = e.key === 'Escape'
     const plain = !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey
-    if (e.key === 'Tab' && plain && !wasEscaped && area.selectionStart === area.selectionEnd) {
+    if (e.key === ' ' && e.ctrlKey && !e.metaKey && !e.altKey) {
+      close()
+      asked = true
+      update()
+      if (!options.length) {
+        asked = false
+        document.ariaNotify('No suggestions here')
+      }
+    } else if (e.key === 'Enter' && plain && asked && options.length) accept(active)
+    // Where Tab moves the focus, it does nothing else.
+    else if (e.key === 'Tab' && plain && !wasEscaped && !(e.isTrusted && area.closest('[data-tab-moves]')) && area.selectionStart === area.selectionEnd) {
       if (options.length) accept(active)
       else {
         const { value, selectionStart: caret } = area

@@ -18,7 +18,7 @@ export function replace(area: HTMLTextAreaElement, start: number, end: number, t
   area.dispatchEvent(new InputEvent('input'))
 }
 
-const WAY_OUT = 'Press Escape, then Tab to leave the editor'
+const WAY_OUT = 'Press Escape, then Tab to leave the editor. Control M: Tab always leaves'
 /** For what a script changes in the text: screen readers only read out what is typed. */
 const say = (message: string) => document.ariaNotify(message)
 
@@ -101,6 +101,8 @@ export function addKeys(area: HTMLTextAreaElement, language: Language) {
   const isLeaving = () => area.hasAttribute('data-leaving')
   const leave = (on: boolean) => area.toggleAttribute('data-leaving', on)
   area.addEventListener('blur', () => leave(false))
+  /** Switched on for all editors, around them. Not for the Tab button above an on-screen keyboard: that one is for indenting. */
+  const tabMoves = (e: KeyboardEvent) => e.isTrusted && !!area.closest('[data-tab-moves]')
   /** Nothing typed yet: Tab may have been meant to pass by. */
   let passing = false
   area.addEventListener('focus', () => (passing = true))
@@ -108,8 +110,8 @@ export function addKeys(area: HTMLTextAreaElement, language: Language) {
 
   area.addEventListener('keydown', (e) => {
     if (e.isComposing || e.defaultPrevented || e.key === 'Shift') return
-    const wasLeaving = isLeaving()
-    leave(e.key === 'Escape')
+    const wasLeaving = isLeaving() || tabMoves(e)
+    leave(e.key === 'Escape' && !tabMoves(e))
     if (e.key === 'Escape' && !wasLeaving) say('Tab now leaves the editor')
     const mod = e.ctrlKey || e.metaKey
     const { value, selectionStart: a, selectionEnd: b } = area

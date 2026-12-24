@@ -4,7 +4,7 @@
 //
 //   node bench/perf.mjs dist                    check budgets
 //   node bench/perf.mjs builds/new builds/old   compare the first against the second
-//   --only=startup|editing   --seconds=55 per phase   --json=file   --gate (exit 1 on a regression)
+//   --only=startup|editing|listening   --seconds=55 per phase   --json=file   --gate (exit 1 on a regression)
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -24,6 +24,8 @@ const METRICS = {
   'typing ms/key': { importance: 'critical', budget: 50 },
   'typing latency p95 ms': { importance: 'important', budget: 60 },
   'typing ms/key, 50 KB dot': { importance: 'important', budget: 100 },
+  // The browser then keeps a second copy of the text for them, and updates it with every key.
+  'typing ms/key, 50 KB dot, with a screen reader': { importance: 'important', budget: 170 },
   'CSS edit to result ms': { importance: 'important', budget: 100 },
   'HTML edit to result ms': { importance: 'important', budget: 100 },
   'JS edit to result ms': { importance: 'important', budget: 200 },
@@ -61,20 +63,23 @@ async function measureStartup(browser, url) {
   return result
 }
 
+/** Puts the caret at the end of a line in the middle. */
+const focusOn = (page, field) => page.evaluate(async (f) => {
+  const area = document.querySelector(`[aria-label="${f} code"]`)
+  // A dot from a link opens on its result.
+  if (!area.checkVisibility()) [...document.querySelectorAll('button')].find((b) => b.textContent === f).click()
+  await document.activeViewTransition?.finished
+  const middle = area.value.indexOf('\n', area.value.length / 2)
+  area.focus()
+  area.setSelectionRange(middle, middle)
+}, field)
+
 async function measureEditing(browser, url) {
   const { page, cdp, context, errors } = await openPage(browser, { network: null })
   await page.goto(url + SMALL)
   await at(page, 'preview-painted')
   await page.waitForTimeout(600) // The worker has started by now.
-  const focus = (field) => page.evaluate(async (f) => {
-    const area = document.querySelector(`[aria-label="${f} code"]`)
-    // A dot from a link opens on its result.
-    if (!area.checkVisibility()) [...document.querySelectorAll('button')].find((b) => b.textContent === f).click()
-    await document.activeViewTransition?.finished
-    const middle = area.value.indexOf('\n', area.value.length / 2)
-    area.focus()
-    area.setSelectionRange(middle, middle)
-  }, field)
+  const focus = (field) => focusOn(page, field)
   /** From a key press until the result shows it. */
   const editToResult = async (field, mark) => {
     await focus(field)
@@ -94,16 +99,23 @@ async function measureEditing(browser, url) {
   result['HTML edit to result ms'] = await editToResult('HTML', 'patch-painted')
   result['JS edit to result ms'] = await editToResult('JS', 'preview-painted')
 
-  await page.goto('about:blank')
+  if (errors.length) throw new Error(errors.join('\n'))
+  await context.close()
+  return { ...result, 'typing ms/key, 50 KB dot': await typeInLarge(browser, url) }
+}
+
+async function typeInLarge(browser, url) {
+  const { page, cdp, context, errors } = await openPage(browser, { network: null })
   await page.goto(url + LARGE)
   await at(page, 'preview-painted')
   await page.waitForTimeout(600)
-  await focus('JS')
-  result['typing ms/key, 50 KB dot'] = (await typeAndMeasure(page, cdp, ' // words', 30, 400)).cost
+  await focusOn(page, 'JS')
+  const { cost } = await typeAndMeasure(page, cdp, ' // words', 30, 400)
   if (errors.length) throw new Error(errors.join('\n'))
   await context.close()
-  return result
+  return cost
 }
+const measureListening = async (browser, url) => ({ 'typing ms/key, 50 KB dot, with a screen reader': await typeInLarge(browser, url) })
 
 const builds = await Promise.all(dirs.slice(0, 2).map(async (dir) => ({
   name: dir === 'dist' ? 'dist' : basename(dir),
@@ -115,10 +127,11 @@ const builds = await Promise.all(dirs.slice(0, 2).map(async (dir) => ({
   ] },
 })))
 
-const browser = await launch()
 const rounds = {}
-for (const [phase, measure] of Object.entries({ startup: measureStartup, editing: measureEditing })) {
+for (const [phase, measure] of Object.entries({ startup: measureStartup, editing: measureEditing, listening: measureListening })) {
   if (args.only && args.only !== phase) continue
+  // As if a screen reader or voice control had asked for the text. Applies to the whole browser.
+  const browser = await launch({ args: phase === 'listening' ? ['--force-renderer-accessibility'] : [] })
   const deadline = Date.now() + Number(args.seconds) * 1000
   let round = 0
   for (; round < 5 || Date.now() < deadline; round++) {
@@ -130,8 +143,8 @@ for (const [phase, measure] of Object.entries({ startup: measureStartup, editing
     }
   }
   rounds[phase] = round - 1
+  await browser.close()
 }
-await browser.close()
 builds.forEach((b) => b.close())
 
 const fmt = (n) => (n >= 1000 ? Math.round(n).toLocaleString('en') : n.toFixed(1))

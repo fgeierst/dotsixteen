@@ -50,6 +50,8 @@ const ICONS = {
   size: 'M12 4v16M8 8l-4 4 4 4M16 8l4 4-4 4',
   undo: 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
   redo: 'm15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',
+  keys: 'M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8',
+  list: 'M4 6h16M4 12h10M4 18h7',
   pencil: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
   go: 'M5 12h14M13 6l6 6-6 6',
 }
@@ -99,6 +101,61 @@ const dotsOf = ({ recentDots, currentDot, timeAgo, dotUrl, session }: App): Item
     run: () => session.open(id),
   }))
 
+/** The editor that last had the focus: commands are often called from elsewhere. */
+let lastArea: HTMLTextAreaElement | undefined
+const track = (el: EventTarget | null) => {
+  if ((el as Element).matches?.('.code textarea')) lastArea = el as HTMLTextAreaElement
+}
+track(document.activeElement)
+addEventListener('focusin', (e) => track(e.target))
+const editing = ({ FIELDS, LABELS }: App) => {
+  const area = lastArea ?? document.querySelector<HTMLTextAreaElement>('.code textarea')!
+  const field = FIELDS.find((f) => area.closest(`#${f}`))!
+  return { area, field, label: LABELS[field], lines: area.value.split('\n') }
+}
+
+function whereAmI(app: App) {
+  const { area, label, lines } = editing(app)
+  const before = area.value.slice(0, area.selectionStart).split('\n')
+  return `${label}, line ${before.length} of ${lines.length}, column ${before.at(-1)!.length + 1}`
+}
+
+/** `:12`, as in VS Code, or in words, as it is said. Without a number: undefined, or 0 after the colon alone. */
+function lineIn(query: string) {
+  const [, short, long] = /^\s*>?\s*(?::\s*(\d*)|go to line\s+(\d+))\s*$/i.exec(query) ?? []
+  return short === undefined && long === undefined ? undefined : Number(short ?? long)
+}
+
+function goToLine(app: App, wanted: number): Item {
+  const { area, field, label, lines } = editing(app)
+  const line = Math.min(wanted, lines.length)
+  return { title: `Go to line ${line} in ${label}`, icon: ICONS.go, run: () => {
+    const start = lines.slice(0, line - 1).reduce((sum, l) => sum + l.length + 1, 0)
+    area.setSelectionRange(start, start)
+    // The browser brings the caret into view when the focus arrives.
+    area.blur()
+    app.layout.go(field, true)
+    app.tell(`Line ${line}: ${lines[line - 1].trim() || 'empty'}`)
+  } }
+}
+
+const suggestsByItself = () => {
+  try {
+    return localStorage.getItem('suggestions') !== 'asked'
+  } catch {
+    return true
+  }
+}
+function toggleSuggestions({ tell }: App) {
+  const asked = suggestsByItself()
+  try {
+    localStorage.setItem('suggestions', asked ? 'asked' : 'typing')
+    tell(asked ? 'Suggestions open with Control Space' : 'Suggestions open while typing')
+  } catch {
+    tell('Not changed: this browser does not let the page store anything')
+  }
+}
+
 const commandsOf = (app: App): Item[] => {
   const { FIELDS, LABELS, MAC, history, session, layout, tell, move, duplicate, pickFile, previewLink, switchTheme } = app
   const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!
@@ -114,6 +171,8 @@ const commandsOf = (app: App): Item[] => {
     } }]
   }
   const theme = (to: Theme) => ({ title: THEMES[to].title, icon: THEMES[to].icon, words: 'theme: switch appearance color mode', run: () => (switchTheme(to), tell(`Theme: ${to}`)) })
+  // Asked before the dots close: right after that, Chromium says that the caret is at the start, until the next focus or frame.
+  const here = whereAmI(app)
   return [
     { title: 'New dot', icon: ICONS.plus, words: 'create', url: () => './', run: () => leave(app) },
     { title: 'Duplicate', icon: ICONS.copy, words: 'copy fork', run: duplicate },
@@ -126,9 +185,27 @@ const commandsOf = (app: App): Item[] => {
     ...(history.can('redo') ? [{ title: 'Redo', icon: ICONS.redo, hint: MAC ? '⇧ ⌘ Z' : 'Shift Ctrl Z', run: () => move('redo') }] : []),
     { title: 'Rename this dot', icon: ICONS.pencil, words: 'title', run: () => find<HTMLInputElement>('.title').select() },
     ...FIELDS.map((f) => ({ title: `Go to ${LABELS[f]}`, icon: ICONS.go, words: 'focus', run: () => layout.go(f, true) })),
+    { title: 'Go to line…', icon: ICONS.go, words: 'number jump', hint: ':12', run: () => toggle!(app, ':', true) },
     { title: 'Go to Result', icon: ICONS.go, words: 'focus', run: () => layout.go('result', true) },
     ...enlarge('code', 'ArrowRight', 'ArrowUp'),
     ...enlarge('result', 'ArrowLeft', 'ArrowDown'),
+    { title: 'Where am I?', icon: ICONS.go, words: 'cursor position line column', hint: here, run: () => tell(here) },
+    { title: 'Show suggestions', icon: ICONS.list, words: 'complete autocomplete', hint: 'Ctrl Space', run: async () => {
+      const { area, field } = editing(app)
+      if (document.activeElement === area) {
+        area.blur() // See `here`.
+        area.focus()
+      } else {
+        layout.go(field, true)
+        await document.activeViewTransition?.finished
+        // Scrolling there would close them.
+        await new Promise((done) => requestAnimationFrame(() => setTimeout(done)))
+      }
+      area.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', ctrlKey: true, cancelable: true }))
+    } },
+    { title: suggestsByItself() ? 'Suggestions only when asked for' : 'Suggestions while typing', icon: ICONS.list, words: 'complete autocomplete accessibility screen reader', run: () => toggleSuggestions(app) },
+    { title: app.tabMoves() ? 'Tab key indents' : 'Tab key moves the focus', icon: ICONS.keys, words: 'keyboard trap accessibility leave', hint: 'Ctrl M', run: app.toggleTab },
+    { title: 'Help with keys and screen readers', icon: ICONS.keys, words: 'accessibility shortcuts keyboard voice', run: () => showHelp(app) },
     theme('system'),
     theme('light'),
     theme('dark'),
@@ -177,6 +254,7 @@ function find(app: App, value: string): { groups: Group[]; terms: string[] } {
   const terms = value.replace(/^\s*>/, '').toLowerCase().split(/\s+/).filter(Boolean)
   const commands = { name: 'Commands', items: commandsOf(app) }
   if (!terms.length) return { terms, groups: onlyCommands ? [commands] : [] }
+  const line = lineIn(value)
   const groups = [...(onlyCommands ? [] : [{ name: 'Dots', items: dotsOf(app) }]), commands]
     .map(({ name, items }) => {
       const scored = items.map((item) => ({ item, score: score(item, terms) })).filter((s) => s.score < Infinity).sort((a, b) => a.score - b.score)
@@ -184,6 +262,7 @@ function find(app: App, value: string): { groups: Group[]; terms: string[] } {
     })
     .filter((g) => g.items.length)
     .sort((a, b) => a.best - b.best)
+  if (line) groups.unshift({ name: 'Line', items: [goToLine(app, line)], best: 0 })
   return { terms, groups }
 }
 
@@ -352,7 +431,7 @@ function createDots() {
     browse.hidden = searching
     list.hidden = !items.length
     input.ariaExpanded = String(!!items.length)
-    const none = items.length || !searching ? '' : unpacking ? 'Searching…' : `No dot or command matches “${input.value.trim()}”`
+    const none = items.length || !searching ? '' : lineIn(input.value) === 0 ? `Type a line number, up to ${editing(app).lines.length}` : unpacking ? 'Searching…' : `No dot or command matches “${input.value.trim()}”`
     if (empty.textContent !== none) empty.textContent = none
     active = 0
     activate(Math.max(0, items.findIndex((item) => keyOf(item) === key)))
@@ -506,6 +585,40 @@ export function offerMore(app: App, done: string) {
   popover.addEventListener('beforetoggle', (e) => (button.lastChild!.textContent = (e as ToggleEvent).newState === 'open' ? 'Copied' : 'Copy link'))
   button.after(popover)
   popover.showPopover()
+}
+
+let help: HTMLDialogElement | undefined
+
+/** What can be done with keys, on one page, for whoever cannot look around for it. */
+function showHelp({ MAC }: App) {
+  const mod = MAC ? '⌘' : 'Ctrl'
+  const rows = {
+    'Leave an editor': 'Esc, then Tab',
+    'Let Tab always leave, or indent again': 'Ctrl M',
+    'Take a suggestion, expand Emmet, or indent': 'Tab',
+    'Ask for suggestions; Enter takes one': 'Ctrl Space',
+    'Comment or uncomment lines': `${mod} /`,
+    'Undo and redo': `${mod} Z, ${MAC ? '⇧ ⌘' : 'Shift Ctrl'} Z`,
+    'Search dots and commands': `${mod} K`,
+    'Go to line 12': `${mod} K, then :12`,
+    'Hear or see where the cursor is': `${mod} K, then “where am I”`,
+    'Resize code and result': 'Arrow keys, on the divider',
+  }
+  if (!help) {
+    help = element('dialog', { className: 'help', ariaLabel: 'Help with keys and screen readers' })
+    help.setAttribute('closedby', 'any')
+    const done = element('button', { type: 'button' }, 'Close')
+    done.addEventListener('click', () => help!.close())
+    help.append(
+      // First, so that the focus is at the top, and the rest follows.
+      element('header', {}, element('h1', {}, 'Keys and screen readers'), done),
+      element('p', {}, 'Each editor is one text field with all of its code. In a screen reader, use the mode for typing in forms.'),
+      element('dl', {}, ...Object.entries(rows).map(([what, keys]) => element('div', {}, element('dt', {}, what), element('dd', {}, keys)))),
+      element('p', {}, `By voice: open the dots, then say the name of a command, such as “Enlarge code”.`),
+    )
+    document.querySelector('main')!.before(help)
+  }
+  help.showModal()
 }
 
 async function markdown(app: App) {

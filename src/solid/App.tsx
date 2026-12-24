@@ -3,6 +3,7 @@ import { createEditor } from '../editor/editor'
 import { createHistory } from '../editor/history'
 import { createCommands } from '../core/commands'
 import { createLayout, type Layout, type Place } from '../core/layout'
+import { attempt } from '../core/dots'
 import { applyTheme, type Theme } from '../core/theme'
 import { transition } from '../core/transition'
 import { FIELDS, LABELS, type Field, type Dot } from '../core/dot'
@@ -25,6 +26,7 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
   const [title, setTitle] = createSignal(dot.title)
   const [status, setStatus] = createSignal<Status>({ text: '' })
   const [blank, setBlank] = createSignal(false)
+  const [tabMoves, setTabMoves] = createSignal(attempt(() => localStorage.tab) === 'moves')
   const [place, setPlace] = createSignal<Place>('html')
   const history = createHistory()
   const hosts = {} as Record<Field, HTMLDivElement>
@@ -51,6 +53,12 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
     const name = await session.duplicate()
     if (name) tell(`Duplicated: this is now ${setTitle(name)}`)
   }
+  const toggleTab = () => {
+    const moves = !tabMoves()
+    setTabMoves(moves)
+    attempt(() => (localStorage.tab = moves ? 'moves' : 'indents'))
+    tell(moves ? 'Tab moves the focus' : 'Tab indents')
+  }
   const switchTheme = (to: Theme) => transition('theme', () => applyTheme(to))
 
   createEffect(title, (t) => {
@@ -74,7 +82,7 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
     session = createSession(dot, foreign, preview, history, setStatus)
     if (notice) session.report(notice, notice, 'high') // Over the title of the page.
     setBlank(isBlank())
-    commands = createCommands({ history, session, layout, tell, move, duplicate, switchTheme })
+    commands = createCommands({ history, session, layout, tell, move, duplicate, switchTheme, tabMoves, toggleTab })
     acceptDrops((file) => {
       // The bar says it if the file cannot be used.
       document.querySelector<HTMLDialogElement>('dialog[open]')?.close()
@@ -89,8 +97,8 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
       <nav class="skip" aria-label="Skip to">
         {PLACES.map(([id, name]) => <button type="button" class="pill" onClick={() => layout.go(id, true)}>Skip to {name}</button>)}
       </nav>
-      <p id="hint" hidden>Press Escape, then Tab to leave the editor</p>
-      <main class="app" data-view={foreign ? 'result' : 'code'}>
+      <p id="hint" hidden>{tabMoves() ? 'Tab leaves the editor. Control M: Tab indents' : 'Press Escape, then Tab to leave the editor'}</p>
+      <main class="app" data-tab-moves={tabMoves() ? '' : undefined} data-view={foreign ? 'result' : 'code'}>
         <div class="sheet" id="sheet">
           <div class="code-sheet" ref={sheet}>
             {FIELDS.map((f) => (

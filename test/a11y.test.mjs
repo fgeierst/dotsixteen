@@ -87,6 +87,7 @@ const VIEWS = {
     await editor(page, 'JS').fill('// c\nconst a = "x" + f(1)')
   },
   'the way out of an editor': async (page) => { await editor(page, 'JS').press('Escape') },
+  'Tab that leaves the editors': async (page) => { await editor(page, 'CSS').press('Control+m') },
   'a skip link': async (page) => { await page.keyboard.press('Tab') },
   'the focus in the result': async (page) => { await page.locator('iframe:not([inert])').focus() },
   'suggestions': async (page) => {
@@ -106,6 +107,11 @@ const VIEWS = {
   },
   'the end of the dots': async (page) => { await openDots(page); await page.getByLabel('Theme').focus() },
   'the search, with commands': (page) => search(page, '>'),
+  'the search, for a line': (page) => search(page, ':1'),
+  'the help with keys': async (page) => {
+    await run(page, 'help with keys')
+    await page.getByRole('dialog', { name: 'Help with keys' }).waitFor()
+  },
   'the search, with code found': async (page) => {
     await twoDots(page)
     await search(page, 'special')
@@ -196,10 +202,11 @@ describe('accessibility', { concurrency: 4 }, () => {
       assert.equal(await editor(page, 'JS').evaluate((e) => document.getElementById(e.getAttribute('aria-describedby')).textContent), 'Press Escape, then Tab to leave the editor')
       // Someone who only wanted to pass by.
       await keys(page, 'Shift+Tab')
-      assert.equal(await lastSpoken(page), 'Press Escape, then Tab to leave the editor')
+      const wayOut = 'Press Escape, then Tab to leave the editor. Control M: Tab always leaves'
+      assert.equal(await lastSpoken(page), wayOut)
       await quiet(page)
       await keys(page, 'Tab', 'Tab')
-      assert.deepEqual(await spoken(page), ['Press Escape, then Tab to leave the editor'], 'once is enough')
+      assert.deepEqual(await spoken(page), [wayOut], 'once is enough')
       await keys(page, 'Escape')
       assert.equal(await lastSpoken(page), 'Tab now leaves the editor')
       assert.match(await hint(), /Tab leaves now/)
@@ -207,6 +214,121 @@ describe('accessibility', { concurrency: 4 }, () => {
       assert.match(await hint(), /Esc, then Tab/, 'no longer')
       assert.equal(await keys(page, 'Escape', 'Tab'), 'Resize code and result')
       assert.equal(await hint(), 'none')
+    })
+
+    scenario('Ctrl M lets Tab leave every editor, until pressed again, also after a reload', async (page) => {
+      const heading = () => page.locator('#css h2').evaluate((e) => getComputedStyle(e, '::after').content)
+      const described = () => editor(page, 'CSS').evaluate((e) => document.getElementById(e.getAttribute('aria-describedby')).textContent)
+      await editor(page, 'HTML').focus()
+      await keys(page, 'Control+m')
+      assert.equal(await lastSpoken(page), 'Tab moves the focus')
+      assert.equal(await keys(page, 'Tab'), 'CSS code')
+      assert.match(await heading(), /Tab leaves. Ctrl M: indents/)
+      assert.equal(await described(), 'Tab leaves the editor. Control M: Tab indents')
+      await page.keyboard.type('a {')
+      assert.equal(await keys(page, 'Tab', 'Tab'), 'Resize code and result', 'also after typing')
+      assert.equal(await keys(page, 'Shift+Tab', 'Shift+Tab'), 'CSS code')
+      assert.equal(await editor(page, 'CSS').inputValue(), 'a {}')
+      await quiet(page)
+      await keys(page, 'Escape')
+      assert.deepEqual(await spoken(page), [], 'nothing new')
+      await saved(page)
+      await page.reload()
+      await editor(page, 'CSS').focus()
+      assert.equal(await keys(page, 'Tab'), 'JS code')
+      await keys(page, 'Control+m')
+      assert.equal(await lastSpoken(page), 'Tab indents')
+      assert.equal(await keys(page, 'Tab'), 'JS code')
+      assert.equal(await editor(page, 'JS').inputValue(), '  ')
+      assert.equal(await described(), 'Press Escape, then Tab to leave the editor')
+    })
+
+    scenario('Tab leaves past open suggestions too', async (page) => {
+      const css = await write(page, 'CSS', 'p {\n  |\n}', 'backg')
+      await page.getByRole('listbox').waitFor()
+      await keys(page, 'Control+m')
+      await page.keyboard.type('r')
+      await page.getByRole('listbox').waitFor()
+      assert.equal(await keys(page, 'Tab'), 'JS code')
+      assert.equal(await css.inputValue(), 'p {\n  backgr\n}')
+      assert.equal(await page.getByRole('listbox').count(), 0)
+    })
+
+    scenario('ask for suggestions, and only get them when asked for', async (page) => {
+      const list = page.getByRole('listbox', { name: 'Suggestions' })
+      const js = await write(page, 'JS', 'let a\n|', 'con')
+      await list.waitFor()
+      await run(page, 'suggestions only when')
+      assert.equal(await lastSpoken(page), 'Suggestions open with Control Space')
+      await js.evaluate((a) => a.setSelectionRange(a.value.length, a.value.length))
+      await page.keyboard.type('s')
+      await page.waitForTimeout(200)
+      assert.equal(await list.count(), 0)
+      await keys(page, 'ArrowUp')
+      assert.equal(await js.evaluate((a) => a.selectionStart <= 5), true, 'the arrow keys are for the code')
+      await keys(page, 'Control+End', 'Control+Space')
+      await list.waitFor()
+      await quiet(page)
+      await page.keyboard.type('o')
+      assert.equal(await list.getByRole('option').first().textContent(), 'console')
+      assert.equal(await keys(page, 'Enter'), 'JS code')
+      assert.equal(await js.inputValue(), 'let a\nconsole')
+      assert.deepEqual(await spoken(page), ['console inserted'])
+      await keys(page, 'Enter')
+      assert.equal(await js.inputValue(), 'let a\nconsole\n', 'else Enter is a new line')
+      await write(page, 'HTML', 'words|', '')
+      await keys(page, 'Control+Space')
+      assert.equal(await lastSpoken(page), 'No suggestions here')
+      await run(page, 'suggestions while')
+      await write(page, 'JS', '|', 'con')
+      await list.waitFor()
+      await keys(page, 'Enter')
+      assert.equal(await js.inputValue(), 'con\n', 'what opens by itself does not take Enter')
+    })
+
+    scenario('ask where the cursor is, and go to a line', async (page) => {
+      const js = await write(page, 'JS', `${Array.from({ length: 300 }, (_, i) => `line${i + 1}()`).join('\n')}|`, '')
+      await run(page, 'where am i')
+      assert.equal(await lastSpoken(page), 'JS, line 300 of 300, column 10')
+      assert.equal(await whereAmI(page), 'JS code')
+      const go = async (query) => {
+        await search(page, query)
+        await page.keyboard.press('Enter')
+        await closed(page)
+        await settled(page)
+        assert.equal(await whereAmI(page), 'JS code')
+        return js.evaluate((a) => {
+          const line = a.value.slice(0, a.selectionStart).split('\n').length
+          const sheet = a.closest('.code-sheet').getBoundingClientRect()
+          const y = a.getBoundingClientRect().top + (line - 0.5) * parseFloat(getComputedStyle(a).lineHeight)
+          return [line, y > sheet.top + 30 && y < sheet.bottom]
+        })
+      }
+      assert.deepEqual(await go(':12'), [12, true])
+      assert.equal(await lastSpoken(page), 'Line 12: line12()')
+      assert.deepEqual(await go('go to line 250'), [250, true])
+      assert.deepEqual(await go(':9999'), [300, true], 'the last one')
+      // From elsewhere, it is the editor that was used last.
+      await press(page, 'Result')
+      assert.deepEqual(await go(':7'), [7, true])
+      await search(page, '>go to line')
+      await page.keyboard.press('Enter')
+      await dots(page).getByRole('status').getByText('Type a line number, up to 300').waitFor()
+      await page.keyboard.type('3')
+      await page.keyboard.press('Enter')
+      await closed(page)
+      assert.equal(await lastSpoken(page), 'Line 3: line3()')
+    })
+
+    scenario('read the help, and go on', async (page) => {
+      await editor(page, 'CSS').focus()
+      await run(page, 'help with keys')
+      const help = page.getByRole('dialog', { name: 'Help with keys' })
+      await help.getByText('Esc, then Tab').waitFor()
+      assert.equal(await whereAmI(page), 'Close')
+      assert.equal(await keys(page, 'Enter'), 'CSS code')
+      await run(page, 'help with keys')
+      assert.equal(await keys(page, 'Escape'), 'CSS code')
     })
 
     scenario('undo and redo, up to the last step', async (page) => {
@@ -574,6 +696,30 @@ describe('accessibility', { concurrency: 4 }, () => {
       await say(page, 'background-color', 'option')
       assert.equal(await css.inputValue(), 'p {\n  background-color: ;\n}')
       assert.equal(await whereAmI(page), 'CSS code')
+    })
+
+    scenario('suggestions, a line and Tab, by the name of a command', async (page) => {
+      const js = await write(page, 'JS', 'one\ntwo\ncon|', '')
+      const command = async (words, name) => {
+        await say(page, 'dotfivepen, dots')
+        await dots(page).waitFor()
+        await page.keyboard.type(words)
+        await say(page, name, 'option')
+        await closed(page)
+        await settled(page)
+      }
+      await command('suggestions', 'Show suggestions Ctrl Space')
+      await say(page, 'console', 'option')
+      assert.equal(await js.inputValue(), 'one\ntwo\nconsole')
+      await write(page, 'JS', 'one\ntwo\ncon|', '')
+      await press(page, 'Result')
+      await command('suggestions', 'Show suggestions Ctrl Space')
+      await say(page, 'const', 'option')
+      assert.equal(await js.inputValue(), 'one\ntwo\nconst', 'also from elsewhere')
+      await command('go to line 2', 'Go to line 2 in JS')
+      assert.equal(await js.evaluate((a) => a.selectionStart), 4)
+      await command('tab key', 'Tab key moves the focus Ctrl M')
+      assert.equal(await keys(page, 'Tab'), 'Resize code and result')
     })
 
     scenario('a press on a suggestion can be taken back', async (page) => {
