@@ -1,7 +1,14 @@
 // Small helpers for what loads later, which is built without a framework.
+
+/**
+ * For append() and the like, which take strings too. But some browser extensions replace them with
+ * their own, which take all that is added for a node, and throw.
+ */
+export const text = (content: string) => document.createTextNode(content)
+
 export const element = <K extends keyof HTMLElementTagNameMap>(tag: K, props: object = {}, ...children: (Node | string)[]) => {
   const el = Object.assign(document.createElement(tag), props)
-  el.append(...children)
+  for (const child of children) el.append(typeof child === 'string' ? text(child) : child)
   return el
 }
 

@@ -405,6 +405,39 @@ describe('app', { concurrency: 4 }, () => {
     await openDots(page)
   })
 
+  scenario('works with extensions that take all that is added for an element', async (_, context) => {
+    const page = await context.newPage()
+    const errors = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    // Seen on an iPad: "undefined is not an object (evaluating 'element.nodeName.toLowerCase')".
+    await page.addInitScript(() => {
+      const names = ['append', 'prepend', 'replaceChildren', 'before', 'after', 'replaceWith', 'appendChild', 'insertBefore']
+      for (const proto of [Element.prototype, Node.prototype]) for (const name of names) {
+        const native = Object.hasOwn(proto, name) && proto[name]
+        if (native) proto[name] = function (...added) {
+          for (const element of name === 'insertBefore' ? [added[0]] : added) element.nodeName.toLowerCase()
+          return native.apply(this, added)
+        }
+      }
+    })
+    await page.goto(srv.url)
+    await leaveClipboard(page)
+    await page.locator('.keys').waitFor({ state: 'attached' })
+    await editor(page, 'HTML').fill('<p>otter</p>')
+    await saved(page)
+    await openDots(page)
+    await page.getByRole('combobox', { name: 'Search dots' }).fill('ott')
+    await dots(page).getByRole('option').first().waitFor()
+    await page.keyboard.press('Escape')
+    await closed(page)
+    await page.getByRole('button', { name: 'Copy link' }).click()
+    await page.getByRole('region', { name: 'Link copied' }).waitFor()
+    await editor(page, 'CSS').focus()
+    await page.keyboard.type('a { col')
+    await page.getByRole('option').first().waitFor()
+    assert.deepEqual(errors, [])
+  })
+
   scenario('says it when a menu cannot open', async (page, context) => {
     await context.route('**/assets/palette*', (route) => route.abort())
     await page.reload()
