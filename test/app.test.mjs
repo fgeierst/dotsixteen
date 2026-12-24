@@ -399,6 +399,9 @@ describe('app', { concurrency: 4 }, () => {
     await keys.waitFor({ state: 'attached' })
     const turn = async (width, height, shown) => {
       await page.setViewportSize({ width, height })
+      // Until the page has heard of it. Else it may only see the size after this one.
+      await page.waitForFunction(([w, h]) => innerWidth === w && innerHeight === h, [width, height])
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
       await keys.waitFor({ state: shown ? 'visible' : 'hidden' })
     }
     await editor(page, 'HTML').focus()
@@ -560,6 +563,7 @@ describe('app', { concurrency: 4 }, () => {
     assert.match(await css.inputValue(), /margin: -6px 10px;/)
     assert.equal((await page.evaluate(() => window.spoken)).at(-1), 'margin -6')
     assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'CSS code')
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('.readout')).visibility === 'hidden') // Else axe sees it fade.
     await accessible(page)
     // A click on anything else is a click.
     await css.click({ position: { x: 60, y: 10 } })
