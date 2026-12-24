@@ -78,6 +78,11 @@ Names come from the browser itself (`CSS.supports`, the prototypes of DOM classe
 | Typing latency, p95 | 32.8 ms | 28.6 ms | slower by 0.5 to 20% |
 | Typing, 50 KB dot | 63.4 ms | 63.9 ms | noise |
 
+### With a screen reader
+
+Assistive technology makes the browser keep a second copy of the text, which costs time in a long `<textarea>`: about 119 ms per key instead of 74 ms in a 50 KB dot. At 1 KB it is 3 ms more.
+`bench/perf.mjs` measures it in a browser of its own (`--only=listening`), started with `--force-renderer-accessibility`. See [ACCESSIBILITY.md](ACCESSIBILITY.md#what-it-costs).
+
 The price of our own editor is about 780 lines, 240 of them completion, that we maintain. If we ever need multiple cursors, folding or search within the editor, CodeMirror 6 is the one to switch to; `createEditor()` is the only place to change.
 
 ## WebAssembly: no

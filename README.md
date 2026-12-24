@@ -24,7 +24,7 @@ The whole app is one 32 kB page (gzipped). On a CPU slowed down 4x and simulated
 | A spare iframe, ready before it is needed | JS edits show in about 55 ms, down from 166 |
 | `<iframe sandbox>` as a picture | The recent dots show what they look like, without storing or making images. Their scripts do not run |
 | `BroadcastChannel` | The full-page result in another tab follows edits, without a server |
-| `import()` when needed | Suggestions and Emmet (29 kB), the dots and their search (9 kB), and loading and saving files (2 kB) stay out of the startup |
+| `import()` when needed | Suggestions and Emmet (29 kB), the dots and their search (10 kB), and loading and saving files (2 kB) stay out of the startup |
 | View transitions | The result slides over the code and themes crossfade in a few lines, never while typing |
 | `<dialog>`, `popover`, anchor positioning, container queries, `field-sizing`, `ariaNotify`, CSS nesting, `light-dark()` | Things that used to need libraries or a lot of code |
 
@@ -124,31 +124,18 @@ A failure prints the smallest case it found and the command that replays it (`SE
 
 The logo, or Ctrl K (⌘ K on a Mac), opens the dots in a sheet: over the code and beside the result with a mouse, over everything on phones and tablets. The page behind it stays as it is. The arrow, Escape, Ctrl K or a click beside the sheet lead back.
 Their pictures are grey, except for the dot that is open and the one you point at.
-The search goes through the dots, by title and by code, and all commands. Start with `>` for commands only.
+The search goes through the dots, by title and by code, and all commands. Start with `>` for commands only, or type `:12` to go to line 12 of the editor you were in.
 Enter opens or runs the selected one; Ctrl or ⌘ Enter opens a dot in a new tab. Opened again with the keys within 90 seconds, also after switching dots, the search is as you left it. The shortcut does not work while the focus is inside the result, because that is a page of its own.
 Below the dots are the theme, which follows your device unless you choose one, and Open a file.
 
 ## Accessibility
 
-**By keyboard.** Tab accepts a suggestion, expands an Emmet abbreviation (HTML and CSS) or indents; press Escape and then Tab to leave an editor. The heading of the focused editor shows this, and when Tab is about to leave.
-The first Tab stops on the page are skip links to the three editors and the result. Suggestions are an ARIA listbox: arrow keys choose, Escape closes. The search works the same way.
-The divider moves with the arrow keys, Home and End. The dots are a modal dialog, and the focus goes back to where it was when they close.
+- **By keyboard.** Tab accepts a suggestion, expands an Emmet abbreviation (HTML and CSS) or indents. Press Escape and then Tab to leave an editor, or Ctrl M to let Tab always leave. The heading of the focused editor shows what Tab does.
+- **By screen reader.** Editors are labelled native text fields with all of the code. The app says what a script changed, what went wrong, and, when asked, where the cursor is.
+- **By voice.** Names contain what is visible, and are unique. Everything works with a plain click, and most things by the name of a command.
+- **Suggestions** open while typing, or only with Ctrl Space if you choose so in the search.
+- **Zoomed in and high contrast.** Works at 400% in a window of 1280 by 1024, and follows the system's contrast settings.
 
-**By screen reader.** Editors are labelled native text fields. The app speaks (`ariaNotify`) when:
+All keys are in the app: Ctrl K, then "Help with keys and screen readers". The reasons, the rules for changes and the open questions are in [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md); how other editors do it is in [docs/ACCESSIBILITY-RESEARCH.md](docs/ACCESSIBILITY-RESEARCH.md).
 
-| When | Because |
-|:--|:--|
-| An action has a result that is not where the focus is: copied, saved, duplicated, resized by a command | Others see it in the page |
-| A key changed the text: a suggestion, Emmet, commenting, a closing tag, undo (with what changed) | Screen readers only read out what is typed |
-| A key did nothing, or Tab changed its meaning | Silence sounds like a broken key, or a trap |
-| Something went wrong: a loop was stopped, a dot is too large to save | Once, not after every pause in typing, and again when it is over |
-| The search has settled: how many results | The list gets shorter without a word |
-
-It stays silent about indenting, about autosave, about every update of the result, and where a control says it itself.
-
-**By voice.** Names contain what is visible, and are unique. Everything works with a plain click; the search has "Enlarge code" and "Enlarge result" in place of dragging.
-
-**Zoomed in and high contrast.** Works in a window of 320 by 256 pixels, which is 1280 by 1024 at 400%. Light and dark follow the system, or the theme chosen below the dots; high contrast and more contrast follow the system.
-
-`npm test` checks all this. Every test of the app ends with a check by axe; `test/a11y.test.mjs` opens every view in seven modes, and walks through the keyboard flows, where after each key the focus must be visible, marked and named.
-It checks what screen readers and voice control are given, not what they make of it: **it has not been tested with real ones yet.**
+`npm test` checks what screen readers and voice control are given, not what they make of it: **it has not been tested with real ones yet.**
