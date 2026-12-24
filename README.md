@@ -24,7 +24,7 @@ The whole app is one 32 kB page (gzipped). On a CPU slowed down 4x and simulated
 | A spare iframe, ready before it is needed | JS edits show in about 55 ms, down from 166 |
 | `<iframe sandbox>` as a picture | The recent dots show what they look like, without storing or making images. Their scripts do not run |
 | `BroadcastChannel` | The full-page result in another tab follows edits, without a server |
-| `import()` when needed | Suggestions and Emmet (29 kB), the dots and their search (9 kB), and loading and saving files (2 kB) stay out of the startup |
+| `import()` when needed | Suggestions and Emmet (37 kB), the dots and their search (9 kB), and loading and saving files (2 kB) stay out of the startup |
 | View transitions | The result slides over the code and themes crossfade in a few lines, never while typing |
 | `<dialog>`, `popover`, anchor positioning, container queries, `field-sizing`, `ariaNotify`, CSS nesting, `light-dark()` | Things that used to need libraries or a lot of code |
 
@@ -37,6 +37,7 @@ The whole app is one 32 kB page (gzipped). On a CPU slowed down 4x and simulated
 | Painting colors | CSS custom highlights, spans | Spans: 14 ms per key instead of 24 |
 | Undo | The browser's own, ours | Ours: scripted native edits took 3.5 s on 2,000 lines |
 | WebAssembly | Brotli in WASM, fflate, lz-string, native deflate | Native: Brotli's links are 6 to 15% shorter, but it costs a 563 kB download |
+| Better suggestions | A table of names, the HTML and CSS language servers, TypeScript 6 and 7 | The table, made from the servers' own data: 9 kB instead of 274, or 1,110 with TypeScript 6, see [the research](docs/LANGUAGE-SERVERS.md) |
 | Web worker | On and off the main thread | Worker: 1 to 3 ms blocked instead of 8 to 65 |
 | A custom interface font | Excalifont as a file, inlined, none | None: it delayed first paint by 30 to 40 ms |
 | Updating the result | New iframe, spare iframe, `innerHTML`, patching in place | Patching for HTML and CSS, a spare iframe for JS: 3 to 10 times faster, see [how](docs/PERFORMANCE.md#from-key-press-to-result) |

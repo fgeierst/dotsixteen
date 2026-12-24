@@ -30,6 +30,8 @@
     "fast-check": "^5.0.1",
     "playwright": "^1.63.0",
     "typescript": "^7.1.2",
-    "vite": "^8.4.5"
+    "vite": "^8.4.5",
+    "vscode-css-languageservice": "^6.3.10",
+    "vscode-html-languageservice": "^5.6.2"
   }
 }

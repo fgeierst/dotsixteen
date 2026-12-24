@@ -69,8 +69,9 @@ The table predates that last change and completion.
 
 ### Completion and Emmet
 
-About 28 kB (gz), mostly Emmet, in a chunk that loads when an editor is first focused, so startup pays under 1 kB.
-Names come from the browser itself (`CSS.supports`, the prototypes of DOM classes) and from the words in the dot, not from bundled lists; only HTML tags and attributes are listed.
+About 37 kB (gz), mostly Emmet, in a chunk that loads when an editor is first focused, so startup pays under 1 kB.
+CSS properties and the members of JS objects come from the browser itself (`CSS.supports`, the prototypes of DOM classes), and other names from the words in the dot.
+No browser API lists the rest: attributes and their values, CSS values, pseudo-classes and at-rules. For those the build makes a table of 9 kB (`vite.config.ts`), and the browser drops the CSS names that it does not know.
 
 | | With | Without | |
 |:--|--:|--:|:--|
@@ -78,7 +79,33 @@ Names come from the browser itself (`CSS.supports`, the prototypes of DOM classe
 | Typing latency, p95 | 32.8 ms | 28.6 ms | slower by 0.5 to 20% |
 | Typing, 50 KB dot | 63.4 ms | 63.9 ms | noise |
 
-The price of our own editor is about 780 lines, 240 of them completion, that we maintain. If we ever need multiple cursors, folding or search within the editor, CodeMirror 6 is the one to switch to; `createEditor()` is the only place to change.
+Measured before the table. With it, `bench/perf.mjs` reports noise on every timing against the version without. Collecting the names, once per word, takes 6 to 7 ms; it was 1 ms in CSS and up to 7 ms in HTML and JS.
+
+The price of our own editor is about 1,000 lines, 330 of them completion, that we maintain. If we ever need multiple cursors, folding or search within the editor, CodeMirror 6 is the one to switch to; `createEditor()` is the only place to change.
+
+## Language servers: only their data
+
+What VS Code uses for HTML, CSS and JS also runs in a browser (`npm run build`, then `cd bench/language-servers && npm install && npm run bench`; compressing the WebAssembly takes two minutes, once). Each in its own worker:
+
+| | Download (gz) | First suggestion | Later visits | Per suggestion, 10 KB | Memory |
+|:--|--:|--:|--:|--:|--:|
+| **The table, in `complete.ts`** | **9 kB** | | | | |
+| HTML and CSS services | 274 kB | 0.28 s | 0.06 s | 2 ms HTML, 19 ms CSS | 39 MB |
+| TypeScript 6 | 1,113 kB | 1.2 s | 0.37 s | 32 ms | 99 MB |
+| TypeScript 7, WebAssembly | 13,630 kB | 10.3 s | 1.0 s | 67 ms | 158 MB |
+
+First suggestions are with Brotli and a processor at full speed, because Chromium does not slow down workers. For the same reason, the time per suggestion was taken on the main thread.
+
+In 17 cases picked by hand, how often the expected name is among the first eight:
+
+| | HTML, of 4 | CSS, of 6 | JS, of 7 | |
+|:--|--:|--:|--:|--:|
+| Before the table | 2 | 2 | 4 | 8 |
+| **With it** | **4** | **6** | **7** | **17** |
+| Language servers | 4 | 5 | 5 | 14 |
+
+The cases also guided the work on `complete.ts`, so they show what is covered, not how good it is in general. The servers miss names from the other two editors, such as a class in the HTML.
+They would add descriptions, checking for errors, and real types in JS. TypeScript 7 no longer comes as JavaScript, and its WebAssembly is experimental. The research behind this, with other editors and the next steps: [LANGUAGE-SERVERS.md](LANGUAGE-SERVERS.md).
 
 ## WebAssembly: no
 
