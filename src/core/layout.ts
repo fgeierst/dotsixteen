@@ -31,7 +31,8 @@ export function createLayout(onShow: (place?: Place) => void) {
   const side = () => (WIDE.matches ? 'wide' : 'tall')
   const place = (percent = split[side()]) => {
     split[side()] = percent
-    for (const s of ['wide', 'tall'] as const) main.parentElement!.style.setProperty(`--${s}`, `${(split[s] = Math.min(MAX, Math.max(MIN, split[s])))}%`)
+    // On whole pixels, so that its dots are sharp and in the middle.
+    for (const s of ['wide', 'tall'] as const) main.parentElement!.style.setProperty(`--${s}`, `round(${(split[s] = Math.min(MAX, Math.max(MIN, split[s])))}%, 1px)`)
     separator.ariaOrientation = WIDE.matches ? 'vertical' : 'horizontal'
     // Of 0 to 100, unless said otherwise.
     separator.ariaValueNow = String(Math.round(split[side()]))

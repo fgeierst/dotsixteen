@@ -152,7 +152,7 @@ describe('accessibility', { concurrency: 4 }, () => {
   }, options)
 
   describe('by keyboard', () => {
-    const STOPS = ['Skip to HTML', 'Skip to CSS', 'Skip to JS', 'Skip to Result', 'HTML', 'HTML code', 'CSS', 'CSS code', 'JS', 'JS code', 'Resize code and result', 'Inside Result', 'Result', 'dotfivepen, dots', 'Time', 'Dot title', 'Copy link']
+    const STOPS = ['Skip to HTML', 'Skip to CSS', 'Skip to JS', 'Skip to Result', 'HTML', 'HTML code', 'CSS', 'CSS code', 'JS', 'JS code', 'Resize code and result', 'Inside Result', 'dotfivepen, dots', 'Result', 'Time', 'Dot title', 'Copy link']
 
     for (const [mode, options] of Object.entries({ 'at normal size': {}, 'in high contrast': MODES['high contrast, dark'], 'zoomed to 400%': MODES['zoomed to 400%'] })) scenario(`Tab goes through everything and back, ${mode}`, async (page) => {
       const walk = async (key, count) => {

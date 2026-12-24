@@ -278,6 +278,16 @@ describe('app', { concurrency: 4 }, () => {
     await page.waitForFunction(() => document.querySelector('[role=separator]').ariaValueNow === '20')
   })
 
+  for (const viewport of [{ width: 1373, height: 733 }, { width: 393, height: 851 }]) scenario(`the dots of the divider are in its middle, ${viewport.width}px wide`, async (page) => {
+    const [strip, dot] = await page.getByRole('separator').evaluate((e) => {
+      const { x, y, width, height } = e.getBoundingClientRect()
+      const { left, top, width: w, height: h } = getComputedStyle(e, '::after')
+      return [[x, y, width / 2, height / 2], [parseFloat(left) + parseFloat(w) / 2, parseFloat(top) + parseFloat(h) / 2, getComputedStyle(e, '::after').marginTop, getComputedStyle(e, '::after').marginLeft]]
+    })
+    assert.deepEqual([dot[0] + parseFloat(dot[3]), dot[1] + parseFloat(dot[2])], [strip[2], strip[3]])
+    assert.ok(strip.slice(0, 2).every(Number.isInteger), 'on whole pixels')
+  }, { viewport })
+
   scenario('the sizes that versions with panes have saved still count', async (page) => {
     await page.evaluate(() => { localStorage.layout = '{"html":{"size":"","collapsed":true},"editors":{"size":"0.6000","collapsed":false},"result":{"size":"1.4000","collapsed":false}}' })
     await page.reload()
@@ -289,7 +299,7 @@ describe('app', { concurrency: 4 }, () => {
     assert.equal(await editor(page, 'CSS').count(), 0, 'the editors are not reachable')
     assert.equal(await page.getByRole('separator').count(), 0)
     assert.ok((await box(page, 'Result')).width > 1250)
-    assert.equal(await page.locator('header').isVisible(), false, 'nor is the line above them')
+    assert.deepEqual(await page.locator('header > *:visible').evaluateAll((all) => all.map((e) => e.ariaLabel ?? e.textContent)), ['dotfivepen, dots', 'Code'], 'only what leads on')
     // Edits made meanwhile show, too.
     await page.evaluate(() => {
       const area = document.querySelector('#html textarea')
@@ -944,8 +954,7 @@ describe('app', { concurrency: 4 }, () => {
     await run(page, 'go to result')
     assert.equal(await focused(), 'Result')
     assert.equal(await editor(page, 'CSS').count(), 0)
-    await press(page, 'Code') // Not by key: the focus is inside the result, a page of its own.
-    await openDots(page)
+    await openDots(page) // Not by key: the focus is inside the result, a page of its own.
     await page.keyboard.type('go to css')
     await page.keyboard.press('Enter')
     await settled(page)

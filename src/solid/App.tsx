@@ -106,13 +106,13 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
         <div role="separator" tabindex="0" aria-label="Resize code and result" aria-controls="sheet" />
         <section class="preview" id="result" aria-label="Result" ref={preview}>
           <p class="blank" hidden={!blank()}>Your page shows up here</p>
-          <button type="button" class="key full" onClick={() => layout.toggle('result', false)}>{shown() === 'result' ? 'Code' : 'Result'}</button>
         </section>
       </main>
       <header class="bar">
         <button type="button" class="key logo" aria-label="dotfivepen, dots" title="Dots and search (Ctrl or ⌘ K)" onClick={() => commands.openDots()}>
           <svg viewBox="0 0 5 5" aria-hidden="true"><path d={FIVE} /><path class="hot" d="M.5 4.5h0" /></svg>
         </button>
+        <button type="button" class="flip" onClick={() => layout.toggle('result', false)}>{shown() === 'result' ? 'Code' : 'Result'}</button>
         {/* knob.ts makes it turn. */}
         <div class="knob" role="slider" tabindex="0" aria-label="Time" aria-valuenow="0" title="Turn left to undo, right to redo. A click undoes.">time</div>
         <div class="screen">

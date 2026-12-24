@@ -119,7 +119,7 @@ A failure prints the smallest case it found and the command that replays it (`SE
 
 ## How it works
 
-- **The code** is one sheet that scrolls from HTML to CSS to JS. A click on a heading folds the other two away, and a second one brings them back. The Result key, on the result, shows it alone; then it says Code, and brings the code back.
+- **The code** is one sheet that scrolls from HTML to CSS to JS. A click on a heading folds the other two away, and a second one brings them back. The black and white key next to the logo shows the result alone; then it says Code, and brings the code back.
 - **The time knob** is undo and redo: turn it left or right, or use the arrow keys. A click undoes one step.
 - **Numbers** in the code are underlined. Click one, and it is on a knob at the end of its line: drag that to the right or up, with Shift ten times as fast. Alt ↑ and ↓ do the same for the number at the cursor. A whole turn is one step to undo.
 - **The result** reaches the edges of the window. Shown alone, it has the page to itself.

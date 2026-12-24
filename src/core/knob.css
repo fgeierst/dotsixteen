@@ -57,8 +57,10 @@
   svg { flex: none; height: 1.5rem; stroke: var(--lamp, currentColor); stroke-width: 0.9; }
 }
 
+@media (max-width: 40rem) { .readout { gap: 0.5rem; padding: 0 0.625rem; svg { height: 1.125rem; } } }
+
 @media (prefers-reduced-motion: no-preference) {
-  .key, .knob::before, .code-sheet button::before { transition: 0.3s var(--spring); transition-property: translate, box-shadow, rotate, scale, background-color, border-color; }
+  .key, .knob::before, .flip::before, .code-sheet button::before { transition: 0.3s var(--spring); transition-property: translate, box-shadow, rotate, scale, background-color, border-color; }
   .key:active { transition-duration: 0.05s; }
   .readout:not([data-on]) { transition: opacity 0.2s, visibility 0.2s; }
 
