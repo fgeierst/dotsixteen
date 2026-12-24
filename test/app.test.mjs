@@ -1041,6 +1041,83 @@ describe('app', { concurrency: 4 }, () => {
     assert.equal(await page.getByRole('listbox').count(), 0, 'not in comments')
   })
 
+  // Where, the letters typed, and what must be among the suggestions, or with `!` must not.
+  const suggestions = {
+    HTML: [
+      ['|', '<input type="ch', 'checkbox'],
+      ['|', '<button type="su', 'submit', '!submenu'],
+      ["<input type='|'>", 'ch', 'checkbox'],
+      ['<input type=|>', 'ch', 'checkbox'],
+      ['|', '<form method="di', 'dialog'],
+      ['|', '<button popo', 'popovertarget'],
+      ['|', '<img load', 'loading'],
+      ['|', '<p load', '!loading'],
+      ['|', '<p oncl', 'onclick'],
+      ['|', '<p aria-', 'aria-label', 'aria-hidden'],
+      ['<p constructor="|">', 'de', '!default'],
+      ['<!-- |', 'cl', '!class'],
+    ],
+    CSS: [
+      ['|', 'a { display: fl', 'flex', '!flexbox'],
+      ['a { &:hover { color: red }\n  display: |\n}', 'fl', 'flex'],
+      ['a { color: |; }', 'reb', 'rebeccapurple'],
+      ['a { font: 12px/1.5 |; }', 'sa', 'sans-serif'],
+      ['a { grid-area: 1 / |; }', 'sp', 'span'],
+      ['/* a; b */ a { constructor: |; }', 'de', '!default'],
+      ['a { color: red } a:|', 'ho', 'hover'],
+      ['a { &:| }', 'ho', 'hover'],
+      ['li:|', 'nth', 'nth-child()'],
+      ['p::|', 'be', 'before'],
+      ['a { color: red }\n@|', 'med', 'media'],
+      ['a { border-rad| }', 'i', 'border-radius'],
+      [':root { --accent: red } a { color: var(|) }', '--ac', '--accent'],
+      ['|', '.spec', 'special-card'],
+    ],
+    JS: [
+      ['const ctx = canvas.getContext("2d")\nctx.|', 'clearR', 'clearRect'],
+      ['const el = document.querySelector("#stage")\nel.|', 'getCont', 'getContext'],
+      ['const ball = { speed: 1, radius: 4 }\nball.|', 'ra', 'radius'],
+      ['const audio = new AudioContext()\naudio.|', 'createOsc', 'createOscillator'],
+      ['const $a = new Map()\n$a.|', 'ge', 'get', '!getContext'],
+      ['const mine = new Mine()\nmine.|', 'app', 'append'],
+      ['new IntersectionObserver((entries) => {\n  entries[0].|\n})', 'isInt', 'isIntersecting'],
+      ['canvas.addEventListener("pointerdown", (event) => event.|)', 'pointerT', 'pointerType'],
+      ['document.querySelector("#|")', 'st', 'stage'],
+    ],
+  }
+  for (const [name, cases] of Object.entries(suggestions)) scenario(`suggests what fits in ${name}`, async (page) => {
+    if (name !== 'HTML') await editor(page, 'HTML').fill('<canvas id="stage" class="special-card"></canvas>')
+    for (const [start, text, ...expected] of cases) {
+      await write(page, name, start, text)
+      const options = await page.locator('.code-suggestions:popover-open [role=option]').allTextContents()
+      for (const word of expected) assert.equal(options.includes(word.replace('!', '')), !word.startsWith('!'), `${word}, after ${text} in ${start}: ${options}`)
+    }
+  })
+
+  scenario('a suggestion with an argument leaves the caret in it', async (page) => {
+    const css = await write(page, 'CSS', 'li:| { }', 'nth-c')
+    await page.keyboard.press('Tab')
+    await page.keyboard.type('2')
+    assert.equal(await css.inputValue(), 'li:nth-child(2) { }')
+    await write(page, 'CSS', 'li:|(3) { }', 'nth-c')
+    await page.keyboard.press('Tab')
+    assert.equal(await css.inputValue(), 'li:nth-child(3) { }')
+  })
+
+  scenario('suggests quickly after a long inlined image', async (page) => {
+    const html = await write(page, 'HTML', `<img src="data:image/png;base64,${'A'.repeat(100_000)}" |>`, '')
+    const ms = await html.evaluate((area) => {
+      const start = performance.now()
+      for (const letter of 'load') {
+        area.setRangeText(letter, area.selectionStart, area.selectionEnd, 'end')
+        area.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: letter }))
+      }
+      return performance.now() - start
+    })
+    await page.getByRole('option', { name: 'loading' }).waitFor()
+    assert.ok(ms < 1000, `${ms} ms`)
+  })
+
   scenario('Tab expands Emmet abbreviations, and indents otherwise', async (page) => {
     const after = async (name, start, text) => {
       const area = await write(page, name, start, text)

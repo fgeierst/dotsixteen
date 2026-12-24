@@ -1,14 +1,14 @@
 // Suggestions while typing, and Emmet on Tab. Loaded when an editor is first focused,
 // so it must not import code that the app itself uses: that would split the app bundle.
 import expand, { extract } from 'emmet'
+import * as names from 'virtual:names'
 import type { replace as Replace, Language } from './keys'
 
 const MAX = 8
 const MIN_PREFIX = 2
 
-// HTML has no API that lists these. Everything else we ask the browser.
-const TAGS = 'a abbr address article aside audio blockquote body br button canvas caption cite code col colgroup data datalist dd del details dfn dialog div dl dt em embed fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 head header hr html i iframe img input ins kbd label legend li link main map mark menu meta meter nav noscript object ol optgroup option output p picture pre progress q s samp script search section select slot small source span strong style sub summary sup svg table tbody td template textarea tfoot th thead time title tr track u ul var video'.split(' ')
-const ATTRIBUTES = 'action alt aria-controls aria-describedby aria-expanded aria-hidden aria-label aria-labelledby aria-live autocomplete autofocus checked class colspan content contenteditable controls data- datetime disabled download draggable for form height hidden href id inert lang list loading max maxlength method min minlength multiple name novalidate open pattern placeholder popover popovertarget readonly rel required role rows rowspan sandbox selected sizes spellcheck src srcdoc srcset step style tabindex target title type value width'.split(' ')
+// The browser lists its CSS properties and JS objects. For the rest there is a table: it proposes, the browser decides.
+const TAGS = Object.keys(names.tags)
 const KEYWORDS = 'async await break case catch class const continue debugger default delete else export extends false finally for function if import instanceof let new null return static super switch this throw true try typeof undefined void while yield'.split(' ')
 
 const once = <T>(make: () => T) => {
@@ -31,18 +31,48 @@ const membersOf = (object: object | null) => {
 }
 /** What a value of unknown type may have: the members of the types dots use most. */
 const jsMembers = once(() => {
-  const types = [Document, HTMLInputElement, HTMLCanvasElement, CanvasRenderingContext2D, DOMTokenList, CSSStyleDeclaration, KeyboardEvent, PointerEvent, Response, Array, String, Map, Set, Promise, Number, Date]
+  const types = [Document, HTMLInputElement, HTMLCanvasElement, CanvasRenderingContext2D, DOMTokenList, CSSStyleDeclaration, KeyboardEvent, PointerEvent, IntersectionObserverEntry, Response, Array, String, Map, Set, Promise, Number, Date]
   return [...new Set(types.flatMap((t) => membersOf(t.prototype)))].sort()
 })
 
-/** The words in all three panes, so that classes and ids complete across languages. */
-const dotWords = () => {
+/** From the table. Not `table[name]`: names are typed, and may be `constructor`. */
+const from = (table: Record<string, string>, name: string) => (Object.hasOwn(table, name) ? table[name].split(' ') : [])
+
+/** Only the first few are shown, so what is used most comes first. */
+const COMMON = 'class id style hidden title role tabindex aria-label aria-labelledby aria-describedby aria-hidden aria-expanded aria-controls aria-live aria-current'
+const attributes = once(() => [...COMMON.split(' '), ...names.attributes.split(' '), 'data-', ...Object.getOwnPropertyNames(HTMLElement.prototype).filter((n) => n.startsWith('on'))])
+
+/** Alone, these are no value, but they are part of one. */
+const PARTS = /^(safe|unsafe|span|inset|fill|mandatory|proximity|min-content|max-content)$/
+const isProperty = (name: string) => CSS.supports(name, 'inherit')
+/** What the browser accepts for a property. */
+function* cssValues(property: string): Generator<string> {
+  // Descriptors such as `font-display` cannot be asked for.
+  const ask = isProperty(property) && property !== 'font'
+  for (const value of from(names.propertyValues, property)) if (!ask || value.endsWith(')') || PARTS.test(value) || CSS.supports(property, value)) yield value
+  if (property === 'font') yield* cssValues('font-family')
+  if (property.startsWith('--') || names.colorProperties.split(' ').includes(property)) yield* names.colors.split(' ')
+  yield* ['inherit', 'initial', 'unset', 'revert', 'var()', 'calc()']
+}
+/** Those with an argument come with parentheses. */
+const pseudos = (list: string, colons: string) => list.split(' ').flatMap((name) => {
+  const known = (rest: string) => CSS.supports(`selector(${colons}${name}${rest})`)
+  return [...known('') ? [name] : [], ...known('(a)') || known('(1)') ? [`${name}()`] : []]
+})
+const pseudoClasses = once(() => pseudos(names.pseudoClasses, ':'))
+const pseudoElements = once(() => pseudos(names.pseudoElements, '::'))
+
+/** What matches in all three panes, so that classes and ids complete across languages. */
+function* inDot(pattern: RegExp) {
   const words = new Set<string>()
   for (const area of document.querySelectorAll<HTMLTextAreaElement>('.code textarea')) {
-    for (const [word] of area.value.matchAll(/[a-z_$][\w$-]{2,}/gi)) words.add(word)
+    for (const [word] of area.value.matchAll(pattern)) words.add(word)
   }
-  return words
+  yield* words
 }
+const dotWords = () => inDot(/[a-z_$][\w$-]{2,}/gi)
+/** Where they are set: in CSS, or as a string in JS. */
+const customProperties = () => inDot(/(?<![\w!-])--[\w-]+(?=\s*[:'"`])/g)
 
 type Suggestions = { start: number; words: Iterable<string>[]; property?: boolean }
 
@@ -59,14 +89,32 @@ function suggest(value: string, caret: number, language: Language): Suggestions 
     const open = value.lastIndexOf('<', caret - 1)
     if (open < value.lastIndexOf('>', caret - 1) || open < 0) return null
     if (/<\/?$/.test(before)) return { start, words: [TAGS] }
-    const tag = value.slice(open, start)
-    const quoted = (tag.split('"').length - 1) % 2 === 1
-    return quoted ? { start, words: [dotWords()] } : /\s$/.test(tag) ? { start, words: [ATTRIBUTES] } : null
+    const inTag = value.slice(open, start)
+    const tag = /^<([\w-]+)/.exec(inTag)?.[1].toLowerCase()
+    if (!tag) return null
+    // Only from the start of a name: from every letter of a long inlined image, this would take minutes.
+    const attribute = /(?<![\w:-])([\w:-]+)\s*=\s*("[^"]*|'[^']*|[^\s"'>]*)$/.exec(inTag)?.[1].toLowerCase()
+    if (attribute) {
+      const known = from(names.attributeValues, `${tag} ${attribute}`)
+      return { start, words: [known.length ? known : from(names.attributeValues, attribute), dotWords()] }
+    }
+    return /\s$/.test(inTag) ? { start, words: [from(names.tags, tag), attributes()] } : null
   }
   if (language === 'css') {
     if (value.lastIndexOf('/*', caret) > value.lastIndexOf('*/', caret)) return null
     const inRule = value.lastIndexOf('{', caret - 1) > value.lastIndexOf('}', caret - 1)
-    if (inRule && /(^|[;{])\s*$/.test(before)) return { start, words: [cssProperties()], property: true }
+    const custom = prefix.startsWith('--')
+    if (inRule && /(^|[;{])\s*$/.test(before)) return { start, words: [custom ? customProperties() : cssProperties()], property: true }
+    if (custom) return { start, words: [customProperties()] }
+    const statement = value.slice(Math.max(...[';', '{', '}'].map((end) => value.lastIndexOf(end, start - 1) + 1)), start).replace(/^.*\*\//s, '')
+    if (/^\s*@$/.test(statement)) return { start, words: [names.atRules.split(' ')] }
+    // `a:hover` looks like `color:red`, except that `a` is no property.
+    const property = /^\s*([\w-]+)\s*:/.exec(statement)?.[1].toLowerCase()
+    if (property && (isProperty(property) || Object.hasOwn(names.propertyValues, property))) {
+      const quoted = (statement.split(/["']/).length - 1) % 2 === 1
+      return { start, words: quoted ? [dotWords()] : [cssValues(property), dotWords()] }
+    }
+    if (/:$/.test(before)) return { start, words: [/::$/.test(before) ? pseudoElements() : pseudoClasses()] }
     return { start, words: [dotWords()] }
   }
   if (/\/\/|^\s*\*/.test(before)) return null
@@ -75,7 +123,11 @@ function suggest(value: string, caret: number, language: Language): Suggestions 
   const known = Object.getOwnPropertyDescriptor(window, member[1])
   // Reading `value` runs no getter. `document` and the like are getters, but safe ones.
   const object = known?.value ?? (/^(document|navigator|localStorage|performance|history|location)$/.test(member[1]) ? window[member[1] as 'document'] : null)
-  return { start, words: object ? [membersOf(object).sort()] : [dotWords(), jsMembers()] }
+  if (object) return { start, words: [membersOf(object).sort()] }
+  // `const audio = new AudioContext()`: the browser knows what that has.
+  const made = member[1] && new RegExp(`(?<![\\w$.])${member[1].replaceAll('$', '\\$')}\\s*=\\s*new\\s+(\\w+)`).exec(value)
+  const type = made && Object.getOwnPropertyDescriptor(window, made[1])?.value?.prototype
+  return { start, words: type ? [membersOf(type).sort()] : [dotWords(), jsMembers()] }
 }
 
 /** Marks where the caret goes; not a character anyone types. */
@@ -135,6 +187,7 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, rep
   let words: Iterable<string>[] = []
   let wordStart = -1
   let escaped = false
+  let typed = 0
 
   const close = () => {
     wordStart = -1
@@ -155,15 +208,26 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, rep
   }
   const accept = (index: number) => {
     const { selectionStart: caret, value } = area
-    const word = options[index]
+    const word = value[caret] === '(' ? options[index].replace('()', '') : options[index]
     const start = current!.start
     // A property comes with its punctuation, unless that is there already.
     const rest = value.slice(caret, value.indexOf('\n', caret) < 0 ? undefined : value.indexOf('\n', caret))
     const punctuate = current!.property && !rest.trim()
     close()
-    replace(area, start, caret, punctuate ? `${word}: ;` : word, start + word.length + (punctuate ? 2 : 0))
+    replace(area, start, caret, punctuate ? `${word}: ;` : word, start + word.length + (punctuate ? 2 : word.endsWith(')') ? -1 : 0))
     close() // The insertion itself must not open the list again.
     document.ariaNotify(`${word} inserted`)
+  }
+
+  const place = (rect: DOMRect) => {
+    list.style.maxHeight = ''
+    // Zoomed in, neither side may have room for all of it. Then it scrolls, on the larger side.
+    const below = innerHeight - rect.bottom
+    const above = list.offsetHeight > below && rect.top > below
+    const height = Math.min(list.offsetHeight, above ? rect.top : below)
+    list.style.maxHeight = `${height}px`
+    list.style.left = `${Math.max(0, Math.min(rect.left, innerWidth - list.offsetWidth))}px`
+    list.style.top = `${above ? rect.top - height : rect.bottom}px`
   }
 
   const update = () => {
@@ -208,20 +272,14 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, rep
     }))
     if (!wasOpen) list.showPopover()
     area.setAttribute('aria-controls', list.id)
-    list.style.maxHeight = ''
-    // Zoomed in, neither side may have room for all of it. Then it scrolls, on the larger side.
-    const below = innerHeight - rect.bottom
-    const above = list.offsetHeight > below && rect.top > below
-    const height = Math.min(list.offsetHeight, above ? rect.top : below)
-    list.style.maxHeight = `${height}px`
-    list.style.left = `${Math.max(0, Math.min(rect.left, innerWidth - list.offsetWidth))}px`
-    list.style.top = `${above ? rect.top - height : rect.bottom}px`
+    place(rect)
     activate(0)
   }
 
   area.addEventListener('input', (e) => {
     // Only while typing words, not after a paste, undo or an edit of ours.
     const { inputType, data } = e as InputEvent
+    typed = performance.now()
     if (inputType === 'deleteContentBackward' ? options.length : inputType === 'insertText' && /[\w$.-]/.test(data ?? '')) update()
     else close()
   })
@@ -255,7 +313,13 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, rep
     }
     e.preventDefault()
   }, true)
-  document.addEventListener('scroll', (e) => e.target !== list && close(), { capture: true, passive: true })
+  document.addEventListener('scroll', (e) => {
+    if (e.target === list || !options.length) return
+    // On a line longer than the editor, every letter scrolls. Then the list follows.
+    const rect = performance.now() - typed < 100 ? rectAt(current!.start) : null
+    if (rect) place(rect)
+    else close()
+  }, { capture: true, passive: true })
   // Pressing must not take the focus, and with it the list, away.
   list.addEventListener('mousedown', (e) => e.preventDefault())
   // Click: voice control and screen readers send nothing else.

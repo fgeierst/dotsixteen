@@ -263,7 +263,7 @@ const actions = fc.array(fc.oneof(
   act(2, 'there and back', { key: fc.constantFrom('/', 'Tab') }),
   act(6, 'undo', { times: fc.integer({ min: 1, max: 6 }) }),
   act(5, 'redo', { times: fc.integer({ min: 1, max: 4 }) }),
-  act(3, 'complete', { text: fc.constantFrom('<bu', '<p cl', 'ul>li*2', '!', 'a { dis', 'dis', ' m10', 'que', 'document.que', 'x.app', '"fo') }),
+  act(3, 'complete', { text: fc.constantFrom('<bu', '<p cl', 'ul>li*2', '!', 'a { dis', 'dis', ' m10', 'que', 'document.que', 'x.app', '"fo', '<input type="ch', 'a:ho', 'li:nth-c', '@med', 'a { color: re', 'var(--a', '--a: red') }),
   act(4, 'scroll', { to: fc.nat(3000) }),
   act(1, 'reopen'),
 ), { maxLength: 30, size: 'medium' })

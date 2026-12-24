@@ -32,13 +32,17 @@ export function mostlyChecked(checked, skipped, share) {
 
 /** Bundles modules of the app into one script that defines `global`, for a page or a vm. */
 export async function bundle(global, source, plugins = []) {
-  const { build } = await import('vite')
+  const { build, loadConfigFromFile } = await import('vite')
+  const root = fileURLToPath(new URL('..', import.meta.url))
+  // Of the app's own plugins, only the one that the code cannot do without.
+  const { config } = await loadConfigFromFile({ command: 'build', mode: 'production' }, undefined, root)
+  const names = config.plugins.flat().find((p) => p?.name === 'names')
   const entry = '\0fuzz-entry'
   const { output } = (await build({
     configFile: false,
     logLevel: 'error',
-    root: fileURLToPath(new URL('..', import.meta.url)),
-    plugins: [{ name: 'entry', enforce: 'pre', resolveId: (id) => (id.endsWith('fuzz-entry') ? entry : null), load: (id) => (id === entry ? source : null) }, ...plugins],
+    root,
+    plugins: [{ name: 'entry', enforce: 'pre', resolveId: (id) => (id.endsWith('fuzz-entry') ? entry : null), load: (id) => (id === entry ? source : null) }, names, ...plugins],
     build: { write: false, minify: false, target: 'esnext', lib: { entry: 'fuzz-entry', formats: ['iife'], name: global, fileName: 'fuzz', cssFileName: 'fuzz' } },
   }))[0]
   return { js: output.find((o) => o.type === 'chunk').code, css: output.find((o) => o.fileName.endsWith('.css'))?.source ?? '' }
