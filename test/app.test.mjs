@@ -387,7 +387,7 @@ describe('app', { concurrency: 4 }, () => {
     assert.deepEqual(errors, [])
   })
 
-  for (const [device, width, height] of [['a phone', 390, 844], ['a tablet', 1180, 820]]) scenario(`on ${device} no field is so small that iOS zooms in, and if zoomed in the bar still shows`, async (page) => {
+  for (const [device, width, height] of [['a phone', 390, 844], ['a tablet', 1180, 820]]) scenario(`on ${device} no field is so small that iOS zooms in, and the bar stays above the keyboard`, async (page) => {
     await editor(page, 'HTML').fill('<p>1</p>\n'.repeat(5))
     await openDots(page)
     const small = await page.locator('input, textarea, select').evaluateAll((all) => all.filter((e) => parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => e.ariaLabel ?? e.outerHTML))
@@ -397,33 +397,36 @@ describe('app', { concurrency: 4 }, () => {
     await closed(page)
     await editor(page, 'HTML').focus()
     const bottom = () => page.locator('header').evaluate((e) => Math.round(e.getBoundingClientRect().bottom))
-    for (const scale of [1, 1.14]) {
-      await keyboard(page, 330, scale)
-      assert.ok(Math.abs((await bottom()) - (height - 330) / scale) < 2, `at ${scale}`)
-      assert.ok(await page.locator('.keys').isVisible())
-    }
-    // Only zoomed in: that is no keyboard.
-    await keyboard(page, 0, 1.4)
-    assert.equal(await bottom(), height)
+    await keyboard(page, 330)
+    assert.equal(await bottom(), height - 330)
+    assert.ok(await page.locator('.keys').isVisible())
     await keyboard(page, 0)
+    assert.equal(await bottom(), height)
+    assert.equal(await page.locator('.keys').isVisible(), false)
   }, { viewport: { width, height }, hasTouch: true, isMobile: true })
 
-  scenario('a page that a keyboard has scrolled is put back', async (page) => {
+  scenario('the browser makes room for a keyboard, also when the device is turned', async (page) => {
+    assert.match(await page.locator('meta[name=viewport]').getAttribute('content'), /interactive-widget=resizes-content/)
+    const keys = page.locator('.keys')
+    await keys.waitFor({ state: 'attached' })
+    const turn = async (width, height, shown) => {
+      await page.setViewportSize({ width, height })
+      await keys.waitFor({ state: shown ? 'visible' : 'hidden' })
+    }
+    await editor(page, 'HTML').focus()
+    await turn(820, 850, true)
+    await turn(1180, 420, true)
+    await turn(1180, 820, false)
+    await turn(820, 1180, false)
+    await turn(820, 1100, false) // Only a toolbar.
+  }, { viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true })
+
+  scenario('a smaller window is no keyboard', async (page) => {
     await editor(page, 'HTML').focus()
     await page.locator('.keys').waitFor({ state: 'attached' })
-    // As on an iPad: the page behind scrolls, and what is seen moves down in it.
-    await page.addStyleTag({ content: 'body { min-height: 200vh }' })
-    await page.evaluate(() => {
-      scrollTo(0, 300)
-      Object.defineProperty(visualViewport, 'offsetTop', { value: 40, configurable: true })
-    })
-    await keyboard(page, 350)
-    const at = () => page.locator('#app').evaluate((e) => [e.getBoundingClientRect().top, e.getBoundingClientRect().bottom, scrollY])
-    assert.deepEqual(await at(), [40, 40 + 720 - 350, 300], 'exactly in what can be seen')
-    await page.evaluate(() => delete visualViewport.offsetTop)
-    await keyboard(page, 0)
-    assert.deepEqual((await at()).toSpliced(1, 1), [0, 0])
-    await openDots(page)
+    await page.setViewportSize({ width: 1280, height: 400 })
+    await settled(page)
+    assert.equal(await page.locator('.keys').isVisible(), false)
   })
 
   scenario('works with extensions that take all that is added for an element', async (_, context) => {
@@ -653,12 +656,10 @@ describe('app', { concurrency: 4 }, () => {
     assert.equal(await page.evaluate(() => document.activeElement.id), 'dots', 'the keyboard stays closed')
     const columns = await dots(page).locator('ul').evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(' ').length)
     assert.equal(columns, { 390: 2, 820: 3, 1180: 4 }[width])
-    const app = await page.locator('main').boundingBox()
     await page.getByRole('combobox', { name: 'Search dots' }).tap()
     await keyboard(page, 340)
     ;({ sheet, line } = await places(page))
     assert.ok(Math.abs(line.y + line.height - (height - 340)) < 1, 'right above the keyboard')
-    assert.deepEqual(await page.locator('main').boundingBox(), app, 'the page behind it stays')
     assert.equal(await page.getByRole('group', { name: 'Typing help' }).count(), 0)
     await page.keyboard.type('dark')
     const last = await dots(page).getByRole('option').last().boundingBox()

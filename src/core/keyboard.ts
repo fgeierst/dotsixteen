@@ -1,4 +1,4 @@
-// Help for an on-screen keyboard: room above it, and the keys that it lacks. Loads with the dots, a second
+// Help for an on-screen keyboard: a layout for less room, and the keys that it lacks. Loads with the dots, a second
 // after the start, because most people have no such keyboard.
 import type { App } from './commands'
 import { element, icon, style } from './element'
@@ -49,22 +49,17 @@ export function helpTyping({ history, move, replace }: App) {
   keys.addEventListener('mousedown', (e) => e.preventDefault())
   document.querySelector('header')!.append(keys)
 
-  // The keyboard covers the page, which then makes do with the part that is left. So do the dots, over a page that stays as it is.
-  let wasOpen = false
-  const fit = () => {
-    const { height, offsetTop, scale } = visualViewport!
-    // Zoomed in, less can be seen without any keyboard. Zoomed in a lot, somebody wants to look at something.
-    const open = scale < 1.5 && document.documentElement.clientHeight - height * scale > MIN_HEIGHT
-    const { style } = document.documentElement
-    style.setProperty('--room', open ? `${height}px` : '')
-    style.setProperty('--above', open ? `${offsetTop}px` : '')
+  // The browser makes the page shorter (`interactive-widget` in index.html), but does not say why.
+  let [width, full, open] = [innerWidth, innerHeight, false]
+  const update = () => {
+    // Turned around: the keyboard stays as it was, and there is a new height to compare with.
+    if (innerWidth !== width) [width, full] = [innerWidth, innerHeight + (open ? MIN_HEIGHT + 1 : 0)]
+    full = Math.max(full, innerHeight)
+    // With a mouse, somebody has only made the window smaller.
+    open = full - innerHeight > MIN_HEIGHT && matchMedia('(pointer: coarse)').matches
     app.toggleAttribute('data-keyboard', open && !document.querySelector('dialog[open]'))
-    // An iPad scrolls the page for its keyboard, and may leave it like that. Then nothing is where it looks to be.
-    if (wasOpen && !open) scrollTo(0, 0)
-    wasOpen = open
     app.toggleAttribute('data-typing', open && code.contains(document.activeElement))
   }
-  for (const type of ['resize', 'scroll']) visualViewport!.addEventListener(type, fit)
-  for (const type of ['focusin', 'focusout']) addEventListener(type, () => setTimeout(fit))
-  fit()
+  addEventListener('resize', update)
+  for (const type of ['focusin', 'focusout']) addEventListener(type, () => setTimeout(update))
 }

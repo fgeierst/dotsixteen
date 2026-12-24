@@ -134,16 +134,20 @@ export const makeDot = async (page, title, html) => {
 }
 export const reopened = (page, title) => page.waitForFunction((t) => document.querySelector('.title')?.value === t && !document.querySelector('#dots[open]'), title)
 
-/** As an on-screen keyboard does it: the page keeps its size, but less of it can be seen. */
-export const keyboard = async (page, height, scale = 1) => {
+const heights = new WeakMap()
+/** As an on-screen keyboard does it with `interactive-widget=resizes-content`: the page gets shorter. */
+export const keyboard = async (page, height) => {
   await page.locator('.keys').waitFor({ state: 'attached' }) // Loads after a second.
-  await page.evaluate(([height, scale]) => {
-    delete visualViewport.height
-    delete visualViewport.scale
-    if (height || scale > 1) Object.defineProperty(visualViewport, 'height', { value: (innerHeight - height) / scale, configurable: true })
-    if (scale > 1) Object.defineProperty(visualViewport, 'scale', { value: scale, configurable: true })
-    visualViewport.dispatchEvent(new Event('resize'))
-  }, [height, scale])
+  const { width, height: now } = page.viewportSize()
+  if (!heights.has(page)) heights.set(page, now)
+  // Most tests have a mouse.
+  await page.evaluate(() => {
+    const native = window.matchMedia.bind(window)
+    window.matchMedia = (query) => (query === '(pointer: coarse)' ? { matches: true } : native(query))
+  })
+  await page.setViewportSize({ width, height: heights.get(page) - height })
+  await page.waitForFunction((height) => innerHeight === height, heights.get(page) - height)
+  await page.evaluate(() => new Promise(requestAnimationFrame))
 }
 
 /** Suggestions load when an editor is first focused, but not in the first second. */

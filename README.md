@@ -110,7 +110,7 @@ A failure prints the smallest case it found and the command that replays it (`SE
 - **Files:** Open a file, below the dots, (or dropping one on the page) opens it as a new dot; the one before stays in the recent dots. All inline styles and scripts move to the CSS and JS, and scripts then run at the end of the page. Those that cannot move, such as modules with imports, stay in the HTML. Files that the page refers to by a relative path are not loaded.
 - **Security:** dots run in an iframe with an opaque origin and cannot reach the app or its storage. Do not add `allow-same-origin` to it.
 - **Loops** in the JS stop after one second without a pause. Scripts written into the HTML are not guarded.
-- **Browsers:** uses features that became [Baseline](https://web.dev/baseline) up to September 2026 (`field-sizing`, `Uint8Array.toBase64`), without fallbacks. Only `ariaNotify` has one, because Safari lacks it.
+- **Browsers:** we build for [Baseline](https://web.dev/baseline) Newly available: what the current versions of all major browsers have is used without fallbacks (`field-sizing`, `Uint8Array.toBase64`, and `interactive-widget`, which needs Safari 27.3). Only `ariaNotify` has one, because Safari lacks it.
 
 ## How it works
 
