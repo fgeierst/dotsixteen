@@ -19,10 +19,6 @@
   &::backdrop { background: #0000002e; }
   /* The bar keeps its row. By [open], so that the logo can take the focus back at once. */
   &[open] ~ .bar { visibility: hidden; }
-  @media (prefers-reduced-motion: no-preference) {
-    transition: translate 0.2s ease-out;
-    @starting-style { &[open] { translate: 0 100%; } }
-  }
   /* WIDE of layout.ts, and a mouse. */
   @media (min-width: 40rem) and (min-aspect-ratio: 1) and (pointer: fine) {
     /* With its edge. */
@@ -30,7 +26,10 @@
     border-radius: 0 var(--round) var(--round) 0;
     min-width: 17.5rem;
     padding-top: 0;
-    @media (prefers-reduced-motion: no-preference) { @starting-style { &[open] { translate: -100% 0; } } }
+    @media (prefers-reduced-motion: no-preference) {
+      transition: translate 0.2s ease-out;
+      @starting-style { &[open] { translate: -100% 0; } }
+    }
   }
 }
 #dots h1 { position: absolute; clip-path: inset(50%); }

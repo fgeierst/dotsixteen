@@ -15,7 +15,8 @@
   [data-typing] & { display: flex; justify-self: center; width: 100%; }
 }
 
-#app[data-keyboard] { height: var(--room); translate: 0 var(--above); }
+/* Fixed, because the page behind may have scrolled. */
+#app[data-keyboard] { position: fixed; inset: var(--above) 0 auto; height: var(--room); }
 [data-keyboard] .app { min-height: 0; }
 @media not ((min-width: 40rem) and (min-aspect-ratio: 1)) {
   [data-keyboard] .app {
