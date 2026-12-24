@@ -50,13 +50,18 @@ export function helpTyping({ history, move, replace }: App) {
   document.querySelector('header')!.append(keys)
 
   // The keyboard covers the page, which then makes do with the part that is left. So do the dots, over a page that stays as it is.
+  let wasOpen = false
   const fit = () => {
     const { height, offsetTop, scale } = visualViewport!
-    const open = scale < 1.1 && document.documentElement.clientHeight - height > MIN_HEIGHT
+    // Zoomed in, less can be seen without any keyboard. Zoomed in a lot, somebody wants to look at something.
+    const open = scale < 1.5 && document.documentElement.clientHeight - height * scale > MIN_HEIGHT
     const { style } = document.documentElement
     style.setProperty('--room', open ? `${height}px` : '')
     style.setProperty('--above', open ? `${offsetTop}px` : '')
     app.toggleAttribute('data-keyboard', open && !document.querySelector('dialog[open]'))
+    // An iPad scrolls the page for its keyboard, and may leave it like that. Then nothing is where it looks to be.
+    if (wasOpen && !open) scrollTo(0, 0)
+    wasOpen = open
     app.toggleAttribute('data-typing', open && code.contains(document.activeElement))
   }
   for (const type of ['resize', 'scroll']) visualViewport!.addEventListener(type, fit)

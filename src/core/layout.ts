@@ -1,6 +1,6 @@
 // The sheet, the result, and the divider between them. Works on the markup alone:
 //   main.app          data-view is `code` or `result`
-//   .code-sheet       scrolls one section per language, or those that were picked, under headings that stay in view
+//   .code-sheet       scrolls one section per language, or only one, under headings that stay in view
 //   [role=separator]  moves with the pointer and the keyboard
 import { FIELDS, type Field } from './dot'
 import { transition } from './transition'
@@ -14,8 +14,8 @@ const WIDE = matchMedia('(min-width: 40rem) and (min-aspect-ratio: 1)')
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!
 
-/** `onShow` hears which languages were picked, or that only the result is shown. */
-export function createLayout(onShow: (places: Place[]) => void) {
+/** `onShow` hears which language is shown alone, or that the result is. */
+export function createLayout(onShow: (place?: Place) => void) {
   const [main, code, separator] = [$('main'), $('.code-sheet'), $('[role=separator]')]
   const sections = FIELDS.map((f) => $(`#${f}`))
 
@@ -68,39 +68,38 @@ export function createLayout(onShow: (places: Place[]) => void) {
     save()
   })
 
-  /** The languages that are shown. Empty for all of them. */
-  let only: Field[] = []
-  const arrange = (result: boolean, fields: Field[], then = () => {}) => {
+  /** The language that is shown alone. Without one, all are. */
+  let only: Field | undefined
+  const isResult = () => main.dataset.view === 'result'
+  const arrange = (result: boolean, field: Field | undefined, then = () => {}) => {
     const show = () => {
-      only = fields.length < FIELDS.length ? fields : []
+      only = field
       main.dataset.view = result ? 'result' : 'code'
-      for (const s of sections) s.hidden = !!only.length && !only.includes(s.id as Field)
-      onShow(result ? ['result'] : only)
+      for (const s of sections) s.hidden = !!only && s.id !== only
+      onShow(result ? 'result' : only)
       then()
     }
     if (result === isResult()) show()
     else transition('panes', show)
   }
-  const isResult = () => main.dataset.view === 'result'
-  const isHidden = (field: Field) => $(`#${field}`).hidden
+  const isHidden = (field: Field) => !!only && field !== only
   const enter = (to: Place, focus: boolean) => {
-    if (to !== 'result') code.scrollTop = sections.find((s) => !s.hidden)!.id === to ? 0 : $(`#${to}`).offsetTop
+    if (to !== 'result') code.scrollTop = only || to === 'html' ? 0 : $(`#${to}`).offsetTop
     if (focus) $(`#${to} :is(textarea, iframe:not([inert]))`).focus()
   }
 
   /** Shows the result, or scrolls to a language. */
-  const go = (to: Place, focus = false) => arrange(to === 'result', to !== 'result' && isHidden(to) ? [] : only, () => enter(to, focus))
+  const go = (to: Place, focus = false) => arrange(to === 'result', to !== 'result' && isHidden(to) ? undefined : only, () => enter(to, focus))
 
-  /** For the buttons: one language alone, or two of them. Without any, all are shown. The result covers the code, or not. */
+  /** For the buttons: one language alone, and the second time all again. The result covers the code, or not. */
   const toggle = (to: Place, focus: boolean) => {
-    if (to === 'result') return arrange(!isResult(), only)
-    const fields = isResult() ? [to] : only.includes(to) ? only.filter((f) => f !== to) : [...only, to]
-    arrange(false, fields, () => enter(isHidden(to) ? only[0] : to, focus))
+    if (to === 'result') arrange(!isResult(), only)
+    else arrange(false, isResult() || only !== to ? to : undefined, () => enter(to, focus))
   }
 
-  /** Adds a language that is not shown, because something has changed in it. */
+  /** Shows a language because something has changed in it. */
   const reveal = (field: Field) => {
-    if (isHidden(field)) arrange(isResult(), [...only, field], () => enter(field, code.contains(document.activeElement)))
+    if (isHidden(field)) arrange(isResult(), field, () => enter(field, code.contains(document.activeElement)))
   }
 
   // The empty space below the last language belongs to it.

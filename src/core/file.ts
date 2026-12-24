@@ -120,14 +120,14 @@ export function toHtml({ title, html, css, js }: Dot): string {
     const add = (parent: Element, name: string, text: string) => {
       const el = page.createElement(name)
       el.textContent = text
-      parent.append(el, '\n')
+      parent.append(el, document.createTextNode('\n'))
       return el
     }
     page.documentElement.lang ||= 'en'
     if (!page.querySelector('meta[charset]')) {
       const meta = page.createElement('meta')
       meta.setAttribute('charset', 'utf-8')
-      page.head.prepend('\n', meta)
+      page.head.prepend(document.createTextNode('\n'), meta)
     }
     if (!page.querySelector('meta[name=viewport]')) {
       const meta = add(page.head, 'meta', '') as HTMLMetaElement

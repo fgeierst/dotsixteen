@@ -25,7 +25,7 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
   const [title, setTitle] = createSignal(dot.title)
   const [status, setStatus] = createSignal<Status>({ text: '' })
   const [blank, setBlank] = createSignal(false)
-  const [shown, setShown] = createSignal<Place[]>([])
+  const [shown, setShown] = createSignal<Place>()
   const history = createHistory()
   const hosts = {} as Record<Field, HTMLDivElement>
   let sheet!: HTMLDivElement
@@ -59,7 +59,7 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
   })
 
   onSettled(() => {
-    layout = createLayout(setShown)
+    layout = createLayout((place) => setShown(place))
     for (const f of FIELDS)
       createEditor(hosts[f], {
         scroller: sheet,
@@ -130,7 +130,7 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
         </div>
         <div class="show" role="group" aria-label="Show">
           {/* With a mouse, typing can go on at once. A finger would open the keyboard. */}
-          {PLACES.map(([id, name]) => <button type="button" class="pill" aria-pressed={shown().includes(id) ? 'true' : 'false'} onClick={(e) => layout.toggle(id, (e as unknown as PointerEvent).pointerType === 'mouse')}>{name}</button>)}
+          {PLACES.map(([id, name]) => <button type="button" class="pill" aria-pressed={shown() === id ? 'true' : 'false'} onClick={(e) => layout.toggle(id, (e as unknown as PointerEvent).pointerType === 'mouse')}>{name}</button>)}
         </div>
         <button type="button" class="pill copy" onClick={() => commands.share()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={LINK} /></svg>Copy link</button>
         {/* keyboard.ts adds the help for on-screen keyboards. */}

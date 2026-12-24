@@ -115,7 +115,7 @@ A failure prints the smallest case it found and the command that replays it (`SE
 
 ## How it works
 
-- **The code** is one sheet that scrolls from HTML to CSS to JS. The bar picks one of them, or two. Without a pick all three are shown. Result shows the result alone, and a second time brings the code back.
+- **The code** is one sheet that scrolls from HTML to CSS to JS. The bar shows one of them alone, and a second time all three again. Result shows the result alone, and a second time brings the code back.
 - **The result** reaches the edges of the window. The sheet lies on it with round corners, which show the color that the dot has there.
 - **A link** from someone else opens on its result. What you change is your own copy. Your own dots open on the code, with the cursor where you left it.
 - **Copy link** copies at once, and then offers other ways to share: another app, the result in a new tab, an HTML file, or Markdown.

@@ -5,7 +5,7 @@
 import type { App } from './commands'
 import type { Theme } from './theme'
 import type { Dot } from './dot'
-import { element, icon, style } from './element'
+import { element, icon, style, text } from './element'
 import css from './palette.css?inline'
 
 export { helpTyping } from './keyboard'
@@ -190,9 +190,9 @@ function find(app: App, value: string): { groups: Group[]; terms: string[] } {
 /** The title, with what was typed in bold. As text: titles come from links, which anyone can write. */
 function highlight(title: string, terms: string[], className = 'hit') {
   const span = element('span', { className })
-  if (!terms.length) return span.append(title), span
+  if (!terms.length) return span.append(text(title)), span
   const pattern = new RegExp(`(${terms.map((t) => RegExp.escape(t)).join('|')})`, 'i')
-  title.split(pattern).forEach((part, i) => part && span.append(i % 2 ? element('b', {}, part) : part))
+  title.split(pattern).forEach((part, i) => part && span.append(i % 2 ? element('b', {}, part) : text(part)))
   return span
 }
 

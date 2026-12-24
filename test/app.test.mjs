@@ -302,7 +302,7 @@ describe('app', { concurrency: 4 }, () => {
   const pressed = (page) => page.getByRole('group', { name: 'Show' }).locator('[aria-pressed=true]').allInnerTexts()
   const languages = async (page) => (await page.locator('.code-sheet section:visible').evaluateAll((all) => all.map((s) => s.id))).join()
 
-  for (const [device, viewport] of [['a desktop', { width: 1280, height: 800 }], ['a phone', { width: 390, height: 844 }]]) scenario(`shows one language, two or all, on ${device}`, async (page) => {
+  for (const [device, viewport] of [['a desktop', { width: 1280, height: 800 }], ['a phone', { width: 390, height: 844 }]]) scenario(`shows one language or all, on ${device}`, async (page) => {
     const lines = Array.from({ length: 60 }, (_, i) => `/* ${i} */`).join('\n')
     for (const name of ['HTML', 'CSS', 'JS']) {
       await editor(page, name).fill(lines)
@@ -316,14 +316,10 @@ describe('app', { concurrency: 4 }, () => {
     assert.ok(Math.abs(await top('CSS')) < 2, 'from its start')
     assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'CSS code', 'typing can go on')
     await press(page, 'JS')
-    assert.deepEqual(await at(), ['css,js', 'CSS,JS'])
-    assert.ok(Math.abs(await top('JS')) < 2, 'the one that was added is in view')
-    await press(page, 'CSS')
-    assert.deepEqual(await at(), ['js', 'JS'])
+    assert.deepEqual(await at(), ['js', 'JS'], 'another one takes its place')
+    assert.ok(Math.abs(await top('JS')) < 2)
     await press(page, 'JS')
     assert.deepEqual(await at(), ['html,css,js', ''], 'all again')
-    for (const name of ['HTML', 'CSS', 'JS']) await press(page, name)
-    assert.deepEqual(await at(), ['html,css,js', ''], 'all three are all')
     await press(page, 'HTML')
     await press(page, 'Result')
     assert.deepEqual(await pressed(page), ['Result'])
@@ -341,7 +337,7 @@ describe('app', { concurrency: 4 }, () => {
     await page.keyboard.press('Control+z')
     assert.equal(await languages(page), 'html')
     await page.keyboard.press('Control+z')
-    assert.equal(await languages(page), 'html,js', 'undo shows what it changes')
+    assert.equal(await languages(page), 'js', 'undo shows what it changes')
     assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'JS code')
     await run(page, 'go to css')
     assert.equal(await languages(page), 'html,css,js')
@@ -389,6 +385,85 @@ describe('app', { concurrency: 4 }, () => {
       await page.locator('[aria-live=polite]', { hasText: 'Link copied' }).waitFor({ state: 'attached' })
     }
     assert.deepEqual(errors, [])
+  })
+
+  for (const [device, width, height] of [['a phone', 390, 844], ['a tablet', 1180, 820]]) scenario(`on ${device} no field is so small that iOS zooms in, and if zoomed in the bar still shows`, async (page) => {
+    await editor(page, 'HTML').fill('<p>1</p>\n'.repeat(5))
+    await openDots(page)
+    const small = await page.locator('input, textarea, select').evaluateAll((all) => all.filter((e) => parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => e.ariaLabel ?? e.outerHTML))
+    assert.deepEqual(small, [])
+    assert.equal(await page.locator('.code-lines').first().evaluate((e) => getComputedStyle(e).fontSize), '16px', 'the colored text is under the caret')
+    await page.keyboard.press('Escape')
+    await closed(page)
+    await editor(page, 'HTML').focus()
+    const bottom = () => page.locator('header').evaluate((e) => Math.round(e.getBoundingClientRect().bottom))
+    for (const scale of [1, 1.14]) {
+      await keyboard(page, 330, scale)
+      assert.ok(Math.abs((await bottom()) - (height - 330) / scale) < 2, `at ${scale}`)
+      assert.ok(await page.locator('.keys').isVisible())
+    }
+    // Only zoomed in: that is no keyboard.
+    await keyboard(page, 0, 1.4)
+    assert.equal(await bottom(), height)
+    await keyboard(page, 0)
+  }, { viewport: { width, height }, hasTouch: true, isMobile: true })
+
+  scenario('a page that a keyboard has scrolled is put back', async (page) => {
+    await editor(page, 'HTML').focus()
+    await page.locator('.keys').waitFor({ state: 'attached' })
+    // As on an iPad: the page behind scrolls, and what is seen moves down in it.
+    await page.addStyleTag({ content: 'body { min-height: 200vh }' })
+    await page.evaluate(() => {
+      scrollTo(0, 300)
+      Object.defineProperty(visualViewport, 'offsetTop', { value: 40, configurable: true })
+    })
+    await keyboard(page, 350)
+    const at = () => page.locator('#app').evaluate((e) => [e.getBoundingClientRect().top, e.getBoundingClientRect().bottom, scrollY])
+    assert.deepEqual(await at(), [40, 40 + 720 - 350, 300], 'exactly in what can be seen')
+    await page.evaluate(() => delete visualViewport.offsetTop)
+    await keyboard(page, 0)
+    assert.deepEqual((await at()).toSpliced(1, 1), [0, 0])
+    await openDots(page)
+  })
+
+  scenario('works with extensions that take all that is added for an element', async (_, context) => {
+    const page = await context.newPage()
+    const errors = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    // Seen on an iPad: "undefined is not an object (evaluating 'element.nodeName.toLowerCase')".
+    await page.addInitScript(() => {
+      const names = ['append', 'prepend', 'replaceChildren', 'before', 'after', 'replaceWith', 'appendChild', 'insertBefore']
+      for (const proto of [Element.prototype, Node.prototype]) for (const name of names) {
+        const native = Object.hasOwn(proto, name) && proto[name]
+        if (native) proto[name] = function (...added) {
+          for (const element of name === 'insertBefore' ? [added[0]] : added) element.nodeName.toLowerCase()
+          return native.apply(this, added)
+        }
+      }
+    })
+    await page.goto(srv.url)
+    await leaveClipboard(page)
+    await page.locator('.keys').waitFor({ state: 'attached' })
+    await editor(page, 'HTML').fill('<p>otter</p>')
+    await saved(page)
+    await openDots(page)
+    await page.getByRole('combobox', { name: 'Search dots' }).fill('ott')
+    await dots(page).getByRole('option').first().waitFor()
+    await page.keyboard.press('Escape')
+    await closed(page)
+    await page.getByRole('button', { name: 'Copy link' }).click()
+    await page.getByRole('region', { name: 'Link copied' }).waitFor()
+    await editor(page, 'CSS').focus()
+    await page.keyboard.type('a { col')
+    await page.getByRole('option').first().waitFor()
+    assert.deepEqual(errors, [])
+  })
+
+  scenario('says it when a menu cannot open', async (page, context) => {
+    await context.route('**/assets/palette*', (route) => route.abort())
+    await page.reload()
+    await page.getByRole('button', { name: 'dotfivepen, dots' }).click()
+    await page.getByText('The menu did not open').waitFor()
   })
 
   scenario('copies in the very moment of the click, as Safari wants it', async (page) => {
