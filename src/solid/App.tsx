@@ -8,8 +8,7 @@ import { transition } from '../core/transition'
 import { FIELDS, LABELS, type Field, type Dot } from '../core/dot'
 import { acceptDrops } from '../core/pick'
 import { createSession, type Session, type Status } from '../core/session'
-import { LINK, PLACEHOLDERS } from '../core/ui'
-import LOGO from '../logo.svg'
+import { FIVE, LINK, PLACEHOLDERS } from '../core/ui'
 
 /** Long code would take too long to read out. */
 const inWords = (code: string, what: string) => {
@@ -88,15 +87,17 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
   return (
     <>
       <nav class="skip" aria-label="Skip to">
-        {PLACES.map(([id, name]) => <button type="button" class="pill" onClick={() => layout.go(id, true)}>Skip to {name}</button>)}
+        {PLACES.map(([id, name]) => <button type="button" class="key" onClick={() => layout.go(id, true)}>Skip to {name}</button>)}
       </nav>
       <p id="hint" hidden>Press Escape, then Tab to leave the editor</p>
       <main class="app" data-view={foreign ? 'result' : 'code'}>
+        <h1 class="spoken">dotfivepen</h1>
         <div class="sheet" id="sheet">
           <div class="code-sheet" ref={sheet}>
             {FIELDS.map((f) => (
               <section id={f} aria-labelledby={`${f}-label`}>
-                <h2 id={`${f}-label`}>{LABELS[f]}</h2>
+                {/* With a mouse, typing can go on at once. A finger would open the keyboard. */}
+                <h2><button type="button" id={`${f}-label`} title="Show this alone, or all" aria-pressed={shown() === f ? 'true' : 'false'} onClick={(e) => layout.toggle(f, (e as unknown as PointerEvent).pointerType === 'mouse')}>{LABELS[f]}</button></h2>
                 <div ref={(el) => (hosts[f] = el)} />
               </section>
             ))}
@@ -105,15 +106,16 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
         <div role="separator" tabindex="0" aria-label="Resize code and result" aria-controls="sheet" />
         <section class="preview" id="result" aria-label="Result" ref={preview}>
           <p class="blank" hidden={!blank()}>Your page shows up here</p>
+          <button type="button" class="key full" onClick={() => layout.toggle('result', false)}>{shown() === 'result' ? 'Code' : 'Result'}</button>
         </section>
       </main>
       <header class="bar">
-        <div class="name">
-          <h1>
-            <button type="button" class="logo" title="Dots and search (Ctrl or ⌘ K)" onClick={() => commands.openDots()}>
-              <img src={LOGO} alt="dotfivepen, dots" />
-            </button>
-          </h1>
+        <button type="button" class="key logo" aria-label="dotfivepen, dots" title="Dots and search (Ctrl or ⌘ K)" onClick={() => commands.openDots()}>
+          <svg viewBox="0 0 5 5" aria-hidden="true"><path d={FIVE} /><path class="hot" d="M.5 4.5h0" /></svg>
+        </button>
+        {/* knob.ts makes it turn. */}
+        <div class="knob" role="slider" tabindex="0" aria-label="Time" aria-valuenow="0" title="Turn left to undo, right to redo. A click undoes.">time</div>
+        <div class="screen">
           <div class="about">
             <input
               class="title"
@@ -127,12 +129,9 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
             />
             <p class={status().problem ? 'status problem' : 'status'} hidden={!status().text}>{status().text}</p>
           </div>
+          <span class="size" title="Length of the link">{status().size}</span>
         </div>
-        <div class="show" role="group" aria-label="Show">
-          {/* With a mouse, typing can go on at once. A finger would open the keyboard. */}
-          {PLACES.map(([id, name]) => <button type="button" class="pill" aria-pressed={shown() === id ? 'true' : 'false'} onClick={(e) => layout.toggle(id, (e as unknown as PointerEvent).pointerType === 'mouse')}>{name}</button>)}
-        </div>
-        <button type="button" class="pill copy" onClick={() => commands.share()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={LINK} /></svg>Copy link</button>
+        <button type="button" class="key dark copy" aria-label="Copy link" title="Copy link" onClick={() => commands.share()}><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d={LINK} /></svg></button>
         {/* keyboard.ts adds the help for on-screen keyboards. */}
       </header>
     </>

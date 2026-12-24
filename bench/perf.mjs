@@ -69,7 +69,7 @@ async function measureEditing(browser, url) {
   const focus = (field) => page.evaluate(async (f) => {
     const area = document.querySelector(`[aria-label="${f} code"]`)
     // A dot from a link opens on its result.
-    if (!area.checkVisibility()) [...document.querySelectorAll('button')].find((b) => b.textContent === f).click()
+    if (!area.checkVisibility()) [...document.querySelectorAll('button')].find((b) => b.textContent === 'Code' || (b.textContent === f && b.checkVisibility())).click()
     await document.activeViewTransition?.finished
     const middle = area.value.indexOf('\n', area.value.length / 2)
     area.focus()

@@ -36,7 +36,8 @@ export const spoken = (page) => page.evaluate(() => window.spoken)
 /** Until nothing moves: axe would measure half-faded colors. */
 export const settled = (page) => page.evaluate(async () => {
   await document.activeViewTransition?.finished
-  await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {})))
+  // Those that follow scrolling never finish.
+  await Promise.all(document.getAnimations().filter((a) => a.timeline === document.timeline).map((a) => a.finished.catch(() => {})))
 })
 
 /** Fails on any violation in what the page shows now. The dot itself is the author's responsibility. */
@@ -52,6 +53,9 @@ export async function accessible(page, view = 'at the end') {
     const list = field?.hasAttribute('aria-activedescendant') && field.getAttribute('aria-controls')
     const scroll = violations.find((v) => v.id === 'scrollable-region-focusable')
     if (scroll?.nodes.every((n) => n.target.join() === `#${list}`)) violations.splice(violations.indexOf(scroll), 1)
+    // An editor goes under its heading as the sheet scrolls, and comes out again.
+    const small = violations.find((v) => v.id === 'target-size')
+    if (small?.nodes.every((n) => n.html.startsWith('<textarea'))) violations.splice(violations.indexOf(small), 1)
     return violations.map((v) => `${v.id}: ${v.nodes.map((n) => `${n.html} ${n.failureSummary}`).join('\n')}`)
   })
   assert.deepEqual(violations, [], `axe, ${view}`)
@@ -99,6 +103,8 @@ export const press = async (page, name) => {
   await page.getByRole('button', { name, exact: true }).click()
   await settled(page)
 }
+/** The knob for undo and redo. */
+export const time = (page) => page.getByRole('slider', { name: 'Time' })
 export const dots = (page) => page.getByRole('dialog', { name: 'Dots' })
 export const closed = (page) => dots(page).waitFor({ state: 'hidden' })
 /** By the logo. */

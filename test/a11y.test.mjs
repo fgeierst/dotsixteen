@@ -152,7 +152,7 @@ describe('accessibility', { concurrency: 4 }, () => {
   }, options)
 
   describe('by keyboard', () => {
-    const STOPS = ['Skip to HTML', 'Skip to CSS', 'Skip to JS', 'Skip to Result', 'HTML code', 'CSS code', 'JS code', 'Resize code and result', 'Inside Result', 'dotfivepen, dots', 'Dot title', 'HTML', 'CSS', 'JS', 'Result', 'Copy link']
+    const STOPS = ['Skip to HTML', 'Skip to CSS', 'Skip to JS', 'Skip to Result', 'HTML', 'HTML code', 'CSS', 'CSS code', 'JS', 'JS code', 'Resize code and result', 'Inside Result', 'Result', 'dotfivepen, dots', 'Time', 'Dot title', 'Copy link']
 
     for (const [mode, options] of Object.entries({ 'at normal size': {}, 'in high contrast': MODES['high contrast, dark'], 'zoomed to 400%': MODES['zoomed to 400%'] })) scenario(`Tab goes through everything and back, ${mode}`, async (page) => {
       const walk = async (key, count) => {
@@ -331,12 +331,10 @@ describe('accessibility', { concurrency: 4 }, () => {
     scenario('show the result alone, and resize it', async (page) => {
       const button = page.getByRole('button', { name: 'Result', exact: true })
       await button.focus()
-      assert.equal(await keys(page, 'Enter'), 'Result')
-      assert.equal(await button.getAttribute('aria-pressed'), 'true')
+      assert.equal(await keys(page, 'Enter'), 'Code', 'the key now brings the code back')
       assert.deepEqual(await spoken(page), [], 'the button says it itself')
       assert.equal(await page.getByRole('separator').count(), 0)
-      await page.getByRole('button', { name: 'CSS', exact: true }).focus()
-      assert.equal(await keys(page, 'Enter'), 'CSS')
+      assert.equal(await keys(page, 'Enter'), 'Result')
       const divider = page.getByRole('separator', { name: 'Resize code and result' })
       await divider.focus()
       assert.equal(await keys(page, 'ArrowRight'), 'Resize code and result')
@@ -392,6 +390,8 @@ describe('accessibility', { concurrency: 4 }, () => {
       const at = async (query) => (await run(page, query), whereAmI(page))
       await editor(page, 'CSS').focus()
       assert.equal(await at('go to result'), 'Inside Result')
+      await page.getByRole('button', { name: 'Code', exact: true }).focus()
+      assert.equal(await keys(page, 'Enter'), 'Result')
       await page.getByRole('button', { name: 'JS', exact: true }).focus()
       assert.equal(await keys(page, 'Enter'), 'JS')
       assert.equal(await at('go to css'), 'CSS code')
@@ -671,14 +671,13 @@ describe('accessibility', { concurrency: 4 }, () => {
   })
 
   describe('in high contrast', () => {
-    scenario('dividers, disabled buttons and selections can be told apart', async (page) => {
+    scenario('dividers, keys and selections can be told apart', async (page) => {
       const style = (locator, name) => locator.evaluate((e, name) => getComputedStyle(e)[name], name)
       const [ground] = [await style(page.locator('body'), 'backgroundColor')]
       assert.deepEqual(await page.getByRole('separator').evaluate((e, ground) => [getComputedStyle(e, '::after').opacity, getComputedStyle(e, '::after').backgroundColor !== ground], ground), ['1', true])
       await editor(page, 'HTML').focus()
       await keyboard(page, 200)
-      const [undo, colon] = ['Undo', 'Colon'].map((name) => page.getByRole('button', { name, exact: true }))
-      assert.notEqual(await style(undo, 'color'), await style(colon, 'color'), 'looks disabled')
+      assert.notEqual(await style(page.getByRole('button', { name: 'Slash', exact: true }), 'borderStyle'), 'none', 'a key has an edge')
       await keyboard(page, 0)
       await write(page, 'CSS', 'p {\n  |\n}', 'backg')
       await page.getByRole('listbox').waitFor()

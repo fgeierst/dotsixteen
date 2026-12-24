@@ -1,7 +1,7 @@
 .code, .code * { box-sizing: border-box; }
 .code {
-  --pad: 1rem;
-  --gutter: calc(max(2, var(--digits, 1)) * 1ch + 0.75rem + var(--pad));
+  --pad: 1.25rem;
+  --gutter: calc(max(2, var(--digits, 1)) * 1ch + 1.25rem + var(--pad));
   position: relative;
   /* As high as its lines, with room for a scrollbar below them: only long lines scroll in here. */
   contain: strict;
@@ -9,7 +9,9 @@
   overflow: auto hidden;
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
-  font: 0.875rem/1.4375rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font: inherit;
+  line-height: 1.5rem;
+  min-height: 0;
   tab-size: 2;
   font-variant-ligatures: none;
   scroll-padding: 0 1.25rem 0 calc(var(--gutter) + 1ch);
@@ -50,44 +52,22 @@
   width: var(--gutter);
   padding-right: var(--pad);
   text-align: right;
-  color: var(--faint);
+  color: var(--muted);
 }
 
 /* Syntax colors, all at least 4.5:1 on --bg. */
 .code-lines {
   > div { height: 1lh; }
   b { font-weight: inherit; }
-  .comment { color: light-dark(#59636e, #9198a1); }
-  .keyword { color: light-dark(#cf222e, #ff7b72); }
-  .string { color: light-dark(#0a3069, #a5d6ff); }
-  .number, .property { color: light-dark(#0550ae, #79c0ff); }
-  .function { color: light-dark(#8250df, #d2a8ff); }
-  .tag { color: light-dark(#116329, #7ee787); }
-}
-
-.code-suggestions {
-  position: fixed;
-  margin: 0;
-  padding: 0;
-  inset: auto;
-  max-width: 100vw;
-  overflow: auto;
-  border: 1px solid var(--line);
-  border-radius: 0.75rem;
-  background: var(--panel);
-  color: var(--text);
-  box-shadow: var(--shadow);
-  > * {
-    min-height: 2rem;
-    padding: 0.25rem 0.75rem;
-    cursor: pointer;
-    &:hover { background: var(--on); }
-    &[aria-selected='true'] { background: var(--on); border-radius: 0.6875rem; }
-  }
+  .comment { color: var(--muted); }
+  :is(.keyword, .constant) { color: var(--js); }
+  :is(.string, .tag) { color: var(--html); }
+  .property { color: var(--css); }
+  /* Something to hold on to: a click puts it on the knob. */
+  .number { box-shadow: inset 0 -2px var(--line); }
 }
 
 /* High contrast mode paints the textarea's own text, in the user's colors. */
 @media (forced-colors: active) {
   .code-lines { visibility: hidden; }
-  .code-suggestions > [aria-selected='true'] { outline: 1px solid Highlight; outline-offset: -1px; }
 }

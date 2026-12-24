@@ -41,7 +41,7 @@ const LOOP = 'Stopped a loop that ran too long'
 const LONG_LINK = 8000
 
 /** What to say about a dot. Nothing, most of the time: a save that works is not news. `saved`: the link has the last edit. */
-export type Status = { text: string; problem?: boolean; saved?: boolean }
+export type Status = { text: string; problem?: boolean; saved?: boolean; size?: string }
 
 /**
  * Everything that happens after an edit. The UI only reports edits and shows what comes back.
@@ -64,7 +64,7 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
   // Counted, because edits and leaving can both happen while a save is under way.
   let edits = 0
   let savedEdits = 0
-  let linkLength = 0
+  let linkLength = location.hash.length
   let loopTold = false
   /** The last save failed. That stays until saving works again. */
   let tooLarge = false
@@ -78,7 +78,7 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
     problem = false
     const origin = foreign && (edits ? 'Your copy' : 'From a link')
     const length = linkLength > LONG_LINK && `${(linkLength / 1000).toFixed(1)} kB link, some apps may cut it off`
-    onStatus({ text: [origin, length].filter(Boolean).join(' · '), saved })
+    onStatus({ text: [origin, length].filter(Boolean).join(' · '), saved, size: linkLength ? `${(linkLength / 1000).toFixed(1)} kB` : '' })
   }
   /** `spoken` is empty for what is shown again, but no news. */
   const report = (text: string, spoken = text, priority: 'normal' | 'high' = 'normal') => {

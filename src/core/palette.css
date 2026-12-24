@@ -1,14 +1,15 @@
 /* Added by palette.ts when it is first needed. */
-/* A bottom sheet over everything. With a mouse and room beside it: over the code, from the side. */
+/* Over the code, and in a tall window over the result too. */
 #dots {
   position: fixed;
-  inset: 0 auto auto 0;
+  /* The bar stays in sight, but a click on it leads back. */
+  inset: 0 0 4rem;
   width: 100%;
   max-width: none;
-  height: 100%;
+  height: auto;
   max-height: none;
   margin: 0;
-  padding: 0.625rem 0.75rem 0;
+  padding: 0.375rem 1rem 0;
   border: 0;
   background: var(--bg);
   color: inherit;
@@ -16,69 +17,45 @@
   container-type: inline-size;
   overscroll-behavior: contain;
   &[open] { display: flex; flex-direction: column; }
-  &::backdrop { background: #0000002e; }
-  /* The bar keeps its row. By [open], so that the logo can take the focus back at once. */
-  &[open] ~ .bar { visibility: hidden; }
-  /* WIDE of layout.ts, and a mouse. */
-  @media (min-width: 40rem) and (min-aspect-ratio: 1) and (pointer: fine) {
-    /* With its edge. */
-    width: calc(var(--wide) + var(--round));
-    border-radius: 0 var(--round) var(--round) 0;
-    min-width: 17.5rem;
-    padding-top: 0;
-    @media (prefers-reduced-motion: no-preference) {
-      transition: translate 0.2s ease-out;
-      @starting-style { &[open] { translate: -100% 0; } }
-    }
-  }
+  &::backdrop { background: none; }
+  /* WIDE of layout.ts. */
+  @media (min-width: 40rem) and (min-aspect-ratio: 1) { inset: 4rem auto 0 0; width: max(var(--wide-min), var(--wide)); }
+  @media (max-height: 26rem) { inset-block: 0; }
 }
 #dots h1 { position: absolute; clip-path: inset(50%); }
-:is(#dots, .more) svg { flex: none; width: 1.125rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+:is(#dots, .more) svg { flex: none; width: 1.125rem; }
 
 #dots search {
   flex: none;
   display: flex;
   align-items: center;
   gap: 0.25rem;
-  height: 3.75rem;
+  height: 3.5rem;
   .back { display: grid; place-items: center; width: 3rem; height: 3rem; margin-left: -0.625rem; border-radius: 50%; svg { width: 1.25rem; } &:hover { background: var(--on); } }
-  input { flex: 1; min-width: 0; height: 3rem; padding: 0 0.5rem; font-size: 1rem; outline: none; }
+  input { flex: 1; min-width: 0; height: 2.75rem; border-bottom: 2px solid var(--text); font-size: 1rem; outline: none; }
   input::placeholder { color: var(--muted); opacity: 1; }
-  /* The line itself is the field: it shows the focus with its text cursor, and in high contrast with a line. */
+  /* It shows the focus with its text cursor, and in high contrast with a line. */
   @media (forced-colors: active) { input:focus { outline: 2px solid Highlight; outline-offset: -2px; } }
 }
-/* Near the thumb, with the results next to it. */
-@media not ((min-width: 40rem) and (min-aspect-ratio: 1) and (pointer: fine)) {
-  #dots search { order: 1; }
-  #palette-list > :first-child, .empty:not(:empty) { margin-top: auto; }
-}
-
 /* Its own ring stays inside, because these clip. */
 .browse, #palette-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .picture {
   position: relative;
   display: block;
   overflow: hidden;
-  border-radius: 0.875rem;
+  border: 1px solid #0000;
+  border-radius: 0.4375rem;
   background: #fff;
-  /* On top of the picture. */
-  &::after { content: ''; position: absolute; inset: 0; border: 1px solid var(--line); border-radius: inherit; }
-  /* Grey, so that they do not outshine the result. In colour: this dot, and what is pointed at or has the focus. */
-  :not([aria-current], [aria-selected='true'], :focus-visible) > &:not(.plus) { filter: grayscale(1); opacity: 0.5; }
-  /* Not after a touch, which leaves it pointed at. */
-  @media (hover: hover) { :hover > &:not(.plus) { filter: none; opacity: 1; } }
-  @media (prefers-reduced-motion: no-preference) { transition: filter 0.2s, opacity 0.2s; }
   iframe { width: 300%; height: 300%; border: 0; scale: 0.33333; transform-origin: 0 0; pointer-events: none; }
 }
 .browse ul {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.125rem 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr));
+  gap: 1.25rem 0.875rem;
   margin: 0;
-  padding: 0.25rem;
+  padding: 0.75rem 0.4375rem 0.5rem;
   list-style: none;
-  @container (min-width: 40rem) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  @container (min-width: 60rem) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  @container (min-width: 32rem) { grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); }
 }
 .tile {
   display: grid;
@@ -86,14 +63,15 @@
   width: 100%;
   text-align: start;
   font-size: 0.875rem;
-  .picture { height: 8.25rem; margin-bottom: 0.375rem; @container (max-width: 25rem) { height: 6.5rem; } }
-  .plus { display: grid; place-items: center; background: var(--on); color: var(--muted); &::after { border: 0; } svg { width: 1.625rem; } }
-  span:not(.picture) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .picture { aspect-ratio: 1; margin-bottom: 0.625rem; box-shadow: 0 3px var(--edge); }
+  &:active .picture { translate: 0 2px; box-shadow: 0 1px var(--edge); }
+  .plus { display: grid; place-items: center; background: var(--key);  }
+  span:not(.picture) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   time { color: var(--muted); }
-  &[aria-current] .picture { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
-  &:hover .plus { color: var(--text); }
+  &[aria-current] .picture { outline: 3px solid #ff5a1f; outline-offset: 3px; }
   &:focus-visible { outline: none; .picture { outline: 2px solid var(--text); outline-offset: 2px; } }
 }
+#dots .plus svg { width: 2.25rem; stroke-dasharray: 0 3.5; stroke-width: 3; }
 .duplicate {
   position: relative;
   min-height: 1.5rem;
@@ -129,12 +107,12 @@
   gap: 0.875rem;
   min-height: 3rem;
   padding: 0.5rem 0.625rem;
-  border-radius: 0.875rem;
+  border-radius: 0.4375rem;
   cursor: pointer;
   &[aria-selected='true'] { background: var(--on); }
   @media (hover: hover) { &:hover { background: var(--on); } }
   > svg { margin: 0 0.375rem; color: var(--muted); }
-  .picture { flex: none; width: 3.5rem; height: 2.5rem; border-radius: 0.5rem; iframe { width: 1200%; height: 1200%; scale: 0.08333; } }
+  .picture { flex: none; width: 3.5rem; height: 2.5rem; border-radius: 0.25rem; iframe { width: 1200%; height: 1200%; scale: 0.08333; } }
   .text { flex: 1; min-width: 0; }
   .hint { flex: none; color: var(--muted); font-size: 0.875rem; }
   @media (forced-colors: active) { &[aria-selected='true'] { outline: 2px solid Highlight; outline-offset: -2px; } }
@@ -144,18 +122,19 @@
 .empty { color: var(--muted); &:not(:empty) { padding: 0.75rem 0.625rem; } }
 
 .more {
-  inset: auto 0.75rem calc(anchor(--bar top) + 0.25rem) auto;
-  width: min(21.875rem, 100vw - 1.5rem);
-  max-height: none;
-  margin: 0;
+  position-anchor: --copy;
+  position-area: block-start span-inline-start;
+  position-try: flip-block, flip-inline, flip-block flip-inline;
+  width: min(21.875rem, 100vw - 1rem);
+  margin: 0.5rem 0;
   padding: 0.5rem;
-  border: 1px solid var(--line);
-  border-radius: 1.5rem;
+  border: 1px solid #4b5250;
+  border-radius: 0.4375rem;
   background: var(--panel);
-  color: inherit;
-  box-shadow: var(--shadow);
-  h2 { padding: 0.625rem 0.75rem 0; font-size: 1.0625rem; }
-  h2 + p { padding: 0.25rem 0.75rem 0.375rem; color: var(--muted); line-height: 1.45; text-wrap: pretty; }
+  color: #fff;
+  color-scheme: dark;
+  h2 { padding: 0.625rem 0.75rem 0; font-size: 1rem; }
+  h2 + p { padding: 0.25rem 0.75rem 0.375rem; color: var(--muted); text-wrap: pretty; }
   :is(button, a) {
     display: flex;
     align-items: center;
@@ -163,14 +142,25 @@
     width: 100%;
     height: 3rem;
     padding: 0 0.75rem;
-    border-radius: 0.875rem;
+    border-radius: 0.25rem;
     color: inherit;
-    font-weight: 500;
+    text-align: start;
     text-decoration: none;
     &:hover { background: var(--on); }
     &:focus-visible { outline-offset: -2px; }
   }
-  :is(h2, h2 + p):has(+ :is(button, a)) { margin-bottom: 0.875rem; }
-  :is(h2, p) + :is(button, a) { position: relative; &::before { content: ''; position: absolute; inset: -0.4375rem 0 auto; border-top: 1px solid var(--line); } }
-  @media (max-width: 40rem) { left: 0.75rem; width: auto; }
+}
+.copy { anchor-name: --copy; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .more { transition: 0.3s var(--spring); transition-property: opacity, translate; @starting-style { &:popover-open { opacity: 0; translate: 0 0.5rem; } } }
+  /* The dots drop in one after the other, and grow into view when scrolled to. */
+  .tile .picture {
+    animation: grow linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 80%;
+  }
+  .browse li { animation: drop 0.35s calc(min(sibling-index(), 12) * 25ms) var(--spring) backwards; }
+  @keyframes drop { from { translate: 0 0.75rem; opacity: 0; } }
+  @keyframes grow { from { scale: 0.8; } }
 }

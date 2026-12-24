@@ -9,6 +9,7 @@ import { element, icon, style, text } from './element'
 import css from './palette.css?inline'
 
 export { helpTyping } from './keyboard'
+export { addKnobs } from './knob'
 
 /** `lower` is what gets searched. */
 type Code = { label: string; text: string; lower: string }
@@ -232,7 +233,7 @@ function arrange(parent: HTMLElement, children: HTMLElement[]) {
 }
 
 function createDots() {
-  style(css)
+  dress()
 
   let app!: App
   let items: Item[] = []
@@ -488,6 +489,12 @@ let toggle: ReturnType<typeof createDots> | undefined
 export const toggleDots = (app: App, query: string, byKey: boolean) => (toggle ??= createDots())(app, query, byKey)
 
 let popover: HTMLElement | undefined
+let dressed = false
+/** Styles for the dots and what follows on copying, whichever is needed first. */
+function dress() {
+  if (!dressed) style(css)
+  dressed = true
+}
 
 /** After copying: says so, and offers other ways to share. */
 export function offerMore(app: App, done: string) {
@@ -498,6 +505,7 @@ export function offerMore(app: App, done: string) {
     popover.querySelector('p')?.remove()
     return
   }
+  dress()
   popover?.remove()
   const heading = element('h2', {}, done)
   const row = (path: string, title: string, run: () => unknown) => {
@@ -527,7 +535,7 @@ export function offerMore(app: App, done: string) {
   // Tab moves on past its end. Then it would only be in the way.
   popover.addEventListener('focusout', ({ relatedTarget }) => relatedTarget && relatedTarget !== button && !popover!.contains(relatedTarget as Node) && close())
   // Not `toggle`: that comes after the focus is back on the button, which would be read out with the old name.
-  popover.addEventListener('beforetoggle', (e) => (button.lastChild!.textContent = (e as ToggleEvent).newState === 'open' ? 'Copied' : 'Copy link'))
+  popover.addEventListener('beforetoggle', (e) => (button.ariaLabel = (e as ToggleEvent).newState === 'open' ? 'Copied' : 'Copy link'))
   button.after(popover)
   popover.showPopover()
 }

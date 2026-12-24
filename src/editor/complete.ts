@@ -2,6 +2,7 @@
 // so it must not import code that the app itself uses: that would split the app bundle.
 import expand, { extract } from 'emmet'
 import * as names from 'virtual:names'
+import css from './complete.css?inline'
 import type { replace as Replace, Language } from './keys'
 
 const MAX = 8
@@ -177,10 +178,13 @@ const wantsTypes = () => {
 }
 
 let lists = 0
+const sheet = new CSSStyleSheet()
+sheet.replaceSync(css)
 
 export function addCompletion(area: HTMLTextAreaElement, language: Language, replace: typeof Replace, rectAt: (offset: number) => DOMRect | null, loadTypeScript: LoadTypeScript) {
   // In the top layer, so that no pane clips it. Focus stays in the textarea; the
   // active option is conveyed with aria-activedescendant (the ARIA listbox pattern).
+  if (!document.adoptedStyleSheets.includes(sheet)) document.adoptedStyleSheets.push(sheet)
   const list = document.createElement('div')
   list.id = `suggestions-${lists++}`
   list.className = 'code-suggestions'
@@ -197,7 +201,6 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, rep
   let words: Iterable<string>[] = []
   let wordStart = -1
   let escaped = false
-  let typed = 0
   let asked = 0
 
   /** The names above are there at once. Those with types join them when they arrive, if the same word is still being typed. */
@@ -245,15 +248,14 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, rep
     document.ariaNotify(`${word} inserted`)
   }
 
+  /** Lies on the word. The list is anchored to it, and the browser does the rest. */
+  const word = document.createElement('span')
+  word.className = 'word'
+  const root = area.parentElement!
+  root.append(word)
   const place = (rect: DOMRect) => {
-    list.style.maxHeight = ''
-    // Zoomed in, neither side may have room for all of it. Then it scrolls, on the larger side.
-    const below = innerHeight - rect.bottom
-    const above = list.offsetHeight > below && rect.top > below
-    const height = Math.min(list.offsetHeight, above ? rect.top : below)
-    list.style.maxHeight = `${height}px`
-    list.style.left = `${Math.max(0, Math.min(rect.left, innerWidth - list.offsetWidth))}px`
-    list.style.top = `${above ? rect.top - height : rect.bottom}px`
+    const from = root.getBoundingClientRect()
+    word.style.cssText = `left: ${rect.left - from.left + root.scrollLeft}px; top: ${rect.top - from.top}px; width: ${rect.width}px`
   }
 
   const update = () => {
@@ -308,7 +310,6 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, rep
   area.addEventListener('input', (e) => {
     // Only while typing words, not after a paste, undo or an edit of ours.
     const { inputType, data } = e as InputEvent
-    typed = performance.now()
     if (inputType === 'deleteContentBackward' ? options.length : inputType === 'insertText' && /[\w$.-]/.test(data ?? '')) update()
     else close()
   })
@@ -344,13 +345,6 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, rep
     }
     e.preventDefault()
   }, true)
-  document.addEventListener('scroll', (e) => {
-    if (e.target === list || !options.length) return
-    // On a line longer than the editor, every letter scrolls. Then the list follows.
-    const rect = performance.now() - typed < 100 ? rectAt(current!.start) : null
-    if (rect) place(rect)
-    else close()
-  }, { capture: true, passive: true })
   // Pressing must not take the focus, and with it the list, away.
   list.addEventListener('mousedown', (e) => e.preventDefault())
   // Click: voice control and screen readers send nothing else.

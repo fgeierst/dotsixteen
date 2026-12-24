@@ -1,18 +1,18 @@
 /* Above an on-screen keyboard: what that hides behind other keys, and what it has no keys for. */
 .keys {
   display: none;
-  grid-column: 1 / -1;
-  max-width: 47.5rem;
-  > * {
-    flex: 1 0 1.75rem;
-    display: grid;
-    place-items: center;
-    height: 2.75rem;
-    border-radius: 0.5rem;
-    font: 500 1rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    &[aria-disabled='true'] { opacity: 0.45; @media (forced-colors: active) { opacity: 1; color: GrayText; } }
-  }
-  [data-typing] & { display: flex; justify-self: center; width: 100%; }
+  flex: 1 !important;
+  gap: 0.25rem;
+  min-width: 0;
+  anchor-name: --keys;
+  .key { flex: 1 1 0; min-width: 1.5rem; font-size: 1.125rem; }
+  /* Only what the language at the cursor needs. */
+  .bar &:not([data-for='html']) [data-in='html'], &:not([data-for='css']) [data-in='css'], &:not([data-for='js']) [data-in='js'] { display: none; }
+}
+[data-typing] {
+  .keys { display: flex; }
+  .logo, .copy { display: none; }
+  .screen { display: none; }
 }
 
 [data-keyboard] .app { min-height: 0; }
@@ -20,11 +20,9 @@
   [data-keyboard] .app {
     [role='separator'] { display: none; }
     .preview { flex-basis: 26%; }
-    .sheet { border-radius: var(--round) var(--round) 0 0; padding-top: 0.25rem; overflow: hidden; }
   }
 }
-/* The name keeps the heading of the page. Once something in it has the focus, nobody is typing here, and it shows. */
-@media (max-width: 40rem) {
-  [data-typing] .copy { display: none; }
-  [data-typing] .name { position: absolute; clip-path: inset(50%); }
+/* Beside the result, the line goes to the keyboard too. */
+@media (min-width: 40rem) and (min-aspect-ratio: 1) {
+  #app[data-typing] { grid-template-rows: minmax(0, 1fr) auto; .sheet { grid-row: 1; } .bar { grid-row: 2; } }
 }

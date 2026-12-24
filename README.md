@@ -4,7 +4,7 @@
 
 Most web editors bring their own text engine, compression, dialogs and layout, from a time when browsers had none.
 This one asks how far the platform itself gets us today, and measures every step.
-It is a small HTML/CSS/JS playground: one sheet with the code, the live result, and one bar. In a wide window the two are side by side, in a tall one the result is on top.
+It is a small HTML/CSS/JS playground: one sheet with the code, the live result, and one thin line of controls. In a wide window the two are side by side, in a tall one the result is on top.
 A "dot" is stored in its own link, so there is no server and no account.
 
 The whole app is one 32 kB page (gzipped). On a CPU slowed down 4x and simulated 4G it paints in about 0.3 s, and typing costs about 27 ms per key.
@@ -25,8 +25,11 @@ The whole app is one 32 kB page (gzipped). On a CPU slowed down 4x and simulated
 | `<iframe sandbox>` as a picture | The recent dots show what they look like, without storing or making images. Their scripts do not run |
 | `BroadcastChannel` | The full-page result in another tab follows edits, without a server |
 | `import()` when needed | Suggestions and Emmet (37 kB), the dots and their search (9 kB), and loading and saving files (2 kB) stay out of the startup. So does TypeScript 7 (14 MB), which only loads for those who turn it on |
-| View transitions | The result slides over the code and themes crossfade in a few lines, never while typing |
-| `<dialog>`, `popover`, anchor positioning, container queries, `field-sizing`, `ariaNotify`, CSS nesting, `light-dark()` | Things that used to need libraries or a lot of code |
+| View transitions | The result slides over the code, and a new theme opens like an eye, in a few lines and never while typing |
+| Scroll-driven animations | The line below a heading shows how far that language is read. No scroll listener |
+| `@starting-style`, `linear()`, `sibling-index()` | All that springs, drops in or folds away is CSS. It loads a second after the start, and nothing moves for people who prefer that |
+| Anchor positioning | Suggestions stick to their word, the cable to its number and the share menu to its key, while the code scrolls |
+| `<dialog>`, `popover`, subgrid, container queries, `field-sizing`, `ariaNotify`, CSS nesting, `light-dark()` | Things that used to need libraries or a lot of code |
 
 ## What we tried, and measured against
 
@@ -76,7 +79,8 @@ npm run deploy   # build and upload to Cloudflare
 | `src/core/dots.ts` | The recent dots and their undo steps, in `localStorage` |
 | `src/editor/history.ts` | Undo and redo: one stack per dot, across its three editors |
 | `src/core/layout.ts` | The sheet, the result and the divider |
-| `src/core/keyboard.ts` | Undo, redo and symbols above an on-screen keyboard |
+| `src/core/knob.ts`, `src/core/knob.css` | The two knobs, the numbers in dots, and all that moves |
+| `src/core/keyboard.ts` | The symbols above an on-screen keyboard |
 | `src/solid` | The UI, in Solid |
 
 ## Fuzz tests
@@ -116,17 +120,19 @@ A failure prints the smallest case it found and the command that replays it (`SE
 
 ## How it works
 
-- **The code** is one sheet that scrolls from HTML to CSS to JS. The bar shows one of them alone, and a second time all three again. Result shows the result alone, and a second time brings the code back.
-- **The result** reaches the edges of the window. The sheet lies on it with round corners, which show the color that the dot has there.
+- **The code** is one sheet that scrolls from HTML to CSS to JS. A click on a heading folds the other two away, and a second one brings them back. The Result key, on the result, shows it alone; then it says Code, and brings the code back.
+- **The time knob** is undo and redo: turn it left or right, or use the arrow keys. A click undoes one step.
+- **Numbers** in the code are underlined. Click one, and it is on a knob at the end of its line: drag that to the right or up, with Shift ten times as fast. Alt ↑ and ↓ do the same for the number at the cursor. A whole turn is one step to undo.
+- **The result** reaches the edges of the window. Shown alone, it has the page to itself.
 - **A link** from someone else opens on its result. What you change is your own copy. Your own dots open on the code, with the cursor where you left it.
 - **Copy link** copies at once, and then offers other ways to share: another app, the result in a new tab, an HTML file, or Markdown.
-- **Saving** is silent. The bar only speaks up when there is something to know, such as a link that is too long.
-- **On a touch screen** undo, redo and the symbols that code needs are above the on-screen keyboard.
+- **Saving** is silent. The display only speaks up when there is something to know, such as a link that is too long.
+- **On a touch screen** the time knob and the symbols that the language needs are above the on-screen keyboard. On a phone, suggestions take the place of the symbols. A tap on a number opens its knob and not the keyboard.
 
 ## Dots and search
 
-The logo, or Ctrl K (⌘ K on a Mac), opens the dots in a sheet: over the code and beside the result with a mouse, over everything on phones and tablets. The page behind it stays as it is. The arrow, Escape, Ctrl K or a click beside the sheet lead back.
-Their pictures are grey, except for the dot that is open and the one you point at.
+The logo, or Ctrl K (⌘ K on a Mac), opens the dots over the code, and in a tall window over the result too. The page behind them stays as it is, and so does the line with the controls. The arrow, Escape, Ctrl K or a click outside lead back.
+The dot that is open has an orange ring.
 The search goes through the dots, by title and by code, and all commands. Start with `>` for commands only.
 Enter opens or runs the selected one; Ctrl or ⌘ Enter opens a dot in a new tab. Opened again with the keys within 90 seconds, also after switching dots, the search is as you left it. The shortcut does not work while the focus is inside the result, because that is a page of its own.
 Below the dots are the theme, which follows your device unless you choose one, and Open a file.
@@ -139,6 +145,7 @@ The browser remembers the choice, and then loads TypeScript when the JS editor i
 ## Accessibility
 
 **By keyboard.** Tab accepts a suggestion, expands an Emmet abbreviation (HTML and CSS) or indents; press Escape and then Tab to leave an editor. The heading of the focused editor shows this, and when Tab is about to leave.
+The knobs turn with the arrow keys.
 The first Tab stops on the page are skip links to the three editors and the result. Suggestions are an ARIA listbox: arrow keys choose, Escape closes. The search works the same way.
 The divider moves with the arrow keys, Home and End. The dots are a modal dialog, and the focus goes back to where it was when they close.
 

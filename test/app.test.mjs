@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe } from 'node:test'
-import { accessible, catchCopies, closed, completing, createScenarios, dots, editor, keyboard, leaveClipboard, makeDot, newDot, openDots, press, reopened, result, run, said, saved, search, settled, tile, write } from './harness.mjs'
+import { accessible, catchCopies, closed, completing, createScenarios, dots, editor, keyboard, leaveClipboard, makeDot, newDot, openDots, press, reopened, result, run, said, saved, search, settled, time, tile, write } from './harness.mjs'
 
 describe('app', { concurrency: 4 }, () => {
   const { scenario, srv, stranger: newStranger } = createScenarios()
@@ -199,6 +199,8 @@ describe('app', { concurrency: 4 }, () => {
     assert.match(await editor(page, 'JS').evaluate((e) => document.getElementById(e.getAttribute('aria-describedby')).textContent), /Escape, then Tab/, 'the way out is read out')
     await page.keyboard.press('Escape')
     await page.keyboard.press('Shift+Tab')
+    assert.equal(await focused(), 'JS', 'its heading')
+    await page.keyboard.press('Shift+Tab')
     assert.equal(await focused(), 'CSS code')
     await page.keyboard.press('Tab')
     assert.equal(await focused(), 'CSS code', 'Escape lasts for one move only')
@@ -233,10 +235,11 @@ describe('app', { concurrency: 4 }, () => {
     scenario(`on ${device} the code is ${wide ? 'beside' : 'below'} the result`, async (page) => {
       const [html, css, js, res] = await Promise.all(['HTML', 'CSS', 'JS', 'Result'].map((n) => box(page, n)))
       assert.ok(html.y < css.y && css.y < js.y && html.x === js.x, 'one sheet, from top to bottom')
-      if (wide) assert.ok(res.x > html.x + html.width - 1 && res.y === html.y)
+      if (wide) assert.ok(res.x > html.x + html.width - 1 && res.y === 0 && res.height === height)
       else assert.ok(html.y > res.y + res.height - 1 && res.x === html.x)
       const bar = await page.locator('header').boundingBox()
-      assert.equal(Math.round(bar.y + bar.height), height)
+      if (wide) assert.ok(bar.y === 0 && Math.round(bar.y + bar.height) === Math.round(html.y) && bar.width === html.width, 'one line above the code')
+      else assert.ok(Math.round(bar.y + bar.height) === height && bar.width === width, 'one line near the thumb')
       assert.equal(await page.getByRole('separator').getAttribute('aria-orientation'), wide ? 'vertical' : 'horizontal')
     }, { viewport: { width, height } })
   }
@@ -281,12 +284,12 @@ describe('app', { concurrency: 4 }, () => {
     assert.equal(await page.getByRole('separator').getAttribute('aria-valuenow'), '30')
   })
 
-  scenario('Result makes room, and a language brings the code back', async (page) => {
+  scenario('Result makes room, and Code brings the code back', async (page) => {
     await press(page, 'Result')
     assert.equal(await editor(page, 'CSS').count(), 0, 'the editors are not reachable')
     assert.equal(await page.getByRole('separator').count(), 0)
     assert.ok((await box(page, 'Result')).width > 1250)
-    assert.equal(await page.getByRole('button', { name: 'Result', exact: true }).getAttribute('aria-pressed'), 'true')
+    assert.equal(await page.locator('header').isVisible(), false, 'nor is the line above them')
     // Edits made meanwhile show, too.
     await page.evaluate(() => {
       const area = document.querySelector('#html textarea')
@@ -294,13 +297,13 @@ describe('app', { concurrency: 4 }, () => {
       area.dispatchEvent(new InputEvent('input'))
     })
     await result(page).getByText('meanwhile').waitFor()
-    await press(page, 'JS')
-    assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'JS code', 'typing can go on')
-    assert.equal(await page.getByRole('button', { name: 'JS', exact: true }).getAttribute('aria-pressed'), 'true')
+    await press(page, 'Code')
+    assert.equal(await editor(page, 'JS').count(), 1)
+    assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Result', 'the key takes it away again')
   })
 
-  const pressed = (page) => page.getByRole('group', { name: 'Show' }).locator('[aria-pressed=true]').allInnerTexts()
-  const languages = async (page) => (await page.locator('.code-sheet section:visible').evaluateAll((all) => all.map((s) => s.id))).join()
+  const pressed = (page) => page.locator('.code-sheet [aria-pressed=true]').evaluateAll((all) => all.map((b) => b.textContent))
+  const languages = async (page) => (await page.locator('.code-sheet textarea:visible').evaluateAll((all) => all.map((a) => a.closest('section').id))).join()
 
   for (const [device, viewport] of [['a desktop', { width: 1280, height: 800 }], ['a phone', { width: 390, height: 844 }]]) scenario(`shows one language or all, on ${device}`, async (page) => {
     const lines = Array.from({ length: 60 }, (_, i) => `/* ${i} */`).join('\n')
@@ -313,21 +316,19 @@ describe('app', { concurrency: 4 }, () => {
     assert.deepEqual(await at(), ['html,css,js', ''], 'all, to begin with')
     await press(page, 'CSS')
     assert.deepEqual(await at(), ['css', 'CSS'])
-    assert.ok(Math.abs(await top('CSS')) < 2, 'from its start')
+    assert.ok(Math.abs(await top('CSS') - 44) < 2, 'right below the heading of the one before it')
+    assert.ok((await box(page, 'JS')).height < 60, 'the others are only headings')
     assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'CSS code', 'typing can go on')
     await press(page, 'JS')
     assert.deepEqual(await at(), ['js', 'JS'], 'another one takes its place')
-    assert.ok(Math.abs(await top('JS')) < 2)
+    assert.ok(Math.abs(await top('JS') - 96) < 2)
     await press(page, 'JS')
     assert.deepEqual(await at(), ['html,css,js', ''], 'all again')
     await press(page, 'HTML')
     await press(page, 'Result')
-    assert.deepEqual(await pressed(page), ['Result'])
-    await press(page, 'Result')
-    assert.deepEqual(await at(), ['html', 'HTML'], 'Result gives back what was there')
-    await press(page, 'Result')
-    await press(page, 'JS')
-    assert.deepEqual(await at(), ['js', 'JS'])
+    assert.equal(await languages(page), '')
+    await press(page, 'Code')
+    assert.deepEqual(await at(), ['html', 'HTML'], 'Code gives back what was there')
   }, { viewport })
 
   scenario('a language that is not shown comes back when it is needed', async (page) => {
@@ -344,22 +345,9 @@ describe('app', { concurrency: 4 }, () => {
     assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'CSS code')
   })
 
-  scenario('the result reaches the edges, and the corners of the sheet show its color', async (page) => {
+  scenario('the result reaches the edges', async (page) => {
     const { x, y, width } = await box(page, 'Result')
     assert.deepEqual([y, Math.round(x + width)], [0, 1280])
-    const ground = (color) => page.waitForFunction((c) => getComputedStyle(document.documentElement).getPropertyValue('--ground') === c, color)
-    await editor(page, 'CSS').fill('body { background: rgb(1, 2, 3) }')
-    await ground('rgb(1, 2, 3)')
-    await editor(page, 'CSS').fill('body { background: black }')
-    await ground('rgb(0, 0, 0)')
-    await editor(page, 'CSS').fill('body { background: linear-gradient(red, rgb(4, 5, 6)) }')
-    await ground('rgb(4, 5, 6)')
-    // What covers the page counts, not what is behind it.
-    await editor(page, 'CSS').fill('body { background: red; margin: 0 } main { height: 100vh; background: rgb(7, 8, 9) }')
-    await editor(page, 'HTML').fill('<main>x</main>')
-    await ground('rgb(7, 8, 9)')
-    await editor(page, 'CSS').fill('')
-    await ground('#fff')
   })
 
   /** As in Safari, which has no ariaNotify. */
@@ -401,8 +389,8 @@ describe('app', { concurrency: 4 }, () => {
     assert.equal(await bottom(), height - 330)
     assert.ok(await page.locator('.keys').isVisible())
     await keyboard(page, 0)
-    assert.equal(await bottom(), height)
-    assert.equal(await page.locator('.keys').isVisible(), false)
+    await page.locator('.keys').waitFor({ state: 'hidden' })
+    assert.equal(await bottom(), width > height ? 64 : height)
   }, { viewport: { width, height }, hasTouch: true, isMobile: true })
 
   scenario('the browser makes room for a keyboard, also when the device is turned', async (page) => {
@@ -483,32 +471,110 @@ describe('app', { concurrency: 4 }, () => {
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>not saved yet</p>', 'the link has the last edit')
   })
 
-  scenario('undo covers the whole dot, by key and by button', async (page) => {
+  scenario('undo covers the whole dot, by key and by knob', async (page) => {
     const [css, js] = [editor(page, 'CSS'), editor(page, 'JS')]
-    const enabled = (name) => page.locator(`[aria-label=${name}]`).getAttribute('aria-disabled').then((d) => d === 'false')
-    assert.deepEqual([await enabled('Undo'), await enabled('Redo')], [false, false])
+    const knob = time(page)
+    const at = () => knob.getAttribute('aria-valuetext')
+    await page.waitForFunction(() => document.querySelector('.knob').ariaValueText === '0 of 0 steps')
     await js.fill('//one')
     await page.keyboard.type(' two')
     await css.fill('p {}')
+    const all = Number((await at()).split(' ')[0])
+    assert.equal(await at(), `${all} of ${all} steps`)
     await page.keyboard.press('ControlOrMeta+z')
     assert.equal(await css.inputValue(), '')
     await page.keyboard.press('ControlOrMeta+z')
     assert.equal(await js.inputValue(), '//one ', 'the last change was in the other editor')
     assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'JS code', 'and the focus follows it')
     assert.equal((await page.evaluate(() => window.spoken)).at(-1), 'Undone in JS: two removed')
-    assert.equal(await page.getByRole('button', { name: 'Undo' }).count(), 0)
-    await keyboard(page, 300)
-    await press(page, 'Undo')
+    assert.equal(await at(), `${all - 2} of ${all} steps`)
+    await knob.click()
     assert.equal(await js.inputValue(), '//one')
     assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'JS code', 'a click leaves the caret in the editor')
-    await press(page, 'Undo')
-    await page.getByRole('button', { name: 'Undo' }).click({ force: true }) // Nothing left to undo.
-    assert.equal(await js.inputValue(), '')
-    assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'JS code', 'also at the last step')
-    assert.deepEqual([await enabled('Undo'), await enabled('Redo')], [false, true])
-    for (let i = 0; i < 4; i++) await press(page, 'Redo')
-    assert.deepEqual([await js.inputValue(), await css.inputValue()], ['//one two', 'p {}'])
+    // A pull to the left goes back as far as it is long, and stops at the start.
+    const { x, y, width, height } = await knob.boundingBox()
+    const drag = async (by) => {
+      await page.mouse.move(x + width / 2, y + height / 2)
+      await page.mouse.down()
+      await page.mouse.move(x + width / 2 + by, y + height / 2, { steps: 4 })
+      await page.mouse.up()
+    }
+    await drag(-200)
+    assert.deepEqual([await js.inputValue(), await css.inputValue(), await at()], ['', '', `0 of ${all} steps`])
+    await drag(200)
+    assert.deepEqual([await js.inputValue(), await css.inputValue(), await at()], ['//one two', 'p {}', `${all} of ${all} steps`])
+    await knob.focus()
+    await page.keyboard.press('ArrowLeft')
+    assert.equal(await css.inputValue(), '')
+    assert.equal((await page.evaluate(() => window.spoken)).at(-1), 'Undone in CSS: p {} removed')
   })
+
+  /** Where a text is painted in an editor. */
+  const painted = (page, id, text) => page.locator(`#${id} .code-lines .number`, { hasText: text }).first().boundingBox()
+
+  scenario('a number that is clicked goes on a knob, and a turn is one step to undo', async (page) => {
+    const css = editor(page, 'CSS')
+    await css.fill('p {\n  margin: -5px 10px;\n  opacity: 0.5;\n  color: #123;\n}')
+    await editor(page, 'HTML').fill('<p>x</p>')
+    await result(page).getByText('x').waitFor()
+    await time(page).and(page.locator('[aria-valuetext]')).waitFor() // Loaded.
+    const click = async (text) => {
+      const { x, y, width, height } = await painted(page, 'css', text)
+      await page.mouse.click(x + width / 2, y + height / 2)
+    }
+    const knob = page.locator('.patch .knob')
+    const drag = async (by) => {
+      await settled(page) // It pops up.
+      const { x, y, width, height } = await knob.boundingBox()
+      await page.mouse.move(x + width / 2, y + height / 2)
+      await page.mouse.down()
+      await page.mouse.move(x + width / 2, y + height / 2 - by, { steps: 5 })
+      await page.mouse.up()
+    }
+    await click('10px')
+    assert.equal(await knob.getAttribute('aria-label'), 'margin, on the knob')
+    await drag(100)
+    assert.match(await css.inputValue(), /margin: -5px 30px;/, 'the unit stays')
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('.readout')).visibility === 'visible')
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('.readout')).visibility === 'hidden')
+    // The mark lies on the number, and the knob at the end of the line.
+    const [mark, number] = [await page.locator('.value b').boundingBox(), await painted(page, 'css', '30px')]
+    assert.ok(Math.abs(mark.x - number.x) < 1.5 && Math.abs(mark.y + mark.height / 2 - number.y - number.height / 2) < 2, JSON.stringify([mark, number]))
+    const at = await knob.boundingBox()
+    assert.ok(Math.abs(at.y + at.height / 2 - mark.y - mark.height / 2) < 2 && at.x > mark.x + mark.width, 'beside it')
+    await page.keyboard.press('ControlOrMeta+z')
+    assert.match(await css.inputValue(), /margin: -5px 10px;/, 'one step')
+    assert.equal(await knob.isVisible(), false, 'any other change takes the knob away')
+    await click('-5px')
+    await drag(-10)
+    assert.match(await css.inputValue(), /margin: -7px 10px;/, 'with its sign')
+    await click('0.5')
+    await drag(10)
+    assert.match(await css.inputValue(), /opacity: 0.7;/, 'as fine as it is written')
+    // By keyboard, on the knob and in the editor.
+    await knob.focus()
+    await page.keyboard.press('ArrowUp')
+    assert.equal(await knob.getAttribute('aria-valuenow'), '0.8')
+    await css.evaluate((a) => (a.focus(), a.setSelectionRange(a.value.indexOf('7px'), a.value.indexOf('7px'))))
+    await page.keyboard.press('Alt+ArrowUp')
+    assert.match(await css.inputValue(), /margin: -6px 10px;/)
+    assert.equal((await page.evaluate(() => window.spoken)).at(-1), 'margin -6')
+    assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'CSS code')
+    await accessible(page)
+    // A click on anything else is a click.
+    await css.click({ position: { x: 60, y: 10 } })
+    assert.equal(await knob.isVisible(), false)
+  })
+
+  scenario('with a finger, a number goes on the knob and the keyboard stays closed', async (page) => {
+    await editor(page, 'CSS').fill('p { margin: 10px }')
+    await editor(page, 'CSS').blur()
+    await time(page).and(page.locator('[aria-valuetext]')).waitFor()
+    const { x, y, width, height } = await painted(page, 'css', '10px')
+    await page.touchscreen.tap(x + width / 2, y + height / 2)
+    await page.locator('.patch .knob').waitFor()
+    assert.equal(await page.evaluate(() => document.activeElement.tagName), 'BODY')
+  }, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
   scenario('an on-screen keyboard leaves room for the code, and gets the keys it lacks', async (page) => {
     const css = editor(page, 'CSS')
@@ -550,7 +616,7 @@ describe('app', { concurrency: 4 }, () => {
     await (await openDots(page)).getByText('Dots you edit show up here').waitFor()
     assert.deepEqual(await titles(page), [], 'an empty dot is not one yet')
     await page.keyboard.press('Escape')
-    assert.equal(await page.evaluate(() => document.activeElement.className), 'logo', 'the focus returns')
+    assert.equal(await page.evaluate(() => document.activeElement.className), 'key logo', 'the focus returns')
     await makeDot(page, 'First', '<p>1</p>')
     await editor(page, 'HTML').fill('<p>1b</p>') // Not saved yet when leaving.
     await newDot(page)
@@ -590,7 +656,7 @@ describe('app', { concurrency: 4 }, () => {
     return { sheet, line }
   }
 
-  for (const by of ['a click beside it', 'Escape', 'its arrow', 'the key that opened it', 'the dot that is open']) scenario(`the sheet with the dots goes away by ${by}, and leaves everything as it was`, async (page) => {
+  for (const by of ['the bar', 'Escape', 'its arrow', 'the key that opened it', 'the dot that is open']) scenario(`the sheet with the dots goes away by ${by}, and leaves everything as it was`, async (page) => {
     await makeDot(page, 'Pine', '<button>0</button>')
     await editor(page, 'JS').fill('let n = 0; document.querySelector("button").onclick = (e) => (e.target.textContent = ++n)\ndocument.body.style.margin = 0; document.querySelector("button").style = "width: 100%; height: 100vh"')
     await saved(page)
@@ -613,13 +679,13 @@ describe('app', { concurrency: 4 }, () => {
     const { sheet, line } = await places(page)
     const code = await page.locator('.sheet').boundingBox()
     const res = await box(page, 'Result')
-    assert.deepEqual([sheet.x, sheet.y, sheet.height, line.y], [0, 0, 720, 0], 'from top to bottom, with the search on top')
+    assert.deepEqual([sheet.x, sheet.y, sheet.height], [0, 64, 656], 'from the bar to the bottom')
+    assert.ok(line.y - sheet.y < 10, 'with the search on top')
     assert.ok(sheet.width >= code.x + code.width && sheet.width <= res.x, 'as wide as the code')
-    assert.equal(await page.locator('header').isVisible(), false, 'nothing of the dot that is being edited')
     assert.deepEqual(await state(), before)
     const [x, y] = [res.x + res.width / 2, res.y + res.height / 2]
     await ({
-      'a click beside it': () => page.mouse.click(x, y),
+      'the bar': () => page.mouse.click(400, 30),
       Escape: () => page.keyboard.press('Escape'),
       'its arrow': () => page.getByRole('button', { name: 'Back to Pine' }).click(),
       'the key that opened it': () => page.keyboard.press('ControlOrMeta+k'),
@@ -640,36 +706,38 @@ describe('app', { concurrency: 4 }, () => {
     assert.match(await page.evaluate(() => document.activeElement.textContent), /New dot/)
     await page.keyboard.press('Escape')
     await closed(page)
-    assert.equal(await page.evaluate(() => document.activeElement.className), 'logo')
+    assert.equal(await page.evaluate(() => document.activeElement.className), 'key logo')
     // Results are next to the search.
     await search(page, 'dark')
     const { line } = await places(page)
     assert.ok((await dots(page).getByRole('option').first().boundingBox()).y - line.y - line.height < 60)
   })
 
-  for (const [device, width, height] of [['a phone', 390, 844], ['a tablet', 820, 1180], ['a tablet on its side', 1180, 820]]) scenario(`on ${device} the dots cover everything, with the search at the thumb`, async (page) => {
+  for (const [device, width, height] of [['a phone', 390, 844], ['a tablet', 820, 1180], ['a tablet on its side', 1180, 820]]) scenario(`on ${device} the dots cover the code, with the search on top`, async (page) => {
     await page.getByRole('button', { name: 'dotfivepen, dots' }).tap()
     await dots(page).waitFor()
     let { sheet, line } = await places(page)
-    assert.deepEqual(sheet, { x: 0, y: 0, width, height })
-    assert.equal(line.y + line.height, height)
+    if (width < height) assert.deepEqual(sheet, { x: 0, y: 0, width, height: height - 64 }, 'the bar stays')
+    else assert.ok(sheet.y === 64 && sheet.height === height - 64 && sheet.x === 0)
+    assert.ok(line.y - sheet.y < 10)
     assert.equal(await page.evaluate(() => document.activeElement.id), 'dots', 'the keyboard stays closed')
     const columns = await dots(page).locator('ul').evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(' ').length)
-    assert.equal(columns, { 390: 2, 820: 3, 1180: 4 }[width])
+    assert.equal(columns, { 390: 3, 820: 4, 1180: 4 }[width])
     await page.getByRole('combobox', { name: 'Search dots' }).tap()
     await keyboard(page, 340)
     ;({ sheet, line } = await places(page))
-    assert.ok(Math.abs(line.y + line.height - (height - 340)) < 1, 'right above the keyboard')
+    assert.ok(sheet.y + sheet.height <= height - 340, 'above the keyboard')
+    assert.ok(line.y - sheet.y < 10)
     assert.equal(await page.getByRole('group', { name: 'Typing help' }).count(), 0)
     await page.keyboard.type('dark')
-    const last = await dots(page).getByRole('option').last().boundingBox()
-    assert.ok(line.y - last.y - last.height < 20, 'results are next to the search')
+    const first = await dots(page).getByRole('option').first().boundingBox()
+    assert.ok(first.y - line.y - line.height < 60, 'results are next to the search')
     await page.getByRole('button', { name: /^Back to/ }).tap()
     await closed(page)
-    assert.equal(await page.evaluate(() => document.activeElement.className), 'logo')
+    assert.equal(await page.evaluate(() => document.activeElement.className), 'key logo')
   }, { viewport: { width, height }, hasTouch: true, isMobile: true })
 
-  scenario('pictures of dots run no scripts, and are grey until pointed at', async (page, context) => {
+  scenario('pictures of dots run no scripts', async (page, context) => {
     let asked = 0
     await context.route('https://example.test/**', (route) => (asked++, route.fulfill({ body: '' })))
     await makeDot(page, 'Loud', '<p>quiet</p><img src="x" onerror="document.body.append(\'ran\')"><script>document.body.append("ran")</script>')
@@ -685,18 +753,6 @@ describe('app', { concurrency: 4 }, () => {
     assert.equal(await picture.getAttribute('sandbox'), '')
     assert.equal(await picture.contentFrame().locator('body').innerText(), 'quiet')
     assert.equal(asked, 0)
-    const grey = (title) => tile(page, title).locator('.picture').evaluate(async (e) => {
-      await Promise.all(e.getAnimations().map((a) => a.finished))
-      return getComputedStyle(e).filter !== 'none'
-    })
-    assert.deepEqual([await grey('Loud'), await grey('Current'), await grey('New dot')], [true, false, false])
-    await tile(page, 'Loud').hover()
-    assert.equal(await grey('Loud'), false)
-    await page.mouse.move(900, 300)
-    assert.equal(await grey('Loud'), true)
-    await page.getByRole('combobox', { name: 'Search dots' }).press('Tab') // To "New dot".
-    for (let i = 0; i < 3; i++) await page.keyboard.press('Tab')
-    assert.equal(await grey('Loud'), false, 'by keyboard')
   })
 
   scenario('a dot from a link opens on its result, and becomes a copy when edited', async (page, context) => {
@@ -711,7 +767,7 @@ describe('app', { concurrency: 4 }, () => {
       assert.equal(await editor(other, 'HTML').count(), 0)
       assert.equal(await other.evaluate(() => document.activeElement.tagName), 'BODY')
       assert.equal(await other.evaluate(() => Object.keys(localStorage).join()), '', 'looking keeps nothing')
-      await press(other, 'HTML')
+      await press(other, 'Code')
       await editor(other, 'HTML').fill('<p>mine</p>')
       await other.getByText('Your copy').waitFor()
       await saved(other)
@@ -884,7 +940,8 @@ describe('app', { concurrency: 4 }, () => {
     await run(page, 'go to result')
     assert.equal(await focused(), 'Result')
     assert.equal(await editor(page, 'CSS').count(), 0)
-    await openDots(page) // Not by key: the focus is inside the result, a page of its own.
+    await press(page, 'Code') // Not by key: the focus is inside the result, a page of its own.
+    await openDots(page)
     await page.keyboard.type('go to css')
     await page.keyboard.press('Enter')
     await settled(page)
@@ -974,7 +1031,7 @@ describe('app', { concurrency: 4 }, () => {
 
   scenario('the theme follows the device, or is light or dark', async (page) => {
     const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor)
-    const [LIGHT, DARK] = ['rgb(241, 241, 243)', 'rgb(23, 23, 26)']
+    const [LIGHT, DARK] = ['rgb(201, 204, 203)', 'rgb(18, 19, 20)']
     const theme = page.getByLabel('Theme')
     const choose = async (label) => {
       await theme.selectOption({ label })
@@ -1006,6 +1063,7 @@ describe('app', { concurrency: 4 }, () => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     const shown = await page.getByRole('button', { name: 'Result', exact: true }).evaluate((b) => (b.click(), [document.querySelector('main').dataset.view, document.activeViewTransition]))
     assert.deepEqual(shown, ['result', null])
+    await press(page, 'Code')
     await openDots(page)
     assert.equal(await dots(page).evaluate((e) => getComputedStyle(e).transitionDuration), '0s')
     assert.equal(await dots(page).locator('.picture').first().evaluate((e) => getComputedStyle(e).transitionDuration), '0s')
@@ -1249,6 +1307,42 @@ describe('app', { concurrency: 4 }, () => {
     assert.equal(await after('JS', '|', 'ul>li'), 'ul>li  |')
   })
 
+  const word = (page) => page.locator('#css .word').boundingBox()
+  const list = (page) => page.getByRole('listbox').boundingBox()
+  for (const [device, options] of [['a desktop', {}], ['a tablet', { viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true }]]) scenario(`on ${device} the suggestions are at the word, wherever it is`, async (page) => {
+    await write(page, 'CSS', 'p {\n  |\n}', 'bo')
+    await page.getByRole('listbox').waitFor()
+    await settled(page)
+    let [at, box] = [await word(page), await list(page)]
+    assert.ok(Math.abs(box.x - at.x) < 2 && Math.abs(box.y - at.y - at.height) < 2, 'below it')
+    // At the bottom of the window there is only room above it.
+    await page.keyboard.press('Escape')
+    await write(page, 'CSS', `${'p {}\n'.repeat(60)}p {\n  |\n}\n`, 'b')
+    await page.locator('#css .code-lines > div', { hasText: /^ +b$/ }).waitFor() // Scrolled to, and painted.
+    await page.keyboard.type('o')
+    await page.getByRole('listbox').waitFor()
+    await page.locator('.code-sheet').evaluate((e) => {
+      const { bottom } = document.querySelector('#css .word').getBoundingClientRect()
+      e.scrollTop -= innerHeight - bottom - 60
+    })
+    await settled(page)
+    ;[at, box] = [await word(page), await list(page)]
+    assert.ok(Math.abs(box.x - at.x) < 2 && Math.abs(box.y + box.height - at.y) < 2, `above it: ${JSON.stringify([at, box])}`)
+  }, options)
+
+  scenario('on a phone the suggestions take the place of the symbols, and cover no code', async (page) => {
+    await editor(page, 'CSS').focus()
+    await keyboard(page, 330)
+    await write(page, 'CSS', 'p {\n  |\n}', 'bo')
+    await page.getByRole('listbox').waitFor()
+    await settled(page)
+    const [keys, box, sheet] = [await page.locator('.keys').boundingBox(), await list(page), await page.locator('.code-sheet').boundingBox()]
+    assert.ok(Math.abs(box.x - keys.x) < 2 && Math.abs(box.y - keys.y) < 2)
+    assert.ok(box.y >= sheet.y + sheet.height)
+    await page.getByRole('option').nth(1).click()
+    assert.match(await editor(page, 'CSS').inputValue(), /border-block/)
+  }, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
   scenario('a click elsewhere closes the suggestions', async (page) => {
     const js = editor(page, 'JS')
     await js.fill('keep this\nline two\n')
@@ -1256,7 +1350,7 @@ describe('app', { concurrency: 4 }, () => {
     await js.press('Control+End')
     await js.pressSequentially('cons', { delay: 30 })
     await page.getByRole('listbox').waitFor()
-    await js.click({ position: { x: 86, y: 5 } })
+    await js.click({ position: { x: 94, y: 5 } })
     await page.getByRole('listbox').waitFor({ state: 'hidden' })
     await page.keyboard.press('Tab') // Must not replace what lies between the caret and the word.
     assert.equal((await js.inputValue()).replace(/ +/g, ' '), 'keep this\nline two\ncons')
@@ -1301,7 +1395,7 @@ describe('app', { concurrency: 4 }, () => {
         area.dispatchEvent(new InputEvent('input'))
       }
       type(Array.from({ length: 60_000 }, () => Math.random().toString(36)).join('').slice(0, 700_000))
-      const copy = [...document.querySelectorAll('button')].find((b) => b.textContent === 'Copy link')
+      const copy = [...document.querySelectorAll('button')].find((b) => b.ariaLabel === 'Copy link')
       copy.click()
       type('tiny')
       copy.click()
@@ -1413,6 +1507,7 @@ describe('app', { concurrency: 4 }, () => {
     const other = await context.newPage()
     await other.goto(link)
     await reopened(other, 'Shared')
+    await press(other, 'Code')
     await load(other, htmlFile('<p>loaded</p>', 'my file.htm'))
     await reopened(other, 'my file')
     await editor(other, 'HTML').fill('<p>edited</p>')
@@ -1499,7 +1594,7 @@ describe('app', { concurrency: 4 }, () => {
     await copy.press('Enter')
     await more.waitFor()
     assert.equal(await page.evaluate(() => window.copied), page.url(), 'the link is copied at once')
-    assert.equal(await copy.innerText(), 'Copied')
+    assert.equal(await copy.getAttribute('aria-label'), 'Copied')
     assert.ok(await copy.evaluate((b) => b === document.activeElement), 'the focus stays')
     await accessible(page)
     for (const name of ['Open result in a new tab', 'Save as HTML', 'Copy as Markdown']) {
@@ -1512,7 +1607,7 @@ describe('app', { concurrency: 4 }, () => {
     assert.match(await page.evaluate(() => window.copied), /^```html/)
     await page.keyboard.press('Escape')
     assert.equal(await page.getByRole('heading', { name: 'Copied as Markdown' }).count(), 0)
-    await copy.filter({ hasText: 'Copy link' }).waitFor()
+    assert.equal(await copy.getAttribute('aria-label'), 'Copy link')
     assert.ok(await copy.evaluate((b) => b === document.activeElement), 'the focus returns')
     await copy.click()
     const [download] = await Promise.all([page.waitForEvent('download'), more.getByRole('button', { name: 'Save as HTML' }).click()])

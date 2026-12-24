@@ -57,8 +57,8 @@ export function createCommands(shell: Shell) {
     e.preventDefault()
     void openDots(true)
   })
-  // Ahead of time, so that they open at once. The help for on-screen keyboards comes with them.
-  setTimeout(() => load().then((m) => m.helpTyping(app)).catch(() => {}), 1000)
+  // Ahead of time, so that they open at once. The knobs and the help for on-screen keyboards come with them.
+  setTimeout(() => load().then((m) => (m.addKnobs(app), m.helpTyping(app))).catch(() => {}), 1000)
 
   return {
     openDots: () => openDots(),

@@ -1,6 +1,6 @@
 // The sheet, the result, and the divider between them. Works on the markup alone:
 //   main.app          data-view is `code` or `result`
-//   .code-sheet       scrolls one section per language, or only one, under headings that stay in view
+//   .code-sheet       scrolls one section per language, under headings that stay in view; data-folded leaves only the heading
 //   [role=separator]  moves with the pointer and the keyboard
 import { FIELDS, type Field } from './dot'
 import { transition } from './transition'
@@ -75,7 +75,7 @@ export function createLayout(onShow: (place?: Place) => void) {
     const show = () => {
       only = field
       main.dataset.view = result ? 'result' : 'code'
-      for (const s of sections) s.hidden = !!only && s.id !== only
+      for (const s of sections) s.toggleAttribute('data-folded', !!only && s.id !== only)
       onShow(result ? 'result' : only)
       then()
     }
@@ -85,7 +85,8 @@ export function createLayout(onShow: (place?: Place) => void) {
   const isHidden = (field: Field) => !!only && field !== only
   const enter = (to: Place, focus: boolean) => {
     if (to !== 'result') code.scrollTop = only || to === 'html' ? 0 : $(`#${to}`).offsetTop
-    if (focus) $(`#${to} :is(textarea, iframe:not([inert]))`).focus()
+    // The others may still be folding: the browser would scroll to where it is now.
+    if (focus) $(`#${to} :is(textarea, iframe:not([inert]))`).focus({ preventScroll: !!only })
   }
 
   /** Shows the result, or scrolls to a language. */
@@ -94,7 +95,7 @@ export function createLayout(onShow: (place?: Place) => void) {
   /** For the buttons: one language alone, and the second time all again. The result covers the code, or not. */
   const toggle = (to: Place, focus: boolean) => {
     if (to === 'result') arrange(!isResult(), only)
-    else arrange(false, isResult() || only !== to ? to : undefined, () => enter(to, focus))
+    else arrange(false, only !== to ? to : undefined, () => enter(to, focus))
   }
 
   /** Shows a language because something has changed in it. */
@@ -103,7 +104,7 @@ export function createLayout(onShow: (place?: Place) => void) {
   }
 
   // The empty space below the last language belongs to it.
-  code.addEventListener('click', (e) => e.target === code && sections.findLast((s) => !s.hidden)!.querySelector('textarea')!.focus())
+  code.addEventListener('click', (e) => e.target === code && sections.findLast((s) => !s.matches('[data-folded]'))!.querySelector('textarea')!.focus())
 
   return { go, toggle, reveal }
 }
