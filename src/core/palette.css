@@ -97,6 +97,22 @@
   label { display: flex; align-items: center; gap: 0.375rem; }
   select { border: 0; background: none; font-family: inherit; cursor: pointer; @media (any-pointer: coarse) { font-size: max(1rem, 16px); } }
   option { background: var(--panel); }
+  label:has([role='switch']) { min-height: 2.75rem; cursor: pointer; }
+  small { font-size: inherit; }
+  [role='switch'] {
+    appearance: none;
+    width: 2.25rem;
+    height: 1.25rem;
+    margin: 0;
+    padding: 0.125rem;
+    border: 1px solid var(--muted);
+    border-radius: 1rem;
+    cursor: pointer;
+    /* Borders, because forced colors drop backgrounds. */
+    &::before { content: ''; display: block; width: 0; border: 0.4375rem solid var(--muted); border-radius: 50%; }
+    &:checked::before { margin-left: auto; border-color: var(--text); }
+    &:checked { border-color: var(--text); background: var(--on); }
+  }
 }
 
 #palette-list:not([hidden]) { display: flex; flex-direction: column; padding: 0.5rem 0; scroll-padding: 0.5rem; > * { flex: none; } }

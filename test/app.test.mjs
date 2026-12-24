@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe } from 'node:test'
-import { accessible, catchCopies, closed, completing, createScenarios, dots, editor, keyboard, leaveClipboard, makeDot, newDot, openDots, press, reopened, result, run, said, saved, search, settled, time, tile, write } from './harness.mjs'
+import { accessible, catchCopies, closed, completing, createScenarios, dots, editor, keyboard, leaveClipboard, makeDot, newDot, openDots, press, reopened, result, run, said, saved, search, settled, spoken, time, tile, write } from './harness.mjs'
 
 describe('app', { concurrency: 4 }, () => {
   const { scenario, srv, stranger: newStranger } = createScenarios()
@@ -1259,10 +1259,43 @@ describe('app', { concurrency: 4 }, () => {
     assert.ok(!(await options.allTextContents()).includes('toUpperCase'))
   })
 
+  scenario('the TypeScript switch names the size, and agrees with the command', async (page, context) => {
+    const toggle = () => dots(page).getByRole('switch', { name: 'TypeScript 14 MB download' })
+    let release
+    const held = new Promise((done) => (release = done))
+    await context.route(/tsc-.*bin/, async (route) => { await held; await route.continue() })
+    await openDots(page)
+    assert.equal(await toggle().isChecked(), false)
+    await toggle().click()
+    await dots(page).getByText('loading 14 MB…').waitFor()
+    await accessible(page)
+    // Changed their mind while it loads: no error, and it stays off.
+    await dots(page).getByRole('switch').click()
+    await toggle().waitFor()
+    assert.equal(await toggle().isChecked(), false)
+    assert.ok(!(await spoken(page)).some((s) => s.includes('did not load')))
+    release()
+    await toggle().click()
+    await said(page, 'TypeScript is on')
+    assert.equal(await toggle().isChecked(), true)
+    await page.keyboard.press('Escape')
+    await closed(page)
+    await page.reload()
+    await openDots(page)
+    assert.equal(await toggle().isChecked(), true, 'is remembered')
+    await page.keyboard.press('Escape')
+    await run(page, 'turn off typescript')
+    await openDots(page)
+    assert.equal(await toggle().isChecked(), false, 'follows the command')
+  })
+
   scenario('without the TypeScript compiler, suggestions are as before', async (page, context) => {
     await context.route(/tsc-.*bin/, (route) => route.fulfill({ status: 404 }))
     await run(page, 'turn on typescript')
     await said(page, 'TypeScript did not load')
+    await openDots(page)
+    assert.equal(await dots(page).getByRole('switch', { name: 'TypeScript 14 MB, did not load' }).isChecked(), false)
+    await page.keyboard.press('Escape')
     await write(page, 'JS', '|', 'document.querySelectorA')
     await page.keyboard.press('Tab')
     assert.equal(await editor(page, 'JS').inputValue(), 'document.querySelectorAll')

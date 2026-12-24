@@ -135,11 +135,11 @@ The logo, or Ctrl K (⌘ K on a Mac), opens the dots over the code, and in a tal
 The dot that is open has an orange ring.
 The search goes through the dots, by title and by code, and all commands. Start with `>` for commands only.
 Enter opens or runs the selected one; Ctrl or ⌘ Enter opens a dot in a new tab. Opened again with the keys within 90 seconds, also after switching dots, the search is as you left it. The shortcut does not work while the focus is inside the result, because that is a page of its own.
-Below the dots are the theme, which follows your device unless you choose one, and Open a file.
+Below the dots are the theme, which follows your device unless you choose one, the switch for [TypeScript](#typescript), and Open a file.
 
 ## TypeScript
 
-Search for "Turn on TypeScript" to get suggestions by type in the JS. It downloads 14 MB, once, and takes about 160 MB of memory, so it is off until you choose it.
+The TypeScript switch, next to the theme below the dots, adds suggestions by type in the JS. The search has it too. It downloads 14 MB, once, and takes about 160 MB of memory, so it is off until you choose it.
 The browser remembers the choice, and then loads TypeScript when the JS editor is first focused, never with the page. The usual suggestions do not wait for it.
 
 ## Accessibility

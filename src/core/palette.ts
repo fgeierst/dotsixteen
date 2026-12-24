@@ -131,7 +131,7 @@ const commandsOf = (app: App): Item[] => {
     { title: 'Go to Result', icon: ICONS.go, words: 'focus', run: () => layout.go('result', true) },
     ...enlarge('code', 'ArrowRight', 'ArrowUp'),
     ...enlarge('result', 'ArrowLeft', 'ArrowDown'),
-    typescript(app),
+    typesCommand(app),
     theme('system'),
     theme('light'),
     theme('dark'),
@@ -140,26 +140,47 @@ const commandsOf = (app: App): Item[] => {
 }
 
 /** Suggestions with types. Off at first: the compiler is a large download, which should be a choice. */
-function typescript({ session, loadTypeScript }: App): Item {
-  let on = false
+const TYPES_SIZE = '14 MB'
+const types = { on: false, note: `${TYPES_SIZE} download`, changed: () => {} }
+try {
+  types.on = !!localStorage.getItem('typescript')
+} catch {} // Storage is blocked.
+let switches = 0
+
+async function switchTypes({ session, loadTypeScript }: App, on: boolean) {
+  const mine = ++switches
+  const show = (on: boolean, note = `${TYPES_SIZE} download`) => {
+    Object.assign(types, { on, note })
+    types.changed()
+  }
+  show(on, on ? `loading ${TYPES_SIZE}…` : undefined)
   try {
-    on = !!localStorage.getItem('typescript')
-  } catch {} // Storage is blocked.
-  const command = { icon: ICONS.types, words: 'javascript js types suggestions completion autocomplete' }
-  if (on) return { ...command, title: 'Turn off TypeScript', run: async () => {
-    ;(await loadTypeScript()).turnOff()
-    session.inform('TypeScript is off')
-  } }
-  return { ...command, title: 'Turn on TypeScript', hint: '14 MB', run: async () => {
-    session.inform('Loading TypeScript, 14 MB…')
-    try {
-      await (await loadTypeScript()).turnOn()
-      session.inform('TypeScript is on')
-    } catch {
-      session.report('TypeScript did not load')
-    }
-  } }
+    if (on) session.inform(`Loading TypeScript, ${TYPES_SIZE}…`)
+    const typescript = await loadTypeScript()
+    // Switched again in the meantime.
+    if (mine !== switches) return
+    if (!on) return typescript.turnOff()
+    await typescript.turnOn()
+    if (mine !== switches) return
+    show(true)
+    session.inform('TypeScript is on')
+  } catch {
+    if (mine !== switches) return
+    show(false, `${TYPES_SIZE}, did not load`)
+    session.report('TypeScript did not load')
+  }
 }
+
+const typesCommand = (app: App): Item => ({
+  title: `Turn ${types.on ? 'off' : 'on'} TypeScript`,
+  hint: types.on ? undefined : TYPES_SIZE,
+  icon: ICONS.types,
+  words: 'javascript js types suggestions completion autocomplete',
+  run: () => {
+    if (types.on) app.session.inform('TypeScript is off')
+    return switchTypes(app, !types.on)
+  },
+})
 
 /** To a new dot. A link, because the session saves the last edits before one is followed. */
 function leave({ session }: App) {
@@ -467,7 +488,7 @@ function createDots() {
   }
 }
 
-/** Below the pictures, for what is seldom needed. The theme is only here and in the search. */
+/** Below the pictures, for what is seldom needed. The theme and TypeScript are only here and in the search. */
 function createEnd(app: () => App, close: () => void) {
   const file = element('button', { type: 'button', title: 'Or drop a file on the page' }, 'Open a file')
   file.addEventListener('click', () => {
@@ -475,13 +496,26 @@ function createEnd(app: () => App, close: () => void) {
     close()
     app().pickFile(app().session.load)
   })
-  return element('div', { className: 'end' }, file, createThemeSelect(app), element('a', { href: GITHUB }, 'GitHub'))
+  return element('div', { className: 'end' }, file, createThemeSelect(app), createTypesSwitch(app), element('a', { href: GITHUB }, 'GitHub'))
 }
 
 function createThemeSelect(app: () => App) {
   const select = element('select', {}, ...Object.entries(THEMES).map(([value, { option }]) => element('option', { value }, option)))
   select.addEventListener('change', () => app().switchTheme(select.value as Theme))
   return element('label', {}, 'Theme', select)
+}
+
+/** Says itself whether it is on. */
+function createTypesSwitch(app: () => App) {
+  const input = element('input', { type: 'checkbox', role: 'switch' })
+  const note = element('small')
+  input.addEventListener('change', () => switchTypes(app(), input.checked))
+  types.changed = () => {
+    input.checked = types.on
+    note.textContent = types.note
+  }
+  types.changed()
+  return element('label', { title: 'Suggestions by type, in the JS' }, 'TypeScript', note, input)
 }
 
 let toggle: ReturnType<typeof createDots> | undefined
