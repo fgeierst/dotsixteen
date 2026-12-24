@@ -105,7 +105,9 @@ In 17 cases picked by hand, how often the expected name is among the first eight
 | Language servers | 4 | 5 | 5 | 14 |
 
 The cases also guided the work on `complete.ts`, so they show what is covered, not how good it is in general. The servers miss names from the other two editors, such as a class in the HTML.
-They would add descriptions, checking for errors, and real types in JS. TypeScript 7 no longer comes as JavaScript, and its WebAssembly is experimental. The research behind this, with other editors and the next steps: [LANGUAGE-SERVERS.md](LANGUAGE-SERVERS.md).
+They would add descriptions, checking for errors, and real types in JS. TypeScript 7 no longer comes as JavaScript, and its WebAssembly is experimental.
+
+TypeScript 7 is in the app as a setting, off at first. For everyone else it adds 42 bytes to the startup, and `bench/perf.mjs` reports noise on every startup time against the version without (81 rounds). The research behind this, with other editors and the next steps: [LANGUAGE-SERVERS.md](LANGUAGE-SERVERS.md).
 
 ## WebAssembly: no
 

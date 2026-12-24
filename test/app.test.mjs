@@ -1170,6 +1170,46 @@ describe('app', { concurrency: 4 }, () => {
     }
   })
 
+  scenario('TypeScript suggests by type, and loads only once it is turned on', async (page, context) => {
+    const loaded = []
+    context.on('request', (r) => { if (/typescript|tsc-/.test(r.url())) loaded.push(r.url()) })
+    const options = page.locator('.code-suggestions:popover-open [role=option]')
+    const code = 'const list = [1].map((n) => ({ zebra: n, label: "" }))\nlist[0].label.|'
+    await write(page, 'JS', code, 'to')
+    assert.ok(!(await options.allTextContents()).includes('toUpperCase'))
+    assert.deepEqual(loaded, [], 'nothing before it is turned on')
+
+    await run(page, 'turn on typescript')
+    await said(page, 'TypeScript is on')
+    await write(page, 'JS', code, 'to')
+    await options.getByText('toUpperCase', { exact: true }).waitFor()
+    await page.keyboard.press('Escape')
+
+    await page.reload()
+    await editor(page, 'HTML').focus()
+    await completing(editor(page, 'HTML'))
+    loaded.length = 0
+    await editor(page, 'JS').focus()
+    await completing(editor(page, 'JS'))
+    await write(page, 'JS', code, 'to')
+    await options.getByText('toUpperCase', { exact: true }).waitFor()
+    assert.ok(loaded.length, 'is remembered, and loads with the JS editor')
+
+    await run(page, 'turn off typescript')
+    await write(page, 'JS', code, 'to')
+    await page.waitForTimeout(300)
+    assert.ok(!(await options.allTextContents()).includes('toUpperCase'))
+  })
+
+  scenario('without the TypeScript compiler, suggestions are as before', async (page, context) => {
+    await context.route(/tsc-.*bin/, (route) => route.fulfill({ status: 404 }))
+    await run(page, 'turn on typescript')
+    await said(page, 'TypeScript did not load')
+    await write(page, 'JS', '|', 'document.querySelectorA')
+    await page.keyboard.press('Tab')
+    assert.equal(await editor(page, 'JS').inputValue(), 'document.querySelectorAll')
+  })
+
   scenario('a suggestion with an argument leaves the caret in it', async (page) => {
     const css = await write(page, 'CSS', 'li:| { }', 'nth-c')
     await page.keyboard.press('Tab')

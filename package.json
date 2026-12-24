@@ -26,10 +26,11 @@
   "devDependencies": {
     "@solidjs/vite-plugin": "^3.0.1",
     "@types/node": "^26.6.12",
+    "@typescript/typescript-wasip1-wasm": "7.1.2",
     "axe-core": "^4.14.1",
     "fast-check": "^5.0.1",
     "playwright": "^1.63.0",
-    "typescript": "^7.1.2",
+    "typescript": "7.1.2",
     "vite": "^8.4.5",
     "vscode-css-languageservice": "^6.3.10",
     "vscode-html-languageservice": "^5.6.2"

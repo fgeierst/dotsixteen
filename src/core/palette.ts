@@ -52,6 +52,7 @@ const ICONS = {
   redo: 'm15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',
   pencil: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
   go: 'M5 12h14M13 6l6 6-6 6',
+  types: 'M3 3h18v18H3zM7 11h6M10 11v6M18 11.5h-2a1.5 1.5 0 0 0 0 3h.5a1.5 1.5 0 0 1 0 3H14.5',
 }
 const THEMES: Record<Theme, { title: string; option: string; icon: string }> = {
   system: { title: 'Theme like my device', option: 'Like my device', icon: 'M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M8 21h8M12 17v4' },
@@ -129,11 +130,34 @@ const commandsOf = (app: App): Item[] => {
     { title: 'Go to Result', icon: ICONS.go, words: 'focus', run: () => layout.go('result', true) },
     ...enlarge('code', 'ArrowRight', 'ArrowUp'),
     ...enlarge('result', 'ArrowLeft', 'ArrowDown'),
+    typescript(app),
     theme('system'),
     theme('light'),
     theme('dark'),
     { title: 'dotfivepen on GitHub', icon: ICONS.out, words: 'source about', run: () => open(GITHUB, '_blank', 'noopener') },
   ]
+}
+
+/** Suggestions with types. Off at first: the compiler is a large download, which should be a choice. */
+function typescript({ session, loadTypeScript }: App): Item {
+  let on = false
+  try {
+    on = !!localStorage.getItem('typescript')
+  } catch {} // Storage is blocked.
+  const command = { icon: ICONS.types, words: 'javascript js types suggestions completion autocomplete' }
+  if (on) return { ...command, title: 'Turn off TypeScript', run: async () => {
+    ;(await loadTypeScript()).turnOff()
+    session.inform('TypeScript is off')
+  } }
+  return { ...command, title: 'Turn on TypeScript', hint: '14 MB', run: async () => {
+    session.inform('Loading TypeScript, 14 MB…')
+    try {
+      await (await loadTypeScript()).turnOn()
+      session.inform('TypeScript is on')
+    } catch {
+      session.report('TypeScript did not load')
+    }
+  } }
 }
 
 /** To a new dot. A link, because the session saves the last edits before one is followed. */

@@ -23,7 +23,8 @@ type Shell = {
   duplicate: () => void
   switchTheme: (theme: Theme) => void
 }
-const shared = { FIELDS, LABELS, MAC, copyLink, copyMarkdown, currentDot, currentTheme, decodeDot, dotUrl, pickFile, previewLink, recentDots, replace, saveHtml, timeAgo }
+const loadTypeScript = () => import('../editor/typescript')
+const shared = { FIELDS, LABELS, MAC, loadTypeScript, copyLink, copyMarkdown, currentDot, currentTheme, decodeDot, dotUrl, pickFile, previewLink, recentDots, replace, saveHtml, timeAgo }
 export type App = Shell & typeof shared
 
 const load = () => import('./palette')

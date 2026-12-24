@@ -24,7 +24,7 @@ The whole app is one 32 kB page (gzipped). On a CPU slowed down 4x and simulated
 | A spare iframe, ready before it is needed | JS edits show in about 55 ms, down from 166 |
 | `<iframe sandbox>` as a picture | The recent dots show what they look like, without storing or making images. Their scripts do not run |
 | `BroadcastChannel` | The full-page result in another tab follows edits, without a server |
-| `import()` when needed | Suggestions and Emmet (37 kB), the dots and their search (9 kB), and loading and saving files (2 kB) stay out of the startup |
+| `import()` when needed | Suggestions and Emmet (37 kB), the dots and their search (9 kB), and loading and saving files (2 kB) stay out of the startup. So does TypeScript 7 (14 MB), which only loads for those who turn it on |
 | View transitions | The result slides over the code and themes crossfade in a few lines, never while typing |
 | `<dialog>`, `popover`, anchor positioning, container queries, `field-sizing`, `ariaNotify`, CSS nesting, `light-dark()` | Things that used to need libraries or a lot of code |
 
@@ -37,7 +37,7 @@ The whole app is one 32 kB page (gzipped). On a CPU slowed down 4x and simulated
 | Painting colors | CSS custom highlights, spans | Spans: 14 ms per key instead of 24 |
 | Undo | The browser's own, ours | Ours: scripted native edits took 3.5 s on 2,000 lines |
 | WebAssembly | Brotli in WASM, fflate, lz-string, native deflate | Native: Brotli's links are 6 to 15% shorter, but it costs a 563 kB download |
-| Better suggestions | A table of names, the HTML and CSS language servers, TypeScript 6 and 7 | The table, made from the servers' own data: 9 kB instead of 274, or 1,110 with TypeScript 6, see [the research](docs/LANGUAGE-SERVERS.md) |
+| Better suggestions | A table of names, the HTML and CSS language servers, TypeScript 6 and 7 | The table, made from the servers' own data: 9 kB instead of 274. TypeScript 7 is there as a setting, see [the research](docs/LANGUAGE-SERVERS.md) |
 | Web worker | On and off the main thread | Worker: 1 to 3 ms blocked instead of 8 to 65 |
 | A custom interface font | Excalifont as a file, inlined, none | None: it delayed first paint by 30 to 40 ms |
 | Updating the result | New iframe, spare iframe, `innerHTML`, patching in place | Patching for HTML and CSS, a spare iframe for JS: 3 to 10 times faster, see [how](docs/PERFORMANCE.md#from-key-press-to-result) |
@@ -64,6 +64,7 @@ npm run deploy   # build and upload to Cloudflare
 |:--|:--|
 | `src/editor` | The code editor: a native `<textarea>` with highlighted lines painted below it |
 | `src/editor/complete.ts` | Suggestions and [Emmet](https://docs.emmet.io) on Tab; loads when an editor is first focused |
+| `src/editor/typescript.ts` | Suggestions by type, from TypeScript 7 in a worker; loads only when turned on |
 | `src/core/palette.ts` | The dots, the search, and what follows on Copy link; `commands.ts` opens them and hands them what the app can do |
 | `src/core/session.ts` | What happens after an edit: render, save |
 | `src/core/preview.ts` | The sandboxed result: double buffered, with a spare frame |
@@ -129,6 +130,11 @@ Their pictures are grey, except for the dot that is open and the one you point a
 The search goes through the dots, by title and by code, and all commands. Start with `>` for commands only.
 Enter opens or runs the selected one; Ctrl or ⌘ Enter opens a dot in a new tab. Opened again with the keys within 90 seconds, also after switching dots, the search is as you left it. The shortcut does not work while the focus is inside the result, because that is a page of its own.
 Below the dots are the theme, which follows your device unless you choose one, and Open a file.
+
+## TypeScript
+
+Search for "Turn on TypeScript" to get suggestions by type in the JS. It downloads 14 MB, once, and takes about 160 MB of memory, so it is off until you choose it.
+The browser remembers the choice, and then loads TypeScript when the JS editor is first focused, never with the page. The usual suggestions do not wait for it.
 
 ## Accessibility
 

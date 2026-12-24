@@ -166,9 +166,19 @@ function emmet(value: string, caret: number, language: Language): { start: numbe
   }
 }
 
+type LoadTypeScript = () => Promise<typeof import('./typescript')>
+/** Whether TypeScript is turned on: for all others, not even its small part loads. */
+const wantsTypes = () => {
+  try {
+    return !!localStorage.getItem('typescript')
+  } catch {
+    return false // Storage is blocked.
+  }
+}
+
 let lists = 0
 
-export function addCompletion(area: HTMLTextAreaElement, language: Language, replace: typeof Replace, rectAt: (offset: number) => DOMRect | null) {
+export function addCompletion(area: HTMLTextAreaElement, language: Language, replace: typeof Replace, rectAt: (offset: number) => DOMRect | null, loadTypeScript: LoadTypeScript) {
   // In the top layer, so that no pane clips it. Focus stays in the textarea; the
   // active option is conveyed with aria-activedescendant (the ARIA listbox pattern).
   const list = document.createElement('div')
@@ -188,6 +198,22 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, rep
   let wordStart = -1
   let escaped = false
   let typed = 0
+  let asked = 0
+
+  /** The names above are there at once. Those with types join them when they arrive, if the same word is still being typed. */
+  const askTypes = async (text: string, caret: number, start: number) => {
+    const mine = ++asked
+    if (!wantsTypes()) return
+    // Without them the list is as good as before, so an error is no news.
+    const names = await loadTypeScript().then((ts) => ts.namesAt(text, caret)).catch(() => [])
+    if (!names.length || mine !== asked || wordStart !== start) return
+    words = [names, ...words]
+    // What was chosen with the arrow keys stays chosen.
+    const chosen = active ? options[active] : undefined
+    update()
+    const index = chosen ? options.indexOf(chosen) : -1
+    if (index > 0) activate(index)
+  }
 
   const close = () => {
     wordStart = -1
@@ -235,8 +261,11 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, rep
     current = caret === selectionEnd ? suggest(value, caret, language) : null
     if (!current || (caret - current.start < MIN_PREFIX && !(language === 'js' && value[current.start - 1] === '.' && caret > current.start))) return close()
     // Collect once per word; the later letters only narrow it down.
-    if (current.start !== wordStart) words = current.words.map((w) => [...w])
-    wordStart = current.start
+    if (current.start !== wordStart) {
+      words = current.words.map((w) => [...w])
+      wordStart = current.start
+      if (language === 'js') void askTypes(value, caret, wordStart)
+    }
     const prefix = value.slice(current.start, caret)
     const lower = prefix.toLowerCase()
     const found = new Set<string>()
@@ -283,6 +312,8 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, rep
     if (inputType === 'deleteContentBackward' ? options.length : inputType === 'insertText' && /[\w$.-]/.test(data ?? '')) update()
     else close()
   })
+  // This runs once the editor has had the focus, so the first name is likely to follow soon.
+  if (language === 'js' && wantsTypes()) loadTypeScript().then((ts) => ts.warmUp()).catch(() => {})
   area.addEventListener('blur', close)
   // The caret goes elsewhere, and the suggestions are for where it was.
   area.addEventListener('pointerdown', close)

@@ -13,3 +13,8 @@ declare module 'virtual:names' {
   export const pseudoClasses: string
   export const pseudoElements: string
 }
+/** TypeScript 7 as WebAssembly. Made by the build, see vite.config.ts. */
+declare module 'virtual:typescript' {
+  /** Where the compiler is, packed with gzip. */
+  export const compiler: string
+}
