@@ -24,7 +24,7 @@ type Context = { rule: Rule; grammar: Grammar }
 type Offsets = [number, number]
 type Match = { indices: (Offsets | undefined)[]; 0?: string }
 
-export const GROUPS = ['string', 'comment', 'keyword', 'number', 'function', 'tag', 'property'] as const
+export const GROUPS = ['string', 'comment', 'keyword', 'number', 'function', 'tag', 'property', 'constant'] as const
 export type Group = (typeof GROUPS)[number]
 export type Token = [start: number, end: number, group: Group]
 
@@ -42,7 +42,8 @@ const byScope = new Map(Object.values(grammars).map((g) => [g.scopeName, g]))
 const SCOPES: [RegExp, Group][] = [
   [/^comment/, 'comment'],
   [/^string(?!\.unquoted\.raw)|^punctuation\.definition\.string/, 'string'],
-  [/^(constant|support\.class)/, 'number'],
+  [/^constant\.numeric/, 'number'],
+  [/^(constant|support\.class)/, 'constant'],
   [/^(keyword|storage)/, 'keyword'],
   [/^entity\.name\.(tag|selector)/, 'tag'],
   [/^(entity\.name\.property|entity\.other\.attribute-name|support\.type|variable)/, 'property'],

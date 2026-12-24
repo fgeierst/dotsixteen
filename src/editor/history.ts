@@ -45,10 +45,14 @@ export function createHistory() {
   let undone: Edit[] = []
   /** The editor that last had the focus. */
   let last: string | undefined
-  let changed = () => {}
+  const listeners: (() => void)[] = []
+  const changed = () => listeners.forEach((l) => l())
+  /** While a knob turns: the text before that, and the step it has made so far. */
+  let held: { text: string; edit?: Edit } | undefined
 
   /** Returns what changed, and in which field. */
   const move = (from: Edit[], to: Edit[], add: 'del' | 'ins', remove: 'del' | 'ins') => {
+    held = undefined
     const edit = from.pop()
     if (!edit) return
     edit.open = false
@@ -68,11 +72,14 @@ export function createHistory() {
   return {
     undo,
     redo,
-    can: (action: 'undo' | 'redo') => (action === 'undo' ? done : undone).length > 0,
+    /** How many steps there are. */
+    can: (action: 'undo' | 'redo') => (action === 'undo' ? done : undone).length,
+    /** All edits from here on are one step, until this is called without an editor. */
+    hold: (area?: HTMLTextAreaElement) => (held = area && { text: area.value }),
     /** Calls this now, and when `can` may have changed. */
     watch(listener: () => void) {
-      changed = listener
-      changed()
+      listeners.push(listener)
+      listener()
     },
     add(area: HTMLTextAreaElement, field: string, onMove: (action: 'undo' | 'redo') => void = (action) => (action === 'undo' ? undo() : redo())) {
       areas.set(field, area)
@@ -82,8 +89,9 @@ export function createHistory() {
 
       const record = () => {
         const text = area.value
-        const before = known.get(field)!
-        if (composing || text === before) return
+        if (composing || text === known.get(field)) return
+        const before = held?.text ?? known.get(field)!
+        if (held?.edit) done.pop()
         const shortest = Math.min(text.length, before.length)
         let start = 0
         while (start < shortest && text[start] === before[start]) start++
@@ -93,7 +101,8 @@ export function createHistory() {
         const ins = text.slice(start, text.length - end)
         // A paste stays a step of its own; only single key presses join up.
         const edit = { field, at: start, del, ins, time: Date.now(), open: del.length + ins.length === 1 }
-        if (!merge(done.at(-1), edit)) done.push(edit)
+        if (held) held.edit = text === before ? undefined : edit
+        if (held ? held.edit : !merge(done.at(-1), edit)) done.push(edit)
         if (done.length > LIMIT) done.shift()
         undone = []
         known.set(field, text)

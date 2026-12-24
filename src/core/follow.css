@@ -10,5 +10,4 @@
   text-align: center;
   h1 { font-size: 1.25rem; }
   p { max-width: 28rem; }
-  a { color: var(--text); background: var(--on); }
 }

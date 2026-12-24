@@ -7,35 +7,40 @@ import css from './keyboard.css?inline'
 /** Anything smaller is not a keyboard, but a toolbar of the browser. */
 const MIN_HEIGHT = 120
 
-/** What they enter, look like and are called. */
+/** What they enter, look like and are called, and in which language. Without one, in all. The last ones stay when suggestions cover the others. */
 const KEYS = [
   ['Tab', '⇥', 'Tab'],
-  ['{', '{', 'Opening brace'],
-  ['}', '}', 'Closing brace'],
-  [':', ':', 'Colon'],
-  [';', ';', 'Semicolon'],
-  ['#', '#', 'Hash'],
-  ['.', '.', 'Dot'],
-  ['-', '-', 'Hyphen'],
+  ['/', '/', 'Slash', 'html'],
+  ['=', '=', 'Equals sign', 'html'],
+  ['"', '"', 'Quotation mark', 'html'],
+  ['.', '.', 'Dot', 'html'],
+  ['>', '>', 'Greater than', 'html'],
+  ['<', '<', 'Less than', 'html'],
+  ['{', '{', 'Opening brace', 'css'],
+  ['}', '}', 'Closing brace', 'css'],
+  [':', ':', 'Colon', 'css'],
+  [';', ';', 'Semicolon', 'css'],
+  ['#', '#', 'Hash', 'css'],
+  ['-', '-', 'Hyphen', 'css'],
+  ['{', '{', 'Opening brace', 'js'],
+  ['}', '}', 'Closing brace', 'js'],
+  ['(', '(', 'Opening parenthesis', 'js'],
+  ['=', '=', 'Equals sign', 'js'],
+  [';', ';', 'Semicolon', 'js'],
+  ['.', '.', 'Dot', 'js'],
 ]
-const STEPS = [
-  ['undo', 'Undo', 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11'],
-  ['redo', 'Redo', 'm15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13'],
-] as const
+const HIDE = 'M6 9l6 6 6-6'
 
-export function helpTyping({ history, move, replace }: App) {
+export function helpTyping({ replace }: App) {
   style(css)
   const app = document.querySelector<HTMLElement>('#app')!
   const code = document.querySelector('.code-sheet')!
 
-  const button = (name: string, look: Node | string, run: () => void) => {
-    const el = element('button', { type: 'button', ariaLabel: name }, look)
+  const button = (name: string, look: Node | string, run: () => void, className = 'key') => {
+    const el = element('button', { type: 'button', ariaLabel: name, className }, look)
     el.addEventListener('click', run)
     return el
   }
-  const steps = STEPS.map(([action, name, path]) => button(name, icon(path), () => move(action)))
-  // Not `disabled`: that would drop the focus at the last step.
-  history.watch(() => STEPS.forEach(([action], i) => (steps[i].ariaDisabled = String(!history.can(action)))))
 
   /** Acts on the editor as the key does: pairs close, Tab accepts a suggestion. */
   const press = (key: string) => {
@@ -44,7 +49,11 @@ export function helpTyping({ history, move, replace }: App) {
     if (key === 'Tab') area.dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true }))
     else if (area.dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertText', data: key, cancelable: true }))) replace(area, a, b, key)
   }
-  const keys = element('div', { className: 'keys', role: 'group', ariaLabel: 'Typing help' }, ...steps, ...KEYS.map(([key, look, name]) => button(name, look, () => press(key))))
+  const keys = element('div', { className: 'keys', role: 'group', ariaLabel: 'Typing help' }, ...KEYS.map(([key, look, name, language]) => {
+    const el = button(name, look, () => press(key))
+    if (language) el.dataset.in = language
+    return el
+  }), button('Hide the keyboard', icon(HIDE), () => (document.activeElement as HTMLElement).blur(), 'key dark'))
   // Pressing keeps the caret in the editor.
   keys.addEventListener('mousedown', (e) => e.preventDefault())
   document.querySelector('header')!.append(keys)
@@ -58,7 +67,9 @@ export function helpTyping({ history, move, replace }: App) {
     // With a mouse, somebody has only made the window smaller.
     open = full - innerHeight > MIN_HEIGHT && matchMedia('(pointer: coarse)').matches
     app.toggleAttribute('data-keyboard', open && !document.querySelector('dialog[open]'))
-    app.toggleAttribute('data-typing', open && code.contains(document.activeElement))
+    const area = document.activeElement!
+    app.toggleAttribute('data-typing', open && code.contains(area) && area.matches('textarea'))
+    keys.dataset.for = area.closest('section')?.id ?? ''
   }
   addEventListener('resize', update)
   for (const type of ['focusin', 'focusout']) addEventListener(type, () => setTimeout(update))

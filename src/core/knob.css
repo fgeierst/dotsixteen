@@ -1,0 +1,116 @@
+/* The value knob, the display in dots, and all that moves. Added by knob.ts, a second after the start: nothing here
+   may change where things are. Only what is in Baseline, so without fallbacks. Motion follows a hand, or is over soon. */
+:root {
+  --html-lamp: #7ea2ff;
+  --css-lamp: #ffb81c;
+  --js-lamp: #ff7a48;
+  /* Overshoots a little, like something with a weight. */
+  --spring: linear(0, 0.29 11%, 0.8 25%, 1.05 36%, 1.09 44%, 1.04 58%, 0.99 74%, 1);
+}
+
+/* A number that is on the knob, and the line behind it, where the cable starts. */
+.value {
+  position: absolute;
+  z-index: 1;
+  height: 1lh;
+  pointer-events: none;
+  white-space: pre;
+  anchor-name: --value;
+  b { display: inline-block; height: 1lh; border-radius: 0.25rem; background: var(--lamp); color: #111; font-weight: inherit; }
+}
+/* Scrolls with the code, because both are in the sheet. */
+.patch {
+  position: absolute;
+  z-index: 1;
+  position-anchor: --value;
+  top: calc(anchor(center) - 1.75rem);
+  left: min(anchor(right) + 0.5rem, 100% - 4.5rem);
+  right: 1rem;
+  display: flex;
+  justify-content: end;
+  align-items: center;
+  pointer-events: none;
+  /* The cable. */
+  &::before { content: ''; flex: 1; height: 0.25rem; background: radial-gradient(circle, var(--lamp) 0.125rem, #0000 0.14rem) right / 0.625rem 100%; }
+  .knob { flex: none; width: 3.5rem; height: 3.5rem; pointer-events: auto; &::before { width: 100%; height: 100%; background: radial-gradient(circle at 50% 18%, #111 7%, #0000 9%) var(--lamp); } }
+}
+#html + .patch { --lamp: var(--html-lamp); }
+#css + .patch { --lamp: var(--css-lamp); }
+#js + .patch { --lamp: var(--js-lamp); }
+[data-folded] + .patch { display: none; }
+.knob:active { cursor: grabbing; }
+
+.readout {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  overflow: hidden;
+  padding: 0 0.75rem;
+  border-radius: inherit;
+  background: var(--panel);
+  pointer-events: none;
+  &:not([data-on]) { visibility: hidden; opacity: 0; }
+  span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  svg { flex: none; height: 1.5rem; stroke: var(--lamp, currentColor); stroke-width: 0.9; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .key, .knob::before, .code-sheet button::before { transition: 0.3s var(--spring); transition-property: translate, box-shadow, rotate, scale, background-color, border-color; }
+  .key:active { transition-duration: 0.05s; }
+  .readout:not([data-on]) { transition: opacity 0.2s, visibility 0.2s; }
+
+  /* The dot of the logo hops. */
+  .logo:is(:hover, :focus-visible) .hot { animation: hop 0.5s var(--spring); }
+  @keyframes hop { 40% { translate: 0 -1.5px; } }
+
+  /* The cable runs to the knob, and the knob pops up at its end. */
+  .patch::before { transition: clip-path 0.25s ease-out; clip-path: inset(0); @starting-style { clip-path: inset(0 100% 0 0); } }
+  .patch .knob { transition: scale 0.4s 0.1s var(--spring); @starting-style { scale: 0; } }
+
+  /* A language folds away. It comes back at once, because the cursor goes there. */
+  [data-folded] > div { transition: grid-template-rows 0.22s ease-out, visibility 0.22s; }
+  section:not([data-folded]) > div { transition: opacity 0.22s ease-out; }
+  [data-folded] > div { opacity: 0; }
+
+  /* How far a language is read: a line below its heading, driven by the scrolling alone. */
+  /* Without inset it would start below the heading, because of scroll-padding. */
+  .code-sheet section { view-timeline: --read block 0px; &[data-folded] h2::before { display: none; } }
+  .code-sheet h2::before {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 2px;
+    background: var(--lamp);
+    transform-origin: 0 0;
+    animation: read linear both;
+    animation-timeline: --read;
+    animation-range: exit-crossing 0% exit-crossing 100%;
+  }
+  @keyframes read { from { scale: 0 1; } }
+  /* While typing only that language has one: each costs the browser a little per key. */
+  .code-sheet:focus-within section:not(:focus-within) { view-timeline: none; h2::before { display: none; } }
+
+  /* The divider spreads its dots. */
+  [role='separator']::after { transition: scale 0.3s var(--spring); }
+  [role='separator']:is(:hover, :active)::after { scale: 1.35; }
+
+  /* The link is drawn again when it has been copied. */
+  .copy[aria-label='Copied'] path { stroke-dasharray: 1; animation: draw 0.6s ease-out; }
+  @keyframes draw { from { stroke-dashoffset: 1; } }
+
+  /* Themes open like an eye, from where they are chosen. */
+  html:active-view-transition-type(theme)::view-transition-old(root) { animation: none; }
+  html:active-view-transition-type(theme)::view-transition-new(root) { animation: iris 0.45s ease-in-out; }
+  @keyframes iris { from { clip-path: circle(0 at 0 100%); } to { clip-path: circle(150% at 0 100%); } }
+}
+
+/* The result slides over the code: no fading, so it covers and uncovers what is in it. */
+::view-transition { pointer-events: none; }
+::view-transition-old(*), ::view-transition-new(*) { mix-blend-mode: normal; }
+::view-transition-group(*) { animation-duration: 0.22s; animation-timing-function: ease-out; }
+html:active-view-transition-type(panes) .app .preview { view-transition-name: result; }
+::view-transition-group(result) { overflow: clip; }
+::view-transition-old(result), ::view-transition-new(result) { animation: none; inset: 0; width: 100%; height: 100%; object-fit: none; object-position: 0 0; }
