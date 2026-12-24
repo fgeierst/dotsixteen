@@ -387,6 +387,27 @@ describe('app', { concurrency: 4 }, () => {
     assert.deepEqual(errors, [])
   })
 
+  for (const [device, width, height] of [['a phone', 390, 844], ['a tablet', 1180, 820]]) scenario(`on ${device} no field is so small that iOS zooms in, and if zoomed in the bar still shows`, async (page) => {
+    await editor(page, 'HTML').fill('<p>1</p>\n'.repeat(5))
+    await openDots(page)
+    const small = await page.locator('input, textarea, select').evaluateAll((all) => all.filter((e) => parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => e.ariaLabel ?? e.outerHTML))
+    assert.deepEqual(small, [])
+    assert.equal(await page.locator('.code-lines').first().evaluate((e) => getComputedStyle(e).fontSize), '16px', 'the colored text is under the caret')
+    await page.keyboard.press('Escape')
+    await closed(page)
+    await editor(page, 'HTML').focus()
+    const bottom = () => page.locator('header').evaluate((e) => Math.round(e.getBoundingClientRect().bottom))
+    for (const scale of [1, 1.14]) {
+      await keyboard(page, 330, scale)
+      assert.ok(Math.abs((await bottom()) - (height - 330) / scale) < 2, `at ${scale}`)
+      assert.ok(await page.locator('.keys').isVisible())
+    }
+    // Only zoomed in: that is no keyboard.
+    await keyboard(page, 0, 1.4)
+    assert.equal(await bottom(), height)
+    await keyboard(page, 0)
+  }, { viewport: { width, height }, hasTouch: true, isMobile: true })
+
   scenario('a page that a keyboard has scrolled is put back', async (page) => {
     await editor(page, 'HTML').focus()
     await page.locator('.keys').waitFor({ state: 'attached' })

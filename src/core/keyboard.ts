@@ -53,7 +53,8 @@ export function helpTyping({ history, move, replace }: App) {
   let wasOpen = false
   const fit = () => {
     const { height, offsetTop, scale } = visualViewport!
-    const open = scale < 1.1 && document.documentElement.clientHeight - height > MIN_HEIGHT
+    // Zoomed in, less can be seen without any keyboard. Zoomed in a lot, somebody wants to look at something.
+    const open = scale < 1.5 && document.documentElement.clientHeight - height * scale > MIN_HEIGHT
     const { style } = document.documentElement
     style.setProperty('--room', open ? `${height}px` : '')
     style.setProperty('--above', open ? `${offsetTop}px` : '')

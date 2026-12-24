@@ -64,6 +64,8 @@ input, button {
   color: inherit;
   font: inherit;
 }
+/* An iPhone zooms into fields with smaller text, and stays there. */
+@media (any-pointer: coarse) { input, .code { font-size: max(1rem, 16px) !important; } }
 button { cursor: pointer; }
 .pill {
   display: flex;

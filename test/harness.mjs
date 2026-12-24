@@ -135,13 +135,15 @@ export const makeDot = async (page, title, html) => {
 export const reopened = (page, title) => page.waitForFunction((t) => document.querySelector('.title')?.value === t && !document.querySelector('#dots[open]'), title)
 
 /** As an on-screen keyboard does it: the page keeps its size, but less of it can be seen. */
-export const keyboard = async (page, height) => {
+export const keyboard = async (page, height, scale = 1) => {
   await page.locator('.keys').waitFor({ state: 'attached' }) // Loads after a second.
-  await page.evaluate((height) => {
-    if (height) Object.defineProperty(visualViewport, 'height', { value: innerHeight - height, configurable: true })
-    else delete visualViewport.height
+  await page.evaluate(([height, scale]) => {
+    delete visualViewport.height
+    delete visualViewport.scale
+    if (height || scale > 1) Object.defineProperty(visualViewport, 'height', { value: (innerHeight - height) / scale, configurable: true })
+    if (scale > 1) Object.defineProperty(visualViewport, 'scale', { value: scale, configurable: true })
     visualViewport.dispatchEvent(new Event('resize'))
-  }, height)
+  }, [height, scale])
 }
 
 /** Suggestions load when an editor is first focused, but not in the first second. */
