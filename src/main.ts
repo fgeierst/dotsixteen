@@ -1,4 +1,5 @@
 import './app.css'
+import './core/notify'
 import { mount } from './solid'
 import { afterPaint, mark, watchSlowInteractions } from './core/perf'
 import type { Dot } from './core/dot'

@@ -12,11 +12,13 @@ const SWAP_TIMEOUT = 1000
 /** Loops that hog one task for longer than this are stopped: they may freeze the editor as well. */
 const LOOP_LIMIT = 1000
 
-// Runs first inside the dot: applies edits without a reload, reports each paint,
+// Runs first inside the dot: applies edits without a reload, reports each paint, and on request the
+// color next to the sheet (of what lies on top there, or else of the body; of a gradient, the last),
 // tells when the dot leaves its page (a link was clicked; by id, because the message has no
 // source by then), and defines the loop guard. Its clock restarts whenever a loop lets other tasks run.
-const BRIDGE = `(id=>{const patch=${patch},m=document.currentScript,s=m.previousElementSibling,p=()=>requestAnimationFrame(()=>setTimeout(()=>parent.postMessage('painted','*')));m.remove();
+const BRIDGE = `(id=>{const patch=${patch},m=document.currentScript,s=m.previousElementSibling,g=e=>{if(!e)return;const s=getComputedStyle(e);return[s.backgroundColor,...s.backgroundImage.match(/\\w+\\([^()]*\\)/g)??[]].findLast(c=>!/^url|^rgba.*, 0\\)$|\\/ 0\\)$/.test(c))||g(e.parentElement)},p=()=>requestAnimationFrame(()=>setTimeout(()=>parent.postMessage('painted','*')));m.remove();
 addEventListener('message',e=>{const d=e.data;if(e.source!==parent)return;e.stopImmediatePropagation();
+if(d==='ground')return parent.postMessage({ground:g(document.elementFromPoint(1,innerHeight-1))||g(document.body)||''},'*');
 if(d.css!=null)s.textContent=d.css;
 if(d.html)try{const [o,n]=d.html.map(h=>new DOMParser().parseFromString(h,'text/html').body);patch(document.body,o,n)}catch{parent.postMessage('stale','*')}
 p()});
@@ -78,6 +80,14 @@ export function createPreview(host: HTMLElement, onLoopStopped: () => void, onSt
     runTime = performance.now() - started
     mark('preview-painted')
     if (spareWanted) setTimeout(prepare, 100)
+    askGround()
+  }
+
+  // The round corners of the sheet lie on the color of the dot. Asked for again, because pages fade and load.
+  let asking: number[] = []
+  const askGround = () => {
+    asking.forEach(clearTimeout)
+    asking = [0, 500].map((ms) => window.setTimeout(() => live?.el.contentWindow?.postMessage('ground', '*'), ms))
   }
 
   const onMessage = (e: MessageEvent) => {
@@ -88,9 +98,14 @@ export function createPreview(host: HTMLElement, onLoopStopped: () => void, onSt
       patching = false
       onStale()
     }
+    const ground = e.source === live?.el.contentWindow && e.data?.ground
+    if (typeof ground === 'string') document.documentElement.style.setProperty('--ground', CSS.supports('color', ground) ? ground : '#fff')
     if (e.data !== 'painted') return
     if (e.source === next?.el.contentWindow) swap()
-    else if (e.source === live?.el.contentWindow) mark('patch-painted')
+    else if (e.source === live?.el.contentWindow) {
+      mark('patch-painted')
+      askGround()
+    }
   }
   addEventListener('message', onMessage)
 

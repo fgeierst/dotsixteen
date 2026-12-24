@@ -20,7 +20,8 @@
 @media not ((min-width: 40rem) and (min-aspect-ratio: 1)) {
   [data-keyboard] .app {
     [role='separator'] { display: none; }
-    .preview { flex-basis: 26%; margin-bottom: 0.5rem; }
+    .preview { flex-basis: 26%; }
+    .sheet { border-radius: var(--round) var(--round) 0 0; padding-top: 0.25rem; overflow: hidden; }
   }
 }
 /* The name keeps the heading of the page. Once something in it has the focus, nobody is typing here, and it shows. */

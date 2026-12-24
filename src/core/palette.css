@@ -25,8 +25,9 @@
   }
   /* WIDE of layout.ts, and a mouse. */
   @media (min-width: 40rem) and (min-aspect-ratio: 1) and (pointer: fine) {
-    /* Up to the gap beside the result. */
-    width: calc(var(--wide) + 0.5rem);
+    /* With its edge. */
+    width: calc(var(--wide) + var(--round));
+    border-radius: 0 var(--round) var(--round) 0;
     min-width: 17.5rem;
     padding-top: 0;
     @media (prefers-reduced-motion: no-preference) { @starting-style { &[open] { translate: -100% 0; } } }

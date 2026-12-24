@@ -243,20 +243,26 @@ export type Session = ReturnType<typeof createSession>
 
 // These return what was done, to be announced. Nothing, if it failed: then the session has reported it.
 
+/** Safari only lets a page copy right when it is clicked. So it gets a promise of what is still being made. */
+const copy = (text: Promise<string>) => navigator.clipboard.write([new ClipboardItem({ 'text/plain': text })])
+
 export async function copyLink(session: Session): Promise<string | void> {
-  if (!(await session.save())) return
+  let unsaved = false
   try {
-    await navigator.clipboard.writeText(location.href)
+    await copy(session.save().then((saved) => {
+      unsaved = !saved
+      if (unsaved) throw new Error('Not saved')
+      return location.href
+    }))
     return location.href.length > LONG_LINK ? 'Link copied. It is long: some apps may cut it off' : 'Link copied'
   } catch {
-    session.report('Copy failed. Copy the address bar instead.')
+    if (!unsaved) session.report('Copy failed. Copy the address bar instead.')
   }
 }
 
 export async function copyMarkdown({ dot, report }: Session): Promise<string | void> {
   try {
-    const { toMarkdown } = await import('./file')
-    await navigator.clipboard.writeText(toMarkdown(dot))
+    await copy(import('./file').then(({ toMarkdown }) => toMarkdown(dot)))
     return 'Copied as Markdown'
   } catch {
     report('Copy failed')

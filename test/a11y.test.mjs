@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe } from 'node:test'
-import { accessible, closed, createScenarios, dots, editor, keyboard, leaveClipboard, makeDot, newDot, openDots, press, reopened, result, run, said, saved, search, settled, spoken, tile, write } from './harness.mjs'
+import { accessible, catchCopies, closed, createScenarios, dots, editor, keyboard, leaveClipboard, makeDot, newDot, openDots, press, reopened, result, run, said, saved, search, settled, spoken, tile, write } from './harness.mjs'
 
 /** Where the focus is, by its accessible name. Fails if a keyboard user could not tell: focus lost, off screen, covered or not marked. */
 async function whereAmI(page) {
@@ -21,8 +21,8 @@ async function whereAmI(page) {
       const hit = document.elementFromPoint((x1 + x2) / 2, (y1 + y2) / 2)
       if (!el.contains(hit) && !hit?.contains(el)) problems.push(`covered by ${hit?.outerHTML.slice(0, 80)}`)
     }
-    const outlined = [el, el.querySelector('.picture'), el.closest('.preview')].some((e) => {
-      const { outlineStyle, outlineWidth } = e ? getComputedStyle(e) : {}
+    const outlined = [[el], [el.querySelector('.picture')], [el.closest('.preview'), '::after']].some(([e, part]) => {
+      const { outlineStyle, outlineWidth } = e ? getComputedStyle(e, part) : {}
       return outlineStyle && outlineStyle !== 'none' && parseFloat(outlineWidth) >= 1
     })
     // The editors and the search have no frame: their text cursor shows it.
@@ -170,7 +170,7 @@ describe('accessibility', { concurrency: 4 }, () => {
     }, options)
 
     scenario('write a dot, name it and copy its link', async (page) => {
-      await page.evaluate(() => { navigator.clipboard.writeText = async (text) => { window.copied = text } })
+      await catchCopies(page)
       assert.equal(await whereAmI(page), 'HTML code', 'ready to type')
       await page.keyboard.type('<b>hello')
       await page.keyboard.press('Escape')
@@ -358,9 +358,9 @@ describe('accessibility', { concurrency: 4 }, () => {
       await editor(page, 'JS').evaluate((a) => { a.value += ';'; a.dispatchEvent(new InputEvent('input')) })
       await result(page).locator(`[data-ran]:not([data-ran="${ran}"])`).waitFor()
       assert.equal(await whereAmI(page), 'Inside Result')
-      // In pixels, because an iframe covers most outlines: the frame must show at the bottom edge too.
+      // In pixels, because an iframe covers most outlines: the frame must show at the bottom edge too, on top of the dot.
       const { x, y, width, height } = await page.getByRole('region', { name: 'Result', exact: true }).boundingBox()
-      const edge = () => page.screenshot({ clip: { x: x + width / 2, y: y + height + 2, width: 20, height: 2 } }).then((png) => png.toString('base64'))
+      const edge = () => page.screenshot({ clip: { x: x + width / 2, y: y + height - 2, width: 20, height: 2 } }).then((png) => png.toString('base64'))
       const focused = await edge()
       await tabTo(page, 'Resize code and result', 'Shift+Tab')
       assert.notEqual(await edge(), focused, 'the focus shows all around')

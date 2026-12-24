@@ -25,7 +25,7 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
   const [title, setTitle] = createSignal(dot.title)
   const [status, setStatus] = createSignal<Status>({ text: '' })
   const [blank, setBlank] = createSignal(false)
-  const [place, setPlace] = createSignal<Place>('html')
+  const [shown, setShown] = createSignal<Place[]>([])
   const history = createHistory()
   const hosts = {} as Record<Field, HTMLDivElement>
   let sheet!: HTMLDivElement
@@ -44,6 +44,7 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
   const move = (action: 'undo' | 'redo') => {
     const step = history[action]()
     if (!step) return tell(`Nothing to ${action}`)
+    layout.reveal(step.field as Field)
     // Names the language, because the change may be in another one, or behind the result.
     tell(`${action === 'undo' ? 'Undone' : 'Redone'} in ${LABELS[step.field as Field]}: ${[inWords(step.removed, 'removed'), inWords(step.added, 'added')].filter(Boolean).join(', ')}`)
   }
@@ -58,7 +59,7 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
   })
 
   onSettled(() => {
-    layout = createLayout(setPlace)
+    layout = createLayout(setShown)
     for (const f of FIELDS)
       createEditor(hosts[f], {
         scroller: sheet,
@@ -72,9 +73,9 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
         onMove: move,
       })
     session = createSession(dot, foreign, preview, history, setStatus)
-    if (notice) session.report(notice, notice, 'high') // Over the title of the page.
-    setBlank(isBlank())
     commands = createCommands({ history, session, layout, tell, move, duplicate, switchTheme })
+    setBlank(isBlank())
+    if (notice) session.report(notice, notice, 'high') // Over the title of the page.
     acceptDrops((file) => {
       // The bar says it if the file cannot be used.
       document.querySelector<HTMLDialogElement>('dialog[open]')?.close()
@@ -129,7 +130,7 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
         </div>
         <div class="show" role="group" aria-label="Show">
           {/* With a mouse, typing can go on at once. A finger would open the keyboard. */}
-          {PLACES.map(([id, name]) => <button type="button" class="pill" aria-pressed={place() === id ? 'true' : 'false'} onClick={(e) => layout.go(id, id !== 'result' && (e as unknown as PointerEvent).pointerType === 'mouse')}>{name}</button>)}
+          {PLACES.map(([id, name]) => <button type="button" class="pill" aria-pressed={shown().includes(id) ? 'true' : 'false'} onClick={(e) => layout.toggle(id, (e as unknown as PointerEvent).pointerType === 'mouse')}>{name}</button>)}
         </div>
         <button type="button" class="pill copy" onClick={() => commands.share()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={LINK} /></svg>Copy link</button>
         {/* keyboard.ts adds the help for on-screen keyboards. */}

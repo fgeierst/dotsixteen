@@ -1,6 +1,6 @@
 // The sheet, the result, and the divider between them. Works on the markup alone:
 //   main.app          data-view is `code` or `result`
-//   .code-sheet       scrolls one section per language, under headings that stay in view
+//   .code-sheet       scrolls one section per language, or those that were picked, under headings that stay in view
 //   [role=separator]  moves with the pointer and the keyboard
 import { FIELDS, type Field } from './dot'
 import { transition } from './transition'
@@ -14,8 +14,8 @@ const WIDE = matchMedia('(min-width: 40rem) and (min-aspect-ratio: 1)')
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!
 
-/** `onPlace` hears which language is in view, or that the result is. */
-export function createLayout(onPlace: (place: Place) => void) {
+/** `onShow` hears which languages were picked, or that only the result is shown. */
+export function createLayout(onShow: (places: Place[]) => void) {
   const [main, code, separator] = [$('main'), $('.code-sheet'), $('[role=separator]')]
   const sections = FIELDS.map((f) => $(`#${f}`))
 
@@ -68,33 +68,44 @@ export function createLayout(onPlace: (place: Place) => void) {
     save()
   })
 
-  /** Only scrolling by hand changes the language: a short last section cannot scroll to the top. */
-  let byHand = false
-  /** Shows the result, or scrolls to a language. */
-  const go = (to: Place, focus = false) => {
-    const view = to === 'result' ? to : 'code'
+  /** The languages that are shown. Empty for all of them. */
+  let only: Field[] = []
+  const arrange = (result: boolean, fields: Field[], then = () => {}) => {
     const show = () => {
-      byHand = false
-      main.dataset.view = view
-      onPlace(to)
-      if (to !== 'result') code.scrollTop = to === 'html' ? 0 : $(`#${to}`).offsetTop
-      if (focus) $(`#${to} :is(textarea, iframe:not([inert]))`).focus()
+      only = fields.length < FIELDS.length ? fields : []
+      main.dataset.view = result ? 'result' : 'code'
+      for (const s of sections) s.hidden = !!only.length && !only.includes(s.id as Field)
+      onShow(result ? ['result'] : only)
+      then()
     }
-    if (main.dataset.view === view) show()
+    if (result === isResult()) show()
     else transition('panes', show)
   }
+  const isResult = () => main.dataset.view === 'result'
+  const isHidden = (field: Field) => $(`#${field}`).hidden
+  const enter = (to: Place, focus: boolean) => {
+    if (to !== 'result') code.scrollTop = sections.find((s) => !s.hidden)!.id === to ? 0 : $(`#${to}`).offsetTop
+    if (focus) $(`#${to} :is(textarea, iframe:not([inert]))`).focus()
+  }
 
-  for (const type of ['wheel', 'touchmove', 'pointerdown']) code.addEventListener(type, () => (byHand = true), { passive: true })
-  code.addEventListener('scroll', () => {
-    if (byHand) onPlace(sections.findLast((s) => s.offsetTop <= code.scrollTop + 40)!.id as Field)
-  }, { passive: true })
-  code.addEventListener('focusin', (e) => {
-    byHand = false
-    onPlace((e.target as Element).closest('section')!.id as Field)
-  })
+  /** Shows the result, or scrolls to a language. */
+  const go = (to: Place, focus = false) => arrange(to === 'result', to !== 'result' && isHidden(to) ? [] : only, () => enter(to, focus))
+
+  /** For the buttons: one language alone, or two of them. Without any, all are shown. The result covers the code, or not. */
+  const toggle = (to: Place, focus: boolean) => {
+    if (to === 'result') return arrange(!isResult(), only)
+    const fields = isResult() ? [to] : only.includes(to) ? only.filter((f) => f !== to) : [...only, to]
+    arrange(false, fields, () => enter(isHidden(to) ? only[0] : to, focus))
+  }
+
+  /** Adds a language that is not shown, because something has changed in it. */
+  const reveal = (field: Field) => {
+    if (isHidden(field)) arrange(isResult(), [...only, field], () => enter(field, code.contains(document.activeElement)))
+  }
+
   // The empty space below the last language belongs to it.
-  code.addEventListener('click', (e) => e.target === code && $('#js textarea').focus())
+  code.addEventListener('click', (e) => e.target === code && sections.findLast((s) => !s.hidden)!.querySelector('textarea')!.focus())
 
-  return { go }
+  return { go, toggle, reveal }
 }
 export type Layout = ReturnType<typeof createLayout>

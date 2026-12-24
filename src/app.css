@@ -12,11 +12,16 @@
   --on: light-dark(#00000014, #ffffff24);
   --problem: light-dark(#b3261e, #ffb4ab);
   --shadow: 0 0.75rem 2.5rem #00000047;
+  /* Of the sheet. */
+  --round: 1.25rem;
 }
 
 @media (prefers-contrast: more) {
   :root { --muted: var(--text); --faint: var(--text); --line: var(--text); }
 }
+
+/* See notify.ts. */
+.spoken { position: fixed; clip-path: inset(50%); }
 
 * { box-sizing: border-box; }
 html, body, #app { height: 100%; }
@@ -27,7 +32,8 @@ body {
   color: var(--text);
   font: 0.9375rem/1.35 system-ui, sans-serif;
 }
-#app { display: flex; flex-direction: column; }
+/* The result reaches all edges. What lies on it has round corners, and there its color shows. */
+#app { display: flex; flex-direction: column; background: linear-gradient(var(--ground, #fff) 0 0) #fff; }
 
 /* Out of sight until one has the focus. */
 .skip {
@@ -85,17 +91,21 @@ button { cursor: pointer; }
   min-height: 14rem;
   display: flex;
   flex-direction: column-reverse;
-  padding: 0.5rem 0.5rem 0;
 }
-.sheet { flex: 1 1 0; min-width: 0; min-height: 0; }
-.preview { position: relative; isolation: isolate; overflow: hidden; border-radius: 1.125rem; background: #fff; }
+.sheet { flex: 1 1 0; min-width: 0; min-height: 0; background: var(--bg); }
+.preview { position: relative; isolation: isolate; overflow: hidden; background: #fff; }
 .preview iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; z-index: 1; }
 .preview iframe[inert] { z-index: 0; }
-.app .preview { flex: 0 0 var(--tall); min-width: 0; min-height: 0; &[data-focused] { outline: 2px solid var(--text); outline-offset: 2px; } }
+.app .preview { flex: 0 0 var(--tall); min-width: 0; min-height: 0; }
+/* Inside, and in two colors: it lies on the dot, which can have any. */
+.app .preview[data-focused]::after { content: ''; position: absolute; inset: 0; z-index: 2; outline: 2px solid var(--text); outline-offset: -2px; box-shadow: inset 0 0 0 4px var(--bg); pointer-events: none; }
 .blank { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; color: #5f5f69; pointer-events: none; }
 
+/* The edge of the sheet. */
 [role='separator'] {
-  flex: 0 0 1rem;
+  flex: 0 0 var(--round);
+  border-radius: var(--round) var(--round) 0 0;
+  background: var(--bg);
   display: grid;
   place-items: center;
   touch-action: none;
@@ -107,7 +117,9 @@ button { cursor: pointer; }
   .app { flex-direction: row; }
   .sheet { flex: 0 0 var(--wide); }
   .app .preview { flex: 1 1 0; }
+  .bar { border-radius: 0 var(--round) 0 0; }
   [role='separator'] {
+    border-radius: 0 var(--round) 0 0;
     cursor: col-resize;
     &::after { width: 0.25rem; height: 2.25rem; }
     @media (forced-colors: none) { &:not(:hover, :focus-visible, :active)::after { opacity: 0; } }
@@ -116,6 +128,7 @@ button { cursor: pointer; }
 .app[data-view='result'] {
   .sheet, [role='separator'] { display: none; }
   .preview { flex: 1 1 0; margin: 0; }
+  ~ .bar { border-radius: var(--round) var(--round) 0 0; }
 }
 
 /* One sheet, read from top to bottom. Each editor has a set height, so a key press never lays out the others. */
@@ -155,6 +168,7 @@ button { cursor: pointer; }
   gap: 0 1rem;
   min-height: 3.75rem;
   padding: 0 0.625rem;
+  background: var(--bg);
   anchor-name: --bar;
   svg { flex: none; width: 1.125rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 }
@@ -188,7 +202,7 @@ button { cursor: pointer; }
 ::view-transition { pointer-events: none; }
 ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 0.1s; animation-timing-function: ease-out; }
 html:active-view-transition-type(panes) .preview { view-transition-name: result; }
-::view-transition-group(result) { overflow: clip; border-radius: 1.125rem; }
+::view-transition-group(result) { overflow: clip; }
 ::view-transition-old(result), ::view-transition-new(result) { animation: none; mix-blend-mode: normal; inset: 0; width: 100%; height: 100%; object-fit: none; object-position: 0 0; }
 
 /* While a file is dragged over the page. The result would keep the drop to itself. */
@@ -199,4 +213,4 @@ html:active-view-transition-type(panes) .preview { view-transition-name: result;
 }
 
 /* A preview tab: the result alone. */
-main.preview { height: 100%; border-radius: 0; }
+main.preview { height: 100%; }

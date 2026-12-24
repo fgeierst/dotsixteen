@@ -110,11 +110,12 @@ A failure prints the smallest case it found and the command that replays it (`SE
 - **Files:** Open a file, below the dots, (or dropping one on the page) opens it as a new dot; the one before stays in the recent dots. All inline styles and scripts move to the CSS and JS, and scripts then run at the end of the page. Those that cannot move, such as modules with imports, stay in the HTML. Files that the page refers to by a relative path are not loaded.
 - **Security:** dots run in an iframe with an opaque origin and cannot reach the app or its storage. Do not add `allow-same-origin` to it.
 - **Loops** in the JS stop after one second without a pause. Scripts written into the HTML are not guarded.
-- **Browsers:** uses features that became [Baseline](https://web.dev/baseline) up to September 2026 (`ariaNotify`, `field-sizing`, `Uint8Array.toBase64`), without fallbacks.
+- **Browsers:** uses features that became [Baseline](https://web.dev/baseline) up to September 2026 (`field-sizing`, `Uint8Array.toBase64`), without fallbacks. Only `ariaNotify` has one, because Safari lacks it.
 
 ## How it works
 
-- **The code** is one sheet that scrolls from HTML to CSS to JS. The bar shows where you are, leads to each of them, and to the result alone.
+- **The code** is one sheet that scrolls from HTML to CSS to JS. The bar picks one of them, or two. Without a pick all three are shown. Result shows the result alone, and a second time brings the code back.
+- **The result** reaches the edges of the window. The sheet lies on it with round corners, which show the color that the dot has there.
 - **A link** from someone else opens on its result. What you change is your own copy. Your own dots open on the code, with the cursor where you left it.
 - **Copy link** copies at once, and then offers other ways to share: another app, the result in a new tab, an HTML file, or Markdown.
 - **Saving** is silent. The bar only speaks up when there is something to know, such as a link that is too long.

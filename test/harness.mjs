@@ -24,7 +24,11 @@ export const saved = (page) => page.evaluate(async () => {
 export const said = (page, text) => page.waitForFunction((t) => window.spoken.some((s) => s.includes(t)), text)
 
 /** Tests run side by side but share the system's clipboard. Only the test that reads it may write to it. */
-export const leaveClipboard = (page) => page.evaluate(() => { navigator.clipboard.writeText = async () => {} })
+export const leaveClipboard = (page) => page.evaluate(() => { navigator.clipboard.write = async ([item]) => { await item.getType('text/plain') } })
+/** Keeps it out of there too, in `window.copied`. */
+export const catchCopies = (page) => page.evaluate(() => {
+  navigator.clipboard.write = async ([item]) => { window.copied = await (await item.getType('text/plain')).text() }
+})
 
 /** What the app said with ariaNotify since the page loaded. */
 export const spoken = (page) => page.evaluate(() => window.spoken)

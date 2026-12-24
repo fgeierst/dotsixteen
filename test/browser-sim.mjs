@@ -101,7 +101,8 @@ export function createBrowser({ script, boot, jobs }) {
       requestAnimationFrame: (run) => setTimeout(run, 16),
       performance: { now: () => now - 1e12, mark() {} },
       crypto: { randomUUID: () => `id${++ids}` },
-      navigator: { clipboard: { writeText: async (text) => void (page.clipboard = text) } },
+      navigator: { clipboard: { write: async ([item]) => void (page.clipboard = await item['text/plain']) } },
+      ClipboardItem: class { constructor(types) { Object.assign(this, types) } },
       document: { hidden: false, title: '', ariaNotify() {}, activeElement: null },
       addEventListener: (type, f) => (listeners[type] ??= []).push(f),
       localStorage: {
