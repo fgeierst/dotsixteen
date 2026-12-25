@@ -111,7 +111,7 @@ It takes the part after `#` of any dot link.
 | `packages/dot/src/preview.ts` | The sandboxed result: double buffered, with a spare frame |
 | `apps/dotsixteen/src/core/errors.ts`, `packages/dot/src/fault.ts` | Errors of the dot: showing them, and finding their line |
 | `apps/dotsixteen/src/core/mirror.ts`, `apps/dotsixteen/src/core/follow.ts` | The result in a tab of its own: how the editor sends the dot, and the tab that shows it |
-| `apps/dotsixteen/src/core/tint.ts` | Gives the browser's bars the background of the dot |
+| `apps/dotsixteen/src/core/tint.ts` | Gives the browser's bars the color of the app, or in a preview tab the background of the dot |
 | `packages/dot/src/patch.ts` | Applies HTML edits to the running page |
 | `packages/dot/src/worker.ts` | Off the main thread: packing the link, stopping endless loops, finding out types, and formatting |
 | `packages/dot/src/format.ts`, `apps/dotsixteen/src/core/formatting.ts` | Format code: the work, in the worker, and the command and key for it |

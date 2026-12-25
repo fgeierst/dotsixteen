@@ -8,13 +8,13 @@ import { openChannel, VIEW } from './core/mirror'
 import { randomName } from './core/name'
 import { createPreview } from '@dotsixteen/dot/preview'
 import { isKnown, isPublishedLink, loadDot, resumeDot } from './core/store'
-import { tint } from './core/tint'
+import { tintAsApp, tintAsDot } from './core/tint'
 
 const app = document.getElementById('app')!
 const params = new URLSearchParams(location.hash.slice(1))
 const view = params.get(VIEW)
 
-if (view) (await import('./core/follow')).follow(app, view, { openChannel, createPreview: (host, onStale) => createPreview(host, onStale, { onBackground: tint }), param: VIEW })
+if (view) (await import('./core/follow')).follow(app, view, { openChannel, createPreview: (host, onStale) => createPreview(host, onStale, { onBackground: tintAsDot }), param: VIEW })
 else await edit()
 
 async function edit() {
@@ -38,6 +38,10 @@ async function edit() {
   app.textContent = ''
   mount(app, dot ?? { title: randomName(), html: '', css: '', js: '', md: '' }, !!dot && !isKnown(), notice, signedIn)
   mark('editors-mounted')
-  afterPaint(() => mark('editors-ready'))
+  afterPaint(() => {
+    mark('editors-ready')
+    tintAsApp()
+  })
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', tintAsApp)
   watchSlowInteractions()
 }

@@ -63,7 +63,7 @@ Not done yet: publishing the schema, so that other apps can look it up. The app 
 - **Logins end** after at most [two weeks](https://atproto.com/blog/oauth-improvements), as there is no backend.
 - **A link needs the author's server** to be up, and the record to still exist.
 - **Embeds** (`/embed/`) only take links that hold the code.
-- **Login works at `SITE` and on `127.0.0.1`** only, not in preview deployments or on `localhost`.
+- **Login works at `SITE`, which is https://dotsixteen.de, and on `127.0.0.1`** only, not at the project's address on `workers.dev`, in preview deployments or on `localhost`.
 
 ## Tests
 

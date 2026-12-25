@@ -71,6 +71,7 @@ The dot means something too:
 
 - [ ] Say the name aloud to a few pupils and teachers
 - [ ] Trademark lawyer: similarity search in classes 9, 41 and 42
-- [ ] Register dotsixteen.de, .dev and .app, and the names on GitHub and npm
+- [x] Register dotsixteen.de, where the app is
+- [ ] Register dotsixteen.dev and .app, and the names on GitHub and npm
 
 Not checked: similar-sounding marks, the trademark registers of the US and the UK, and the German company register.
