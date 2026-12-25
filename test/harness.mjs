@@ -43,9 +43,9 @@ export const settled = (page) => page.evaluate(async () => {
 
 /** Fails on any violation in what the page shows now. The dot itself is the author's responsibility. */
 export async function accessible(page, view = 'at the end') {
-  await settled(page)
   // Half a megabyte, so only where it is not there yet. The braces keep it from being sent back.
   if (!await page.evaluate(() => Boolean(window.axe))) await page.evaluate(`{ ${axe} }`)
+  await settled(page)
   const violations = await page.evaluate(async () => {
     // Off by default: the first because it is experimental, the second because it is new in WCAG 2.2.
     const rules = { 'label-content-name-mismatch': { enabled: true }, 'target-size': { enabled: true } }

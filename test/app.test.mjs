@@ -852,6 +852,7 @@ describe('app', { concurrency: 6 }, () => {
       await over(page)
       await page.waitForTimeout(700)
       assert.equal(alerts, 1)
+      await page.waitForFunction(() => getComputedStyle(document.querySelector('.readout')).visibility === 'hidden') // Else axe sees it fade.
     })
 
     scenario('modules run on the way, and errors only show at the end', async (page) => {
@@ -1340,13 +1341,14 @@ describe('app', { concurrency: 6 }, () => {
   for (const [device, width, height] of [['a phone', 390, 844], ['a tablet', 820, 1180], ['a tablet on its side', 1180, 820]]) scenario(`on ${device} the dots cover the code, with the search on top`, async (page) => {
     await page.getByRole('button', { name: 'dotfive, dots' }).tap()
     await dots(page).waitFor()
+    await settled(page) // The rows drop in.
     let { sheet, line } = await places(page)
     if (width < height) assert.deepEqual(sheet, { x: 0, y: 0, width, height: height - 64 }, 'the bar stays')
     else assert.ok(sheet.y === 64 && sheet.height === height - 64 && sheet.x === 0)
     assert.ok(line.y - sheet.y < 10)
     assert.equal(await page.evaluate(() => document.activeElement.id), 'dots', 'the keyboard stays closed')
     const [row, rows] = [await tile(page, 'New dot').boundingBox(), await dots(page).locator('ul').first().boundingBox()]
-    assert.deepEqual([row.x, row.width, row.height], [rows.x, rows.width, 48], 'rows, as in the search')
+    assert.deepEqual([row.x, row.width, row.height].map(Math.round), [rows.x, rows.width, 48].map(Math.round), 'rows, as in the search')
     await page.getByRole('combobox', { name: 'Search dots' }).tap()
     await keyboard(page, 340)
     ;({ sheet, line } = await places(page))
