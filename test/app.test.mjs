@@ -844,6 +844,7 @@ describe('app', { concurrency: 4 }, () => {
       await play(page).click()
       await over(page)
       await error.waitFor()
+      await page.waitForTimeout(1500) // It is back before the dot has run again.
       assert.deepEqual((await spoken(page)).filter((s) => /^JS|errors/.test(s)), [], 'the same error is no news')
     })
 
