@@ -65,7 +65,7 @@ const FIXED = ['New dot', 'Fork', 'Delete this dot']
 const GITHUB = 'https://github.com/fgeierst/dotsixteen'
 
 const ICONS = {
-  back: 'M19 12H5M11 18l-6-6 6-6',
+  close: 'M6 6l12 12M18 6L6 18',
   plus: 'M12 5v14M5 12h14',
   copy: 'M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2',
   open: 'M12 15V3M7 8l5-5 5 5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4',
@@ -318,7 +318,7 @@ function createDots() {
   const recent = section('Dots', element('span', {}, 'Kept only in this browser'))
   const none = element('p', {}, 'Dots you edit show up here.')
   const browse = element('div', { className: 'browse' }, commands.el, recent.el, none, createEnd(() => app, () => close()))
-  const exit = element('button', { type: 'button', className: 'key back' }, icon(ICONS.back))
+  const exit = element('button', { type: 'button', className: 'key close', ariaLabel: 'Close dots', title: 'Close' }, icon(ICONS.close))
   const close = () => dialog.close()
   exit.addEventListener('click', close)
   // The search is first, so that Tab goes from there to what it is for. On touch screens it is shown at the bottom.
@@ -514,7 +514,6 @@ function createDots() {
     browse.querySelector('select')!.value = currentTheme()
     keys.textContent = app.MAC ? '⌘ K' : 'Ctrl K'
     hint.textContent = `${app.MAC ? 'Command' : 'Control'} Enter opens a dot in a new tab`
-    exit.ariaLabel = `Back to ${session.dot.title || 'Untitled'}`
   }
 
   input.addEventListener('input', () => {
@@ -533,8 +532,10 @@ function createDots() {
   list.addEventListener('mousedown', (e) => e.preventDefault())
   list.addEventListener('click', (e) => choose(options.indexOf((e.target as Element).closest<HTMLElement>('[role=option]')!), e.ctrlKey || e.metaKey))
   // Where the browser does not know closedby. The page behind gets no clicks either way.
-  if (!('closedBy' in HTMLDialogElement.prototype)) dialog.addEventListener('click', ({ target, clientX }) => {
-    if (target === dialog && clientX > dialog.offsetWidth) close()
+  if (!('closedBy' in HTMLDialogElement.prototype)) dialog.addEventListener('click', ({ target, clientX, clientY }) => {
+    const { right, top, bottom } = dialog.getBoundingClientRect()
+    // On a phone there is only the bar, below.
+    if (target === dialog && (clientX > right || clientY < top || clientY > bottom)) close()
   })
   input.addEventListener('keydown', (e) => {
     if (e.isComposing) return

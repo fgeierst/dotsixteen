@@ -472,7 +472,7 @@ describe('accessibility', { concurrency: 4 }, () => {
       // The way to its button for closing is short.
       await page.getByLabel('Dot title').focus()
       await search(page)
-      assert.match(await keys(page, 'Shift+Tab'), /^Back to /)
+      assert.equal(await keys(page, 'Shift+Tab'), 'Close dots')
       assert.equal(await keys(page, 'Enter'), 'Dot title')
     })
 
@@ -710,7 +710,7 @@ describe('accessibility', { concurrency: 4 }, () => {
       await said(page, 'Forked')
       await say(page, 'dotsixteen, dots')
       await dots(page).waitFor()
-      await say(page, 'Back to Tree 2')
+      await say(page, 'Close dots')
       await closed(page)
       await say(page, 'Copy link')
       await page.getByRole('heading', { name: 'Link copied' }).waitFor()
