@@ -2,6 +2,7 @@
 // gives us editing, IME, touch and screen reader support; below it the visible
 // lines, highlighted; and their numbers. A keystroke rewrites the lines whose colors
 // or text changed (mostly one), however long the document is.
+import type { MembersAt } from './complete'
 import { createHistory, type History } from './history'
 import { addKeys, replace, type Language } from './keys'
 import { createTokenizer, GROUPS } from './tokenize'
@@ -16,9 +17,9 @@ const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;' }
 const escape = (s: string) => s.replace(/[&<]/g, (c) => ESCAPES[c])
 
 /** `scroller` is what the lines scroll in. Several editors can share one. */
-type Options = { scroller?: HTMLElement; language: Language; value: string; label: string; placeholder?: string; describedBy?: string; onInput: (value: string) => void; history?: History; onMove?: (action: 'undo' | 'redo') => void }
+type Options = { scroller?: HTMLElement; language: Language; value: string; label: string; placeholder?: string; describedBy?: string; onInput: (value: string) => void; history?: History; onMove?: (action: 'undo' | 'redo') => void; membersAt?: MembersAt }
 
-export function createEditor(host: HTMLElement, { scroller = host, language, value, label, placeholder = '', describedBy, onInput, history = createHistory(), onMove }: Options) {
+export function createEditor(host: HTMLElement, { scroller = host, language, value, label, placeholder = '', describedBy, onInput, history = createHistory(), onMove, membersAt }: Options) {
   const area = document.createElement('textarea')
   area.value = value
   area.setSelectionRange(0, 0)
@@ -182,7 +183,7 @@ export function createEditor(host: HTMLElement, { scroller = host, language, val
     // Not before the first second is over: a page may open with the focus in here.
     setTimeout(async () => {
       const { addCompletion } = await import('./complete')
-      addCompletion(area, language, replace, rectAt, () => import('./typescript'))
+      addCompletion(area, language, replace, rectAt, membersAt)
     }, Math.max(0, 1000 - performance.now()))
   }, { once: true })
   update()

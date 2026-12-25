@@ -1,6 +1,7 @@
 import { createEffect, createSignal, onSettled } from 'solid-js'
 import { createEditor } from '../editor/editor'
 import { createHistory } from '../editor/history'
+import { run } from '../core/background'
 import { createCommands } from '../core/commands'
 import { createLayout, type Layout, type Place } from '../core/layout'
 import { applyTheme, type Theme } from '../core/theme'
@@ -70,6 +71,7 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
         onInput: (value) => edit(f, value),
         history,
         onMove: move,
+        membersAt: (at) => run('membersAt', at),
       })
     session = createSession(dot, foreign, preview, history, setStatus)
     commands = createCommands({ history, session, layout, tell, move, duplicate, switchTheme })

@@ -81,7 +81,7 @@ No browser API lists the rest: attributes and their values, CSS values, pseudo-c
 
 Measured before the table. With it, `bench/perf.mjs` reports noise on every timing against the version without. Collecting the names, once per word, takes 6 to 7 ms; it was 1 ms in CSS and up to 7 ms in HTML and JS.
 
-The price of our own editor is about 1,000 lines, 330 of them completion, that we maintain. If we ever need multiple cursors, folding or search within the editor, CodeMirror 6 is the one to switch to; `createEditor()` is the only place to change.
+The price of our own editor is about 1,000 lines, 330 of them completion, that we maintain, and 800 more for the types in JS. If we ever need multiple cursors, folding or search within the editor, CodeMirror 6 is the one to switch to; `createEditor()` is the only place to change.
 
 ## Language servers: only their data
 
@@ -105,9 +105,21 @@ In 17 cases picked by hand, how often the expected name is among the first eight
 | Language servers | 4 | 5 | 5 | 14 |
 
 The cases also guided the work on `complete.ts`, so they show what is covered, not how good it is in general. The servers miss names from the other two editors, such as a class in the HTML.
-They would add descriptions, checking for errors, and real types in JS. TypeScript 7 no longer comes as JavaScript, and its WebAssembly is experimental.
+They would add descriptions and checking for errors. The research behind this, with other editors and the next steps: [LANGUAGE-SERVERS.md](LANGUAGE-SERVERS.md).
 
-TypeScript 7 is in the app as a setting, off at first. For everyone else it adds 62 bytes to the startup, and `bench/perf.mjs` reports noise on every startup time against the version without (76 rounds). The research behind this, with other editors and the next steps: [LANGUAGE-SERVERS.md](LANGUAGE-SERVERS.md).
+## Types in JS: our own
+
+After a dot, the JS editor lists what the object has. TypeScript can do that too, but its smallest official download is 1.1 MB. Ours knows only what suggestions need: `src/types/engine.ts` follows values through the code, and the build packs TypeScript's own descriptions of the browser from 3 MB into a table.
+
+| | Download (gz) | Memory | Knows the type, of 132 that TypeScript 7 knows | Per suggestion |
+|:--|--:|--:|--:|--:|
+| **`src/types`, in the worker** | **63 kB** | **17 MB** | **132** | **0.6 ms** |
+| TypeScript 6 | 1,113 kB | 99 MB | | 10 ms |
+| TypeScript 7, WebAssembly | 13,630 kB | 158 MB | 132 | 19 ms |
+
+In the app it adds only 2.5 MB, because the worker and the parser are there anyway. It loads when the JS editor is first focused, and the startup stays the same: 82 rounds of `bench/perf.mjs` found no difference to the version before. The question goes to the worker at the dot, so the answer is usually there at the first letter.
+
+`node bench/types/run.mjs` compares it with TypeScript 7. How the others were measured, and what ours cannot do: [LANGUAGE-SERVERS.md](LANGUAGE-SERVERS.md#types-in-js).
 
 ## WebAssembly: no
 

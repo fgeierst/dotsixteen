@@ -1,6 +1,6 @@
 # Research: language servers for better suggestions
 
-**Status: step 1 is built, and step 3 with TypeScript 7 instead of 6. Step 2 is not.** This records what we found in December 2026: what language servers would add to the editor, what they cost, and how Monaco and Zed use them.
+**Status: step 1 is built, and types in JS (step 3) with an engine of our own. Step 2 is not.** This records what we found in December 2026: what language servers would add to the editor, what they cost, and how Monaco and Zed use them.
 
 ## Recommendation
 
@@ -8,7 +8,7 @@
 
 1. **Built:** the table, a scan for custom properties, and better JS members, all in `src/editor/complete.ts`. It finds 17 of 17 expected suggestions, against 8 before.
 2. **If descriptions, hover or error checking are wanted:** run the HTML and CSS services in their own worker, loaded on first focus.
-3. **Built, as an opt-in setting:** TypeScript 7 in WebAssembly. We first advised TypeScript 6, a 1.1 MB download, because version 7 is 13.6 MB and marked experimental. We chose 7 because 6 is a dead end, and because a setting that is off costs the others nothing.
+3. **Built:** types in JS, with a small engine of our own instead of TypeScript. It is a 63 kB download, so it is on for everyone. See [Types in JS](#types-in-js).
 
 Keep the list of words in the dot in every case. It completes classes and ids across HTML, CSS and JS, which none of the servers did in this setup.
 
@@ -97,6 +97,52 @@ For TypeScript 7 a warm-up does not make up for the download.
 Chromium, workers outside the app. First suggestions use a simulated 9 Mbit/s, 60 ms connection, Brotli at its highest level, and a CPU at full speed (medians of 5, or 3 for TypeScript 7).
 Latency was taken on the main thread, because the CPU slowdown does not reach workers (median of 12). Memory is the growth of the page's process, worker included (median of 3).
 
+## Types in JS
+
+TypeScript 7 was in the app for a day, as a setting with a 14 MB download and about 160 MB of memory. So we looked for the same suggestions at a radically lower price.
+
+**What we chose:** suggestions need one answer, "what does the thing before this dot have?", and no error checking. That takes about 700 lines (`src/types`) and a table of the browser's types, which the build makes from TypeScript's own files (`build/types.ts`).
+
+| Option | Download | Memory | Knows, of 132 | Wrong, of 168 | Per suggestion |
+|:--|--:|--:|--:|--:|--:|
+| **Our own engine** | **63 kB** | **17 MB** | **132** | **1** | **0.6 ms** |
+| [Tern](https://www.npmjs.com/package/tern) 0.24.3 | 77 kB | about 9 MB | 73 | 20 | |
+| TypeScript 6, cut down | 230 kB | 38 MB | 128 | 5 | 1.2 ms |
+| TypeScript 6 | 1,113 kB | 99 MB | | | 10 ms |
+| TypeScript 7, cut down, WebAssembly | 2.1 MB and its types | 87 MB | 132 | 5 | 5 ms |
+| [@tsrs/wasm](https://www.npmjs.com/package/@tsrs/wasm) 7.1.0, a port to Rust | 3.0 MB | 45 to 54 MB | 132 | 5 | 91 ms |
+| TypeScript 7, WebAssembly | 13.6 MB | 158 MB | reference | reference | 19 ms |
+
+- **Knows:** in five small programs that were only scored against while the engine was written, TypeScript 7 knows the type before 132 of 168 dots. In 122 of them our list is the same. Of the 36 it does not know, ours finds 25, for example because it looks at how a function is called.
+- **On three programs written after the engine:** it knows 130 of 130, 129 with the same list, and is wrong at 2 of 142 dots.
+- **The two that are cut down** are our own experiments, which we stopped early: only what completion needs, with fewer of the browser's types. The numbers are what they had reached, not what is possible. Both were already larger than our own engine.
+- **In the app** the engine adds only 2.5 MB of memory, after a garbage collection: the worker and the parser are there anyway.
+- Memory was measured in different ways: our own, TypeScript 6 and TypeScript 7 as growth of the page's process, the cut-down TypeScript 7 as its WebAssembly memory alone, Tern and tsrs as memory in use.
+
+`node bench/types/run.mjs` repeats the comparison with TypeScript 7. The other rows were one-off tests.
+
+### How it works
+
+1. At the dot, `complete.ts` sends the JS and the HTML to `worker.ts`. The answer is usually there before the first letter is typed.
+2. acorn parses the JS. The worker has it anyway, for the loop guard. Half-written code is patched first (`recover.ts`).
+3. The engine works back from the dot, and infers only what this one question needs. The HTML tells it what `getElementById` returns.
+4. If the type has names that fit, only those are listed. If not, the list is what it was without types: words of the dot, and members of common types.
+
+It loads when the JS editor is first focused. If it does not load, the list stays as it was.
+
+### What it does not know
+
+- What comes from outside: `JSON.parse()`, `response.json()`, and imports. TypeScript does not know the first two either.
+- Parameters of functions that are never called in the dot.
+- It takes an element of unknown kind, and `event.target`, for an `HTMLElement`. TypeScript would ask for a check first.
+- It never reports errors, and has no descriptions.
+
+### What else we looked at
+
+- **Asking the running result.** DevTools completes from live objects. A page cannot look into another one like that, but the result could answer through `postMessage`. That would cover JSON and libraries from a CDN, and could be added later.
+- **TypeScript on a server.** It would not fit into the limits of a Cloudflare Worker, and dots would no longer work without a server.
+- **A Rust port of TypeScript** is the one to watch: if it becomes much smaller, it can replace the engine without changing the editor.
+
 ## Other editors
 
 Monaco and Zed run the same HTML and CSS engines, and both keep them off the thread that handles typing. Monaco uses web workers and Zed separate processes, so Monaco's layout is the one that fits a browser.
@@ -104,7 +150,7 @@ Monaco and Zed run the same HTML and CSS engines, and both keep them off the thr
 ```mermaid
 flowchart TB
   subgraph dot [dotfivepen]
-    d1["Textarea, complete.ts<br>makes the suggestions itself"] <-->|postMessage| d2["worker.ts<br>packs links, guards loops"]
+    d1["Textarea, complete.ts<br>makes the suggestions itself"] <-->|postMessage| d2["worker.ts<br>packs links, guards loops, finds types"]
   end
   subgraph monaco [Monaco: a web worker each]
     m1["Editor, main thread"] <-->|postMessage| m2["css.worker<br>stops after 2 idle minutes"]
@@ -135,7 +181,7 @@ We do not need the LSP protocol itself. It lets any editor talk to any server; w
 
 ## Design
 
-The list never waits for a worker. Names already in memory appear in the same frame, and a worker's answer is merged in when it arrives. Dashed is not built:
+The list never waits for a worker. Names already in memory appear in the same frame, and a worker's answer takes their place when it arrives. Dashed is not built:
 
 ```mermaid
 flowchart LR
@@ -146,11 +192,11 @@ flowchart LR
     words["The dot<br>classes, ids, other words"] --> complete
   end
   complete <-.-> services["Step 2: HTML and CSS services<br>own worker, on first focus"]
-  complete <--> typescript["Step 3: TypeScript 7<br>own worker, only if the setting is on"]
+  complete <--> types["Step 3: src/types in worker.ts<br>what the thing before the dot has"]
   style services stroke-dasharray: 5 4
 ```
 
-**Step 1: better names, no server (built).** The build makes the table (`vite.config.ts`), and the browser drops the CSS names it does not know. Custom properties are collected with their `--`. In JS, `new AudioContext()` leads to that class's members.
+**Step 1: better names, no server (built).** The build makes the table (`vite.config.ts`), and the browser drops the CSS names it does not know. Custom properties are collected with their `--`.
 
 **Step 2: HTML and CSS services**
 
@@ -160,21 +206,16 @@ flowchart LR
 4. Fetch the description of the selected row only.
 5. Show CSS errors after a pause of 500 ms, as Monaco does.
 
-**Step 3: TypeScript 7 as a setting (built)**, in `src/editor/typescript.ts` and its worker
-
-1. It loads when it is turned on, and on later visits when the JS editor is first focused. A tiny request warms it up, and it stays alive while the page is open.
-2. It is asked once per word. Names from types come first, those that were there at once after them.
-3. The build packs the compiler with gzip and the worker unpacks it, because Cloudflare takes files up to 25 MiB and it has 54 MB. Not Brotli: Chromium 159 cannot unpack that in a script.
-4. `typescript` and its WebAssembly package have the same fixed version. The build fails if they differ.
-5. After an error the compiler is started again, at most three times. The usual suggestions stay.
+**Step 3: types in JS (built).** See [above](#types-in-js).
 
 For step 2, add the new chunk's name to the pattern in `bench/perf.mjs` that lists what loads later. Otherwise CI counts it as startup size.
 
 ## Risks and open questions
 
-- **The WebAssembly build of TypeScript 7 is experimental.** An update may change its interface. TypeScript 6 is no way out in the long run: version 7 no longer ships the JavaScript library that browsers can run, only native programs and the experimental WebAssembly build.
-- **The quality test is small.** Before step 2, try real dots and more cases.
-- **Step 2 was not measured inside the app**, and neither step on a real phone.
+- **We maintain the engine ourselves.** New syntax comes with acorn and new browser APIs with TypeScript's files, but a new way to infer a type is ours to write.
+- **The build still needs TypeScript 6**, to read those files: version 7 has no parser that other programs can call. If the files change so that `build/types.ts` no longer understands them, `test/types.test.mjs` fails.
+- **The quality test is small**, and we wrote its programs ourselves.
+- **Step 2 was not measured inside the app**, and nothing on a real phone.
 - **Screen readers need a decision.** Descriptions and signatures are more to read out while typing.
 - **Open:** is the aim better names, or teaching and error checking? The first needs only step 1; the second is the reason to do step 2.
 

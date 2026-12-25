@@ -1,10 +1,7 @@
-import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { dirname, join } from 'node:path'
-import { promisify } from 'node:util'
-import { gzip } from 'node:zlib'
 import solid from '@solidjs/vite-plugin'
 import { defineConfig, type Plugin } from 'vite'
+import { makeTypes } from './build/types.ts'
 
 // These are CommonJS, and Node does not see all their exports with `import`.
 const require = createRequire(import.meta.url)
@@ -112,42 +109,15 @@ const names = (): Plugin => ({
   },
 })
 
-/**
- * The TypeScript compiler as WebAssembly, for `src/editor/typescript.ts`. Only a file next to the app:
- * nothing refers to it before it is needed. Packed here, because Cloudflare takes files up to 25 MiB,
- * and it has 54 MB. Gzip, because not all browsers can unpack Brotli themselves.
- */
-const typescript = (): Plugin => {
-  const from = dirname(require.resolve('@typescript/typescript-wasip1-wasm/package.json'))
-  const { version } = require('@typescript/typescript-wasip1-wasm/package.json')
-  // No ending that a server knows: it might unpack the file, or pack it again.
-  const file = `assets/tsc-${version}.bin`
-  const pack = () => promisify(gzip)(readFileSync(join(from, 'lib/tsc.wasm')), { level: 9 })
-  let packed: ReturnType<typeof pack> | undefined
-  return {
-    name: 'typescript',
-    configResolved() {
-      // Its interface is experimental: only the same versions fit together.
-      const api = require('typescript/package.json').version
-      if (api !== version) throw new Error(`typescript is ${api}, but its WebAssembly is ${version}`)
-    },
-    resolveId: (id) => (id === 'virtual:typescript' ? '\0typescript' : null),
-    load: (id) => (id === '\0typescript' ? `export const compiler = ${JSON.stringify(`/${file}`)}` : null),
-    configureServer: ({ middlewares }) => void middlewares.use(`/${file}`, async (_, response) => {
-      response.setHeader('content-type', 'application/octet-stream')
-      response.end(await (packed ??= pack()))
-    }),
-    async generateBundle() {
-      this.emitFile({ type: 'asset', fileName: file, source: await pack() })
-      const license = ['LICENSE', 'NOTICE.txt'].map((name) => readFileSync(join(from, name), 'utf8')).join('\n\n')
-      this.emitFile({ type: 'asset', fileName: `assets/tsc-${version}-LICENSE.txt`, source: license })
-    },
-  }
-}
+/** What the browser's own types are, as `virtual:types`, for the suggestions in JS. */
+const types = (): Plugin => ({
+  name: 'types',
+  resolveId: (id) => (id === 'virtual:types' ? '\0types' : null),
+  load: (id) => (id === '\0types' ? `/*! From the lib files of TypeScript, (c) Microsoft Corporation, Apache-2.0 */\nexport default ${JSON.stringify(makeTypes())}` : null),
+})
 
 export default defineConfig({
-  plugins: [noPreload(), names(), typescript(), solid(), process.env.NO_INLINE ? null : inlineEntry()],
+  plugins: [noPreload(), names(), types(), solid(), process.env.NO_INLINE ? null : inlineEntry()],
   build: { target: ['chrome150', 'firefox150', 'safari26.5'], modulePreload: { polyfill: false } },
-  // One file each, so that a worker starts with one request.
-  worker: { format: 'es', rolldownOptions: { output: { codeSplitting: false } } },
+  worker: { format: 'es', plugins: () => [types()] },
 })
