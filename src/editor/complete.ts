@@ -125,10 +125,7 @@ function suggest(value: string, caret: number, language: Language): Suggestions 
   // Reading `value` runs no getter. `document` and the like are getters, but safe ones.
   const object = known?.value ?? (/^(document|navigator|localStorage|performance|history|location)$/.test(member[1]) ? window[member[1] as 'document'] : null)
   if (object) return { start, words: [membersOf(object).sort()] }
-  // `const audio = new AudioContext()`: the browser knows what that has.
-  const made = member[1] && new RegExp(`(?<![\\w$.])${member[1].replaceAll('$', '\\$')}\\s*=\\s*new\\s+(\\w+)`).exec(value)
-  const type = made && Object.getOwnPropertyDescriptor(window, made[1])?.value?.prototype
-  return { start, words: type ? [membersOf(type).sort()] : [dotWords(), jsMembers()] }
+  return { start, words: [dotWords(), jsMembers()] }
 }
 
 /** Marks where the caret goes; not a character anyone types. */
@@ -167,21 +164,14 @@ function emmet(value: string, caret: number, language: Language): { start: numbe
   }
 }
 
-type LoadTypeScript = () => Promise<typeof import('./typescript')>
-/** Whether TypeScript is turned on: for all others, not even its small part loads. */
-const wantsTypes = () => {
-  try {
-    return !!localStorage.getItem('typescript')
-  } catch {
-    return false // Storage is blocked.
-  }
-}
+/** The members of what stands before the dot, by its type. None if that is not known. See src/types. */
+export type MembersAt = (at: { js: string; offset: number; html: string }) => Promise<string[]>
 
 let lists = 0
 const sheet = new CSSStyleSheet()
 sheet.replaceSync(css)
 
-export function addCompletion(area: HTMLTextAreaElement, language: Language, replace: typeof Replace, rectAt: (offset: number) => DOMRect | null, loadTypeScript: LoadTypeScript) {
+export function addCompletion(area: HTMLTextAreaElement, language: Language, replace: typeof Replace, rectAt: (offset: number) => DOMRect | null, membersAt?: MembersAt) {
   // In the top layer, so that no pane clips it. Focus stays in the textarea; the
   // active option is conveyed with aria-activedescendant (the ARIA listbox pattern).
   if (!document.adoptedStyleSheets.includes(sheet)) document.adoptedStyleSheets.push(sheet)
@@ -201,16 +191,22 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, rep
   let words: Iterable<string>[] = []
   let wordStart = -1
   let escaped = false
-  let asked = 0
+  /** By type, for what follows this text. */
+  let typed: { before: string; names: string[] } | undefined
 
-  /** The names above are there at once. Those with types join them when they arrive, if the same word is still being typed. */
-  const askTypes = async (text: string, caret: number, start: number) => {
-    const mine = ++asked
-    if (!wantsTypes()) return
-    // Without them the list is as good as before, so an error is no news.
-    const names = await loadTypeScript().then((ts) => ts.namesAt(text, caret)).catch(() => [])
-    if (!names.length || mine !== asked || wordStart !== start) return
-    words = [names, ...words]
+  /** Asked at the dot, so that the answer is there at the first letter. Until then, and without one, there are the names above. */
+  const askTypes = async (js: string, offset: number, start: number) => {
+    const before = js.slice(0, start)
+    if (typed?.before === before) return
+    const mine = (typed = { before, names: [] as string[] })
+    const html = document.querySelector<HTMLTextAreaElement>('.code textarea')!.value
+    try {
+      mine.names = (await membersAt?.({ js, offset, html })) ?? []
+    } catch {
+      if (mine === typed) typed = undefined // Did not load. The next letter asks again.
+      return
+    }
+    if (mine !== typed || wordStart !== start || !mine.names.length) return
     // What was chosen with the arrow keys stays chosen.
     const chosen = active ? options[active] : undefined
     update()
@@ -261,19 +257,21 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, rep
   const update = () => {
     const { selectionStart: caret, selectionEnd, value } = area
     current = caret === selectionEnd ? suggest(value, caret, language) : null
-    if (!current || (caret - current.start < MIN_PREFIX && !(language === 'js' && value[current.start - 1] === '.' && caret > current.start))) return close()
+    const member = !!current && language === 'js' && value[current.start - 1] === '.'
+    if (member) void askTypes(value, caret, current!.start)
+    if (!current || caret - current.start < (member ? 1 : MIN_PREFIX)) return close()
     // Collect once per word; the later letters only narrow it down.
-    if (current.start !== wordStart) {
-      words = current.words.map((w) => [...w])
-      wordStart = current.start
-      if (language === 'js') void askTypes(value, caret, wordStart)
-    }
+    if (current.start !== wordStart) words = current.words.map((w) => [...w])
+    wordStart = current.start
     const prefix = value.slice(current.start, caret)
     const lower = prefix.toLowerCase()
+    // The first letter's case counts: `li` does not mean `LinearAccelerationSensor`.
+    const fits = (word: string) => word[0] === prefix[0] && word.toLowerCase().startsWith(lower)
+    // With a type that has such a name, all other names are wrong.
+    const known = member ? typed!.names.filter(fits) : []
     const found = new Set<string>()
-    for (const source of words) for (const word of source) {
-      // The first letter's case counts: `li` does not mean `LinearAccelerationSensor`.
-      if (word !== prefix && word[0] === prefix[0] && word.toLowerCase().startsWith(lower)) found.add(word)
+    for (const source of known.length ? [known] : words) for (const word of source) {
+      if (word !== prefix && fits(word)) found.add(word)
       if (found.size === MAX) break
     }
     const rect = found.size ? rectAt(current.start) : null
@@ -313,8 +311,8 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, rep
     if (inputType === 'deleteContentBackward' ? options.length : inputType === 'insertText' && /[\w$.-]/.test(data ?? '')) update()
     else close()
   })
-  // This runs once the editor has had the focus, so the first name is likely to follow soon.
-  if (language === 'js' && wantsTypes()) loadTypeScript().then((ts) => ts.warmUp()).catch(() => {})
+  // Loads the types. This runs once the editor has had the focus, so the first dot is likely to follow soon.
+  if (language === 'js') membersAt?.({ js: 'document.', offset: 9, html: '' }).catch(() => {})
   area.addEventListener('blur', close)
   // The caret goes elsewhere, and the suggestions are for where it was.
   area.addEventListener('pointerdown', close)

@@ -68,8 +68,8 @@ async function measureEditing(browser, url) {
   await page.waitForTimeout(600) // The worker has started by now.
   const focus = (field) => page.evaluate(async (f) => {
     const area = document.querySelector(`[aria-label="${f} code"]`)
-    // A dot from a link opens on its result.
-    if (!area.checkVisibility()) [...document.querySelectorAll('button')].find((b) => b.textContent === 'Code' || (b.textContent === f && b.checkVisibility())).click()
+    // A dot from a link opens on its result. Older builds have a button for this, newer ones the divider.
+    if (!area.checkVisibility()) ([...document.querySelectorAll('button')].find((b) => b.textContent === 'Code' || (b.textContent === f && b.checkVisibility())) ?? document.querySelector('[role=separator]')).click()
     await document.activeViewTransition?.finished
     const middle = area.value.indexOf('\n', area.value.length / 2)
     area.focus()
@@ -108,9 +108,9 @@ async function measureEditing(browser, url) {
 const builds = await Promise.all(dirs.slice(0, 2).map(async (dir) => ({
   name: dir === 'dist' ? 'dist' : basename(dir),
   ...(await serve(dir)),
-  // Everything needed before the dot shows; the worker, completion, palette, preview tab, files and TypeScript come later.
+  // Everything needed before the dot shows; the worker, completion, types, palette, preview tab and files come later.
   samples: { 'startup bytes (gz)': [
-    ['index.html', ...readdirSync(join(dir, 'assets')).filter((f) => !/^(worker|complete|palette|follow|file|typescript|typescript-worker|tsc)-/.test(f)).map((f) => join('assets', f))]
+    ['index.html', ...readdirSync(join(dir, 'assets')).filter((f) => !/^(worker|types|complete|palette|follow|file)-/.test(f)).map((f) => join('assets', f))]
       .reduce((sum, f) => sum + gzipSync(readFileSync(join(dir, f)), { level: 9 }).length, 0),
   ] },
 })))

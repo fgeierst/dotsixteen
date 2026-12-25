@@ -43,11 +43,17 @@ async function runCase(FIELDS, start, actions) {
   const equal = (is, should, rule) => { if (is !== should) fail(rule, `is     ${JSON.stringify(is)}\nshould ${JSON.stringify(should)}`) }
   const state = () => JSON.stringify(areas.map((a) => a.value))
 
+  /** Types come from a worker: a moment later, and not always. */
+  const membersAt = async ({ js, offset }) => {
+    if (offset % 5 === 0) throw new Error('did not load')
+    return offset % 2 ? [] : [...new Set(js.match(/[a-z]\w*/g)), 'append', 'abs', 'log']
+  }
+
   const mount = async () => {
     history = createHistory()
     areas = FIELDS.map((language, i) => {
       hosts[i].replaceChildren()
-      return createEditor(hosts[i], { language, value: texts[i], label: language, onInput: (value) => (texts[i] = value), history })
+      return createEditor(hosts[i], { language, value: texts[i], label: language, onInput: (value) => (texts[i] = value), history, membersAt })
     })
     // Suggestions load on the first focus, but not in the first second of a page.
     for (const area of areas) {

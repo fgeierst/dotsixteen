@@ -60,7 +60,7 @@
 @media (max-width: 40rem) { .readout { gap: 0.5rem; padding: 0 0.625rem; svg { height: 1.125rem; } } }
 
 @media (prefers-reduced-motion: no-preference) {
-  .key, .knob::before, .flip::before, .code-sheet button::before { transition: 0.3s var(--spring); transition-property: translate, box-shadow, rotate, scale, background-color, border-color; }
+  .key, .knob::before, .code-sheet button::before { transition: 0.3s var(--spring); transition-property: translate, box-shadow, rotate, scale, background-color, border-color; }
   .key:active { transition-duration: 0.05s; }
   .readout:not([data-on]) { transition: opacity 0.2s, visibility 0.2s; }
 
@@ -98,6 +98,10 @@
   /* The divider spreads its dots. */
   [role='separator']::after { transition: scale 0.3s var(--spring); }
   [role='separator']:is(:hover, :active)::after { scale: 1.35; }
+  /* With the result alone they hop once towards it: something is there to be pulled. */
+  [data-view='result'] [role='separator']::after { animation: peek 0.7s 0.3s var(--spring); }
+  @keyframes peek { 40% { translate: 0 -0.3rem; } }
+  @media (min-width: 40rem) and (min-aspect-ratio: 1) { @keyframes peek { 40% { translate: 0.3rem; } } }
 
   /* The link is drawn again when it has been copied. */
   .copy[aria-label='Copied'] path { stroke-dasharray: 1; animation: draw 0.6s ease-out; }

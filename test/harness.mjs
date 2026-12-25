@@ -103,6 +103,11 @@ export const press = async (page, name) => {
   await page.getByRole('button', { name, exact: true }).click()
   await settled(page)
 }
+/** A tap on the divider: the result alone, or the code again. */
+export const tapDivider = async (page) => {
+  await page.getByRole('separator').click()
+  await settled(page)
+}
 /** The knob for undo and redo. */
 export const time = (page) => page.getByRole('slider', { name: 'Time' })
 export const dots = (page) => page.getByRole('dialog', { name: 'Dots' })

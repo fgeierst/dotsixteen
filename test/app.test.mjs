@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe } from 'node:test'
-import { accessible, catchCopies, closed, completing, createScenarios, dots, editor, keyboard, leaveClipboard, makeDot, newDot, openDots, press, reopened, result, run, said, saved, search, settled, spoken, time, tile, write } from './harness.mjs'
+import { accessible, catchCopies, closed, completing, createScenarios, dots, editor, keyboard, leaveClipboard, makeDot, newDot, openDots, press, tapDivider, reopened, result, run, said, saved, search, settled, time, tile, write } from './harness.mjs'
 
 describe('app', { concurrency: 4 }, () => {
   const { scenario, srv, stranger: newStranger } = createScenarios()
@@ -313,12 +313,11 @@ describe('app', { concurrency: 4 }, () => {
     assert.equal(await page.getByRole('separator').getAttribute('aria-valuenow'), '30')
   })
 
-  scenario('Result makes room, and Code brings the code back', async (page) => {
-    await press(page, 'Result')
+  scenario('a tap on the divider leaves the result alone, and brings the code back', async (page) => {
+    await tapDivider(page)
     assert.equal(await editor(page, 'CSS').count(), 0, 'the editors are not reachable')
-    assert.equal(await page.getByRole('separator').count(), 0)
     assert.ok((await box(page, 'Result')).width > 1250)
-    assert.deepEqual(await page.locator('header > *:visible').evaluateAll((all) => all.map((e) => e.ariaLabel ?? e.textContent)), ['dotfivepen, dots', 'Code'], 'only what leads on')
+    assert.equal(await page.locator('header').isVisible(), false, 'nothing else is there')
     // Edits made meanwhile show, too.
     await page.evaluate(() => {
       const area = document.querySelector('#html textarea')
@@ -326,10 +325,53 @@ describe('app', { concurrency: 4 }, () => {
       area.dispatchEvent(new InputEvent('input'))
     })
     await result(page).getByText('meanwhile').waitFor()
-    await press(page, 'Code')
+    await tapDivider(page)
     assert.equal(await editor(page, 'JS').count(), 1)
-    assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Result', 'the key takes it away again')
+    assert.equal(await page.getByRole('separator').getAttribute('aria-valuenow'), '40', 'where it was')
   })
+
+  for (const [device, viewport, wide] of [['a desktop', { width: 1280, height: 800 }, true], ['a narrow window', { width: 700, height: 600 }, true], ['a phone', { width: 390, height: 844 }, false]]) scenario(`the divider can be pulled over all of the code, and back, on ${device}`, async (page) => {
+    const divider = page.getByRole('separator')
+    const view = () => page.locator('main').getAttribute('data-view')
+    const length = wide ? viewport.width : viewport.height
+    /** Pulls to where so much of the code is left, and holds. */
+    const pullTo = async (left) => {
+      const { x, y, width, height } = await divider.boundingBox()
+      await page.mouse.move(x + width / 2, y + height / 2)
+      await page.mouse.down()
+      await page.mouse.move(wide ? length * left : viewport.width / 2, wide ? viewport.height / 2 : length * (1 - left), { steps: 6 })
+    }
+    const drop = async () => {
+      await page.mouse.up()
+      await settled(page)
+    }
+    const start = await divider.boundingBox()
+    await pullTo(0.03)
+    assert.equal(await view(), 'code', 'not before it is let go')
+    const { x, y } = await divider.boundingBox()
+    assert.ok(wide ? x < length * 0.04 : y > length * 0.85, 'it follows the pointer')
+    await drop()
+    assert.equal(await view(), 'result')
+    const alone = await box(page, 'Result')
+    assert.ok(alone.width * alone.height > viewport.width * viewport.height * 0.95)
+    // A little is no pull.
+    await pullTo(0.03)
+    await drop()
+    assert.equal(await view(), 'result')
+    await tapDivider(page)
+    assert.deepEqual(await divider.boundingBox(), start, 'as it was')
+    // Out of the result, the code comes along, and a short pull is enough.
+    await tapDivider(page)
+    await pullTo(0.3)
+    assert.equal(await view(), 'code')
+    await drop()
+    assert.equal(await view(), 'code')
+    assert.equal(await page.locator('[data-pulled]').count(), 0)
+    assert.ok(await editor(page, 'HTML').isVisible())
+    await page.reload()
+    const now = Number(await divider.getAttribute('aria-valuenow'))
+    assert.ok(now >= 20 && now <= 75, 'there is room for both')
+  }, { viewport })
 
   const pressed = (page) => page.locator('.code-sheet [aria-pressed=true]').evaluateAll((all) => all.map((b) => b.textContent))
   const languages = async (page) => (await page.locator('.code-sheet textarea:visible').evaluateAll((all) => all.map((a) => a.closest('section').id))).join()
@@ -354,10 +396,10 @@ describe('app', { concurrency: 4 }, () => {
     await press(page, 'JS')
     assert.deepEqual(await at(), ['html,css,js', ''], 'all again')
     await press(page, 'HTML')
-    await press(page, 'Result')
+    await tapDivider(page)
     assert.equal(await languages(page), '')
-    await press(page, 'Code')
-    assert.deepEqual(await at(), ['html', 'HTML'], 'Code gives back what was there')
+    await tapDivider(page)
+    assert.deepEqual(await at(), ['html', 'HTML'], 'it gives back what was there')
   }, { viewport })
 
   scenario('a language that is not shown comes back when it is needed', async (page) => {
@@ -800,7 +842,7 @@ describe('app', { concurrency: 4 }, () => {
       assert.equal(await editor(other, 'HTML').count(), 0)
       assert.equal(await other.evaluate(() => document.activeElement.tagName), 'BODY')
       assert.equal(await other.evaluate(() => Object.keys(localStorage).join()), '', 'looking keeps nothing')
-      await press(other, 'Code')
+      await tapDivider(other)
       await editor(other, 'HTML').fill('<p>mine</p>')
       await other.getByText('Your copy').waitFor()
       await saved(other)
@@ -973,8 +1015,9 @@ describe('app', { concurrency: 4 }, () => {
     await run(page, 'go to result')
     assert.equal(await focused(), 'Result')
     assert.equal(await editor(page, 'CSS').count(), 0)
-    await openDots(page) // Not by key: the focus is inside the result, a page of its own.
-    await page.keyboard.type('go to css')
+    // Keys do not reach the app from inside the result, a page of its own.
+    await page.getByRole('separator').focus()
+    await search(page, 'go to css')
     await page.keyboard.press('Enter')
     await settled(page)
     assert.equal(await focused(), 'CSS code', 'brings the code back')
@@ -1093,9 +1136,9 @@ describe('app', { concurrency: 4 }, () => {
 
   scenario('nothing moves for people who prefer that', async (page) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    const shown = await page.getByRole('button', { name: 'Result', exact: true }).evaluate((b) => (b.click(), [document.querySelector('main').dataset.view, document.activeViewTransition]))
+    const shown = await page.getByRole('separator').evaluate((b) => (b.click(), [document.querySelector('main').dataset.view, document.activeViewTransition]))
     assert.deepEqual(shown, ['result', null])
-    await press(page, 'Code')
+    await tapDivider(page)
     await openDots(page)
     assert.equal(await dots(page).evaluate((e) => getComputedStyle(e).transitionDuration), '0s')
     assert.equal(await dots(page).locator('.picture').first().evaluate((e) => getComputedStyle(e).transitionDuration), '0s')
@@ -1251,86 +1294,67 @@ describe('app', { concurrency: 4 }, () => {
       ['document.querySelector("#|")', 'st', 'stage'],
     ],
   }
+  const offered = (page) => page.locator('.code-suggestions:popover-open [role=option]').allTextContents()
+  /** Types come from a worker, so a moment after the list. `!name`: must not be there. */
+  const offers = async (page, expected, message = '') => {
+    let options
+    const wrong = async () => {
+      options = await offered(page)
+      return expected.find((word) => options.includes(word.replace('!', '')) === word.startsWith('!'))
+    }
+    for (const end = Date.now() + 5000; await wrong() && Date.now() < end;) await page.waitForTimeout(20)
+    assert.equal(await wrong(), undefined, `${message}: ${options}`)
+  }
   for (const [name, cases] of Object.entries(suggestions)) scenario(`suggests what fits in ${name}`, async (page) => {
     if (name !== 'HTML') await editor(page, 'HTML').fill('<canvas id="stage" class="special-card"></canvas>')
     for (const [start, text, ...expected] of cases) {
       await write(page, name, start, text)
-      const options = await page.locator('.code-suggestions:popover-open [role=option]').allTextContents()
-      for (const word of expected) assert.equal(options.includes(word.replace('!', '')), !word.startsWith('!'), `${word}, after ${text} in ${start}: ${options}`)
+      await offers(page, expected, `after ${text} in ${start}`)
     }
   })
 
-  scenario('TypeScript suggests by type, and loads only once it is turned on', async (page, context) => {
+  scenario('suggests by type in JS, and loads the types only for that editor', async (page, context) => {
     const loaded = []
-    context.on('request', (r) => { if (/typescript|tsc-/.test(r.url())) loaded.push(r.url()) })
-    const options = page.locator('.code-suggestions:popover-open [role=option]')
-    const code = 'const list = [1].map((n) => ({ zebra: n, label: "" }))\nlist[0].label.|'
-    await write(page, 'JS', code, 'to')
-    assert.ok(!(await options.allTextContents()).includes('toUpperCase'))
-    assert.deepEqual(loaded, [], 'nothing before it is turned on')
-
-    await run(page, 'turn on typescript')
-    await said(page, 'TypeScript is on')
-    await write(page, 'JS', code, 'to')
-    await options.getByText('toUpperCase', { exact: true }).waitFor()
-    await page.keyboard.press('Escape')
-
-    await page.reload()
-    await editor(page, 'HTML').focus()
-    await completing(editor(page, 'HTML'))
-    loaded.length = 0
-    await editor(page, 'JS').focus()
-    await completing(editor(page, 'JS'))
-    await write(page, 'JS', code, 'to')
-    await options.getByText('toUpperCase', { exact: true }).waitFor()
-    assert.ok(loaded.length, 'is remembered, and loads with the JS editor')
-
-    await run(page, 'turn off typescript')
-    await write(page, 'JS', code, 'to')
-    await page.waitForTimeout(300)
-    assert.ok(!(await options.allTextContents()).includes('toUpperCase'))
-  })
-
-  scenario('the TypeScript switch names the size, and agrees with the command', async (page, context) => {
-    const toggle = () => dots(page).getByRole('switch', { name: 'TypeScript 14 MB download' })
-    let release
-    const held = new Promise((done) => (release = done))
-    await context.route(/tsc-.*bin/, async (route) => { await held; await route.continue() })
-    await openDots(page)
-    assert.equal(await toggle().isChecked(), false)
-    await toggle().click()
-    await dots(page).getByText('loading 14 MB…').waitFor()
-    await accessible(page)
-    // Changed their mind while it loads: no error, and it stays off.
-    await dots(page).getByRole('switch').click()
-    await toggle().waitFor()
-    assert.equal(await toggle().isChecked(), false)
-    assert.ok(!(await spoken(page)).some((s) => s.includes('did not load')))
-    release()
-    await toggle().click()
-    await said(page, 'TypeScript is on')
-    assert.equal(await toggle().isChecked(), true)
-    await page.keyboard.press('Escape')
-    await closed(page)
-    await page.reload()
-    await openDots(page)
-    assert.equal(await toggle().isChecked(), true, 'is remembered')
-    await page.keyboard.press('Escape')
-    await run(page, 'turn off typescript')
-    await openDots(page)
-    assert.equal(await toggle().isChecked(), false, 'follows the command')
-  })
-
-  scenario('without the TypeScript compiler, suggestions are as before', async (page, context) => {
-    await context.route(/tsc-.*bin/, (route) => route.fulfill({ status: 404 }))
-    await run(page, 'turn on typescript')
-    await said(page, 'TypeScript did not load')
-    await openDots(page)
-    assert.equal(await dots(page).getByRole('switch', { name: 'TypeScript 14 MB, did not load' }).isChecked(), false)
-    await page.keyboard.press('Escape')
-    await write(page, 'JS', '|', 'document.querySelectorA')
+    context.on('request', (r) => { if (/types-/.test(r.url())) loaded.push(r.url()) })
+    await write(page, 'HTML', '<input id="name">|', '')
+    await write(page, 'CSS', 'a { | }', 'col')
+    assert.deepEqual(loaded, [])
+    const js = await write(page, 'JS', 'const list = [1].map((n) => ({ zebra: n, label: "" }))\nlist[0]|', '.z')
+    await offers(page, ['zebra'])
+    assert.equal((await offered(page)).length, 1, 'nothing but what the object has')
     await page.keyboard.press('Tab')
-    assert.equal(await editor(page, 'JS').inputValue(), 'document.querySelectorAll')
+    assert.match(await js.inputValue(), /list\[0\]\.zebra$/)
+    await page.keyboard.type('.toF')
+    await offers(page, ['toFixed'])
+    // What is not there is guessed, as without types.
+    await write(page, 'JS', 'const list = []\nlist|', '.app')
+    await offers(page, ['append'])
+    await write(page, 'JS', 'const field = document.querySelector("#name")\nfield|', '.sel')
+    await offers(page, ['select', 'selectionStart'])
+    assert.equal(loaded.length, 1)
+  })
+
+  scenario('without the types, suggestions are guesses, and work the same', async (page, context) => {
+    await context.route(/types-/, (route) => route.abort())
+    await write(page, 'JS', 'const list = [1]\nlist|', '.pus')
+    await offers(page, ['push'])
+    await page.keyboard.press('Tab')
+    assert.match(await editor(page, 'JS').inputValue(), /list\.push$/)
+  })
+
+  scenario('types that arrive late keep the chosen suggestion', async (page, context) => {
+    const arrive = Promise.withResolvers()
+    await context.route(/types-/, async (route) => {
+      await arrive.promise
+      await route.continue()
+    })
+    await write(page, 'JS', 'const words = new Set()\nwords|', '.ad')
+    const guesses = await offered(page)
+    assert.ok(guesses.includes('add') && guesses.length > 1, String(guesses))
+    for (let i = 0; i < guesses.indexOf('add'); i++) await page.keyboard.press('ArrowDown')
+    arrive.resolve()
+    await offers(page, ['add', ...guesses.filter((g) => g !== 'add').map((g) => `!${g}`)])
+    assert.equal(await page.locator('.code-suggestions [aria-selected=true]').textContent(), 'add')
   })
 
   scenario('a suggestion with an argument leaves the caret in it', async (page) => {
@@ -1572,7 +1596,7 @@ describe('app', { concurrency: 4 }, () => {
     const other = await context.newPage()
     await other.goto(link)
     await reopened(other, 'Shared')
-    await press(other, 'Code')
+    await tapDivider(other)
     await load(other, htmlFile('<p>loaded</p>', 'my file.htm'))
     await reopened(other, 'my file')
     await editor(other, 'HTML').fill('<p>edited</p>')

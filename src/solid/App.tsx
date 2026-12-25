@@ -1,6 +1,7 @@
 import { createEffect, createSignal, onSettled } from 'solid-js'
 import { createEditor } from '../editor/editor'
 import { createHistory } from '../editor/history'
+import { run } from '../core/background'
 import { createCommands } from '../core/commands'
 import { createLayout, type Layout, type Place } from '../core/layout'
 import { applyTheme, type Theme } from '../core/theme'
@@ -70,6 +71,7 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
         onInput: (value) => edit(f, value),
         history,
         onMove: move,
+        membersAt: (at) => run('membersAt', at),
       })
     session = createSession(dot, foreign, preview, history, setStatus)
     commands = createCommands({ history, session, layout, tell, move, duplicate, switchTheme })
@@ -103,7 +105,7 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
             ))}
           </div>
         </div>
-        <div role="separator" tabindex="0" aria-label="Resize code and result" aria-controls="sheet" />
+        <div role="separator" tabindex="0" aria-label="Resize code and result" title="Drag to resize. A click hides the code, or brings it back." aria-controls="sheet" />
         <section class="preview" id="result" aria-label="Result" ref={preview}>
           <p class="blank" hidden={!blank()}>Your page shows up here</p>
         </section>
@@ -112,7 +114,6 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
         <button type="button" class="key logo" aria-label="dotfivepen, dots" title="Dots and search (Ctrl or ⌘ K)" onClick={() => commands.openDots()}>
           <svg viewBox="0 0 5 5" aria-hidden="true"><path d={FIVE} /><path class="hot" d="M.5 4.5h0" /></svg>
         </button>
-        <button type="button" class="flip" onClick={() => layout.toggle('result', false)}>{shown() === 'result' ? 'Code' : 'Result'}</button>
         {/* knob.ts makes it turn. */}
         <div class="knob" role="slider" tabindex="0" aria-label="Time" aria-valuenow="0" title="Turn left to undo, right to redo. A click undoes.">time</div>
         <div class="screen">
