@@ -5,6 +5,7 @@ import css from 'microlighter/grammars/css.js'
 import html from 'microlighter/grammars/html.js'
 import js from 'microlighter/grammars/javascript.js'
 import md from './markdown.ts'
+import { shared } from './splice.ts'
 
 type Captures = Record<string, { name: string }>
 type Rule = {
@@ -107,8 +108,7 @@ export function createTokenizer(language: string) {
   /** All tokens that overlap text[from, to), and maybe some before it. */
   return (text: string, from: number, to: number): Token[] => {
     if (text !== known) {
-      let same = 0
-      while (same < known.length && known[same] === text[same]) same++
+      const same = shared(known, text)
       resumable = resumable.filter((at) => at === 0 || at <= same - REACH)
       known = text
     }

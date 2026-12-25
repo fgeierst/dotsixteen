@@ -2,7 +2,7 @@
 // Chrome that splits into single characters as soon as anything else on the page changes
 // while typing, and the scripted edits that feed it take seconds on a few thousand lines.
 // `joined`: is one step with the edit before it, which may be in another editor.
-import { splice } from './splice'
+import { shared, splice } from './splice'
 
 export type Edit = { field: string; at: number; del: string; ins: string; time: number; open: boolean; joined?: boolean | 1 }
 
@@ -151,11 +151,8 @@ export function createHistory() {
         if (replay || composing || text === known.get(field)) return
         const before = held?.text ?? known.get(field)!
         if (held?.edit) done.pop()
-        const shortest = Math.min(text.length, before.length)
-        let start = 0
-        while (start < shortest && text[start] === before[start]) start++
-        let end = 0
-        while (end < shortest - start && text.at(-1 - end) === before.at(-1 - end)) end++
+        const start = shared(text, before)
+        const end = Math.min(shared(text, before, true), Math.min(text.length, before.length) - start)
         const del = before.slice(start, before.length - end)
         const ins = text.slice(start, text.length - end)
         // A paste stays a step of its own; only single key presses join up.

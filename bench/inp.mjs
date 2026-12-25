@@ -61,10 +61,14 @@ const keys = (text) => async (page) => {
     await page.waitForTimeout(80)
   }
 }
+/** With the on-screen keyboard there is no divider. */
+const leave = (page) => page.evaluate(() => document.activeElement.blur())
 const press = (key) => (page) => page.keyboard.press(key)
 /** Where it is, whatever lies over it: a textarea lies over the painted code. */
 const tap = (selector) => async (page) => {
-  const { x, y, width, height } = await page.locator(selector).first().boundingBox()
+  const box = await page.locator(selector).first().boundingBox()
+  if (!box) throw new Error(`Nothing to tap: ${selector}`)
+  const { x, y, width, height } = box
   await (args.phone ? page.touchscreen : page.mouse)[args.phone ? 'tap' : 'click'](x + width / 2, y + height / 2)
 }
 
@@ -84,7 +88,7 @@ const SESSION = [
   { name: 'copy link', shows: () => !!document.querySelector('.more:popover-open'), run: tap('.copy') },
   { name: 'one language alone', shows: () => !!document.querySelector('[data-folded]'), before: (p) => p.keyboard.press('Escape'), run: tap('#css-label') },
   { name: 'all languages', run: tap('#css-label') },
-  { name: 'result alone', shows: () => document.querySelector('main').dataset.view === 'result', run: tap('[role=separator]') },
+  { name: 'result alone', before: leave, shows: () => document.querySelector('main').dataset.view === 'result', run: tap('[role=separator]') },
   { name: 'code again', run: tap('[role=separator]') },
   { name: 'open the dots, first', shows: () => !!document.querySelector('#dots[open] .tile'), run: tap('.logo'), settle: 1000 },
   { name: 'close the dots', shows: () => !document.querySelector('#dots[open]'), run: press('Escape') },
@@ -98,7 +102,7 @@ const SESSION = [
   { name: 'Enter, 50 KB', open: LARGE, run: press('Enter') },
   { name: 'undo by key, 50 KB', open: LARGE, run: press('Control+z') },
   { name: 'type in CSS, 50 KB', open: LARGE, before: (p) => caretIn(p, 'css'), run: keys(' .a{gap:1') },
-  { name: 'result alone, 50 KB', shows: () => document.querySelector('main').dataset.view === 'result', open: LARGE, run: tap('[role=separator]') },
+  { name: 'result alone, 50 KB', before: leave, shows: () => document.querySelector('main').dataset.view === 'result', open: LARGE, run: tap('[role=separator]') },
   { name: 'code again, 50 KB', open: LARGE, run: tap('[role=separator]') },
   { name: 'open the dots, 50 KB', shows: () => !!document.querySelector('#dots[open] .tile'), open: LARGE, run: tap('.logo'), settle: 1000 },
 ]

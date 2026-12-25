@@ -14,7 +14,8 @@
     "check": "node node_modules/typescript/bin/tsc --noEmit",
     "test": "npm run build && node --test test/*.test.mjs",
     "fuzz": "node --test test/fuzz-*.test.mjs",
-    "perf": "npm run build && node bench/perf.mjs dist"
+    "perf": "npm run build && node bench/perf.mjs dist",
+    "inp": "npm run build && node bench/inp.mjs dist"
   },
   "devDependencies": {
     "@solidjs/vite-plugin": "^3.0.1",
