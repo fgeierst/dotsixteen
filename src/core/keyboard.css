@@ -16,13 +16,9 @@
 }
 
 [data-keyboard] .app { min-height: 0; }
-@media not ((min-width: 40rem) and (min-aspect-ratio: 1)) {
-  [data-keyboard] .app {
-    [role='separator'] { display: none; }
-    .preview { flex-basis: 26%; }
-  }
+[data-keyboard]:not([data-wide]) .app {
+  [role='separator'] { display: none; }
+  .preview { flex-basis: 26%; }
 }
 /* Beside the result, the line goes to the keyboard too. */
-@media (min-width: 40rem) and (min-aspect-ratio: 1) {
-  #app[data-typing] { grid-template-rows: minmax(0, 1fr) auto; .sheet { grid-row: 1; } .bar { grid-row: 2; } }
-}
+#app[data-wide][data-typing] { grid-template-rows: minmax(0, 1fr) auto; .sheet { grid-row: 1; } .bar { grid-row: 2; } }

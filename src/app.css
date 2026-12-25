@@ -19,7 +19,8 @@
   --html: light-dark(#1b4fd6, #93b3ff);
   --css: light-dark(#7d5200, #ffc94a);
   --js: light-dark(#a8330a, #ff8f63);
-  --wide-min: 20rem;
+  /* Room for the name in the bar. */
+  --wide-min: 24rem;
 }
 #html { --lamp: #7ea2ff; }
 #css { --lamp: #ffb81c; }
@@ -120,8 +121,9 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   &::after { content: ''; position: absolute; inset: 0; margin: auto; width: 0.25rem; height: 0.25rem; border-radius: 50%; background: var(--muted); color: var(--muted); box-shadow: -0.75rem 0, -0.375rem 0, 0.375rem 0, 0.75rem 0; @media (forced-colors: active) { width: 1.75rem; border-radius: 0; background: CanvasText; } }
 }
 
-@media (min-width: 40rem) and (min-aspect-ratio: 1) {
-  #app { display: grid; grid-template: auto minmax(0, 1fr) / max(var(--wide-min), var(--wide)) 0.5rem minmax(0, 1fr); }
+/* `data-wide` is set by layout.ts: a media query would take the page above an on-screen keyboard for a wide window. */
+#app[data-wide] { display: grid; grid-template: auto minmax(0, 1fr) / max(var(--wide-min), var(--wide)) 0.5rem minmax(0, 1fr); }
+:where([data-wide]) {
   .app { grid-area: 1 / 1 / -1 / -1; display: grid; grid-template: subgrid / subgrid; }
   .sheet { grid-area: 2 / 1; }
   [role='separator'] { grid-area: 1 / 2 / -1; cursor: col-resize; &::after { box-shadow: 0 -0.75rem, 0 -0.375rem, 0 0.375rem, 0 0.75rem; @media (forced-colors: active) { width: 0.25rem; height: 1.75rem; } } }
@@ -138,9 +140,9 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
     max-width: 100%;
     border-radius: 0 0.6875rem 0 0;
     background: var(--case);
-    @media (min-width: 40rem) and (min-aspect-ratio: 1) { inset: 0 auto auto 0; border-radius: 0 0 0.6875rem; }
+    :where([data-wide]) & { inset: 0 auto auto 0; border-radius: 0 0 0.6875rem; }
     .knob, .copy, &:has(.status[hidden]) .screen { display: none; }
-    .screen { flex: 0 1 15rem; }
+    .screen { flex: 0 1 auto; width: 15rem; }
     .flip::before { rotate: 180deg; }
   }
 }
@@ -219,6 +221,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 /* Code or result, white or black: it turns around. */
 .flip { width: auto; min-width: 3rem; height: auto; min-height: 3rem; text-transform: lowercase; &::before { border-radius: 0.4375rem; background: linear-gradient(135deg, #f3f4f3 50%, #141616 50.5%) border-box; } }
 .screen {
+  container-type: inline-size;
   /* Its text changes with every edit, and moves nothing else. */
   contain: layout paint;
   flex: 1;
@@ -239,7 +242,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .status, .size { color: var(--muted); font-size: 0.75rem; }
 .status { padding-bottom: 0.25rem; &.problem { color: var(--problem); } }
 
-@media (max-width: 40rem) { .size { display: none; } }
+/* The name goes first. */
+@container (max-width: 14rem) { .size { display: none; } }
 
 /* While a file is dragged over the page. The result would keep the drop to itself. */
 [data-dropping] {

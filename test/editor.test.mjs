@@ -64,7 +64,8 @@ const show = (text, language) => tokenize(text, language).map(([a, b, g]) => `${
 test('tokenizes the three languages, nested ones included', () => {
   assert.deepEqual(show('const a = `x${1}` // c', 'js'), ['keyword:const', 'property:a', 'string:`x${1}`', 'number:1', 'comment:// c'])
   assert.deepEqual(show('i<n; let b', 'js'), ['keyword:let', 'property:b'])
-  assert.deepEqual(show('p { color: red }', 'css'), ['tag:p', 'property:color'])
+  assert.deepEqual(show('p { color: red }', 'css'), ['tag:p', 'property:color', 'color:red'])
+  assert.deepEqual(show('.red { --tan: #abc; background: dark-red red-x tan }', 'css'), ['tag:.red', 'property:--tan', 'color:#abc', 'property:background', 'color:tan'])
   assert.ok(show('<style>p { top: 1px }</style>', 'html').includes('property:top'))
   assert.ok(show('<script>let x</script>', 'html').includes('keyword:let'))
 })

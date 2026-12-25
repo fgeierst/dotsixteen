@@ -7,7 +7,7 @@ This one asks how far the platform itself gets us today, and measures every step
 It is a small HTML/CSS/JS playground: one sheet with the code, the live result, and one thin line of controls. In a wide window the two are side by side, in a tall one the result is on top.
 A "dot" is stored in its own link, so there is no server and no account.
 
-The whole app is one 32 kB page (gzipped). On a CPU slowed down 4x and simulated 4G it paints in about 0.3 s, and typing costs about 27 ms per key.
+The whole app is one 34 kB page (gzipped). On a CPU slowed down 4x and simulated 4G it paints in about 0.3 s, and typing costs about 27 ms per key.
 
 ## The building blocks that make it fast
 
@@ -121,13 +121,14 @@ A failure prints the smallest case it found and the command that replays it (`SE
 ## How it works
 
 - **The code** is one sheet that scrolls from HTML to CSS to JS. A click on a heading folds the other two away, and a second one brings them back. The black and white key next to the logo shows the result alone; then it says Code, and brings the code back.
+- **Long lines** go on in the next row, so the code never scrolls sideways.
 - **The time knob** is undo and redo: turn it left or right, or use the arrow keys. A click undoes one step.
-- **Numbers** in the code are underlined. Click one, and it is on a knob at the end of its line: drag that to the right or up, with Shift ten times as fast. Alt ↑ and ↓ do the same for the number at the cursor. A whole turn is one step to undo.
+- **Numbers and colors** in the code are underlined. Click one, and it is on a knob at the end of its line: drag that to the right or up, with Shift ten times as fast. Alt ↑ and ↓ do the same for the one at the cursor. A color (in CSS, by name or as `#abc`) goes around the color wheel, and a gray gets lighter or darker. A whole turn is one step to undo.
 - **The result** reaches the edges of the window. Shown alone, it has the page to itself.
 - **A link** from someone else opens on its result. What you change is your own copy. Your own dots open on the code, with the cursor where you left it.
 - **Copy link** copies at once, and then offers other ways to share: another app, the result in a new tab, an HTML file, or Markdown.
 - **Saving** is silent. The display only speaks up when there is something to know, such as a link that is too long.
-- **On a touch screen** the time knob and the symbols that the language needs are above the on-screen keyboard. On a phone, suggestions take the place of the symbols. A tap on a number opens its knob and not the keyboard.
+- **On a touch screen** the time knob and the symbols that the language needs are above the on-screen keyboard. On a phone, suggestions take the place of the symbols. A tap on a number or a color opens its knob and not the keyboard. The keyboard does not change how code and result are arranged.
 
 ## Dots and search
 

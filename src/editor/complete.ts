@@ -255,7 +255,7 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, rep
   root.append(word)
   const place = (rect: DOMRect) => {
     const from = root.getBoundingClientRect()
-    word.style.cssText = `left: ${rect.left - from.left + root.scrollLeft}px; top: ${rect.top - from.top}px; width: ${rect.width}px`
+    word.style.cssText = `left: ${rect.left - from.left}px; top: ${rect.top - from.top}px; width: ${rect.width}px`
   }
 
   const update = () => {

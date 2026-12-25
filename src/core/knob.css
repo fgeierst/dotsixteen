@@ -37,6 +37,15 @@
 #html + .patch { --lamp: var(--html-lamp); }
 #css + .patch { --lamp: var(--css-lamp); }
 #js + .patch { --lamp: var(--js-lamp); }
+/* For a color: all hues around the one it has now. The dot shows on any of them. */
+.patch[data-color] .knob::before {
+  background:
+    radial-gradient(circle at 50% 12%, #fff 4%, #111 5% 8%, #0000 9%),
+    radial-gradient(circle closest-side, var(--color) 58%, #111 60% 64%, #0000 66%),
+    conic-gradient(in hsl longer hue, red, red);
+}
+/* In the first row it reaches over the heading, which would cover it. */
+.patch[data-top] { z-index: 3; }
 [data-folded] + .patch { display: none; }
 .knob:active { cursor: grabbing; }
 

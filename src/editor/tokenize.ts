@@ -24,7 +24,7 @@ type Context = { rule: Rule; grammar: Grammar }
 type Offsets = [number, number]
 type Match = { indices: (Offsets | undefined)[]; 0?: string }
 
-export const GROUPS = ['string', 'comment', 'keyword', 'number', 'function', 'tag', 'property', 'constant'] as const
+export const GROUPS = ['string', 'comment', 'keyword', 'number', 'function', 'tag', 'property', 'constant', 'color'] as const
 export type Group = (typeof GROUPS)[number]
 export type Token = [start: number, end: number, group: Group]
 
@@ -33,6 +33,9 @@ const grammars = { html, css, js } as unknown as Record<string, Grammar>
 const [cssRules, jsRules] = [grammars.css.repository!, grammars.js.repository!]
 cssRules['rule-set'].begin = cssRules['rule-set'].begin!.replace('[^@{};<]*?', '[^@{};<]{0,200}?')
 jsRules.properties.match = jsRules.properties.match!.replace('|', '|(?<![\\w$])')
+// It knows colors only as `#abc`.
+const COLORS = 'aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen'
+cssRules.values.patterns!.push({ match: `(?<![\\w-])(?:${COLORS.replaceAll(' ', '|')})(?![\\w(-])`, name: 'constant.other.color' })
 // Dots are plain JS, where `i<n` is a comparison and not the start of a JSX tag.
 grammars.js.patterns = grammars.js.patterns.filter((r) => !r.include?.startsWith('#jsx'))
 
@@ -43,6 +46,7 @@ const SCOPES: [RegExp, Group][] = [
   [/^comment/, 'comment'],
   [/^string(?!\.unquoted\.raw)|^punctuation\.definition\.string/, 'string'],
   [/^constant\.numeric/, 'number'],
+  [/^constant\.other\.color/, 'color'],
   [/^(constant|support\.class)/, 'constant'],
   [/^(keyword|storage)/, 'keyword'],
   [/^entity\.name\.(tag|selector)/, 'tag'],

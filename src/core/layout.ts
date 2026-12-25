@@ -9,8 +9,6 @@ export type Place = Field | 'result'
 
 const KEY = 'layout'
 const [MIN, MAX, STEP] = [20, 75, 5]
-/** The one rule: in a wide window the sheet is beside the result, in others below it. Also in app.css. */
-const WIDE = matchMedia('(min-width: 40rem) and (min-aspect-ratio: 1)')
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!
 
@@ -28,12 +26,20 @@ export function createLayout(onShow: (place?: Place) => void) {
     split = { wide: wide ?? (before === after ? split.wide : (before / (before + after)) * 100), tall: tall ?? split.tall }
   } catch {} // Blocked, damaged or empty: use the default.
 
-  const side = () => (WIDE.matches ? 'wide' : 'tall')
+  /** What an on-screen keyboard takes from the height of the page. */
+  let covered = 0
+  let [width, height] = [innerWidth, innerHeight]
+  /** The one rule: in a wide window the sheet is beside the result, in others below it. A keyboard does not change that. */
+  const isWide = () => matchMedia('(min-width: 40rem)').matches && innerWidth >= innerHeight + covered
+  let wide = isWide()
+
+  const side = () => (wide ? 'wide' : 'tall')
   const place = (percent = split[side()]) => {
     split[side()] = percent
     // On whole pixels, so that its dots are sharp and in the middle.
     for (const s of ['wide', 'tall'] as const) main.parentElement!.style.setProperty(`--${s}`, `round(${(split[s] = Math.min(MAX, Math.max(MIN, split[s])))}%, 1px)`)
-    separator.ariaOrientation = WIDE.matches ? 'vertical' : 'horizontal'
+    main.parentElement!.toggleAttribute('data-wide', wide)
+    separator.ariaOrientation = wide ? 'vertical' : 'horizontal'
     // Of 0 to 100, unless said otherwise.
     separator.ariaValueNow = String(Math.round(split[side()]))
   }
@@ -42,7 +48,16 @@ export function createLayout(onShow: (place?: Place) => void) {
       localStorage.setItem(KEY, JSON.stringify({ ...JSON.parse(localStorage.getItem(KEY) ?? '{}'), ...split }))
     } catch {} // Storage may be blocked. Then it lasts until the page closes.
   }
-  WIDE.addEventListener('change', () => place())
+  addEventListener('resize', () => {
+    // With a mouse, somebody has only made the window smaller.
+    if (!matchMedia('(pointer: coarse)').matches) covered = 0
+    // Another width: the device was turned, and the keyboard stays as it was.
+    else if (innerWidth === width) covered = Math.max(0, covered + height - innerHeight)
+    ;[width, height] = [innerWidth, innerHeight]
+    if (wide === isWide()) return
+    wide = !wide
+    place()
+  })
   place()
 
   // Capturing the pointer keeps the drag going over the result's iframe.
@@ -57,7 +72,7 @@ export function createLayout(onShow: (place?: Place) => void) {
     if (!separator.hasPointerCapture(e.pointerId)) return
     const [a, b] = [$('.sheet'), $('#result')].map((el) => el.getBoundingClientRect())
     const { width, height } = separator.getBoundingClientRect()
-    place(100 * (WIDE.matches ? (e.clientX - width / 2 - a.left) / (b.right - a.left) : (e.clientY - height / 2 - b.top) / (a.bottom - b.top)))
+    place(100 * (wide ? (e.clientX - width / 2 - a.left) / (b.right - a.left) : (e.clientY - height / 2 - b.top) / (a.bottom - b.top)))
   })
   separator.addEventListener('lostpointercapture', save)
   separator.addEventListener('keydown', (e) => {
@@ -107,6 +122,6 @@ export function createLayout(onShow: (place?: Place) => void) {
   // The empty space below the last language belongs to it.
   code.addEventListener('click', (e) => e.target === code && sections.findLast((s) => !s.matches('[data-folded]'))!.querySelector('textarea')!.focus())
 
-  return { go, toggle, reveal }
+  return { go, toggle, reveal, covered: () => covered }
 }
 export type Layout = ReturnType<typeof createLayout>
