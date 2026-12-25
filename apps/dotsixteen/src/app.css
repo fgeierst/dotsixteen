@@ -235,6 +235,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   > * { flex: none; }
   .key { padding: 0; }
 }
+.key.logo svg { width: 2rem; }
 .logo path { stroke-width: 0.9; }
 .hot { stroke: #ff5a1f; }
 .knob {

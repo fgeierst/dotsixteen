@@ -1,7 +1,7 @@
 // Values in CSS and HTML that are one of a few words, as in `display: flex` or `type="email"`. They are underlined,
 // and a click, or Alt and an arrow key, lists the others. Loads with the dots, a second after the start.
 import * as names from 'virtual:names'
-import { from, styleLists } from '@dotfive/dot/editor/list'
+import { from, styleLists } from '@dotsixteen/dot/editor/list'
 import type { App } from './commands'
 import { element, style } from './element'
 import css from './options.css?inline'

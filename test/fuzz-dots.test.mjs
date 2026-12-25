@@ -17,7 +17,7 @@ const LIMIT = 50
 
 let load
 before(async () => {
-  const { js } = await bundle('Dots', `export * from '/apps/dotfive/src/core/dots.ts'`, [{
+  const { js } = await bundle('Dots', `export * from '/apps/dotsixteen/src/core/dots.ts'`, [{
     name: 'scaled down',
     enforce: 'pre',
     transform: (code, id) => (id.endsWith('dots.ts') ? code.replace('UNDO_SPACE = 2_000_000', `UNDO_SPACE = ${UNDO_SPACE}`) : null),

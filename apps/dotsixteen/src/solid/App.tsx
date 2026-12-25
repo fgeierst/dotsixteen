@@ -1,15 +1,15 @@
 import { createEffect, createSignal, onSettled } from 'solid-js'
-import { createEditor } from '@dotfive/dot/editor/editor'
-import { createHistory } from '@dotfive/dot/editor/history'
-import { run } from '@dotfive/dot/background'
+import { createEditor } from '@dotsixteen/dot/editor/editor'
+import { createHistory } from '@dotsixteen/dot/editor/history'
+import { run } from '@dotsixteen/dot/background'
 import { createCommands } from '../core/commands'
 import { createLayout, type Layout, type Place } from '../core/layout'
 import { applyTheme, type Theme } from '../core/theme'
 import { transition } from '../core/transition'
-import { FIELDS, LABELS, type Field, type Dot } from '@dotfive/dot/dot'
+import { FIELDS, LABELS, type Field, type Dot } from '@dotsixteen/dot/dot'
 import { acceptDrops } from '../core/pick'
 import { createSession, type Session, type Status } from '../core/session'
-import { FIVE, LINK, PLAY, PLACEHOLDERS } from '../core/ui'
+import { SIXTEEN, LINK, PLAY, PLACEHOLDERS } from '../core/ui'
 
 /** Long code would take too long to read out. */
 const inWords = (code: string, what: string) => {
@@ -55,7 +55,7 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
   const switchTheme = (to: Theme) => transition('theme', () => applyTheme(to))
 
   createEffect(title, (t) => {
-    document.title = `${t || 'Untitled'} · dotfive`
+    document.title = `${t || 'Untitled'} · dotsixteen`
   })
 
   onSettled(() => {
@@ -94,7 +94,7 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
       </nav>
       <p id="hint" hidden>Press Escape, then Tab to leave the editor</p>
       <main class="app" data-view={foreign ? 'result' : 'code'}>
-        <h1 class="spoken">dotfive</h1>
+        <h1 class="spoken">dotsixteen</h1>
         <div class="sheet" id="sheet">
           <div class="code-sheet" ref={sheet}>
             {FIELDS.map((f) => (
@@ -112,8 +112,8 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
         </section>
       </main>
       <header class="bar">
-        <button type="button" class="key logo" aria-label="dotfive, dots" title="Dots and search (Ctrl or ⌘ K)" onClick={() => commands.openDots()}>
-          <svg viewBox="0 0 5 5" aria-hidden="true"><path d={FIVE} /><path class="hot" d="M.5 4.5h0" /></svg>
+        <button type="button" class="key logo" aria-label="dotsixteen, dots" title="Dots and search (Ctrl or ⌘ K)" onClick={() => commands.openDots()}>
+          <svg viewBox="0 0 8 5" aria-hidden="true"><path d={SIXTEEN} /><path class="hot" d="M.5 4.5h0" /></svg>
         </button>
         {/* knob.ts makes it turn. */}
         <div class="knob" role="slider" tabindex="0" aria-label="Time" aria-valuenow="0" title="Turn left to undo, right to redo. A click undoes.">time</div>

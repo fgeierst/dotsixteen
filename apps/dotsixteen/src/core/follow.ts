@@ -1,7 +1,7 @@
 // The preview tab: only the result, live, for as long as an editor in this browser has the dot open.
 // Loaded on demand. It must not import from the entry, which is inlined in the page, so that hands over what is needed.
 import type { Message, openChannel } from './mirror'
-import type { createPreview } from '@dotfive/dot/preview'
+import type { createPreview } from '@dotsixteen/dot/preview'
 import css from './follow.css?inline'
 
 /** How long an editor gets to answer. A later answer still works. */
@@ -54,7 +54,7 @@ export function follow(host: HTMLElement, id: string, tools: { openChannel: type
     ask()
   }
 
-  document.title = 'Preview · dotfive'
+  document.title = 'Preview · dotsixteen'
   const timer = setTimeout(() => {
     host.innerHTML = NO_EDITOR
     document.ariaNotify('This preview needs its editor')

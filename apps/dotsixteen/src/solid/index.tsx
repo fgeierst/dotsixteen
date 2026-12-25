@@ -1,5 +1,5 @@
 import { render } from '@solidjs/web'
-import type { Dot } from '@dotfive/dot/dot'
+import type { Dot } from '@dotsixteen/dot/dot'
 import { App } from './App'
 
 export const mount = (target: HTMLElement, dot: Dot, foreign: boolean, notice: string) => {

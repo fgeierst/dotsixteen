@@ -1,14 +1,14 @@
 // Opens the dots, on Ctrl/⌘ K and behind the logo, and what follows on copying the link. Both
 // are in a chunk of their own, which must not import code that the app uses: that would split
 // the app bundle. So it is passed in.
-import { run } from '@dotfive/dot/background'
-import { decodeDot } from '@dotfive/dot/codec'
-import { FIELDS, LABELS } from '@dotfive/dot/dot'
+import { run } from '@dotsixteen/dot/background'
+import { decodeDot } from '@dotsixteen/dot/codec'
+import { FIELDS, LABELS } from '@dotsixteen/dot/dot'
 import { deleteDot, dotUrl, recentDots, timeAgo } from './dots'
-import type { History } from '@dotfive/dot/editor/history'
-import { replace } from '@dotfive/dot/editor/keys'
-import { marking } from '@dotfive/dot/editor/editor'
-import { GROUPS, learnColors } from '@dotfive/dot/editor/tokenize'
+import type { History } from '@dotsixteen/dot/editor/history'
+import { replace } from '@dotsixteen/dot/editor/keys'
+import { marking } from '@dotsixteen/dot/editor/editor'
+import { GROUPS, learnColors } from '@dotsixteen/dot/editor/tokenize'
 import { PLAY } from './ui'
 import type { Layout } from './layout'
 import { pickFile } from './pick'

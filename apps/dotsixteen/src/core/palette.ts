@@ -4,7 +4,7 @@
 // Also what is offered after copying the link, because those are commands too.
 import type { App } from './commands'
 import type { Theme } from './theme'
-import type { Dot } from '@dotfive/dot/dot'
+import type { Dot } from '@dotsixteen/dot/dot'
 import { element, icon, style, text } from './element'
 import { showErrors } from './errors'
 import { addFormatting, formatCode, FORMATTED } from './formatting'
@@ -183,7 +183,7 @@ const commandsOf = (app: App): Item[] => {
     theme('system'),
     theme('light'),
     theme('dark'),
-    { title: 'dotfive on GitHub', icon: ICONS.out, words: 'source about', run: () => open(GITHUB, '_blank', 'noopener') },
+    { title: 'dotsixteen on GitHub', icon: ICONS.out, words: 'source about', run: () => open(GITHUB, '_blank', 'noopener') },
   ]
 }
 

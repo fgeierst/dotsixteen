@@ -13,7 +13,7 @@ test('a save that storage refuses deletes no other dot', async () => {
       items.set(key, value)
     },
   }
-  const { recentDots, rememberDot } = await import('../apps/dotfive/src/core/dots.ts')
+  const { recentDots, rememberDot } = await import('../apps/dotsixteen/src/core/dots.ts')
   for (let i = 0; i < 50; i++) rememberDot(`id${i}`, '', '1abc')
   const before = [...items]
   refuse = true

@@ -5,7 +5,7 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
-# <dot-five> is for pages of any origin.
+# <dot-sixteen> is for pages of any origin.
 /embed/*
   Access-Control-Allow-Origin: *
 

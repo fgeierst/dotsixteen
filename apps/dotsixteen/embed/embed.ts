@@ -1,8 +1,8 @@
 // A dot in an <iframe>, for pages that allow no scripts of others, such as an LMS: /embed/?view=split#dot=1…
 // The bar is always there: it tells whose page this is, and that the dot in it could be from anyone.
 import css from './embed.css?inline'
-import '@dotfive/dot/dot-five'
-import { decodeDot, encodeDot } from '@dotfive/dot/codec'
+import '@dotsixteen/dot/dot-sixteen'
+import { decodeDot, encodeDot } from '@dotsixteen/dot/codec'
 
 const sheet = new CSSStyleSheet()
 sheet.replaceSync(css)
@@ -16,7 +16,7 @@ async function show() {
   const bar = document.createElement('footer')
   const open = document.createElement('a')
   open.target = '_blank'
-  open.textContent = 'Open in dotfive'
+  open.textContent = 'Open in dotsixteen'
   open.href = `../${dot ? location.hash : ''}`
   const name = document.createElement('p')
   name.textContent = dot ? dot.title || 'Untitled' : 'This link holds no dot'
@@ -24,8 +24,8 @@ async function show() {
   const main = document.createElement('main')
   document.body.replaceChildren(main, bar)
   if (!dot) return
-  document.title = `${name.textContent} · dotfive`
-  const el = document.createElement('dot-five')
+  document.title = `${name.textContent} · dotsixteen`
+  const el = document.createElement('dot-sixteen')
   el.setAttribute('view', new URLSearchParams(location.search).get('view') ?? 'split')
   el.setAttribute('label', name.textContent!)
   el.dot = dot

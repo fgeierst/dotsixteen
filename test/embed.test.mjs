@@ -1,4 +1,4 @@
-// <dot-five> on the pages of others, and the page for an <iframe>: what the app never meets, because its page is its own.
+// <dot-sixteen> on the pages of others, and the page for an <iframe>: what the app never meets, because its page is its own.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -11,11 +11,11 @@ import { serve } from '../bench/lib/serve.mjs'
 const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
 const link = (...dot) => `#dot=1${deflateRawSync(JSON.stringify(dot)).toString('base64url')}`
 
-const CARD = `<dot-five label="Card">
+const CARD = `<dot-sixteen label="Card">
 <pre data-lang="html">&lt;button>Press&lt;/button>&lt;p>0&lt;/p></pre>
 <pre data-lang="css">
 button { color: rgb(1, 2, 3) }</pre>
-<pre data-lang="js">document.querySelector('button').onclick = () => document.querySelector('p').textContent++</pre></dot-five>`
+<pre data-lang="js">document.querySelector('button').onclick = () => document.querySelector('p').textContent++</pre></dot-sixteen>`
 
 let browser, ours, theirs, pages
 before(async () => {
@@ -25,13 +25,13 @@ before(async () => {
     const { body, csp } = pages[req.url] ?? {}
     if (!body) return res.writeHead(404).end()
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', ...(csp && { 'content-security-policy': csp }) })
-      .end(`<!doctype html><html lang="de"><head><title>Theirs</title><script type="module" src="${ours.url}/embed/dot-five.js"></script></head><body><main><h1>Theirs</h1>${body}</main></body></html>`)
+      .end(`<!doctype html><html lang="de"><head><title>Theirs</title><script type="module" src="${ours.url}/embed/dot-sixteen.js"></script></head><body><main><h1>Theirs</h1>${body}</main></body></html>`)
   })
   await new Promise((done) => server.listen(0, '127.0.0.1', done))
   theirs = { url: `http://127.0.0.1:${server.address().port}`, close: () => { server.closeAllConnections(); server.close() } }
   pages = {
-    '/two': { body: `${CARD}<dot-five label="Other" src="${ours.url}/${link('T', '<p id=other>Other</p>', '', '')}" view="result"></dot-five>` },
-    '/bad': { body: `<dot-five src="${ours.url}/#dot=1nonsense">Look at <a href="/two">two</a></dot-five>` },
+    '/two': { body: `${CARD}<dot-sixteen label="Other" src="${ours.url}/${link('T', '<p id=other>Other</p>', '', '')}" view="result"></dot-sixteen>` },
+    '/bad': { body: `<dot-sixteen src="${ours.url}/#dot=1nonsense">Look at <a href="/two">two</a></dot-sixteen>` },
     '/no-eval': { body: CARD, csp: `script-src 'unsafe-inline' ${ours.url}; worker-src blob: ${ours.url}` },
     '/no-worker': { body: CARD, csp: `script-src 'unsafe-inline' ${ours.url}; worker-src 'none'` },
     '/strict': { body: CARD, csp: `script-src ${ours.url}; style-src 'self'; worker-src 'none'` },
@@ -58,8 +58,8 @@ const scenario = (name, path, fn) => test(name, { timeout: 30_000 }, async () =>
   }
 })
 const code = (page, name) => page.getByRole('textbox', { name: `${name} code` })
-const result = (page, name = 'Card') => page.locator(`dot-five[label="${name}"]`).frameLocator('iframe:not([inert])')
-const check = (page, js) => page.evaluate((js) => document.querySelector('dot-five').check(js), js)
+const result = (page, name = 'Card') => page.locator(`dot-sixteen[label="${name}"]`).frameLocator('iframe:not([inert])')
+const check = (page, js) => page.evaluate((js) => document.querySelector('dot-sixteen').check(js), js)
 const replace = async (page, name, text) => {
   await code(page, name).fill(text)
 }
@@ -77,16 +77,16 @@ scenario('two dots on a page of another origin', '/two', async (page) => {
   await accessible(page)
 
   // The page can give it colors.
-  await page.addStyleTag({ content: 'dot-five { --bg: rgb(1, 1, 1) }' })
-  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('dot-five').shadowRoot.querySelector('.dot')).backgroundColor), 'rgb(1, 1, 1)')
+  await page.addStyleTag({ content: 'dot-sixteen { --bg: rgb(1, 1, 1) }' })
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('dot-sixteen').shadowRoot.querySelector('.dot')).backgroundColor), 'rgb(1, 1, 1)')
 
   // An edit is patched in, so what the script has done stays.
-  await page.evaluate(() => { window.changes = 0; document.addEventListener('change', (e) => { if (e.target.localName === 'dot-five') window.changes++ }) })
+  await page.evaluate(() => { window.changes = 0; document.addEventListener('change', (e) => { if (e.target.localName === 'dot-sixteen') window.changes++ }) })
   await replace(page, 'CSS', 'button { color: rgb(4, 5, 6) }')
   assert.equal(await check(page, `return getComputedStyle(document.querySelector('button')).color`), 'rgb(4, 5, 6)')
   assert.equal(await check(page, `return document.querySelector('p').textContent`), '1')
   assert.equal(await page.evaluate(() => window.changes), 1)
-  assert.deepEqual(await page.evaluate(() => document.querySelector('dot-five').dot.css), 'button { color: rgb(4, 5, 6) }')
+  assert.deepEqual(await page.evaluate(() => document.querySelector('dot-sixteen').dot.css), 'button { color: rgb(4, 5, 6) }')
   assert.equal(await page.evaluate(() => document.querySelector('[label=Other]').dot.html), '<p id=other>Other</p>')
 
   // Undo works across its editors, and stays in its dot.
@@ -124,7 +124,7 @@ scenario('errors, suggestions and the way out by keyboard', '/two', async (page)
 
 scenario('removed, put back and moved', '/two', async (page) => {
   await replace(page, 'HTML', '<p>kept</p>')
-  await page.evaluate(() => { window.el = document.querySelector('dot-five'); window.pending = window.el.check('await new Promise(() => {})').catch((e) => e.message); })
+  await page.evaluate(() => { window.el = document.querySelector('dot-sixteen'); window.pending = window.el.check('await new Promise(() => {})').catch((e) => e.message); })
   await page.waitForTimeout(300)
   await page.evaluate(() => window.el.remove())
   assert.match(await page.evaluate(() => window.pending), /removed/)
@@ -165,8 +165,8 @@ scenario('without eval and the worker, dots still run', '/no-worker', async (pag
 scenario('where no scripts may run, it says so, and the code still shows', '/strict', async (page) => {
   await page.getByText('This page does not let dots run').waitFor()
   await replace(page, 'HTML', '<b>typed</b>')
-  assert.equal(await page.evaluate(() => document.querySelector('dot-five')?.shadowRoot.querySelector('.html .code-lines').textContent), '<b>typed</b>')
-  assert.notEqual(await page.evaluate(() => getComputedStyle(document.querySelector('dot-five').shadowRoot.querySelector('.tag')).color), 'rgba(0, 0, 0, 0)')
+  assert.equal(await page.evaluate(() => document.querySelector('dot-sixteen')?.shadowRoot.querySelector('.html .code-lines').textContent), '<b>typed</b>')
+  assert.notEqual(await page.evaluate(() => getComputedStyle(document.querySelector('dot-sixteen').shadowRoot.querySelector('.tag')).color), 'rgba(0, 0, 0, 0)')
 })
 
 scenario('in a frame, on a page that allows no scripts at all', '/frame', async (page, context) => {
@@ -174,7 +174,7 @@ scenario('in a frame, on a page that allows no scripts at all', '/frame', async 
   await frame.frameLocator('iframe:not([inert])').getByText('In a frame').waitFor()
   await frame.getByRole('textbox', { name: 'HTML code' }).fill('<p>Edited</p>')
   await frame.frameLocator('iframe:not([inert])').getByText('Edited').waitFor()
-  const open = frame.getByRole('link', { name: 'Open in dotfive' })
+  const open = frame.getByRole('link', { name: 'Open in dotsixteen' })
   const first = link('Framed', '<p>In a frame</p>', '', '')
   for (let i = 0; i < 50 && (await open.getAttribute('href')).endsWith(first); i++) await page.waitForTimeout(20)
   const [tab] = await Promise.all([context.waitForEvent('page'), open.click()])
