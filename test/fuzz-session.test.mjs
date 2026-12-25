@@ -29,15 +29,15 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 let script
 before(async () => {
   const { js } = await bundle('App', `
-    export { createSession, copyLink } from '/src/core/session.ts'
-    export { currentDot, loadDot, previewLink } from '/src/core/store.ts'
-    export { recentDots } from '/src/core/dots.ts'
-    export { createHistory } from '/src/editor/history.ts'
-    export { openChannel, VIEW } from '/src/core/mirror.ts'
-    export { follow } from '/src/core/follow.ts'`, [{
+    export { createSession, copyLink } from '/apps/dotfive/src/core/session.ts'
+    export { currentDot, loadDot, previewLink } from '/apps/dotfive/src/core/store.ts'
+    export { recentDots } from '/apps/dotfive/src/core/dots.ts'
+    export { createHistory } from '/packages/dot/src/editor/history.ts'
+    export { openChannel, VIEW } from '/apps/dotfive/src/core/mirror.ts'
+    export { follow } from '/apps/dotfive/src/core/follow.ts'`, [{
     name: 'simulated',
     enforce: 'pre',
-    resolveId: (id) => (/^\.\/(codec|preview)$/.test(id) ? `\0sim-${id.slice(2)}` : null),
+    resolveId: (id) => (/^(\.|@dotfive\/dot)\/(codec|preview)$/.test(id) ? `\0sim-${id.split("/").at(-1)}` : null),
     load: (id) => ({
       '\0sim-codec': 'export const encodeDot = (dot) => encodeHere(dot); export const decodeDot = async (text) => decodeLink(text)',
       '\0sim-preview': 'export const createPreview = (...args) => previewIn(...args)',
@@ -123,9 +123,11 @@ async function simulate(actions, stats) {
       const original = dots.get(page.dot)
       if (!original.shared && original.edited && !same(stored(page.dot), original.versions.at(-1))) problem(`forking ${page.dot} dropped its last edit`)
       page.dot = state.id
-      const [, , n] = /( \(copy(?: (\d+))?\))$/.exec(page.typed.title) ?? []
       const title = page.typed.title
-      page.typed.title = n ? title.replace(/\d+\)$/, `${Number(n) + 1})`) : title.endsWith(' (copy)') ? title.replace(/\)$/, ' 2)') : `${title} (copy)`
+      const numbers = title.match(/\d+/g)
+      const last = numbers?.at(-1)
+      const at = title.lastIndexOf(last)
+      page.typed.title = last ? title.slice(0, at) + `${Number(last) + 1}`.padStart(last.length, '0') + title.slice(at + last.length) : `${title || 'Untitled'} 2`
       dots.set(page.dot, { versions: [list(page.typed)], stored: -1, shared: false, edited: true })
       stats.forks++
     }
@@ -228,7 +230,7 @@ async function simulate(actions, stats) {
     } else if (a.do === 'fork') {
       if (page.going) return
       page.going = page.forking = true
-      void page.session.duplicate().then(() => (page.going = page.forking = false))
+      void page.session.fork().then(() => (page.going = page.forking = false))
     } else if (a.do === 'open') {
       // Not one that is open elsewhere: two editors of one dot overwrite each other.
       const open = pages('editor').map((p) => p.dot)
@@ -348,7 +350,7 @@ async function simulate(actions, stats) {
 }
 
 const VALUES = {
-  title: ['', 'Title #', 'Dot # (copy)', 'Dot # (copy 9)'],
+  title: ['', 'Title #', 'Dot', 'Dot 9 (#) x', 'Dot 099'],
   html: ['', '<p>#</p>', '<p>#</p>', '<p>#</p', '<p>#</p><scr', '<script>#</script>', '<template>#</template>', `${HUGE}#`],
   css: ['', 'p { top: #px }', '/* # */'],
   md: ['', '# #', '#'],

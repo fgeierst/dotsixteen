@@ -14,5 +14,5 @@
     "allowImportingTsExtensions": true,
     "paths": { "emmet": ["./node_modules/emmet/dist/index.d.ts"] }
   },
-  "include": ["src", "vite.config.ts"]
+  "include": ["packages/*/src", "packages/*/build", "apps/*/src", "apps/*/embed", "*.ts"]
 }

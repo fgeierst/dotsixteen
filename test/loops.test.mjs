@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { guardLoops } from '../src/core/loops.ts'
+import { guardLoops } from '../packages/dot/src/loops.ts'
 
 /** Runs guarded code; the guard counts and stops at 100. */
 const run = (code) => {

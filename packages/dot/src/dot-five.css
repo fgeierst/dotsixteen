@@ -1,0 +1,70 @@
+/* The page can set the height, and the variables below. All else stays as it is, whatever the page does. */
+:host {
+  display: block;
+  height: 24rem;
+  container-type: inline-size;
+  --bg: light-dark(#e6e8e7, #1e2021);
+  --panel: #0b0c0c;
+  --text: light-dark(#141616, #f0f2f1);
+  --muted: light-dark(#4a504e, #a9afad);
+  --line: light-dark(#a3a8a6, #4b5250);
+  --on: light-dark(#00000014, #ffffff24);
+  --html: light-dark(#1b4fd6, #93b3ff);
+  --css: light-dark(#7d5200, #ffc94a);
+  --js: light-dark(#a8330a, #ff8f63);
+  @media (prefers-contrast: more) { --muted: var(--text); --line: var(--text); }
+  @media (forced-colors: active) { --muted: CanvasText; }
+}
+:host([hidden]) { display: none; }
+.dot {
+  box-sizing: border-box;
+  position: relative;
+  height: 100%;
+  display: grid;
+  grid-template: minmax(0, 1fr) minmax(0, 1fr) auto / minmax(0, 1fr);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 0.4375rem;
+  background: var(--bg);
+  color: var(--text);
+  font: 0.875rem/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: normal;
+  text-align: start;
+}
+[hidden] { display: none !important; }
+p { margin: 0; }
+.editor { --lamp: #7ea2ff; }
+.editor.css { --lamp: #ffb81c; }
+.editor.js { --lamp: #ff7a48; }
+
+.sheet {
+  position: relative;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  scroll-padding: 2rem 0 1rem;
+}
+.editor ~ .editor { border-top: 1px solid var(--line); }
+.language { position: sticky; top: 0; z-index: 1; padding: 0.375rem 1.25rem; background: var(--bg); color: var(--muted); font-size: 0.75rem; }
+/* On top, because the lines of code lie below. */
+.editor:focus-within .language { color: var(--text); box-shadow: inset 0 0 0 2px var(--text); }
+
+/* Its own stacking, so that a page that loads stays behind the one that is shown. */
+.result { position: relative; isolation: isolate; overflow: hidden; background: #fff; }
+.result iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; z-index: 1; }
+.result iframe[inert] { z-index: 0; }
+.result[data-focused]::after { content: ''; position: absolute; inset: 0; z-index: 2; outline: 2px solid var(--text); outline-offset: -2px; box-shadow: inset 0 0 0 4px var(--bg); pointer-events: none; }
+.note { padding: 1.25rem; }
+.result .note { color: #141616; }
+.problem { grid-column: 1 / -1; padding: 0.5rem 1.25rem; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+
+@container (min-width: 40rem) {
+  :host(:not([view='code'], [view='result'])) .dot { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) minmax(0, 1fr); }
+}
+:host(:is([view='code'], [view='result'])) .dot { grid-template-rows: minmax(0, 1fr) auto; }
+:host([view='result']) .sheet { display: none; }
+/* It still runs, for its errors and for check(). */
+:host([view='code']) .result { visibility: hidden; position: absolute; inset: 0; z-index: -1; }
+
+/* An iPhone zooms into fields with smaller text, and stays there. */
+@media (any-pointer: coarse) { .code { font-size: max(1rem, 16px); } }

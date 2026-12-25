@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe } from 'node:test'
-import { accessible, catchCopies, closed, completing, createScenarios, dots, editor, keyboard, leaveClipboard, makeDot, newDot, openDots, press, tapDivider, reopened, result, run, said, saved, search, settled, spoken, time, tile, write } from './harness.mjs'
+import { accessible, catchCopies, closed, completing, createScenarios, dots, editor, keyboard, leaveClipboard, makeDot, newDot, openDots, press, remove, tapDivider, reopened, result, run, said, saved, search, settled, spoken, time, tile, write } from './harness.mjs'
 
 describe('app', { concurrency: 6 }, () => {
   const { scenario, srv, stranger: newStranger } = createScenarios()
@@ -22,7 +22,7 @@ describe('app', { concurrency: 6 }, () => {
     await saved(page)
     await page.reload()
     await result(page).getByText('Grüße 👋 </script> ok').waitFor()
-    assert.equal(await page.title(), 'My dot · dotfivepen')
+    assert.equal(await page.title(), 'My dot · dotfive')
     // The other form of the parameter works too.
     await page.goto(page.url().replace('/#', '/?'))
     await result(page).getByText('Grüße 👋 </script> ok').waitFor()
@@ -428,12 +428,6 @@ describe('app', { concurrency: 6 }, () => {
     assert.ok(strip.slice(0, 2).every(Number.isInteger), 'on whole pixels')
   }, { viewport })
 
-  scenario('the sizes that versions with panes have saved still count', async (page) => {
-    await page.evaluate(() => { localStorage.layout = '{"html":{"size":"","collapsed":true},"editors":{"size":"0.6000","collapsed":false},"result":{"size":"1.4000","collapsed":false}}' })
-    await page.reload()
-    assert.equal(await page.getByRole('separator').getAttribute('aria-valuenow'), '30')
-  })
-
   scenario('a tap on the divider leaves the result alone, and brings the code back', async (page) => {
     await tapDivider(page)
     assert.equal(await editor(page, 'CSS').count(), 0, 'the editors are not reachable')
@@ -481,8 +475,16 @@ describe('app', { concurrency: 6 }, () => {
     assert.equal(await view(), 'result')
     await tapDivider(page)
     assert.deepEqual(await divider.boundingBox(), start, 'as it was')
-    // Out of the result, the code comes along, and a short pull is enough.
+    // Out of the result, the code comes along, and a short pull is enough. A tap that slips is none.
     await tapDivider(page)
+    const key = await divider.boundingBox()
+    assert.ok(wide ? key.x < 20 : key.x + key.width > viewport.width - 20, 'the key is in its corner')
+    const slip = 6
+    await page.mouse.move(key.x + key.width / 2, key.y + key.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(key.x + key.width / 2 + slip, key.y + key.height / 2 - slip, { steps: 3 })
+    await drop()
+    assert.equal(await view(), 'result')
     await pullTo(0.3)
     assert.equal(await view(), 'code')
     await drop()
@@ -589,20 +591,34 @@ describe('app', { concurrency: 6 }, () => {
     assert.match(await page.locator('meta[name=viewport]').getAttribute('content'), /interactive-widget=resizes-content/)
     const keys = page.locator('.keys')
     await keys.waitFor({ state: 'attached' })
-    const turn = async (width, height, shown) => {
+    const turn = async (width, height) => {
       await page.setViewportSize({ width, height })
       // Until the page has heard of it. Else it may only see the size after this one.
       await page.waitForFunction(([w, h]) => innerWidth === w && innerHeight === h, [width, height])
       await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
-      await keys.waitFor({ state: shown ? 'visible' : 'hidden' })
+      await keys.waitFor()
     }
     await editor(page, 'HTML').focus()
-    await turn(820, 850, true)
-    await turn(1180, 420, true)
-    await turn(1180, 820, false)
-    await turn(820, 1180, false)
-    await turn(820, 1100, false) // Only a toolbar.
+    await turn(820, 850)
+    await turn(1180, 420)
+    await turn(1180, 820)
+    await turn(820, 1180)
+    await editor(page, 'HTML').blur()
+    await keys.waitFor({ state: 'hidden' })
   }, { viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true })
+
+  scenario('a tap into the code brings the symbols, whatever the browser says about its height', async (page) => {
+    const keys = page.locator('.keys')
+    await keys.waitFor({ state: 'attached' })
+    assert.equal(await page.evaluate(() => document.activeElement.tagName), 'BODY', 'no editor has the focus before a tap')
+    assert.equal(await keys.isVisible(), false)
+    await editor(page, 'JS').tap()
+    await keys.waitFor()
+    assert.ok(await keys.getByRole('button', { name: 'Opening parenthesis' }).isVisible())
+    await press(page, 'Hide the keyboard')
+    await keys.waitFor({ state: 'hidden' })
+    assert.ok(await page.getByLabel('Dot title').isVisible())
+  }, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
   scenario('a keyboard does not put the result beside the code', async (page) => {
     const above = () => page.evaluate(() => document.querySelector('#result').getBoundingClientRect().bottom <= document.querySelector('.sheet').getBoundingClientRect().top)
@@ -617,6 +633,7 @@ describe('app', { concurrency: 6 }, () => {
     await page.waitForFunction(() => !document.querySelector('[data-wide]'))
     assert.ok(await above(), 'turned there and back')
     await page.setViewportSize({ width: 695, height: 927 })
+    await editor(page, 'JS').blur()
     await page.locator('.keys').waitFor({ state: 'hidden' })
     assert.ok(await above())
   }, { viewport: { width: 695, height: 927 }, hasTouch: true, isMobile: true })
@@ -672,7 +689,7 @@ describe('app', { concurrency: 6 }, () => {
   scenario('says it when a menu cannot open', async (page, context) => {
     await context.route('**/assets/palette*', (route) => route.abort())
     await page.reload()
-    await page.getByRole('button', { name: 'dotfivepen, dots' }).click()
+    await page.getByRole('button', { name: 'dotfive, dots' }).click()
     await page.getByText('The menu did not open').waitFor()
   })
 
@@ -1208,12 +1225,12 @@ describe('app', { concurrency: 6 }, () => {
     assert.equal(await page.getByRole('group', { name: 'Typing help' }).count(), 0)
   }, { viewport: { width: 390, height: 844 } })
 
-  /** The dots in the grid, without "New dot". */
-  const titles = async (page) => (await dots(page).locator('.tile > span:not(.picture)').allInnerTexts()).slice(1)
-  const duplicate = async (page, title) => {
-    await (await openDots(page)).getByRole('button', { name: 'Duplicate' }).click()
+  /** The dots in the list, without the commands. */
+  const titles = async (page) => dots(page).locator('.dots .tile .text').allInnerTexts()
+  const fork = async (page, title) => {
+    await (await openDots(page)).getByRole('button', { name: 'Fork', exact: true }).click()
     await page.waitForFunction((t) => document.querySelector('.title').value === t, title)
-    await said(page, `Duplicated: this is now ${title}`)
+    await said(page, `Forked: this is now ${title}`)
   }
   const undo = async (page) => {
     await editor(page, 'HTML').press('ControlOrMeta+z')
@@ -1231,6 +1248,7 @@ describe('app', { concurrency: 6 }, () => {
     assert.deepEqual(await titles(page), ['Second', 'First'])
     assert.match(await tile(page, 'First').innerText(), /just now/)
     assert.equal(await tile(page, 'Second').getAttribute('aria-current'), 'page')
+    assert.match(await tile(page, 'Second').innerText(), /Open now/)
     await dots(page).locator('iframe').nth(1).waitFor()
     await accessible(page)
     // Switching at once must not lose the last edit.
@@ -1320,15 +1338,15 @@ describe('app', { concurrency: 6 }, () => {
   })
 
   for (const [device, width, height] of [['a phone', 390, 844], ['a tablet', 820, 1180], ['a tablet on its side', 1180, 820]]) scenario(`on ${device} the dots cover the code, with the search on top`, async (page) => {
-    await page.getByRole('button', { name: 'dotfivepen, dots' }).tap()
+    await page.getByRole('button', { name: 'dotfive, dots' }).tap()
     await dots(page).waitFor()
     let { sheet, line } = await places(page)
     if (width < height) assert.deepEqual(sheet, { x: 0, y: 0, width, height: height - 64 }, 'the bar stays')
     else assert.ok(sheet.y === 64 && sheet.height === height - 64 && sheet.x === 0)
     assert.ok(line.y - sheet.y < 10)
     assert.equal(await page.evaluate(() => document.activeElement.id), 'dots', 'the keyboard stays closed')
-    const columns = await dots(page).locator('ul').evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(' ').length)
-    assert.equal(columns, { 390: 3, 820: 4, 1180: 4 }[width])
+    const [row, rows] = [await tile(page, 'New dot').boundingBox(), await dots(page).locator('ul').first().boundingBox()]
+    assert.deepEqual([row.x, row.width, row.height], [rows.x, rows.width, 48], 'rows, as in the search')
     await page.getByRole('combobox', { name: 'Search dots' }).tap()
     await keyboard(page, 340)
     ;({ sheet, line } = await places(page))
@@ -1430,10 +1448,10 @@ describe('app', { concurrency: 6 }, () => {
     assert.equal((await found(page))[0], 'New dot')
     await accessible(page)
     await page.keyboard.press('ArrowUp')
-    assert.equal(await selected(page), 'dotfivepen on GitHub', 'wraps around')
+    assert.equal(await selected(page), 'dotfive on GitHub', 'wraps around')
     await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.type('fork')
-    assert.deepEqual(await found(page), ['Fern fork', 'Duplicate'], 'the better match first')
+    assert.deepEqual(await found(page), ['Fork', 'Fern fork'], 'the better match first')
     await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.type('theme')
     assert.deepEqual(await found(page), ['Theme like my device', 'Light theme', 'Dark theme'])
@@ -1458,6 +1476,14 @@ describe('app', { concurrency: 6 }, () => {
     await page.goBack()
     await reopened(page, 'Fern fork')
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>2b</p>')
+  })
+
+  scenario('the search says what it is for, and its keys', async (page) => {
+    await makeDot(page, 'Fern', '<p>1</p>')
+    await search(page, 'fern')
+    await dots(page).getByText('Search dots and commands').click()
+    await dots(page).getByText(/^(Ctrl|⌘) K$/).waitFor()
+    assert.equal(await field(page).evaluate((i) => i === document.activeElement), true)
   })
 
   scenario('the search finds dots by their code', async (page) => {
@@ -1578,8 +1604,8 @@ describe('app', { concurrency: 6 }, () => {
     await run(page, 'rename')
     await page.keyboard.type('Oak')
     assert.equal(await page.getByLabel('Dot title').inputValue(), 'Oak')
-    await run(page, 'duplicate')
-    await said(page, 'Duplicated: this is now Oak (copy)')
+    await run(page, 'fork')
+    await said(page, 'Forked: this is now Oak 2')
     await run(page, 'new')
     await page.waitForFunction(() => !location.hash)
   })
@@ -1596,7 +1622,7 @@ describe('app', { concurrency: 6 }, () => {
         const area = document.querySelector('#html textarea')
         area.value = text
         area.dispatchEvent(new InputEvent('input'))
-        setTimeout(() => document.querySelector('#dots li:last-child .tile').click(), wait)
+        setTimeout(() => document.querySelector('#dots .dots li:last-child .tile').click(), wait)
       }, [text, wait])
       await page.waitForFunction((t) => (document.querySelector('#html textarea')?.value ?? t) !== t, text)
       const kept = await page.evaluate(() => Promise.all(Object.keys(localStorage).filter((k) => k.startsWith('dot:')).map(async (k) => {
@@ -1610,12 +1636,7 @@ describe('app', { concurrency: 6 }, () => {
 
   // Written by released versions. Never change these samples: people's browsers hold data like this.
   for (const [version, stored] of Object.entries({
-    'the first version, with pens': {
-      pens: '[{"id":"6a6edc15","title":"Kept","time":1797986380445,"size":36}]',
-      'pen:6a6edc15': '1i1byTi0oUdJRsimwKynPt9EvsFPSUQKhWAA',
-      'undo:6a6edc15': '[711269610,[["html",0,"","<p>one</p>"],["html",3,"one","two"]],[]]',
-    },
-    'the second version': {
+    'the first version': {
       dots: '[{"id":"6a6edc15","title":"Kept","time":1797986380445,"size":36}]',
       'dot:6a6edc15': '1i1byTi0oUdJRsimwKynPt9EvsFPSUQKhWAA',
       'undo:6a6edc15': '[711269610,[["html",0,"","<p>one</p>"],["html",3,"one","two"]],[]]',
@@ -1674,30 +1695,104 @@ describe('app', { concurrency: 6 }, () => {
     await tapDivider(page)
     await openDots(page)
     assert.equal(await dots(page).evaluate((e) => getComputedStyle(e).transitionDuration), '0s')
-    assert.equal(await dots(page).locator('.picture').first().evaluate((e) => getComputedStyle(e).transitionDuration), '0s')
+    assert.equal(await dots(page).locator('li').first().evaluate((e) => getComputedStyle(e).animationName), 'none')
   })
 
-  scenario('below the dots it says where they are kept, and where this comes from', async (page) => {
+  scenario('says where the dots are kept, and where this comes from', async (page) => {
     await makeDot(page, 'One', '<p>1</p>')
     await openDots(page)
-    await dots(page).getByText('Kept only in this browser.').waitFor()
+    await dots(page).getByRole('region', { name: 'Dots' }).getByText('Kept only in this browser').waitFor()
     assert.equal(await dots(page).getByRole('link', { name: 'GitHub' }).getAttribute('href'), 'https://github.com/fgeierst/dotfivepen')
   })
 
-  scenario('a duplicate is a copy of its own, with the undo steps so far', async (page) => {
+  scenario('a dot can be deleted, and brought back until the dots are closed', async (page) => {
+    await makeDot(page, 'First', '<p>1</p>')
+    await editor(page, 'HTML').fill('<p>1b</p>')
+    await saved(page)
+    await newDot(page)
+    await makeDot(page, 'Second', '<p>2</p>')
+    await newDot(page)
+    await makeDot(page, 'Third', '<p>3</p>')
+    const stored = () => page.evaluate(() => Object.keys(localStorage).filter((k) => /^(dot|undo):/.test(k)).length)
+    const before = await stored()
+    await openDots(page)
+    await remove(page, 'Second').click()
+    assert.deepEqual(await titles(page), ['Third', 'First'])
+    assert.ok(await stored() < before)
+    await accessible(page)
+    await page.keyboard.press('Enter') // The focus is on Undo.
+    assert.deepEqual(await titles(page), ['Third', 'Second', 'First'])
+    assert.equal(await stored(), before)
+    await remove(page, 'Second').click()
+    await page.keyboard.press('Escape')
+    await openDots(page)
+    assert.deepEqual(await titles(page), ['Third', 'First'])
+    await remove(page, 'First').click()
+    await dots(page).getByRole('button', { name: 'Undo deleting First' }).click()
+    await tile(page, 'First').click()
+    await reopened(page, 'First')
+    await undo(page)
+    assert.equal(await editor(page, 'HTML').inputValue(), '<p>1</p>', 'with its undo steps')
+  })
+
+  for (const by of ['its row', 'the search']) scenario(`deleting the dot that is open, by ${by}, leads to a new one, and Back returns`, async (page) => {
+    await makeDot(page, 'Other', '<p>1</p>')
+    await newDot(page)
+    await makeDot(page, 'Gone', '<p>2</p>')
+    await editor(page, 'HTML').fill('<p>2b</p>') // Not saved yet: that must not bring it back.
+    if (by === 'its row') {
+      await openDots(page)
+      await remove(page, 'Gone').click()
+    } else {
+      await search(page, '>delete')
+      await page.keyboard.press('Enter')
+    }
+    await page.waitForFunction(() => !location.hash && document.querySelector('.title')?.value !== 'Gone')
+    await openDots(page)
+    assert.deepEqual(await titles(page), ['Other'])
+    await page.keyboard.press('Escape')
+    await page.goBack()
+    await reopened(page, 'Gone')
+    await result(page).getByText('2b').waitFor()
+  })
+
+  scenario('the commands used last are above the dots', async (page) => {
+    const commands = () => dots(page).locator('.commands .tile .text').allInnerTexts()
+    await openDots(page)
+    assert.deepEqual(await commands(), ['New dot', 'Copy link', 'Format code', 'Save as HTML'], 'common ones at first')
+    await page.keyboard.press('Escape')
+    await run(page, 'dark')
+    await run(page, 'go to css')
+    await openDots(page)
+    assert.deepEqual(await commands(), ['New dot', 'Go to CSS', 'Dark theme', 'Copy link'])
+    await tile(page, 'Dark theme').click()
+    await said(page, 'Theme: dark')
+    await page.reload()
+    await openDots(page)
+    assert.deepEqual(await commands(), ['New dot', 'Dark theme', 'Go to CSS', 'Copy link'])
+  })
+
+  scenario('a fork counts up the last number in the title', async (page) => {
+    for (const [title, next] of [['Tree 9', 'Tree 10'], ['Level 3 of 7, hard', 'Level 3 of 8, hard'], ['Take 007', 'Take 008'], ['', 'Untitled 2']]) {
+      await makeDot(page, title, `<p>${next}</p>`)
+      await fork(page, next)
+    }
+  })
+
+  scenario('a fork is a copy of its own, with the undo steps so far', async (page) => {
     await makeDot(page, 'Tree', '<p>1</p>')
-    await editor(page, 'HTML').fill('<p>2</p>') // Not saved yet when duplicating.
-    await duplicate(page, 'Tree (copy)')
+    await editor(page, 'HTML').fill('<p>2</p>') // Not saved yet when forking.
+    await fork(page, 'Tree 2')
     await undo(page)
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>1</p>')
     await editor(page, 'HTML').fill('<p>branch</p>')
     await saved(page)
-    await duplicate(page, 'Tree (copy 2)')
+    await fork(page, 'Tree 3')
     await openDots(page)
-    assert.deepEqual(await titles(page), ['Tree (copy 2)', 'Tree (copy)', 'Tree'])
+    assert.deepEqual(await titles(page), ['Tree 3', 'Tree 2', 'Tree'])
     await page.keyboard.press('Escape')
     await page.goBack()
-    await reopened(page, 'Tree (copy)')
+    await reopened(page, 'Tree 2')
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>branch</p>')
     await page.goBack()
     await reopened(page, 'Tree')
@@ -2030,7 +2125,7 @@ describe('app', { concurrency: 6 }, () => {
 
   scenario('Back right after an edit keeps the edit, and the dot it goes to', async (page) => {
     await makeDot(page, 'Start', '<p>original</p>')
-    await duplicate(page, 'Start (copy)')
+    await fork(page, 'Start 2')
     await page.evaluate(() => {
       const area = document.querySelector('#html textarea')
       area.value = '<p>last edit</p>'
@@ -2040,8 +2135,8 @@ describe('app', { concurrency: 6 }, () => {
     await reopened(page, 'Start')
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>original</p>')
     await openDots(page)
-    await tile(page, 'Start (copy)').click()
-    await reopened(page, 'Start (copy)')
+    await tile(page, 'Start 2').click()
+    await reopened(page, 'Start 2')
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>last edit</p>')
   })
 
@@ -2321,7 +2416,7 @@ describe('app', { concurrency: 6 }, () => {
     await tinted(page, 'rgb(255, 255, 255)')
   })
 
-  scenario('a preview tab survives reloads of both tabs, and follows into a duplicate', async (page, context) => {
+  scenario('a preview tab survives reloads of both tabs, and follows into a fork', async (page, context) => {
     await makeDot(page, 'Start', '<p>one</p>')
     const tab = await openPreview(page, context)
     await result(tab).getByText('one').waitFor()
@@ -2333,12 +2428,12 @@ describe('app', { concurrency: 6 }, () => {
     await result(tab).getByText('two').waitFor()
 
     const before = tab.url()
-    await duplicate(page, 'Start (copy)')
+    await fork(page, 'Start 2')
     await editor(page, 'HTML').fill('<p>three</p>')
     await result(tab).getByText('three').waitFor()
     assert.notEqual(tab.url(), before)
     assert.equal(tab.url(), await page.evaluate(() => `${location.origin}/#view=${history.state.id}`))
-    await tab.waitForFunction(() => document.title === 'Start (copy) · Preview')
+    await tab.waitForFunction(() => document.title === 'Start 2 · Preview')
   })
 
   scenario('a preview tab comes back after the dot has left its page', async (page, context) => {

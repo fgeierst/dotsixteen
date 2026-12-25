@@ -1,0 +1,32 @@
+import '@dotfive/dot/editor/editor.css'
+import './app.css'
+import './core/notify'
+import { mount } from './solid'
+import { afterPaint, mark, watchSlowInteractions } from '@dotfive/dot/perf'
+import type { Dot } from '@dotfive/dot/dot'
+import { openChannel, VIEW } from './core/mirror'
+import { randomName } from './core/name'
+import { createPreview } from '@dotfive/dot/preview'
+import { isKnown, loadDot } from './core/store'
+import { tint } from './core/tint'
+
+const app = document.getElementById('app')!
+const view = new URLSearchParams(location.hash.slice(1)).get(VIEW)
+
+if (view) (await import('./core/follow')).follow(app, view, { openChannel, createPreview: (host, onStale) => createPreview(host, onStale, { onBackground: tint }), param: VIEW })
+else await edit()
+
+async function edit() {
+  let dot: Dot | null = null
+  let notice = ''
+  try {
+    dot = await loadDot()
+  } catch {
+    notice = 'This link is damaged, so here is a new dot'
+  }
+
+  mount(app, dot ?? { title: randomName(), html: '', css: '', js: '', md: '' }, !!dot && !isKnown(), notice)
+  mark('editors-mounted')
+  afterPaint(() => mark('editors-ready'))
+  watchSlowInteractions()
+}
