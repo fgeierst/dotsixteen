@@ -128,9 +128,9 @@ describe('app', { concurrency: 4 }, () => {
   })
 
   scenario('a dot may copy to the clipboard', async (page) => {
-    // Only asks: tests share the clipboard of the system.
-    await editor(page, 'JS').fill(`navigator.permissions.query({ name: 'clipboard-write' }).then(({ state }) => document.body.append('copying is ' + state))`)
-    await result(page).getByText('copying is granted').waitFor()
+    // Only asks: tests share the clipboard of the system. Permissions would say "granted" even where the iframe blocks it.
+    await editor(page, 'JS').fill(`document.body.append('may copy: ' + document.featurePolicy.allowsFeature('clipboard-write'))`)
+    await result(page).getByText('may copy: true').waitFor({ timeout: 5000 })
   })
 
   scenario('opening another dot link in the same tab loads it', async (page) => {
