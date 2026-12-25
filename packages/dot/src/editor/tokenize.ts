@@ -2,6 +2,7 @@
 // LICENSE-microlighter). Changes: it returns tokens instead of creating DOM ranges,
 // runs synchronously, stops at a given offset, and keeps compiled rules between runs.
 import { grammars, type Captures, type Grammar, type Group, type Rule } from './grammars.ts'
+import { most } from './most.ts'
 
 type Context = { rule: Rule; grammar: Grammar }
 type Offsets = [number, number]
@@ -61,8 +62,7 @@ export function createTokenizer(language: string) {
   /** All tokens that overlap text[from, to), and maybe some before it. */
   return (text: string, from: number, to: number): Token[] => {
     if (text !== known) {
-      let same = 0
-      while (same < known.length && known[same] === text[same]) same++
+      const same = most(known.length, (n) => text.slice(0, n) === known.slice(0, n))
       resumable = resumable.filter((at) => at === 0 || at <= same - REACH)
       known = text
     }
