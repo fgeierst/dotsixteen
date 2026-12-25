@@ -45,7 +45,8 @@ export function showErrors({ session, layout, LABELS, tell }: App) {
     const at = start()
     const edited = !!shown?.line && at === undefined
     if (!shown || edited) {
-      tried ||= edited
+      // A replay types too, but that is nobody working on it.
+      tried ||= edited && !session.replaying()
       if (button.contains(document.activeElement)) area.focus({ preventScroll: true })
       button.remove()
       more.remove()

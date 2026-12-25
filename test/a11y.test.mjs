@@ -516,7 +516,8 @@ describe('accessibility', { concurrency: 4 }, () => {
     })
 
     scenario('commenting out, both ways', async (page) => {
-      await write(page, 'JS', 'a()\nb()|', '')
+      // Without errors when it runs: those are announced too.
+      await write(page, 'JS', '1;\n2;|', '')
       await keys(page, 'Control+/')
       assert.equal(await lastSpoken(page), 'Commented out')
       await keys(page, 'Control+/')
