@@ -16,7 +16,7 @@
   border-radius: 0.5rem;
   background: var(--bg);
   color: var(--text);
-  font: 0.875rem/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font: 0.875rem/1.25rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   letter-spacing: normal;
   text-align: start;
 }
@@ -45,7 +45,7 @@ p { margin: 0; }
 .result[data-focused]::after { content: ''; position: absolute; inset: 0; z-index: 2; outline: 2px solid var(--text); outline-offset: -2px; box-shadow: inset 0 0 0 4px var(--bg); pointer-events: none; }
 .note { padding: 1rem; }
 .result .note { color: var(--text); color-scheme: light; }
-.problem { grid-column: 1 / -1; padding: 0.5rem 1rem; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.problem { color: var(--error); grid-column: 1 / -1; padding: 0.5rem 1rem; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 
 @container (min-width: 40rem) {
   :host(:not([view='code'], [view='result'])) .dot { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) minmax(0, 1fr); }

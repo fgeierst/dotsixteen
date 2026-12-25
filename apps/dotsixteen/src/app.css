@@ -20,7 +20,7 @@ body {
   /* Seen only around the page: tint.ts gives it the background of the dot. */
   background: var(--case);
   color: var(--text);
-  font: 0.875rem/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font: 0.875rem/1.25rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 /* Out of sight until one has the focus. */

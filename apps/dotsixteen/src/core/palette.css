@@ -164,6 +164,6 @@
 @media (prefers-reduced-motion: no-preference) {
   .more { transition: 0.3s var(--spring); transition-property: opacity, translate; @starting-style { &:popover-open { opacity: 0; translate: 0 0.5rem; } } }
   /* The dots drop in one after the other. */
-  .browse li { animation: drop 0.35s calc(min(sibling-index(), 12) * 25ms) var(--spring) backwards; }
+  .browse li { animation: drop 0.3s calc(min(sibling-index(), 12) * 25ms) var(--spring) backwards; }
   @keyframes drop { from { translate: 0 0.75rem; opacity: 0; } }
 }

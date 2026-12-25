@@ -1,11 +1,11 @@
 .code, .code * { box-sizing: border-box; }
 .code {
-  --pad: 1.25rem;
-  --gutter: calc(max(2, var(--digits, 1)) * 1ch + 1.25rem + var(--pad));
+  --pad: 1rem;
+  --gutter: calc(max(2, var(--digits, 1)) * 1ch + 2 * var(--pad));
   position: relative;
   /* As high as its lines, which editor.ts counts. Long ones go on in the next row. */
   contain: strict;
-  height: calc(var(--rows, 1) * 1lh + 1.375rem);
+  height: calc(var(--rows, 1) * 1lh + 1.5rem);
   overflow: hidden;
   font: inherit;
   line-height: 1.5rem;
