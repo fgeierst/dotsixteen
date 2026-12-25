@@ -2,7 +2,7 @@ import '@dotsixteen/dot/editor/editor.css'
 import './app.css'
 import './core/notify'
 import { mount } from './solid'
-import { afterPaint, mark, watchSlowInteractions } from '@dotsixteen/dot/perf'
+import { afterPaint, mark } from '@dotsixteen/dot/perf'
 import type { Dot } from '@dotsixteen/dot/dot'
 import { openChannel, VIEW } from './core/mirror'
 import { randomName } from './core/name'
@@ -28,5 +28,4 @@ async function edit() {
   mount(app, dot ?? { title: randomName(), html: '', css: '', js: '', md: '' }, !!dot && !isKnown(), notice)
   mark('editors-mounted')
   afterPaint(() => mark('editors-ready'))
-  watchSlowInteractions()
 }

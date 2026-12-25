@@ -5,10 +5,7 @@ import { createHistory } from '@dotsixteen/dot/editor/history'
 import { run } from '@dotsixteen/dot/background'
 import { createCommands } from '../core/commands'
 import { createLayout, type Layout, type Place } from '../core/layout'
-import { applyTheme, type Theme } from '../core/theme'
-import { transition } from '../core/transition'
 import { FIELDS, LABELS, type Field, type Dot } from '@dotsixteen/dot/dot'
-import { acceptDrops } from '../core/pick'
 import { createSession, type Session, type Status } from '../core/session'
 import { SIXTEEN, LINK, PLAY, PLACEHOLDERS } from '../core/ui'
 
@@ -56,7 +53,6 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
     const name = await session.fork()
     if (name) tell(`Forked: this is now ${setTitle(name)}`)
   }
-  const switchTheme = (to: Theme) => transition('theme', () => applyTheme(to))
 
   createEffect(title, (t) => {
     document.title = `${t || 'Untitled'} · dotsixteen`
@@ -78,14 +74,9 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
         membersAt: (at) => run('membersAt', at),
       })
     session = createSession(dot, foreign, preview, history, setStatus)
-    commands = createCommands({ history, session, layout, tell, move, fork, switchTheme })
+    commands = createCommands({ history, session, layout, tell, move, fork })
     setBlank(isBlank())
     if (notice) session.report(notice, notice, 'high') // Over the title of the page.
-    acceptDrops((file) => {
-      // The bar says it if the file cannot be used.
-      document.querySelector<HTMLDialogElement>('dialog[open]')?.close()
-      void session.load(file)
-    })
     // A dot from someone else is there to be looked at, all others to go on with.
     // Not into the editor on a touch screen: no keyboard opens without a tap.
     layout.go(foreign ? 'result' : session.cursor ?? 'html', !foreign && !matchMedia('(pointer: coarse)').matches)

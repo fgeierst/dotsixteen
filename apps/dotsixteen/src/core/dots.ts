@@ -138,11 +138,3 @@ export const saveUndo = (id: string, steps: string) =>
     }
   })
 export const loadUndo = (id: string) => attempt(() => localStorage.getItem(`undo:${id}`)) ?? null
-
-const UNITS = [['day', 86_400_000], ['hour', 3_600_000], ['minute', 60_000]] as const
-
-export function timeAgo(time: number): string {
-  const passed = Date.now() - time
-  const [unit, ms] = UNITS.find(([, ms]) => passed >= ms) ?? []
-  return unit ? new Intl.RelativeTimeFormat('en', { numeric: 'auto' }).format(-Math.floor(passed / ms!), unit) : 'just now'
-}

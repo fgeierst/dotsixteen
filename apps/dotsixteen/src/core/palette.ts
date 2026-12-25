@@ -3,16 +3,18 @@
 // Escape and Back, and returns the focus. The search is a combobox: the focus stays in the field.
 // Also what is offered after copying the link, because those are commands too.
 import type { App } from './commands'
-import type { Theme } from './theme'
 import type { Dot } from '@dotsixteen/dot/dot'
 import { element, icon, style, text } from './element'
 import { showErrors } from './errors'
+import { copyMarkdown, openFile, pickFile, saveHtml } from './files'
 import { addFormatting, formatCode, FORMATTED } from './formatting'
 import { helpTyping } from './keyboard'
 import { addKnobs } from './knob'
 import { addOptions } from './options'
 import css from './palette.css?inline'
 import { addReplay, canReplay, endReplay, playReplay } from './replay'
+import { applyTheme, currentTheme, type Theme } from './theme'
+import { watchSlowInteractions } from '@dotsixteen/dot/slow'
 
 /** All that the editors can do without at the start. */
 export function addExtras(app: App) {
@@ -21,8 +23,12 @@ export function addExtras(app: App) {
   addFormatting(app)
   helpTyping(app)
   showErrors(app)
+  watchSlowInteractions()
   dispatchEvent(new Event('repaint'))
 }
+
+/** For a file that was dropped on the page. */
+export const openDropped = ({ session }: App, file: File) => openFile(session, file)
 
 /** `lower` is what gets searched. */
 type Code = { label: string; text: string; lower: string }
@@ -112,7 +118,15 @@ function draw([html, css, js]: Code[]) {
   return el
 }
 
-const dotsOf = ({ recentDots, currentDot, timeAgo, dotUrl, session }: App): Item[] =>
+const UNITS = [['day', 86_400_000], ['hour', 3_600_000], ['minute', 60_000]] as const
+
+function timeAgo(time: number): string {
+  const passed = Date.now() - time
+  const [unit, ms] = UNITS.find(([, ms]) => passed >= ms) ?? []
+  return unit ? new Intl.RelativeTimeFormat('en', { numeric: 'auto' }).format(-Math.floor(passed / ms!), unit) : 'just now'
+}
+
+const dotsOf = ({ recentDots, currentDot, dotUrl, session }: App): Item[] =>
   recentDots().map(({ id, title, time }) => ({
     key: id,
     title: title || 'Untitled',
@@ -148,7 +162,7 @@ function recentCommands(app: App): Item[] {
 const isKept = ({ currentDot, recentDots }: App) => recentDots().some(({ id }) => id === currentDot())
 
 const commandsOf = (app: App): Item[] => {
-  const { FIELDS, LABELS, MAC, history, session, layout, tell, move, fork, pickFile, previewLink, switchTheme } = app
+  const { FIELDS, LABELS, MAC, history, session, layout, tell, move, fork, previewLink } = app
   const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!
   const done = (message: string | void) => message && tell(message)
   /** Moves the divider by keys: it knows its limits, and saves. Without dragging: for voice control, and for hands that cannot. */
@@ -161,14 +175,14 @@ const commandsOf = (app: App): Item[] => {
       tell(`${name} enlarged`)
     } }]
   }
-  const theme = (to: Theme) => ({ title: THEMES[to].title, icon: THEMES[to].icon, words: 'theme: switch appearance color mode', run: () => (switchTheme(to), tell(`Theme: ${to}`)) })
+  const theme = (to: Theme) => ({ title: THEMES[to].title, icon: THEMES[to].icon, words: 'theme: switch appearance color mode', run: () => (switchTheme(app, to), tell(`Theme: ${to}`)) })
   return [
     { title: 'New dot', icon: ICONS.plus, words: 'create', url: () => './', run: () => leave(app) },
     { title: 'Fork', icon: ICONS.copy, words: 'copy duplicate', run: fork },
-    { title: 'Open HTML file…', icon: ICONS.open, words: 'load import upload', run: () => pickFile(session.load) },
+    { title: 'Open HTML file…', icon: ICONS.open, words: 'load import upload', run: () => pickFile(session) },
     { title: 'Copy link', icon: ICONS.link, words: 'share url', run: () => find('.copy').click() },
     { title: 'Open result in a new tab', icon: ICONS.out, words: 'preview', url: previewLink, run: () => open(previewLink(), '_blank', 'noopener') },
-    { title: 'Save as HTML', icon: ICONS.save, words: 'download export file', run: async () => done(await app.saveHtml(session)) },
+    { title: 'Save as HTML', icon: ICONS.save, words: 'download export file', run: () => done(saveHtml(session)) },
     { title: 'Copy as Markdown', icon: ICONS.copy, words: 'export share', run: () => markdown(app) },
     ...(history.can('undo') ? [{ title: 'Undo', icon: ICONS.undo, hint: MAC ? '⌘ Z' : 'Ctrl Z', run: () => move('undo') }] : []),
     ...(history.can('redo') ? [{ title: 'Redo', icon: ICONS.redo, hint: MAC ? '⇧ ⌘ Z' : 'Shift Ctrl Z', run: () => move('redo') }] : []),
@@ -186,6 +200,8 @@ const commandsOf = (app: App): Item[] => {
     { title: 'dotsixteen on GitHub', icon: ICONS.out, words: 'source about', run: () => open(GITHUB, '_blank', 'noopener') },
   ]
 }
+
+const switchTheme = ({ transition }: App, to: Theme) => transition('theme', () => applyTheme(to))
 
 /** To a new dot. A link, because the session saves the last edits before one is followed. */
 function leave({ session }: App) {
@@ -427,7 +443,7 @@ function createDots() {
 
   /** The recent commands, this dot, and the others. They look like the results of the search. */
   const showTiles = () => {
-    const { session, currentDot, recentDots, deleteDot, dotUrl, timeAgo, fork, FIELDS } = app
+    const { session, currentDot, recentDots, deleteDot, dotUrl, fork, FIELDS } = app
     const tile = (pic: Element, title: string, run: () => unknown, url: () => string | undefined, ...rest: HTMLElement[]) => {
       const button = element('button', { type: 'button', className: 'tile' }, pic, element('span', { className: 'text' }, highlight(title, [])), ...rest)
       button.addEventListener('click', (e) => {
@@ -490,7 +506,7 @@ function createDots() {
     }
     recent.rows.replaceChildren(...rows)
     none.hidden = !!dots.length
-    browse.querySelector('select')!.value = app.currentTheme()
+    browse.querySelector('select')!.value = currentTheme()
     keys.textContent = app.MAC ? '⌘ K' : 'Ctrl K'
     hint.textContent = `${app.MAC ? 'Command' : 'Control'} Enter opens a dot in a new tab`
     exit.ariaLabel = `Back to ${session.dot.title || 'Untitled'}`
@@ -548,14 +564,14 @@ function createEnd(app: () => App, close: () => void) {
   file.addEventListener('click', () => {
     // The bar says it if the file cannot be used.
     close()
-    app().pickFile(app().session.load)
+    pickFile(app().session)
   })
   return element('div', { className: 'end' }, file, createThemeSelect(app), element('a', { href: GITHUB }, 'GitHub'))
 }
 
 function createThemeSelect(app: () => App) {
   const select = element('select', {}, ...Object.entries(THEMES).map(([value, { option }]) => element('option', { value }, option)))
-  select.addEventListener('change', () => app().switchTheme(select.value as Theme))
+  select.addEventListener('change', () => switchTheme(app(), select.value as Theme))
   return element('label', {}, 'Theme', select)
 }
 
@@ -573,7 +589,7 @@ function dress() {
 
 /** After copying: says so, and offers other ways to share. */
 export function offerMore(app: App, done: string) {
-  const { session, tell, previewLink, saveHtml } = app
+  const { session, tell, previewLink } = app
   // One of them was to copy something else. The focus stays where it is.
   if (popover?.matches(':popover-open')) {
     popover.ariaLabel = popover.querySelector('h2')!.textContent = done
@@ -599,9 +615,9 @@ export function offerMore(app: App, done: string) {
       await navigator.share({ title: session.dot.title, url: location.href }).catch(() => {}) // Canceled.
     })] : []),
     result,
-    row(ICONS.save, 'Save as HTML', async () => {
+    row(ICONS.save, 'Save as HTML', () => {
       close()
-      const saved = await saveHtml(session)
+      const saved = saveHtml(session)
       if (saved) tell(saved)
     }),
     row(ICONS.copy, 'Copy as Markdown', () => markdown(app)),
@@ -616,7 +632,7 @@ export function offerMore(app: App, done: string) {
 }
 
 async function markdown(app: App) {
-  const done = await app.copyMarkdown(app.session)
+  const done = await copyMarkdown(app.session)
   if (!done) return
   app.tell(done)
   offerMore(app, done)

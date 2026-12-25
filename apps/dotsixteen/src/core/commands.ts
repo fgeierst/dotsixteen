@@ -4,17 +4,16 @@
 import { run } from '@dotsixteen/dot/background'
 import { decodeDot } from '@dotsixteen/dot/codec'
 import { FIELDS, LABELS } from '@dotsixteen/dot/dot'
-import { deleteDot, dotUrl, recentDots, timeAgo } from './dots'
+import { deleteDot, dotUrl, recentDots } from './dots'
+import { acceptDrops } from './drops'
 import type { History } from '@dotsixteen/dot/editor/history'
 import { replace } from '@dotsixteen/dot/editor/keys'
 import { marking } from '@dotsixteen/dot/editor/editor'
 import { GROUPS, learnColors } from '@dotsixteen/dot/editor/tokenize'
 import { PLAY } from './ui'
 import type { Layout } from './layout'
-import { pickFile } from './pick'
-import { copyLink, copyMarkdown, saveHtml, type Session } from './session'
+import { copyLink, type Session } from './session'
 import { currentDot, previewLink } from './store'
-import { currentTheme, type Theme } from './theme'
 import { transition } from './transition'
 
 const MAC = /Mac|iP/.test(navigator.platform)
@@ -26,9 +25,8 @@ type Shell = {
   tell: (message: string) => void
   move: (action: 'undo' | 'redo') => void
   fork: () => void
-  switchTheme: (theme: Theme) => void
 }
-const shared = { PLAY, transition, learnColors, marking, GROUPS, FIELDS, LABELS, MAC, copyLink, copyMarkdown, currentDot, currentTheme, decodeDot, deleteDot, dotUrl, pickFile, previewLink, recentDots, replace, run, saveHtml, timeAgo }
+const shared = { PLAY, transition, learnColors, marking, GROUPS, FIELDS, LABELS, MAC, copyLink, currentDot, decodeDot, deleteDot, dotUrl, previewLink, recentDots, replace, run }
 export type App = Shell & typeof shared
 
 const load = () => import('./palette')
@@ -63,6 +61,12 @@ export function createCommands(shell: Shell) {
   })
   // Ahead of time, so that they open at once. The knobs, the replay, formatting, the errors and the help for on-screen keyboards come with them.
   setTimeout(() => load().then((m) => m.addExtras(app)).catch(() => {}), 1000)
+
+  acceptDrops((file) => {
+    // The bar says it if the file cannot be used.
+    document.querySelector<HTMLDialogElement>('dialog[open]')?.close()
+    load().then((m) => m.openDropped(app, file)).catch(() => shell.session.report('Not loaded: the file could not be read'))
+  })
 
   return {
     openDots: () => openDots(),
