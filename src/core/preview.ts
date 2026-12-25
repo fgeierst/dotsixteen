@@ -5,6 +5,7 @@ import type { Dot } from './dot'
 import { isModule } from './module'
 import { patch } from './patch'
 import { mark } from './perf'
+import { tint } from './tint'
 
 const SANDBOX = 'allow-scripts allow-forms allow-modals allow-popups'
 /** Show a slow dot anyway after this long, e.g. when it waits for a CDN. */
@@ -16,10 +17,11 @@ const LOOP_LIMIT = 1000
 // Runs first inside the dot: applies edits without a reload, reports each paint,
 // tells when the dot leaves its page (a link was clicked; by id, because the message has no
 // source by then), reports errors (but not that a ResizeObserver was late, which harms nothing),
-// and defines the loop guard. Its clock restarts whenever a loop lets other tasks run.
+// tells its background, also when a script or an animation changes that (looked up twice a second, so that what is
+// around the page cannot flash more often), and defines the loop guard. Its clock restarts whenever a loop lets other tasks run.
 // Links to a place in the dot, and forms without an address, stay in it: relative addresses are those of
 // the app, which would open inside the result. Not with <base>, because that breaks `//cdn.example`.
-const BRIDGE = `(id=>{const patch=${patch},m=document.currentScript,s=m.previousElementSibling,p=()=>requestAnimationFrame(()=>setTimeout(()=>parent.postMessage('painted','*')));m.remove();
+const BRIDGE = `(id=>{const patch=${patch},m=document.currentScript,s=m.previousElementSibling,g=e=>e&&getComputedStyle(e).backgroundColor,b=()=>{const h=g(document.documentElement),v=h==='rgba(0, 0, 0, 0)'&&g(document.body)||h;if(v&&v!==c)parent.postMessage({background:c=v},'*')},p=()=>requestAnimationFrame(()=>setTimeout(()=>{b();parent.postMessage('painted','*')}));let c;m.remove();setInterval(b,500);
 addEventListener('message',e=>{const d=e.data;if(e.source!==parent)return;e.stopImmediatePropagation();
 if(d.css!=null)s.textContent=d.css;
 if(d.html)try{const [o,n]=d.html.map(h=>new DOMParser().parseFromString(h,'text/html').body);patch(document.body,o,n)}catch{parent.postMessage('stale','*')}
@@ -44,8 +46,8 @@ export function buildDocument({ title, html, css, js }: Dot, id: number): string
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title.replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</title><style>${style}</style><script>${BRIDGE}(${id})</script></head>${buildBody(html, script, isModule(js) ? ' type="module"' : '')}</html>`
 }
 
-/** `id` is when it began to load. For errors.ts: the JS as it was written, what runs, `page` if it was loaded and not written, and the first error, with where it happened. */
-export type Frame = { id: number; el: HTMLIFrameElement; css: string; html: string; js: string; dot: Dot; page: string; error?: [message: string, stack: string] }
+/** `id` is when it began to load. For errors.ts: the JS as it was written, what runs, `page` if it was loaded and not written, its background, and the first error, with where it happened. */
+export type Frame = { id: number; el: HTMLIFrameElement; css: string; html: string; js: string; dot: Dot; page: string; background?: string; error?: [message: string, stack: string] }
 
 export function createPreview(host: HTMLElement, onStale: () => void) {
   let live: Frame | null = null
@@ -84,6 +86,7 @@ export function createPreview(host: HTMLElement, onStale: () => void) {
     live = next
     next = null
     live.el.inert = false
+    tint(live.background)
     if (focused) live.el.focus() // Else a keyboard user is thrown back to the top of the page.
     runTime = performance.now() - started
     mark('preview-painted')
@@ -93,6 +96,10 @@ export function createPreview(host: HTMLElement, onStale: () => void) {
   const onMessage = (e: MessageEvent) => {
     const from = [next, live].find((f) => f?.el.contentWindow === e.source)
     if (from && e.data?.error) from.error ??= e.data.error
+    if (from && e.data?.background) {
+      from.background = String(e.data.background)
+      if (from === live) tint(from.background)
+    }
     if (e.data === 'ready' && spare && e.source === spare.el.contentWindow) spare.ready = true
     gone.add(e.data?.gone)
     if (e.data === 'stale' && patching && from && from === live) {
