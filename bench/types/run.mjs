@@ -1,4 +1,4 @@
-// How often do the suggestions of src/types agree with TypeScript 7?   node bench/types/run.mjs [-v]
+// How often do the suggestions of packages/dot/src/types agree with TypeScript 7?   node bench/types/run.mjs [-v]
 // Takes every `a.b` in the samples as it is while typing, with one letter of b, and asks both.
 //   dev: the engine was written with these. holdout: only scored against meanwhile. fresh: written after it.
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -7,8 +7,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parse } from 'acorn'
-import { makeTypes } from '../../build/types.ts'
-import { engine } from '../../src/types/engine.ts'
+import { makeTypes } from '../../packages/dot/build/types.ts'
+import { engine } from '../../packages/dot/src/types/engine.ts'
 import { quantile } from '../lib/stats.mjs'
 
 const { API } = await import(pathToFileURL(join(dirname(createRequire(import.meta.url).resolve('typescript/package.json')), 'dist/api/async/api.js')))

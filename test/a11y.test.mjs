@@ -60,13 +60,14 @@ async function tabTo(page, name, key = 'Tab') {
 
 /** Opens the dots with the logo. */
 const byLogo = async (page) => {
-  await page.getByRole('button', { name: 'dotfivepen, dots' }).focus()
+  await page.getByRole('button', { name: 'dotsixteen, dots' }).focus()
   await page.keyboard.press('Enter')
   await dots(page).waitFor()
   return whereAmI(page)
 }
 /** Errors in the code are said when they come, and most code here is only words. */
-const lastSpoken = async (page) => (await spoken(page)).findLast((s) => !/^JS line|^No more errors/.test(s))
+const withoutErrors = async (page) => (await spoken(page)).filter((s) => !/^JS line|^No more errors/.test(s))
+const lastSpoken = async (page) => (await withoutErrors(page)).at(-1)
 const quiet = (page) => page.evaluate(() => { window.spoken.length = window.urgent.length = 0 })
 /** The knobs and the replay load after a second. */
 const ready = (page) => page.waitForFunction(() => document.querySelector('.play').ariaDisabled === 'false')
@@ -110,7 +111,16 @@ const VIEWS = {
   'the dots': async (page) => {
     await twoDots(page)
     await openDots(page)
-    await dots(page).locator('iframe').nth(1).waitFor()
+    // Pictures are drawn when they come into view.
+    for (const title of ['First', 'Second']) {
+      await tile(page, title).scrollIntoViewIfNeeded()
+      await tile(page, title).locator('iframe').waitFor()
+    }
+  },
+  'a deleted dot': async (page) => {
+    await twoDots(page)
+    await openDots(page)
+    await dots(page).getByRole('button', { name: 'Delete First' }).click()
   },
   'the end of the dots': async (page) => { await openDots(page); await page.getByLabel('Theme').focus() },
   'the search, with commands': (page) => search(page, '>'),
@@ -150,30 +160,58 @@ const VIEWS = {
   },
 }
 
-const MODES = {
+/** Only CSS sees these, so a page that is switched to one looks the same as a page that was opened in it. */
+const COLORS = {
   light: { colorScheme: 'light' },
   dark: { colorScheme: 'dark' },
   'high contrast, dark': { forcedColors: 'active', colorScheme: 'dark' },
   'high contrast, light': { forcedColors: 'active', colorScheme: 'light' },
   'more contrast': { contrast: 'more' },
+}
+/** The layout also depends on the size at the start. */
+const SIZES = {
   // What a window of 1280 by 1024 has left.
   'zoomed to 200%': { viewport: { width: 640, height: 512 } },
   'zoomed to 400%': { viewport: { width: 320, height: 256 } },
 }
+const MODES = { ...COLORS, ...SIZES }
 
 describe('accessibility', { concurrency: 4 }, () => {
   const { scenario } = createScenarios()
 
-  for (const [mode, options] of Object.entries(MODES)) for (const [view, open] of Object.entries(VIEWS)) scenario(`${view} (${mode})`, async (page) => {
-    await open(page)
-    await accessible(page)
+  const show = async (page, view) => {
+    await VIEWS[view](page)
+    await page.locator('.keys').waitFor({ state: 'attached' }) // What loads after a second is checked too.
+  }
+  const fits = async (page) => {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scrolling')
     const dialog = page.locator('dialog[open]')
     if (await dialog.count()) assert.ok(await isWithin(page, dialog), 'the dialog fits')
-  }, options)
+  }
+  for (const view of Object.keys(VIEWS)) {
+    // One page for all colors: opening it takes longer than the checks.
+    scenario(`${view} (${Object.keys(COLORS).join('; ')})`, async (page) => {
+      await show(page, view)
+      const failed = []
+      for (const [mode, media] of Object.entries(COLORS)) try {
+        await page.emulateMedia({ colorScheme: 'light', forcedColors: 'none', contrast: 'no-preference', ...media })
+        await accessible(page, mode)
+        await fits(page)
+      } catch (error) {
+        failed.push(`${mode}: ${error.message}`)
+      }
+      assert.equal(failed.join('\n\n'), '')
+    }, { checked: true })
+
+    for (const [mode, options] of Object.entries(SIZES)) scenario(`${view} (${mode})`, async (page) => {
+      await show(page, view)
+      await settled(page)
+      await fits(page)
+    }, options)
+  }
 
   describe('by keyboard', () => {
-    const STOPS = ['Skip to HTML', 'Skip to CSS', 'Skip to JS', 'Skip to README.md', 'Skip to Result', 'HTML', 'HTML code', 'CSS', 'CSS code', 'JS', 'JS code', 'README.md', 'README.md code', 'Resize code and result', 'Inside Result', 'dotfivepen, dots', 'Time', 'Replay', 'Dot title', 'Copy link']
+    const STOPS = ['Skip to HTML', 'Skip to CSS', 'Skip to JS', 'Skip to README.md', 'Skip to Result', 'HTML', 'HTML code', 'CSS', 'CSS code', 'JS', 'JS code', 'README.md', 'README.md code', 'Resize code and result', 'Inside Result', 'dotsixteen, dots', 'Time', 'Replay', 'Dot title', 'Copy link']
 
     // Too narrow for the replay key. The search has it.
     const stops = (mode) => STOPS.filter((name) => name !== 'Replay' || mode !== 'zoomed to 400%')
@@ -287,14 +325,14 @@ describe('accessibility', { concurrency: 4 }, () => {
       assert.equal(await lastSpoken(page), 'Expanded to 4 lines')
     })
 
-    scenario('duplicate, save and copy', async (page) => {
+    scenario('fork, save and copy', async (page) => {
       await makeDot(page, 'Tree', '<p>1</p>')
       await leaveClipboard(page)
-      assert.equal(await byLogo(page), 'Search dots, code and commands')
-      await tabTo(page, 'Duplicate')
-      assert.equal(await keys(page, 'Enter'), 'dotfivepen, dots')
-      await said(page, 'Duplicated')
-      assert.equal(await lastSpoken(page), 'Duplicated: this is now Tree (copy)')
+      assert.equal(await byLogo(page), 'Search dots and commands')
+      await tabTo(page, 'Fork')
+      assert.equal(await keys(page, 'Enter'), 'dotsixteen, dots')
+      await said(page, 'Forked')
+      assert.equal(await lastSpoken(page), 'Forked: this is now Tree 2')
       await tabTo(page, 'Copy link')
       await page.keyboard.press('Enter')
       await page.getByRole('heading', { name: 'Link copied' }).waitFor()
@@ -303,7 +341,7 @@ describe('accessibility', { concurrency: 4 }, () => {
       assert.equal(await keys(page, 'Enter'), 'Copy link')
       await download
       await said(page, 'Saved as')
-      assert.equal(await lastSpoken(page), 'Saved as Tree (copy).html')
+      assert.equal(await lastSpoken(page), 'Saved as Tree 2.html')
       await page.keyboard.press('Enter')
       await page.getByRole('heading', { name: 'Link copied' }).waitFor()
       assert.equal(await keys(page, 'Tab', 'Tab', 'Tab'), 'Copy as Markdown')
@@ -341,28 +379,29 @@ describe('accessibility', { concurrency: 4 }, () => {
       await (await chooser).setFiles(file('photo.png', 'image/png'))
       await page.getByText('Not loaded').waitFor()
       assert.equal(await lastSpoken(page), 'Not loaded: this is not an HTML file')
-      assert.equal(await whereAmI(page), 'dotfivepen, dots')
+      assert.equal(await whereAmI(page), 'dotsixteen, dots')
       await byLogo(page)
       await tabTo(page, 'Open a file')
       const again = page.waitForEvent('filechooser')
       await page.keyboard.press('Enter')
       await (await again).setFiles(file('mine.html', 'text/html'))
       await reopened(page, 'mine')
-      assert.equal(await page.title(), 'mine · dotfivepen', 'the title tells what has opened')
+      assert.equal(await page.title(), 'mine · dotsixteen', 'the title tells what has opened')
     })
 
     scenario('go back to an earlier dot', async (page) => {
       await twoDots(page)
       await byLogo(page)
-      assert.equal(await keys(page, 'Escape'), 'dotfivepen, dots')
+      assert.equal(await keys(page, 'Escape'), 'dotsixteen, dots')
       await byLogo(page)
       assert.equal(await keys(page, 'Tab'), 'New dot')
-      assert.match(await keys(page, 'Tab'), /^Second/)
-      assert.equal(await keys(page, 'Tab'), 'Duplicate')
+      assert.match(await keys(page, 'Tab', 'Tab', 'Tab', 'Tab'), /^Second/)
+      assert.equal(await keys(page, 'Tab'), 'Fork')
+      assert.equal(await keys(page, 'Tab'), 'Delete Second')
       assert.match(await keys(page, 'Tab'), /^First/)
       await page.keyboard.press('Enter')
       await reopened(page, 'First')
-      assert.equal(await page.title(), 'First · dotfivepen')
+      assert.equal(await page.title(), 'First · dotsixteen')
     })
 
     scenario('switch the theme', async (page) => {
@@ -375,10 +414,10 @@ describe('accessibility', { concurrency: 4 }, () => {
     })
 
     scenario('show the result alone, and resize it', async (page) => {
-      const divider = page.getByRole('separator', { name: 'Resize code and result' })
+      const divider = page.getByRole('separator')
       const says = () => divider.evaluate((e) => [document.querySelector('main').dataset.view, e.ariaValueNow, e.ariaValueText])
       await divider.focus()
-      assert.equal(await keys(page, 'Enter'), 'Resize code and result', 'the focus stays')
+      assert.equal(await keys(page, 'Enter'), 'Show code', 'the focus stays')
       assert.deepEqual(await says(), ['result', '0', 'Result alone'])
       assert.deepEqual(await spoken(page), [], 'the divider says it itself')
       await keys(page, 'ArrowLeft')
@@ -419,7 +458,7 @@ describe('accessibility', { concurrency: 4 }, () => {
       await leaveClipboard(page)
       const back = async (from) => {
         await search(page)
-        assert.equal(await whereAmI(page), 'Search dots, code and commands')
+        assert.equal(await whereAmI(page), 'Search dots and commands')
         assert.equal(await keys(page, 'Escape'), from)
       }
       await editor(page, 'CSS').focus()
@@ -481,14 +520,15 @@ describe('accessibility', { concurrency: 4 }, () => {
     })
 
     scenario('commenting out, both ways', async (page) => {
-      await write(page, 'JS', 'a()\nb()|', '')
+      // Without errors when it runs: those are announced too.
+      await write(page, 'JS', '1;\n2;|', '')
       await keys(page, 'Control+/')
       assert.equal(await lastSpoken(page), 'Commented out')
       await keys(page, 'Control+/')
       assert.equal(await lastSpoken(page), 'Uncommented')
       await quiet(page)
       await keys(page, 'Control+a', 'Tab', 'Shift+Tab')
-      assert.deepEqual(await spoken(page), [], 'indenting is not announced')
+      assert.deepEqual(await withoutErrors(page), [], 'indenting is not announced')
     })
 
     scenario('undo tells what changed, but does not read out long code', async (page) => {
@@ -639,7 +679,7 @@ describe('accessibility', { concurrency: 4 }, () => {
       const width = () => page.getByRole('region', { name: 'Result', exact: true }).evaluate((e) => e.offsetWidth)
       for (const [name, sign] of [['result', 1], ['code', -1]]) {
         const before = await width()
-        await say(page, 'dotfivepen, dots')
+        await say(page, 'dotsixteen, dots')
         await dots(page).waitFor()
         await page.keyboard.type('enlarge') // Dictated.
         await say(page, `Enlarge ${name}`, 'option')
@@ -663,19 +703,19 @@ describe('accessibility', { concurrency: 4 }, () => {
     scenario('the dots and what follows on copying', async (page) => {
       await makeDot(page, 'Tree', '<p>1</p>')
       await leaveClipboard(page)
-      await say(page, 'dotfivepen, dots')
+      await say(page, 'dotsixteen, dots')
       await dots(page).waitFor()
-      await say(page, 'Duplicate')
-      await said(page, 'Duplicated')
-      await say(page, 'dotfivepen, dots')
+      await say(page, 'Fork')
+      await said(page, 'Forked')
+      await say(page, 'dotsixteen, dots')
       await dots(page).waitFor()
-      await say(page, 'Back to Tree (copy)')
+      await say(page, 'Back to Tree 2')
       await closed(page)
       await say(page, 'Copy link')
       await page.getByRole('heading', { name: 'Link copied' }).waitFor()
       await say(page, 'Copy as Markdown')
       await page.getByRole('heading', { name: 'Copied as Markdown' }).waitFor()
-      await say(page, 'dotfivepen, dots')
+      await say(page, 'dotsixteen, dots')
       await dots(page).waitFor()
       await page.keyboard.type('dark') // Dictated.
       await say(page, 'Dark theme', 'option')
@@ -715,7 +755,7 @@ describe('accessibility', { concurrency: 4 }, () => {
       assert.deepEqual(await cut(), [])
       await openDots(page)
       // What makes it easier to touch reaches beyond it, on purpose.
-      await page.addStyleTag({ content: '.duplicate::after { display: none }' })
+      await page.addStyleTag({ content: '.actions button::after { display: none }' })
       assert.deepEqual(await cut(), [])
     }, { viewport: { width: 640, height: 512 } })
   })

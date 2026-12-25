@@ -5,8 +5,8 @@ Links that hold the code stay the normal way to share: they work without an acco
 
 ## How it works
 
-- **Opening** `#at=<account>/<key>` needs no login. `src/core/at.ts` asks [the directory of accounts](https://plc.directory) whose server has the account, and fetches the record there. The address stays until the first edit; from then on it is a copy of one's own, in a link as always.
-- **Publishing** is a command, never autosave: every record is public. `src/core/publish.ts` leads to the login on the server of the account, and back to the same dot. Only a second click publishes.
+- **Opening** `#at=<account>/<key>` needs no login. `apps/dotsixteen/src/core/at.ts` asks [the directory of accounts](https://plc.directory) whose server has the account, and fetches the record there. The address stays until the first edit; from then on it is a copy of one's own, in a link as always.
+- **Publishing** is a command, never autosave: every record is public. `apps/dotsixteen/src/core/publish.ts` leads to the login on the server of the account, and back to the same dot. Only a second click publishes.
 - **The app may write dots, and nothing else**: the scope is `atproto repo:<the lexicon>`.
 - **Updating** keeps the link. If the record was changed from elsewhere since, it is left alone.
 - **A dot made from a published one** gets a record of its own, with `forkedFrom`.
@@ -19,7 +19,7 @@ Links that hold the code stay the normal way to share: they work without an acco
 
 ```json
 {
-  "$type": "dev.workers.florian-ff8.dotfivepen.dot",
+  "$type": "de.dotsixteen.dot",
   "title": "Brave otter",
   "files": [
     { "name": "index.html", "contents": "…" },
@@ -46,11 +46,15 @@ We looked for one to reuse, in December 2026:
 The last two shapes are read from public records, found with [UFOs](https://ufos-api.microcosm.blue), not from their schemas.
 Dots stored as `dev.svelte.playground` would be broken entries in Svelte's app, and its schema can change without us.
 
-## The name is for now
+## The name
 
-The lexicon is named after the address of the app on `workers.dev`, because there is no domain of its own yet. That works, but the schema cannot be published under this name: that needs a DNS record we cannot set.
+The lexicon is `de.dotsixteen.dot`, after the domain dotsixteen.de. It does not depend on where the app is: a new address changes only `SITE` in `apps/dotsixteen/src/core/site.ts`, and people have to sign in again.
+**Do not change `COLLECTION`** once dots are published. Records cannot be renamed, so the app would have to go on reading both names.
 
-With a domain, change `SITE` and `COLLECTION` in `src/core/site.ts`, and the `id` in `lexicons/dot.json`. **Better before dots are published widely:** links to those under the old name stop working, unless `at.ts` goes on reading both. A new address alone changes only `SITE`, and people have to sign in again.
+Not done yet: publishing the schema, so that other apps can look it up. The app does not need it. It takes
+
+1. a DNS record, `_lexicon.dotsixteen.de TXT "did=<account>"`, naming the account that keeps the schema,
+2. in that account, a record of the type `com.atproto.lexicon.schema` with the key `de.dotsixteen.dot`, holding `lexicons/dot.json`.
 
 ## Limits
 
@@ -58,6 +62,7 @@ With a domain, change `SITE` and `COLLECTION` in `src/core/site.ts`, and the `id
 - **Up to 1 MB**, which is what servers take. The [advice](https://atproto.com/guides/data-validation) is a few dozen kB.
 - **Logins end** after at most [two weeks](https://atproto.com/blog/oauth-improvements), as there is no backend.
 - **A link needs the author's server** to be up, and the record to still exist.
+- **Embeds** (`/embed/`) only take links that hold the code.
 - **Login works at `SITE` and on `127.0.0.1`** only, not in preview deployments or on `localhost`.
 
 ## Tests

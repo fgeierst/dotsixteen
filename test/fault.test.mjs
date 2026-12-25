@@ -1,9 +1,9 @@
-// Finding an error of the dot in the code, see src/core/fault.ts.
+// Finding an error of the dot in the code, see packages/dot/src/fault.ts.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as fc from 'fast-check'
-import { columnOf, find, moved, wording } from '../src/core/fault.ts'
-import { guardLoops } from '../src/core/loops.ts'
+import { columnOf, find, moved, wording } from '../packages/dot/src/fault.ts'
+import { guardLoops } from '../packages/dot/src/loops.ts'
 
 test('finds the column in front of what the loop guard has added', () => {
   for (const code of ['for (const a of b) c.d()', 'while (a) { b(); c() } d()', 'for (;;) for (;;) x(); y()', 'if (a) { b() } c()', 'do a(); while (b); c()']) {

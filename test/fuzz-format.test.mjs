@@ -4,15 +4,15 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import * as fc from 'fast-check'
-import { format } from '../src/core/format.ts'
-import { follow } from '../src/core/formatting.ts'
+import { format } from '../packages/dot/src/format.ts'
+import { follow } from '../apps/dotsixteen/src/core/formatting.ts'
 import { check, mostlyChecked } from './fuzz.mjs'
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 const TRICKY = ['`a ${b ? `c ${"}"}` : 1}\n  d`', '/[/\\]"]+/v', '// a\n', '/* " */', "'", '<b>x</b><i>', '<!-- ', '<pre> \n a', '<script>', '</script>', '<style>a{', '\r\n', '\u2028', '\u00a0', '😀', '@media (', '{', '}', ';', '\t']
 const SAMPLES = [
-  ...['src/core/knob.css', 'src/core/palette.css'].map((path) => ({ language: 'css', code: read(path) })),
-  ...['index.html', 'bench/editors/own.html', 'bench/result/strategies.html'].map((path) => ({ language: 'html', code: read(path) })),
+  ...['apps/dotsixteen/src/core/knob.css', 'apps/dotsixteen/src/core/palette.css'].map((path) => ({ language: 'css', code: read(path) })),
+  ...['apps/dotsixteen/index.html', 'bench/editors/own.html', 'bench/result/strategies.html'].map((path) => ({ language: 'html', code: read(path) })),
   ...['dev', 'fresh', 'holdout'].flatMap((dir) => readdirSync(new URL(`../bench/types/${dir}`, import.meta.url)).map((file) => ({ language: 'js', code: read(`bench/types/${dir}/${file}`) }))),
 ]
 const share = fc.double({ min: 0, max: 1, noNaN: true })

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 import { accessible, catchCopies, createScenarios, editor, makeDot, press, result, run, said, saved, tapDivider } from './harness.mjs'
 
-const source = readFileSync('src/core/site.ts', 'utf8')
+const source = readFileSync('apps/dotsixteen/src/core/site.ts', 'utf8')
 const COLLECTION = /COLLECTION = '(.*)'/.exec(source)[1]
 const FERN = `did:plc:${'fern'.padEnd(24, 'a')}`
 const ROBIN = `did:plc:${'robin'.padEnd(24, 'a')}`
@@ -182,7 +182,7 @@ describe('publishing', { concurrency: 4 }, () => {
     assert.equal(records.get(theirs.uri).cid, theirs.cid)
   })
 
-  scenario('a duplicate is published as a dot of its own', async (page, context) => {
+  scenario('a fork is published as a dot of its own', async (page, context) => {
     const { only, records } = await fakeServers(context)
     await makeDot(page, 'Tree', '<p>1</p>')
     await openPublish(page)
@@ -191,8 +191,8 @@ describe('publishing', { concurrency: 4 }, () => {
     await news(page, 'Published')
     const first = only()
     await press(page, 'Close')
-    await run(page, 'duplicate')
-    await said(page, 'Duplicated')
+    await run(page, 'fork')
+    await said(page, 'Forked')
     await saved(page)
     await page.reload()
     await result(page).getByText('1').waitFor()
@@ -201,7 +201,8 @@ describe('publishing', { concurrency: 4 }, () => {
     await news(page, 'Published')
     assert.equal(records.size, 2)
     const [, second] = records.values()
-    assert.equal(second.value.title, 'Tree (copy)')
+    assert.equal(second.value.title, await page.getByLabel('Dot title').inputValue())
+    assert.notEqual(second.value.title, 'Tree')
     assert.deepEqual(second.value.forkedFrom, { uri: first.uri, cid: first.cid })
   })
 

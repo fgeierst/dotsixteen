@@ -9,13 +9,13 @@ import { after, before, test } from 'node:test'
 import { parse } from 'acorn'
 import * as fc from 'fast-check'
 import { chromium } from 'playwright'
-import { bundle, check } from './fuzz.mjs'
+import { ahead, bundle, check } from './fuzz.mjs'
 
 let browser, page
 before(async () => {
   const { js } = await bundle('Files', `
-    export * from '/src/core/file.ts'
-    export { buildDocument } from '/src/core/preview.ts'`)
+    export * from '/packages/dot/src/file.ts'
+    export { buildDocument } from '/packages/dot/src/preview.ts'`)
   browser = await chromium.launch()
   page = await browser.newPage()
   await page.addScriptTag({ content: js })
@@ -101,8 +101,9 @@ const dots = fc.record({ title: fc.constantFrom(...TITLES), html: pieces(HTML), 
 })
 
 test('fuzz: saving a dot as HTML and loading it keeps it', async (t) => {
+  const roundTripped = await ahead(page, 800, dots, (dot) => window.roundTrip(dot))
   await check(t, 800, fc.property(dots, async (dot) => {
-    const r = await page.evaluate((dot) => window.roundTrip(dot), dot)
+    const r = await roundTripped(dot)
     const at = `\nof ${JSON.stringify(dot)}\nis ${JSON.stringify(r.once)}`
     assert.equal(r.saved, r.shown, `the file must be the page that the preview shows${at}`)
     assert.deepEqual(r.twice, r.once, `the second time must change nothing${at}`)
@@ -133,19 +134,21 @@ const PAGE = [
 ]
 
 test('fuzz: loading a file loses and doubles no text', async (t) => {
-  await check(t, 1500, fc.property(fc.oneof({ weight: 3, arbitrary: pieces(PAGE, 14) }, { weight: 1, arbitrary: pieces([...PAGE, ...BROKEN, ...BROKEN], 14) }), async (parts) => {
+  const files = fc.oneof({ weight: 3, arbitrary: pieces(PAGE, 14) }, { weight: 1, arbitrary: pieces([...PAGE, ...BROKEN, ...BROKEN], 14) })
+  const loaded = await ahead(page, 1500, files.map(mark), (source) => {
+    const { fromHtml, toHtml } = window.Files
+    const once = fromHtml(source, 'file.html')
+    // Of a broken page the browser itself drops some, such as the attributes of a second <body>.
+    const doc = new DOMParser().parseFromString(once.html, 'text/html')
+    const { childNodes } = doc
+    doc.getElementsByTagNameNS('http://www.w3.org/1999/xhtml', 'title')[0]?.remove() // The title of the dot takes its place.
+    const kept = /<(html|head|body)[\s>]/i.test(once.html) ? [...childNodes].map((n) => n.outerHTML ?? n.nodeValue).join() : once.html
+    const exact = [source, once.html].map((html) => [...new DOMParser().parseFromString(html, 'text/html').querySelectorAll('pre, textarea')].map((el) => el.textContent))
+    return [once, fromHtml(toHtml(once), 'file.html'), JSON.stringify([kept, once.title, once.css, once.js]), exact]
+  })
+  await check(t, 1500, fc.property(files, async (parts) => {
     const source = mark(parts)
-    const [once, twice, kept, exact] = await page.evaluate((source) => {
-      const { fromHtml, toHtml } = window.Files
-      const once = fromHtml(source, 'file.html')
-      // Of a broken page the browser itself drops some, such as the attributes of a second <body>.
-      const doc = new DOMParser().parseFromString(once.html, 'text/html')
-      const { childNodes } = doc
-      doc.getElementsByTagNameNS('http://www.w3.org/1999/xhtml', 'title')[0]?.remove() // The title of the dot takes its place.
-      const kept = /<(html|head|body)[\s>]/i.test(once.html) ? [...childNodes].map((n) => n.outerHTML ?? n.nodeValue).join() : once.html
-      const exact = [source, once.html].map((html) => [...new DOMParser().parseFromString(html, 'text/html').querySelectorAll('pre, textarea')].map((el) => el.textContent))
-      return [once, fromHtml(toHtml(once), 'file.html'), JSON.stringify([kept, once.title, once.css, once.js]), exact]
-    }, source)
+    const [once, twice, kept, exact] = await loaded(source)
     assert.equal(words(JSON.stringify(once)), words(source), `the dot must have every word once\nis ${JSON.stringify(once)}`)
     if (parts.some((p) => BROKEN.includes(p))) return // What those swallow depends on what follows.
     assert.deepEqual(exact[1], exact[0], 'the text in <pre> and <textarea> must stay as it is')

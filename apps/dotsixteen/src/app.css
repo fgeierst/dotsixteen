@@ -1,0 +1,297 @@
+/* What moves, and what is only for the knobs, is in core/knob.css, which loads later. */
+:root {
+  color-scheme: light dark;
+  /* The housing, and the seams between its plates. */
+  --case: light-dark(#c9cccb, #121314);
+  --bg: light-dark(#e6e8e7, #1e2021);
+  --key: light-dark(#f3f4f3, #2f3233);
+  /* The side of a key, below it. */
+  --edge: light-dark(#a3a8a6, #000);
+  /* The display, and what lies on top for a moment. Black in both themes. */
+  --panel: #0b0c0c;
+  --text: light-dark(#141616, #f0f2f1);
+  --muted: light-dark(#4a504e, #a9afad);
+  --line: light-dark(#a3a8a6, #4b5250);
+  /* What is chosen, or pointed at. */
+  --on: light-dark(#00000014, #ffffff24);
+  --problem: #ff9a70;
+  /* Each language as text, and as a light. */
+  --html: light-dark(#1b4fd6, #93b3ff);
+  --css: light-dark(#7d5200, #ffc94a);
+  --js: light-dark(#a8330a, #ff8f63);
+  /* Room for the name in the bar. */
+  --wide-min: 24rem;
+}
+#html { --lamp: #7ea2ff; }
+#css { --lamp: #ffb81c; }
+#js { --lamp: #ff7a48; }
+#md { --lamp: #4fc98a; }
+
+@media (prefers-contrast: more) {
+  :root { --muted: var(--text); --line: var(--text); }
+}
+@media (forced-colors: active) { :root { --muted: CanvasText; --problem: CanvasText; } }
+
+/* Only for screen readers. */
+.spoken { position: fixed; clip-path: inset(50%); }
+
+* { box-sizing: border-box; }
+html, body, #app { height: 100%; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  /* Seen only around the page: tint.ts gives it the background of the dot. */
+  background: var(--case);
+  color: var(--text);
+  font: 0.875rem/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* Out of sight until one has the focus. */
+.skip {
+  position: fixed;
+  inset: 0.5rem 0.5rem auto;
+  width: fit-content;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.5rem;
+  background: var(--case);
+  &:not(:focus-within) { clip-path: inset(50%); pointer-events: none; }
+}
+
+/* An outline, because forced colors drop shadows. */
+:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+h1, h2, p { margin: 0; font-size: inherit; }
+
+input, button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+/* An iPhone zooms into fields with smaller text, and stays there. */
+@media (any-pointer: coarse) { input, .code { font-size: max(1rem, 16px) !important; } }
+button { cursor: pointer; }
+svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* It goes down when pressed. Its border shows where high contrast drops backgrounds. */
+.key {
+  display: grid;
+  place-items: center;
+  min-width: 3rem;
+  height: 3rem;
+  padding: 0 0.75rem;
+  border: 1px solid #0000;
+  border-radius: 0.4375rem;
+  background: var(--key);
+  box-shadow: 0 3px var(--edge);
+  color: var(--text);
+  text-decoration: none;
+  &:active { translate: 0 2px; box-shadow: 0 1px var(--edge); }
+  svg { width: 1.25rem; }
+}
+.dark { background: var(--text); color: var(--bg); }
+
+/* The code, and the result: side by side, or in a tall window one above the other. */
+#app { position: relative; display: flex; flex-direction: column; background: var(--case); }
+.app {
+  flex: 1;
+  /* Zoomed in this far, the page scrolls. */
+  min-height: 14rem;
+  display: flex;
+  flex-direction: column-reverse;
+}
+.sheet { flex: 1 1 0; isolation: isolate; min-width: 0; min-height: 0; background: var(--bg); }
+.preview { position: relative; isolation: isolate; overflow: hidden; background: #fff; }
+.preview iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; z-index: 1; }
+.preview iframe[inert] { z-index: 0; }
+.app .preview { flex: 0 0 var(--tall); min-width: 0; min-height: 0; }
+/* Inside, and in two colors: it lies on the dot, which can have any. */
+.app .preview[data-focused]::after { content: ''; position: absolute; inset: 0; z-index: 2; outline: 2px solid var(--text); outline-offset: -2px; box-shadow: inset 0 0 0 4px var(--bg); pointer-events: none; }
+.blank { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; color: #5f5f69; pointer-events: none; }
+
+[role='separator'] {
+  flex: 0 0 1rem;
+  position: relative;
+  background: var(--case);
+  outline-offset: -2px !important;
+  touch-action: none;
+  cursor: row-resize;
+  &:active { outline: none; }
+  /* Five dots: the one in the middle, and its shadows. High contrast drops those, so there it is a line.
+     Centered like this because Safari does not stretch the row of a grid in here, and they would be at the top. */
+  &::after { content: ''; position: absolute; inset: 0; margin: auto; width: 0.25rem; height: 0.25rem; border-radius: 50%; background: var(--muted); color: var(--muted); box-shadow: -0.75rem 0, -0.375rem 0, 0.375rem 0, 0.75rem 0; @media (forced-colors: active) { width: 1.75rem; border-radius: 0; background: CanvasText; } }
+}
+
+/* `data-wide` is set by layout.ts: a media query would take the page above an on-screen keyboard for a wide window. */
+#app[data-wide] { display: grid; grid-template: auto minmax(0, 1fr) / max(var(--wide-min), var(--wide)) 0.5rem minmax(0, 1fr); }
+/* Pulled over the code, the result covers it, and nothing in there moves. */
+#app[data-wide][data-pulled] { grid-template-columns: var(--wide) 0.5rem minmax(0, 1fr); }
+:where([data-wide]) {
+  .sheet, .bar { min-width: var(--wide-min); }
+  .preview, [role='separator'] { z-index: 1; }
+  .app { grid-area: 1 / 1 / -1 / -1; display: grid; grid-template: subgrid / subgrid; }
+  .sheet { grid-area: 2 / 1; }
+  [role='separator'] { grid-area: 1 / 2 / -1; cursor: col-resize; &::after { box-shadow: 0 -0.75rem, 0 -0.375rem, 0 0.375rem, 0 0.75rem; @media (forced-colors: active) { width: 0.25rem; height: 1.75rem; } } }
+  .app .preview { grid-area: 1 / 3 / -1; }
+  .bar { grid-area: 1 / 1; }
+}
+.app[data-view='result'] {
+  .sheet { display: none; }
+  .preview { flex: 1; }
+  /* The way back to the code floats over the dot, which can have any color: hence the ring. */
+  [role='separator'] {
+    position: absolute;
+    right: 1rem;
+    bottom: 1rem;
+    z-index: 2;
+    padding: 0.75rem 1.125rem;
+    border: 1px solid #0000;
+    border-radius: 1.5rem;
+    background: var(--text);
+    box-shadow: 0 0 0 2px var(--bg), 0 4px 16px #0006;
+    color: var(--bg);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    white-space: nowrap;
+    cursor: pointer;
+    outline-offset: 2px !important;
+    &::after { content: '↑ Show code' / ''; display: block; position: static; width: auto; height: auto; background: none; box-shadow: none; color: inherit; }
+  }
+  /* The result has the page to itself, with the divider as a key on top to pull the code back.
+     The display stays if it has something to say, as that a dot is from a link: else a dot could pose as a site of its own. */
+  ~ .bar {
+    position: absolute;
+    bottom: 0;
+    z-index: 2;
+    /* Beside the key. */
+    width: min(100% - 10rem, 16rem);
+    border-radius: 0 0.6875rem 0 0;
+    &:has(.status[hidden]), .logo, .knob, .play, .copy { display: none; }
+  }
+  :where([data-wide]) & {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    /* On the side that the code comes from. */
+    [role='separator'] { grid-area: auto; right: auto; left: 1rem; &::after { content: '→ Show code' / ''; } }
+    .preview { grid-area: 1 / 1; }
+    ~ .bar { inset: 0 auto auto 0; width: 16rem; min-width: 0; border-radius: 0 0 0.6875rem; }
+  }
+}
+
+/* One sheet, read from top to bottom. Each editor has a set height, so a key press never lays out the others. */
+.code-sheet {
+  position: relative;
+  height: 100%;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  /* Below the headings, which stay in view. */
+  scroll-padding: 2.75rem 0 1.5rem;
+  section ~ section { border-top: 0.5rem solid var(--case); }
+  h2 {
+    display: flex;
+    align-items: center;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding-right: 1rem;
+    background: var(--bg);
+    color: var(--muted);
+    font-weight: 500;
+    button {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      height: 2.75rem;
+      padding-left: 1.25rem;
+      color: var(--text);
+      text-transform: lowercase;
+      &:focus-visible { outline-offset: -2px; }
+      /* Its lamp: on when its code shows. */
+      &::before { content: ''; width: 0.625rem; height: 0.625rem; border: 2px solid var(--lamp); border-radius: 50%; background: var(--lamp); }
+    }
+  }
+  section > div { display: grid; grid-template-rows: minmax(0, 1fr); overflow: clip; }
+  [data-folded] {
+    > div { grid-template-rows: minmax(0, 0fr); visibility: hidden; }
+    button::before { border-color: var(--muted); background: none; }
+  }
+  /* So that the last language can go up too. */
+  &::after { content: ''; display: block; height: 45%; }
+}
+
+/* One thin line: above the code, or below it near the thumb. */
+.bar {
+  position: relative;
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  /* Its own, for when the page scrolls and it is below #app. */
+  background: var(--case);
+  > * { flex: none; }
+  .key { padding: 0; }
+}
+.key.logo svg { width: 2rem; }
+.logo path { stroke-width: 0.9; }
+.hot { stroke: #ff5a1f; }
+.knob {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0.4375rem;
+  font-size: 0.75rem;
+  line-height: 1;
+  user-select: none;
+  touch-action: none;
+  cursor: grab;
+  &::before { content: ''; width: 2rem; height: 2rem; border: 1px solid #0000; border-radius: 50%; background: radial-gradient(circle at 50% 18%, var(--text) 9%, #0000 11%) var(--key); rotate: var(--turn, 0deg); }
+}
+/* Belongs to the knob. Without steps it keeps its place, so that the first edit moves nothing. */
+.play {
+  width: 2rem;
+  min-width: 0;
+  margin-left: -0.25rem;
+  svg { width: 0.75rem; fill: currentColor; stroke: none; }
+  &[aria-disabled='true'] svg { opacity: 0.35; }
+}
+/* The name of the dot needs the room more. During a replay there is no name. */
+@media (max-width: 22rem) { .play:not([data-on]) { display: none; } }
+.screen {
+  /* Its text changes with every edit, and moves nothing else. */
+  contain: layout paint;
+  container-type: inline-size;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  position: relative;
+  min-width: 0;
+  min-height: 3rem;
+  padding: 0 0.75rem;
+  border-radius: 0.4375rem;
+  background: var(--panel);
+  color: #fff;
+  color-scheme: dark;
+}
+.about { flex: 1; min-width: 0; }
+.title { display: block; width: 100%; height: 1.75rem; font-size: 1rem; text-overflow: ellipsis; }
+.status, .size { color: var(--muted); font-size: 0.75rem; }
+.status { padding-bottom: 0.25rem; &.problem { color: var(--problem); } }
+
+/* The name goes first. */
+@container (max-width: 14rem) { .size { display: none; } }
+
+/* While a file is dragged over the page. The result would keep the drop to itself. */
+[data-dropping] {
+  main { outline: 2px dashed var(--text); outline-offset: -4px; }
+  main > * { opacity: 0.5; }
+  iframe { pointer-events: none; }
+}
+
+/* A preview tab: the result alone. */
+main.preview { height: 100%; }
