@@ -2,6 +2,7 @@
 // editors of a dot, which share one undo stack. Runs the real editor in Chromium, by itself.
 //   Undo:   undoing everything restores the start exactly, redoing everything the end.
 //   Model:  every undo leads to a text there was before; redo leads back to where undo came from.
+//   Replay: whatever it shows, it ends at the very step it should, with all steps still there.
 //   Edits:  typing, Enter and pasting leave everything outside the selection alone.
 //           Commenting or indenting, and back, changes nothing.
 //   Paint:  what is shown equals what an editor shows that starts with this text.
@@ -32,7 +33,7 @@ async function runCase(FIELDS, start, actions) {
   Date.now = () => now
   const { createEditor, createHistory } = window.Fuzz
   const hosts = [...document.querySelectorAll('.host')]
-  const stats = { undos: 0, redos: 0, accepted: 0, toggled: 0, painted: 0 }
+  const stats = { undos: 0, redos: 0, replays: 0, accepted: 0, toggled: 0, painted: 0 }
   let history, areas
   let texts = [...start]
   /** Every state so far, and those that redo leads back to. */
@@ -198,6 +199,39 @@ async function runCase(FIELDS, start, actions) {
         painted()
         continue
       }
+      else if (a.do === 'replay') {
+        const count = () => JSON.parse(history.save())[1].length
+        const saved = history.save()
+        const now = count()
+        history.freeze(() => history.thaw(now))
+        for (const area of areas) {
+          area.value = `${area.value.slice(a.to % 7)}<other`
+          area.dispatchEvent(new InputEvent('input'))
+        }
+        equal(history.save(), saved, 'a replay must not change what is saved')
+        // Undo ends it first, and then takes one step back.
+        if (a.to % 2 && now) {
+          history.undo()
+          equal(count(), now - 1, 'undo must end a replay')
+          history.redo()
+        } else history.settle()
+        equal(state(), before, 'a replay must end where it was')
+        for (let i = 0; i < a.times; i++) step(area, 'undo')
+        const should = [state(), count()]
+        for (const steps of [now, should[1]]) {
+          history.freeze(() => {})
+          area.value = 'something else'
+          area.dispatchEvent(new InputEvent('input'))
+          history.thaw(steps)
+          if (areas.some((el) => el.readOnly)) fail('the editors must take text again')
+          if (steps === now) equal(state(), before, 'a replay can end at any later step')
+        }
+        equal(state(), should[0], 'a replay must end where undo leads to')
+        equal(count(), should[1], 'and at the same step')
+        stats.replays++
+        painted()
+        continue
+      }
       else if (a.do === 'scroll') {
         const root = hosts[a.pane % 3]
         root.scrollTop = a.to
@@ -268,6 +302,7 @@ const actions = fc.array(fc.oneof(
   act(3, 'comment'),
   act(2, 'there and back', { key: fc.constantFrom('/', 'Tab') }),
   act(6, 'undo', { times: fc.integer({ min: 1, max: 6 }) }),
+  act(3, 'replay', { times: fc.nat(4), to: at }),
   act(5, 'redo', { times: fc.integer({ min: 1, max: 4 }) }),
   act(3, 'complete', { text: fc.constantFrom('<bu', '<p cl', 'ul>li*2', '!', 'a { dis', 'dis', ' m10', 'que', 'document.que', 'x.app', '"fo', '<input type="ch', 'a:ho', 'li:nth-c', '@med', 'a { color: re', 'var(--a', '--a: red') }),
   act(4, 'scroll', { to: fc.nat(3000) }),

@@ -9,7 +9,7 @@ import { transition } from '../core/transition'
 import { FIELDS, LABELS, type Field, type Dot } from '../core/dot'
 import { acceptDrops } from '../core/pick'
 import { createSession, type Session, type Status } from '../core/session'
-import { FIVE, LINK, PLACEHOLDERS } from '../core/ui'
+import { FIVE, LINK, PLAY, PLACEHOLDERS } from '../core/ui'
 
 /** Long code would take too long to read out. */
 const inWords = (code: string, what: string) => {
@@ -116,6 +116,8 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
         </button>
         {/* knob.ts makes it turn. */}
         <div class="knob" role="slider" tabindex="0" aria-label="Time" aria-valuenow="0" title="Turn left to undo, right to redo. A click undoes.">time</div>
+        {/* replay.ts makes it play. */}
+        <button type="button" class="key play" aria-label="Replay" aria-disabled="true"><svg viewBox="0 0 12 15" aria-hidden="true"><path d={PLAY} /></svg></button>
         <div class="screen">
           <div class="about">
             <input

@@ -9,6 +9,8 @@ export type Entry = { id: string; title: string; time: number; size: number }
 
 const INDEX = 'dots'
 const LIMIT = 50
+/** Characters for the undo steps of all dots. Browsers give about 5 million to a site. */
+const UNDO_SPACE = 2_000_000
 
 /** Storage may be blocked or full. The link still holds the dot, so carry on without. */
 const attempt = <T>(fn: () => T): T | undefined => {
@@ -59,6 +61,18 @@ const forget = ({ id }: Entry) => {
   localStorage.removeItem(`undo:${id}`)
 }
 
+/**
+ * Makes room by giving up the undo steps of one dot, the last of these that has any. False if none has.
+ * Throws if storage refuses to write at all: then the problem is not space, and nothing may be deleted.
+ */
+function dropUndo(ids: string[]): boolean {
+  const id = ids.findLast((id) => localStorage.getItem(`undo:${id}`) !== null)
+  if (id === undefined) return false
+  localStorage.setItem(INDEX, localStorage.getItem(INDEX) ?? '[]')
+  localStorage.removeItem(`undo:${id}`)
+  return true
+}
+
 export function rememberDot(id: string, title: string, link: string) {
   attempt(() => {
     // Copying the link saves too, but does not make a dot newer.
@@ -72,7 +86,8 @@ export function rememberDot(id: string, title: string, link: string) {
         others.slice(LIMIT - 1).forEach(forget)
         return
       } catch (error) {
-        // Full: make room, oldest first.
+        // Full: make room, oldest first. Steps go before dots, also the own ones: they are written again on leaving.
+        if (dropUndo([id, ...others.map((p) => p.id)])) continue
         const oldest = others.pop()
         if (!oldest) throw error
         // The shorter list goes first. If not even that can be written, the problem is not space: delete nothing.
@@ -97,7 +112,21 @@ export function openDot(id: string, link?: string) {
 
 export const saveUndo = (id: string, steps: string) =>
   attempt(() => {
-    if (localStorage.getItem(`dot:${id}`)) localStorage.setItem(`undo:${id}`, steps)
+    if (!localStorage.getItem(`dot:${id}`)) return
+    const others = recentDots().map((p) => p.id).filter((other) => other !== id)
+    for (;;) {
+      try {
+        localStorage.setItem(`undo:${id}`, steps)
+        break
+      } catch (error) {
+        if (!dropUndo(others)) throw error
+      }
+    }
+    let room = UNDO_SPACE - steps.length
+    for (const other of others) {
+      room -= localStorage.getItem(`undo:${other}`)?.length ?? 0
+      if (room < 0) localStorage.removeItem(`undo:${other}`)
+    }
   })
 export const loadUndo = (id: string) => attempt(() => localStorage.getItem(`undo:${id}`)) ?? null
 

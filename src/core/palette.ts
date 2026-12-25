@@ -7,9 +7,11 @@ import type { Theme } from './theme'
 import type { Dot } from './dot'
 import { element, icon, style, text } from './element'
 import css from './palette.css?inline'
+import { canReplay, endReplay, playReplay } from './replay'
 
 export { helpTyping } from './keyboard'
 export { addKnobs } from './knob'
+export { addReplay } from './replay'
 export { addOptions } from './options'
 
 /** `lower` is what gets searched. */
@@ -52,6 +54,7 @@ const ICONS = {
   size: 'M12 4v16M8 8l-4 4 4 4M16 8l4 4-4 4',
   undo: 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
   redo: 'm15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',
+  play: 'M7 4v16l13-8z',
   pencil: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
   go: 'M5 12h14M13 6l6 6-6 6',
 }
@@ -126,6 +129,7 @@ const commandsOf = (app: App): Item[] => {
     { title: 'Copy as Markdown', icon: ICONS.copy, words: 'export share', run: () => markdown(app) },
     ...(history.can('undo') ? [{ title: 'Undo', icon: ICONS.undo, hint: MAC ? '⌘ Z' : 'Ctrl Z', run: () => move('undo') }] : []),
     ...(history.can('redo') ? [{ title: 'Redo', icon: ICONS.redo, hint: MAC ? '⇧ ⌘ Z' : 'Shift Ctrl Z', run: () => move('redo') }] : []),
+    ...(canReplay() ? [{ title: 'Replay', icon: ICONS.play, words: 'play session time history', run: playReplay }] : []),
     { title: 'Rename this dot', icon: ICONS.pencil, words: 'title', run: () => find<HTMLInputElement>('.title').select() },
     ...FIELDS.map((f) => ({ title: `Go to ${LABELS[f]}`, icon: ICONS.go, words: 'focus', run: () => layout.go(f, true) })),
     { title: 'Go to Result', icon: ICONS.go, words: 'focus', run: () => layout.go('result', true) },
@@ -429,6 +433,7 @@ function createDots() {
 
   return (current: App, query: string, byKey: boolean) => {
     if (dialog.open) return close()
+    endReplay()
     app = current
     const kept = byKey && !query && Date.now() - left.time < KEEP_MS
     input.value = kept ? left.query : query

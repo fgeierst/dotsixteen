@@ -150,7 +150,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
     width: min(100%, 16rem);
     border-radius: 0 0.6875rem 0 0;
     background: var(--case);
-    &:has(.status[hidden]), .logo, .knob, .copy { display: none; }
+    &:has(.status[hidden]), .logo, .knob, .play, .copy { display: none; }
   }
   :where([data-wide]) & {
     grid-template: minmax(0, 1fr) / 1.5rem minmax(0, 1fr);
@@ -232,6 +232,16 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   cursor: grab;
   &::before { content: ''; width: 2rem; height: 2rem; border: 1px solid #0000; border-radius: 50%; background: radial-gradient(circle at 50% 18%, var(--text) 9%, #0000 11%) var(--key); rotate: var(--turn, 0deg); }
 }
+/* Belongs to the knob. Without steps it keeps its place, so that the first edit moves nothing. */
+.play {
+  width: 2rem;
+  min-width: 0;
+  margin-left: -0.25rem;
+  svg { width: 0.75rem; fill: currentColor; stroke: none; }
+  &[aria-disabled='true'] svg { opacity: 0.35; }
+}
+/* The name of the dot needs the room more. During a replay there is no name. */
+@media (max-width: 22rem) { .play:not([data-on]) { display: none; } }
 .screen {
   /* Its text changes with every edit, and moves nothing else. */
   contain: layout paint;
