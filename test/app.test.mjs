@@ -589,20 +589,34 @@ describe('app', { concurrency: 4 }, () => {
     assert.match(await page.locator('meta[name=viewport]').getAttribute('content'), /interactive-widget=resizes-content/)
     const keys = page.locator('.keys')
     await keys.waitFor({ state: 'attached' })
-    const turn = async (width, height, shown) => {
+    const turn = async (width, height) => {
       await page.setViewportSize({ width, height })
       // Until the page has heard of it. Else it may only see the size after this one.
       await page.waitForFunction(([w, h]) => innerWidth === w && innerHeight === h, [width, height])
       await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
-      await keys.waitFor({ state: shown ? 'visible' : 'hidden' })
+      await keys.waitFor()
     }
     await editor(page, 'HTML').focus()
-    await turn(820, 850, true)
-    await turn(1180, 420, true)
-    await turn(1180, 820, false)
-    await turn(820, 1180, false)
-    await turn(820, 1100, false) // Only a toolbar.
+    await turn(820, 850)
+    await turn(1180, 420)
+    await turn(1180, 820)
+    await turn(820, 1180)
+    await editor(page, 'HTML').blur()
+    await keys.waitFor({ state: 'hidden' })
   }, { viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true })
+
+  scenario('a tap into the code brings the symbols, whatever the browser says about its height', async (page) => {
+    const keys = page.locator('.keys')
+    await keys.waitFor({ state: 'attached' })
+    assert.equal(await page.evaluate(() => document.activeElement.tagName), 'BODY', 'no editor has the focus before a tap')
+    assert.equal(await keys.isVisible(), false)
+    await editor(page, 'JS').tap()
+    await keys.waitFor()
+    assert.ok(await keys.getByRole('button', { name: 'Opening parenthesis' }).isVisible())
+    await press(page, 'Hide the keyboard')
+    await keys.waitFor({ state: 'hidden' })
+    assert.ok(await page.getByLabel('Dot title').isVisible())
+  }, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
   scenario('a keyboard does not put the result beside the code', async (page) => {
     const above = () => page.evaluate(() => document.querySelector('#result').getBoundingClientRect().bottom <= document.querySelector('.sheet').getBoundingClientRect().top)
@@ -617,6 +631,7 @@ describe('app', { concurrency: 4 }, () => {
     await page.waitForFunction(() => !document.querySelector('[data-wide]'))
     assert.ok(await above(), 'turned there and back')
     await page.setViewportSize({ width: 695, height: 927 })
+    await editor(page, 'JS').blur()
     await page.locator('.keys').waitFor({ state: 'hidden' })
     assert.ok(await above())
   }, { viewport: { width: 695, height: 927 }, hasTouch: true, isMobile: true })

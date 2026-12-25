@@ -141,12 +141,30 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .app[data-view='result'] {
   .sheet { display: none; }
   .preview { flex: 1; }
-  [role='separator'] { flex-basis: 1.5rem; }
+  /* The way back to the code says so, and looks like a key. */
+  [role='separator'] {
+    flex-basis: 2.5rem;
+    cursor: pointer;
+    &::after {
+      content: '↑ Show code' / '';
+      width: fit-content;
+      height: fit-content;
+      padding: 0.25rem 0.875rem;
+      border: 1px solid #0000;
+      border-radius: 0.4375rem;
+      background: var(--key);
+      box-shadow: 0 2px var(--edge);
+      color: var(--text);
+      font-size: 0.8125rem;
+      line-height: 1.25rem;
+      white-space: nowrap;
+    }
+  }
   /* The result has the page to itself, with the divider at its edge to pull the code back.
      The display stays if it has something to say, as that a dot is from a link: else a dot could pose as a site of its own. */
   ~ .bar {
     position: absolute;
-    bottom: 1.5rem;
+    bottom: 2.5rem;
     z-index: 2;
     width: min(100%, 16rem);
     border-radius: 0 0.6875rem 0 0;
@@ -154,10 +172,11 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
     &:has(.status[hidden]), .logo, .knob, .play, .copy { display: none; }
   }
   :where([data-wide]) & {
-    grid-template: minmax(0, 1fr) / 1.5rem minmax(0, 1fr);
-    [role='separator'] { grid-area: 1 / 1; }
+    grid-template: minmax(0, 1fr) / 1.75rem minmax(0, 1fr);
+    /* Read from the bottom up, so this arrow points to the right. */
+    [role='separator'] { grid-area: 1 / 1; &::after { content: '↓ Show code' / ''; padding: 0.875rem 0; writing-mode: sideways-lr; } }
     .preview { grid-area: 1 / 2; }
-    ~ .bar { inset: 0 auto auto 1.5rem; min-width: 0; border-radius: 0 0 0.6875rem; }
+    ~ .bar { inset: 0 auto auto 1.75rem; min-width: 0; border-radius: 0 0 0.6875rem; }
   }
 }
 

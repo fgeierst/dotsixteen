@@ -43,6 +43,7 @@ export function createLayout(onShow: (place?: Place) => void) {
     // On whole pixels, so that its dots are sharp and in the middle.
     for (const s of ['wide', 'tall'] as const) main.parentElement!.style.setProperty(`--${s}`, `round(${split[s]}%, 1px)`)
     main.parentElement!.toggleAttribute('data-wide', wide)
+    separator.ariaLabel = isResult() ? 'Show code' : 'Resize code and result'
     separator.ariaOrientation = wide ? 'vertical' : 'horizontal'
     // Of 0 to 100, unless said otherwise.
     separator.ariaValueNow = String(isResult() ? (wide ? 0 : 100) : Math.round(split[side()]))
@@ -153,6 +154,6 @@ export function createLayout(onShow: (place?: Place) => void) {
   // The empty space below the last language belongs to it.
   code.addEventListener('click', (e) => e.target === code && sections.findLast((s) => !s.matches('[data-folded]'))!.querySelector('textarea')!.focus())
 
-  return { go, toggle, reveal, covered: () => covered }
+  return { go, toggle, reveal }
 }
 export type Layout = ReturnType<typeof createLayout>

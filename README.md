@@ -130,7 +130,7 @@ A failure prints the smallest case it found and the command that replays it (`SE
 
 ## How it works
 
-- **The code** is one sheet that scrolls from HTML to CSS to JS. A click on a heading folds the other two away, and a second one brings them back. Pull the divider all the way over the code, or tap it, and the result has the page to itself; pull or tap it again and the code is back. With the keyboard, Enter on the divider does the same.
+- **The code** is one sheet that scrolls from HTML to CSS to JS. A click on a heading folds the other two away, and a second one brings them back. Pull the divider all the way over the code, or tap it, and the result has the page to itself; the divider is then a key, “Show code”: tap or pull it, and the code is back. With the keyboard, Enter on the divider does the same.
 - **Long lines** go on in the next row, so the code never scrolls sideways.
 - **The time knob** is undo and redo: turn it left or right, or use the arrow keys. A click undoes one step.
 - **The play key** next to it types the dot again from its first step, in the code and the result. It changes nothing that is saved: Escape goes back, and turning the knob goes on from the step that is shown. Code that calls `alert` or `fetch` only runs at the end. More in [docs/REPLAY.md](docs/REPLAY.md).
@@ -143,7 +143,7 @@ A failure prints the smallest case it found and the command that replays it (`SE
 - **Copy link** copies at once, and then offers other ways to share: another app, the result in a new tab, an HTML file, or Markdown.
 - **readme.md** is for notes about the dot, in Markdown. It is saved in the link and in files, there as a comment in the head, but it is not part of the page, and it is not rendered. Copy as Markdown puts it above the code.
 - **Saving** is silent. The display only speaks up when there is something to know, such as a link that is too long.
-- **On a touch screen** the time knob and the symbols that the language needs are above the on-screen keyboard. On a phone, suggestions take the place of the symbols. A tap on a number or a color opens its knob and not the keyboard. The keyboard does not change how code and result are arranged.
+- **On a touch screen** the time knob and the symbols that the language needs are above the on-screen keyboard. They show while an editor has the focus. On a phone, suggestions take the place of the symbols. A tap on a number or a color opens its knob and not the keyboard. The keyboard does not change how code and result are arranged.
 
 ## Dots and search
 

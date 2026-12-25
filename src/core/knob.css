@@ -107,8 +107,8 @@
 
   /* The divider spreads its dots. */
   [role='separator']::after { transition: scale 0.3s var(--spring); }
-  [role='separator']:is(:hover, :active)::after { scale: 1.35; }
-  /* With the result alone they hop once towards it: something is there to be pulled. */
+  [data-view='code'] [role='separator']:is(:hover, :active)::after { scale: 1.35; }
+  /* With the result alone its key hops once towards it: something is there to be pulled. */
   [data-view='result'] [role='separator']::after { animation: peek 0.7s 0.3s var(--spring); }
   @keyframes peek { 40% { translate: 0 -0.3rem; } }
   [data-wide] [data-view='result'] [role='separator']::after { animation-name: peek-aside; }

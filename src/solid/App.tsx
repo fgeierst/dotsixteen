@@ -83,7 +83,8 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
       void session.load(file)
     })
     // A dot from someone else is there to be looked at, all others to go on with.
-    layout.go(foreign ? 'result' : session.cursor ?? 'html', !foreign)
+    // Not into the editor on a touch screen: no keyboard opens without a tap.
+    layout.go(foreign ? 'result' : session.cursor ?? 'html', !foreign && !matchMedia('(pointer: coarse)').matches)
   })
 
   return (
