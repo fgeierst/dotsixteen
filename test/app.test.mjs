@@ -1637,7 +1637,7 @@ describe('app', { concurrency: 4 }, () => {
   })
 
   scenario('the theme follows the device, or is light or dark', async (page) => {
-    const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+    const background = () => page.evaluate(() => getComputedStyle(document.querySelector('#app')).backgroundColor)
     const [LIGHT, DARK] = ['rgb(201, 204, 203)', 'rgb(18, 19, 20)']
     const theme = page.getByLabel('Theme')
     const choose = async (label) => {
@@ -2296,6 +2296,28 @@ describe('app', { concurrency: 4 }, () => {
     await result(tab).getByText('two ran').waitFor()
     await page.getByLabel('Dot title').fill('Named')
     await tab.waitForFunction(() => document.title === 'Named · Preview')
+  })
+
+  scenario('what the browser shows around the page has the background of the dot', async (page, context) => {
+    const tinted = (page, color) => page.waitForFunction((c) => {
+      const { content } = document.querySelector('[name=theme-color]')
+      return content === c && getComputedStyle(document.body).backgroundColor === c
+    }, color, { timeout: 5000 })
+    await tinted(page, 'rgb(255, 255, 255)')
+    await editor(page, 'CSS').fill('body { background: rgb(1, 2, 3) }')
+    await tinted(page, 'rgb(1, 2, 3)')
+    const tab = await openPreview(page, context)
+    await tinted(tab, 'rgb(1, 2, 3)')
+    // The root goes before the body, and white is behind both.
+    await editor(page, 'CSS').fill('html { background: rgb(0 0 0 / 0.2) } body { background: red }')
+    await tinted(page, 'rgb(204, 204, 204)')
+    await tinted(tab, 'rgb(204, 204, 204)')
+    // By a script, long after it has painted.
+    await editor(page, 'JS').fill('setTimeout(() => (document.documentElement.style.background = "lime"), 700)')
+    await tinted(page, 'rgb(0, 255, 0)')
+    // Not a color.
+    await editor(page, 'JS').fill('setTimeout(() => parent.postMessage({ background: "url(x)" }, "*"), 100)')
+    await tinted(page, 'rgb(255, 255, 255)')
   })
 
   scenario('a preview tab survives reloads of both tabs, and follows into a duplicate', async (page, context) => {

@@ -40,6 +40,7 @@ html, body, #app { height: 100%; }
 [hidden] { display: none !important; }
 body {
   margin: 0;
+  /* Seen only around the page: tint.ts gives it the background of the dot. */
   background: var(--case);
   color: var(--text);
   font: 0.875rem/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -95,7 +96,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .dark { background: var(--text); color: var(--bg); }
 
 /* The code, and the result: side by side, or in a tall window one above the other. */
-#app { position: relative; display: flex; flex-direction: column; }
+#app { position: relative; display: flex; flex-direction: column; background: var(--case); }
 .app {
   flex: 1;
   /* Zoomed in this far, the page scrolls. */
@@ -150,7 +151,6 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
     z-index: 2;
     width: min(100%, 16rem);
     border-radius: 0 0.6875rem 0 0;
-    background: var(--case);
     &:has(.status[hidden]), .logo, .knob, .play, .copy { display: none; }
   }
   :where([data-wide]) & {
@@ -210,6 +210,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   display: flex;
   gap: 0.5rem;
   padding: 0.5rem;
+  /* Its own, for when the page scrolls and it is below #app. */
+  background: var(--case);
   > * { flex: none; }
   .key { padding: 0; }
 }
