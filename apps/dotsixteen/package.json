@@ -1,0 +1,11 @@
+{
+  "name": "@dotsixteen/app",
+  "private": true,
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@atcute/oauth-browser-client": "^7.0.3",
+    "@dotsixteen/dot": "0.1.0"
+  }
+}

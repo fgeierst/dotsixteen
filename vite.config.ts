@@ -1,7 +1,7 @@
-// Builds the app. For <dot-five> and the page for embedding see vite.embed.config.ts.
-import solid from '@solidjs/vite-plugin'
+// Builds the app. For <dot-sixteen> and the page for embedding see vite.embed.config.ts.
 import { defineConfig, type Plugin } from 'vite'
-import { licenses, names, noPreload, TARGET, types } from './packages/dot/build/plugins.ts'
+import { SCOPE, SITE } from './apps/dotsixteen/src/core/site.ts'
+import { licenses, names, noPreload, reducedGrammars, TARGET, types } from './packages/dot/build/plugins.ts'
 
 /** Put the entry JS and CSS into index.html: one request instead of a chain of two. */
 const inlineEntry = (): Plugin => ({
@@ -11,6 +11,7 @@ const inlineEntry = (): Plugin => ({
     const page = bundle['index.html']
     if (page?.type !== 'asset') return
     page.source = String(page.source)
+      .replace(/<!--.*?-->/gs, '')
       .replace(/>\s+</g, '><')
       // Next to the logo, which has the same shapes: gzip only looks back 32 KB.
       .replace(/(<link rel="icon" href="[^"]*"[^>]*>)(.*)(?=<\/head>)/s, '$2$1')
@@ -36,9 +37,29 @@ const inlineEntry = (): Plugin => ({
   },
 })
 
+/** Tells the servers of accounts who asks for a login. Its address is the name of the app there. */
+const clientMetadata = (): Plugin => ({
+  name: 'client-metadata',
+  generateBundle() {
+    const metadata = {
+      client_id: `${SITE}/client-metadata.json`,
+      client_name: 'dotsixteen',
+      client_uri: SITE,
+      redirect_uris: [`${SITE}/`],
+      scope: SCOPE,
+      grant_types: ['authorization_code', 'refresh_token'],
+      response_types: ['code'],
+      token_endpoint_auth_method: 'none',
+      application_type: 'web',
+      dpop_bound_access_tokens: true,
+    }
+    this.emitFile({ type: 'asset', fileName: 'client-metadata.json', source: JSON.stringify(metadata, null, 2) })
+  },
+})
+
 export default defineConfig({
-  root: 'apps/dotfive',
-  plugins: [noPreload(), names(), types(), licenses('solid-js', '@solidjs/web', '@solidjs/signals'), solid(), process.env.NO_INLINE ? null : inlineEntry()],
+  root: 'apps/dotsixteen',
+  plugins: [clientMetadata(), noPreload(), names(), types(), reducedGrammars(), licenses(), process.env.NO_INLINE ? null : inlineEntry()],
   build: { outDir: '../../dist', emptyOutDir: true, target: TARGET, modulePreload: { polyfill: false } },
   worker: { format: 'es', plugins: () => [types()] },
 })

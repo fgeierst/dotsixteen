@@ -22,7 +22,7 @@ describe('app', { concurrency: 6 }, () => {
     await saved(page)
     await page.reload()
     await result(page).getByText('Grüße 👋 </script> ok').waitFor()
-    assert.equal(await page.title(), 'My dot · dotfive')
+    assert.equal(await page.title(), 'My dot · dotsixteen')
     // The other form of the parameter works too.
     await page.goto(page.url().replace('/#', '/?'))
     await result(page).getByText('Grüße 👋 </script> ok').waitFor()
@@ -428,6 +428,23 @@ describe('app', { concurrency: 6 }, () => {
     assert.ok(strip.slice(0, 2).every(Number.isInteger), 'on whole pixels')
   }, { viewport })
 
+  scenario('showing all languages again does not cut off the first one', async (page) => {
+    await editor(page, 'HTML').fill('1\n2\n3\n4\n5')
+    const sheet = page.locator('.code-sheet')
+    assert.ok(await sheet.evaluate((e) => e.scrollHeight > e.clientHeight), 'it can scroll a little')
+    for (const name of ['HTML', 'CSS', 'JS', 'README.md']) {
+      await press(page, name)
+      await press(page, name)
+      assert.equal(await sheet.evaluate((e) => e.scrollTop), 0, name)
+    }
+    // Out of view, it is still scrolled to.
+    await editor(page, 'HTML').fill('line\n'.repeat(60))
+    await press(page, 'CSS')
+    await press(page, 'CSS')
+    const [top, heading] = await sheet.evaluate((e) => [e.getBoundingClientRect().top, document.querySelector('#css h2').getBoundingClientRect().top])
+    assert.ok(heading >= top && heading < 720, 'in view')
+  }, { viewport: { width: 1440, height: 900 } })
+
   scenario('a tap on the divider leaves the result alone, and brings the code back', async (page) => {
     await tapDivider(page)
     assert.equal(await editor(page, 'CSS').count(), 0, 'the editors are not reachable')
@@ -689,7 +706,7 @@ describe('app', { concurrency: 6 }, () => {
   scenario('says it when a menu cannot open', async (page, context) => {
     await context.route('**/assets/palette*', (route) => route.abort())
     await page.reload()
-    await page.getByRole('button', { name: 'dotfive, dots' }).click()
+    await page.getByRole('button', { name: 'dotsixteen, dots' }).click()
     await page.getByText('The menu did not open').waitFor()
   })
 
@@ -1340,7 +1357,7 @@ describe('app', { concurrency: 6 }, () => {
   })
 
   for (const [device, width, height] of [['a phone', 390, 844], ['a tablet', 820, 1180], ['a tablet on its side', 1180, 820]]) scenario(`on ${device} the dots cover the code, with the search on top`, async (page) => {
-    await page.getByRole('button', { name: 'dotfive, dots' }).tap()
+    await page.getByRole('button', { name: 'dotsixteen, dots' }).tap()
     await dots(page).waitFor()
     await settled(page) // The rows drop in.
     let { sheet, line } = await places(page)
@@ -1451,7 +1468,7 @@ describe('app', { concurrency: 6 }, () => {
     assert.equal((await found(page))[0], 'New dot')
     await accessible(page)
     await page.keyboard.press('ArrowUp')
-    assert.equal(await selected(page), 'dotfive on GitHub', 'wraps around')
+    assert.equal(await selected(page), 'dotsixteen on GitHub', 'wraps around')
     await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.type('fork')
     assert.deepEqual(await found(page), ['Fork', 'Fern fork'], 'the better match first')
@@ -1705,7 +1722,7 @@ describe('app', { concurrency: 6 }, () => {
     await makeDot(page, 'One', '<p>1</p>')
     await openDots(page)
     await dots(page).getByRole('region', { name: 'Dots' }).getByText('Kept only in this browser').waitFor()
-    assert.equal(await dots(page).getByRole('link', { name: 'GitHub' }).getAttribute('href'), 'https://github.com/fgeierst/dotfivepen')
+    assert.equal(await dots(page).getByRole('link', { name: 'GitHub' }).getAttribute('href'), 'https://github.com/fgeierst/dotsixteen')
   })
 
   scenario('a dot can be deleted, and brought back until the dots are closed', async (page) => {
@@ -2397,26 +2414,36 @@ describe('app', { concurrency: 6 }, () => {
     await tab.waitForFunction(() => document.title === 'Named · Preview')
   })
 
-  scenario('what the browser shows around the page has the background of the dot', async (page, context) => {
+  scenario('what the browser shows around the page has the color of the app, or in a preview tab of the dot', async (page, context) => {
     const tinted = (page, color) => page.waitForFunction((c) => {
       const { content } = document.querySelector('[name=theme-color]')
       return content === c && getComputedStyle(document.body).backgroundColor === c
     }, color, { timeout: 5000 })
-    await tinted(page, 'rgb(255, 255, 255)')
+    const light = 'rgb(201, 204, 203)'
+    const dark = 'rgb(18, 19, 20)'
+    await tinted(page, light)
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await tinted(page, dark)
+    await run(page, 'theme: light')
+    await tinted(page, light)
+    await run(page, 'theme: dark')
+    await page.emulateMedia({ colorScheme: 'light' })
+    await page.reload()
+    await tinted(page, dark)
+
     await editor(page, 'CSS').fill('body { background: rgb(1, 2, 3) }')
-    await tinted(page, 'rgb(1, 2, 3)')
     const tab = await openPreview(page, context)
     await tinted(tab, 'rgb(1, 2, 3)')
     // The root goes before the body, and white is behind both.
     await editor(page, 'CSS').fill('html { background: rgb(0 0 0 / 0.2) } body { background: red }')
-    await tinted(page, 'rgb(204, 204, 204)')
     await tinted(tab, 'rgb(204, 204, 204)')
     // By a script, long after it has painted.
     await editor(page, 'JS').fill('setTimeout(() => (document.documentElement.style.background = "lime"), 700)')
-    await tinted(page, 'rgb(0, 255, 0)')
+    await tinted(tab, 'rgb(0, 255, 0)')
     // Not a color.
     await editor(page, 'JS').fill('setTimeout(() => parent.postMessage({ background: "url(x)" }, "*"), 100)')
-    await tinted(page, 'rgb(255, 255, 255)')
+    await tinted(tab, 'rgb(255, 255, 255)')
+    await tinted(page, dark)
   })
 
   scenario('a preview tab survives reloads of both tabs, and follows into a fork', async (page, context) => {

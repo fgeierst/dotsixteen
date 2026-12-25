@@ -149,7 +149,7 @@ Monaco and Zed run the same HTML and CSS engines, and both keep them off the thr
 
 ```mermaid
 flowchart TB
-  subgraph dot [dotfive]
+  subgraph dot [dotsixteen]
     d1["Textarea, complete.ts<br>makes the suggestions itself"] <-->|postMessage| d2["worker.ts<br>packs links, guards loops, finds types"]
   end
   subgraph monaco [Monaco: a web worker each]

@@ -101,13 +101,13 @@ The replay never touches the undo stacks or the saved dot. It works on copies, a
 
 | Where | Change |
 |:--|:--|
-| `apps/dotfive/src/core/replay.ts`, new | The player: computes the texts, keeps the time, and handles play, pause and end. In the chunk that loads a second after the start |
+| `apps/dotsixteen/src/core/replay.ts`, new | The player: computes the texts, keeps the time, and handles play, pause and end. In the chunk that loads a second after the start |
 | `packages/dot/src/editor/history.ts` | `steps()` gives the steps. After `freeze()`, `input` events are not recorded, and `save()` uses the cursor from before. `thaw(n)` ends that at a step |
 | `packages/dot/src/runner.ts` | Splits the dot in two: the one that is saved and copied, and the one that is shown. A replay only changes the second |
-| `apps/dotfive/src/core/knob.ts` | Lets the player turn the knob and hold the display. Turning by hand ends the replay |
-| `apps/dotfive/src/solid/App.tsx`, `apps/dotfive/src/app.css` | The key |
-| `apps/dotfive/src/core/palette.ts` | The command "Replay" |
-| `apps/dotfive/src/core/dots.ts` | The room for steps |
+| `apps/dotsixteen/src/core/knob.ts` | Lets the player turn the knob and hold the display. Turning by hand ends the replay |
+| `apps/dotsixteen/index.html`, `apps/dotsixteen/src/app.css` | The key |
+| `apps/dotsixteen/src/core/palette.ts` | The command "Replay" |
+| `apps/dotsixteen/src/core/dots.ts` | The room for steps |
 
 **Texts.** The player undoes all steps on copies of the three texts to get the start. Then it applies them one by one, a part of a step per frame. It goes by the clock and not by frames, so a slow device skips letters instead of slowing down.
 

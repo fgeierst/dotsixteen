@@ -1,10 +1,10 @@
 {
-  "name": "@dotfive/dot",
+  "name": "@dotsixteen/dot",
   "private": true,
   "version": "0.1.0",
   "license": "MIT",
   "type": "module",
-  "description": "Edits and runs dots: the runtime, the code editor, and <dot-five>, which puts both on any page",
+  "description": "Edits and runs dots: the runtime, the code editor, and <dot-sixteen>, which puts both on any page",
   "exports": {
     "./editor/editor.css": "./src/editor/editor.css",
     "./*": "./src/*.ts"

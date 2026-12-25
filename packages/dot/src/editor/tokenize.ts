@@ -1,62 +1,16 @@
 // TextMate-style tokenizer. Adapted from MicroLighter by Dave Rupert (MIT, see
 // LICENSE-microlighter). Changes: it returns tokens instead of creating DOM ranges,
 // runs synchronously, stops at a given offset, and keeps compiled rules between runs.
-import css from 'microlighter/grammars/css.js'
-import html from 'microlighter/grammars/html.js'
-import js from 'microlighter/grammars/javascript.js'
-import md from './markdown.ts'
-import { shared } from './splice.ts'
+import { grammars, type Captures, type Grammar, type Group, type Rule } from './grammars.ts'
+import { most } from './most.ts'
 
-type Captures = Record<string, { name: string }>
-type Rule = {
-  include?: string
-  name?: string
-  contentName?: string
-  match?: string
-  begin?: string
-  end?: string
-  captures?: Captures
-  beginCaptures?: Captures
-  endCaptures?: Captures
-  applyEndPatternLast?: boolean
-  patterns?: Rule[]
-}
-type Grammar = { scopeName: string; patterns: Rule[]; repository?: Record<string, Rule> }
 type Context = { rule: Rule; grammar: Grammar }
 type Offsets = [number, number]
 type Match = { indices: (Offsets | undefined)[]; 0?: string }
 
-export const GROUPS = ['string', 'comment', 'keyword', 'number', 'function', 'tag', 'property', 'constant', 'color'] as const
-export type Group = (typeof GROUPS)[number]
 export type Token = [start: number, end: number, group: Group]
 
-const grammars = { html, css, js, md } as unknown as Record<string, Grammar>
-// Two patterns take seconds on long text without a brace or a colon: bound them.
-const [cssRules, jsRules] = [grammars.css.repository!, grammars.js.repository!]
-cssRules['rule-set'].begin = cssRules['rule-set'].begin!.replace('[^@{};<]*?', '[^@{};<]{0,200}?')
-jsRules.properties.match = jsRules.properties.match!.replace('|', '|(?<![\\w$])')
-// Dots are plain JS, where `i<n` is a comparison and not the start of a JSX tag.
-grammars.js.patterns = grammars.js.patterns.filter((r) => !r.include?.startsWith('#jsx'))
-
 const byScope = new Map(Object.values(grammars).map((g) => [g.scopeName, g]))
-
-/** The few colors we use, by the start of the TextMate scope. First match wins. */
-const SCOPES: [RegExp, Group][] = [
-  [/^comment/, 'comment'],
-  [/^string(?!\.unquoted\.raw)|^punctuation\.definition\.string/, 'string'],
-  [/^constant\.numeric/, 'number'],
-  [/^constant\.other\.color/, 'color'],
-  [/^(constant|support\.class)/, 'constant'],
-  [/^(keyword|storage)/, 'keyword'],
-  [/^entity\.name\.(tag|selector)/, 'tag'],
-  [/^(entity\.name\.property|entity\.other\.attribute-name|support\.type|variable)/, 'property'],
-  [/^entity\.name/, 'function'],
-]
-const groups = new Map<string, Group | undefined>()
-const groupOf = (scope: string) => {
-  if (!groups.has(scope)) groups.set(scope, SCOPES.find(([re]) => re.test(scope))?.[1])
-  return groups.get(scope)
-}
 
 const regexes = new Map<string, RegExp>()
 const NO_MATCH: Match = { indices: [[Infinity, Infinity]] }
@@ -91,7 +45,7 @@ function resolve(rules: Rule[], grammar: Grammar, base: Grammar, active: Set<str
 
 /** The CSS grammar knows colors only as `#abc`. Their names, separated by spaces, come after the start. */
 export function learnColors(names: string) {
-  cssRules.values.patterns!.push({ match: `(?<![\\w-])(?:${names.replaceAll(' ', '|')})(?![\\w(-])`, name: 'constant.other.color' })
+  grammars.css.repository!.values.patterns!.push({ match: `(?<![\\w-])(?:${names.replaceAll(' ', '|')})(?![\\w(-])`, name: 'color' })
   expanded = new WeakMap()
 }
 
@@ -108,7 +62,7 @@ export function createTokenizer(language: string) {
   /** All tokens that overlap text[from, to), and maybe some before it. */
   return (text: string, from: number, to: number): Token[] => {
     if (text !== known) {
-      const same = shared(known, text)
+      const same = most(known.length, (n) => text.slice(0, n) === known.slice(0, n))
       resumable = resumable.filter((at) => at === 0 || at <= same - REACH)
       known = text
     }
@@ -129,9 +83,8 @@ export function tokenize(text: string, language: string, limit = text.length, re
   // Per pattern, its next match: most patterns match rarely, so most lookups are free.
   const next = new Map<string, Match>()
 
-  const add = (span: Offsets | undefined, scope?: string) => {
-    const group = span && scope && span[0] < span[1] ? groupOf(scope) : undefined
-    if (group) tokens.push([span![0], span![1], group])
+  const add = (span: Offsets | undefined, group?: Group) => {
+    if (span && group && span[0] < span[1]) tokens.push([span[0], span[1], group])
   }
   const addCaptures = (match: Match, captures?: Captures) => {
     for (const i in captures) add(match.indices[+i], captures[i].name)

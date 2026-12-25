@@ -4,7 +4,7 @@ import { GUARD } from './guard.ts'
 import type { Dot } from './dot'
 import { isModule } from './module'
 import { patch } from './patch'
-import { mark } from './perf'
+import { afterPaint, mark } from './perf'
 
 const SANDBOX = 'allow-scripts allow-forms allow-modals allow-popups'
 /** Show a slow dot anyway after this long, e.g. when it waits for a CDN. */
@@ -145,7 +145,7 @@ export function createPreview(host: HTMLElement, onStale: () => void, { lang, fr
     /** An edit has begun: have a page ready for when it runs. */
     prepare() {
       spareWanted = true
-      prepare()
+      afterPaint(prepare) // The edit shows first.
     },
     /** What is shown. */
     live: () => live,
