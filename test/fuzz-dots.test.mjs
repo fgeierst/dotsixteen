@@ -23,7 +23,8 @@ before(async () => {
     transform: (code, id) => (id.endsWith('dots.ts') ? code.replace('UNDO_SPACE = 2_000_000', `UNDO_SPACE = ${UNDO_SPACE}`) : null),
   }])
   assert.ok(!/2_000_000|2e6|2000000/.test(js), 'the space for undo steps must be scaled down')
-  load = new Function('localStorage', 'history', 'location', `${js};return Dots`)
+  // Node has no window to tell that something has changed.
+  load = new Function('localStorage', 'history', 'location', `const dispatchEvent = () => {};${js};return Dots`)
 })
 
 function createStorage() {

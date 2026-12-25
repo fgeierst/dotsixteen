@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+globalThis.dispatchEvent = () => {} // Node has no window.
+
 test('a save that storage refuses deletes no other dot', async () => {
   const items = new Map()
   let refuse = false
@@ -22,7 +24,7 @@ test('a save that storage refuses deletes no other dot', async () => {
   assert.equal(recentDots().length, 50)
 })
 
-test('a deleted dot that comes back still knows where it is published', async () => {
+test('a deleted dot that comes back still knows its record', async () => {
   const items = new Map()
   globalThis.localStorage = { getItem: (key) => items.get(key) ?? null, removeItem: (key) => items.delete(key), setItem: (key, value) => items.set(key, value) }
   const { deleteDot, loadSource, rememberDot, saveSource } = await import('../apps/dotsixteen/src/core/dots.ts')

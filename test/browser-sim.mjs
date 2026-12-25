@@ -106,6 +106,8 @@ export function createBrowser({ script, boot, jobs }) {
       ClipboardItem: class { constructor(types) { Object.assign(this, types) } },
       document: { hidden: false, title: '', ariaNotify() {}, activeElement: null },
       addEventListener: (type, f) => (listeners[type] ??= []).push(f),
+      Event: class {},
+      dispatchEvent() {},
       localStorage: {
         getItem: (key) => storage.get(key) ?? null,
         removeItem: (key) => void storage.delete(key),
