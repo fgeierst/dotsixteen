@@ -307,7 +307,7 @@ describe('accessibility', { concurrency: 4 }, () => {
       await tabTo(page, 'Replay', 'Shift+Tab')
       await quiet(page)
       await page.keyboard.press('Enter')
-      await page.waitForFunction(() => /one/.test(document.querySelector('#css textarea').value) && document.querySelector('#css textarea').value.length < 12)
+      await page.waitForFunction(() => /one t/.test(document.querySelector('#css textarea').value) && document.querySelector('#css textarea').value.length < 12)
       assert.equal(await whereAmI(page), 'Pause')
       await page.keyboard.press('Enter')
       assert.equal(await whereAmI(page), 'Resume')

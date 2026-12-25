@@ -864,7 +864,7 @@ describe('app', { concurrency: 6 }, () => {
       await play(page).click()
       await midway(page, 'js', 'let c')
       await result(page).getByText('ran').waitFor()
-      await midway(page, 'js', 'let f')
+      await midway(page, 'js', 'let d') // After the alert. The last word is there for a frame or two only, which a busy computer misses.
       assert.equal(alerts, 0)
       await over(page)
       await page.waitForTimeout(700)
