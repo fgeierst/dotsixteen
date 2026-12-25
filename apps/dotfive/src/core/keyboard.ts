@@ -4,9 +4,6 @@ import type { App } from './commands'
 import { element, icon, style } from './element'
 import css from './keyboard.css?inline'
 
-/** Anything smaller is not a keyboard, but a toolbar of the browser. */
-const MIN_HEIGHT = 120
-
 /** What they enter, look like and are called, and in which language. Without one, in all. The last ones stay when suggestions cover the others. */
 const KEYS = [
   ['Tab', '⇥', 'Tab'],
@@ -37,7 +34,7 @@ const KEYS = [
 ]
 const HIDE = 'M6 9l6 6 6-6'
 
-export function helpTyping({ replace, layout }: App) {
+export function helpTyping({ replace }: App) {
   style(css)
   const app = document.querySelector<HTMLElement>('#app')!
   const code = document.querySelector('.code-sheet')!
@@ -64,16 +61,16 @@ export function helpTyping({ replace, layout }: App) {
   keys.addEventListener('mousedown', (e) => e.preventDefault())
   document.querySelector('header')!.append(keys)
 
-  // The browser makes the page shorter (`interactive-widget` in index.html), but does not say why.
-  // The layout has kept count from the start: a keyboard may have opened before this was loaded.
+  // On a touch screen, a field with the focus has the keyboard. The height of the page would tell too, but Safari 27.3
+  // does not report it reliably.
   const update = () => {
-    const open = layout.covered() > MIN_HEIGHT
-    app.toggleAttribute('data-keyboard', open && !document.querySelector('dialog[open]'))
     const area = document.activeElement!
-    app.toggleAttribute('data-typing', open && code.contains(area) && area.matches('textarea'))
+    const touch = matchMedia('(pointer: coarse)').matches
+    const typing = touch && code.contains(area) && area.matches('textarea')
+    app.toggleAttribute('data-typing', typing)
+    app.toggleAttribute('data-keyboard', typing || (touch && area.matches('.title')))
     keys.dataset.for = area.closest('section')?.id ?? ''
   }
-  addEventListener('resize', update)
   update()
   for (const type of ['focusin', 'focusout']) addEventListener(type, () => setTimeout(update))
 }

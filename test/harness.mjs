@@ -157,6 +157,8 @@ export const keyboard = async (page, height) => {
     const native = window.matchMedia.bind(window)
     window.matchMedia = (query) => (query === '(pointer: coarse)' ? { matches: true } : native(query))
   })
+  // Closing it takes the focus away, as "Done" does on an iPhone.
+  await page.evaluate((open) => open ? document.activeElement.dispatchEvent(new FocusEvent('focusin', { bubbles: true })) : document.activeElement.blur(), height > 0)
   await page.setViewportSize({ width, height: heights.get(page) - height })
   await page.waitForFunction((height) => innerHeight === height, heights.get(page) - height)
   await page.evaluate(() => new Promise(requestAnimationFrame))

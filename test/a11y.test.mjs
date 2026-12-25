@@ -371,10 +371,10 @@ describe('accessibility', { concurrency: 4 }, () => {
     })
 
     scenario('show the result alone, and resize it', async (page) => {
-      const divider = page.getByRole('separator', { name: 'Resize code and result' })
+      const divider = page.getByRole('separator')
       const says = () => divider.evaluate((e) => [document.querySelector('main').dataset.view, e.ariaValueNow, e.ariaValueText])
       await divider.focus()
-      assert.equal(await keys(page, 'Enter'), 'Resize code and result', 'the focus stays')
+      assert.equal(await keys(page, 'Enter'), 'Show code', 'the focus stays')
       assert.deepEqual(await says(), ['result', '0', 'Result alone'])
       assert.deepEqual(await spoken(page), [], 'the divider says it itself')
       await keys(page, 'ArrowLeft')
