@@ -6,6 +6,7 @@ import type { App } from './commands'
 import type { Theme } from './theme'
 import type { Dot } from './dot'
 import { element, icon, style, text } from './element'
+import { showErrors } from './errors'
 import { addFormatting, formatCode, FORMATTED } from './formatting'
 import { helpTyping } from './keyboard'
 import { addKnobs } from './knob'
@@ -18,6 +19,7 @@ export function addExtras(app: App) {
   addOptions(app)
   addFormatting(app)
   helpTyping(app)
+  showErrors(app)
   dispatchEvent(new Event('repaint'))
 }
 

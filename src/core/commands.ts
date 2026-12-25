@@ -59,7 +59,7 @@ export function createCommands(shell: Shell) {
     e.preventDefault()
     void openDots(true)
   })
-  // Ahead of time, so that they open at once. The knobs, formatting and the help for on-screen keyboards come with them.
+  // Ahead of time, so that they open at once. The knobs, formatting, the errors and the help for on-screen keyboards come with them.
   setTimeout(() => load().then((m) => m.addExtras(app)).catch(() => {}), 1000)
 
   return {

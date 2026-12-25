@@ -65,7 +65,8 @@ const byLogo = async (page) => {
   await dots(page).waitFor()
   return whereAmI(page)
 }
-const lastSpoken = async (page) => (await spoken(page)).at(-1)
+/** Errors in the code are said when they come, and most code here is only words. */
+const lastSpoken = async (page) => (await spoken(page)).findLast((s) => !/^JS line|^No more errors/.test(s))
 const quiet = (page) => page.evaluate(() => { window.spoken.length = window.urgent.length = 0 })
 const isWithin = (page, locator) => locator.evaluate((e) => {
   const { left, top, right, bottom } = e.getBoundingClientRect()
@@ -127,6 +128,11 @@ const VIEWS = {
   'a problem': async (page) => {
     await editor(page, 'JS').fill('while (true) {}')
     await page.getByText('Stopped a loop').waitFor()
+  },
+  'all of an error': async (page) => {
+    await editor(page, 'JS').fill('new Range().setStart(1)')
+    await page.locator('h2 .error').click()
+    await page.locator('.error-text').waitFor()
   },
 }
 
@@ -456,14 +462,14 @@ describe('accessibility', { concurrency: 4 }, () => {
     })
 
     scenario('a stopped loop: again when the script changes, not with every other edit', async (page) => {
-      const loops = async () => (await spoken(page)).filter((m) => m === 'Stopped a loop that ran too long').length
+      const loops = async () => (await spoken(page)).filter((m) => m === 'JS line 1: Stopped a loop that ran too long').length
       const shown = page.getByText('Stopped a loop')
       await editor(page, 'JS').fill('while (true) {}')
       await shown.waitFor()
       assert.equal(await loops(), 1)
       await editor(page, 'HTML').fill('<p>words</p>')
-      await shown.waitFor({ state: 'detached' })
-      await shown.waitFor()
+      await page.waitForTimeout(2500) // It has run again, for a second.
+      assert.ok(await shown.isVisible())
       assert.equal(await loops(), 1, 'still shown, but no news')
       await editor(page, 'JS').fill('while (1) {}')
       await shown.waitFor({ state: 'detached' })

@@ -73,6 +73,7 @@ npm run deploy   # build and upload to Cloudflare
 | `src/core/palette.ts` | The dots, the search, and what follows on Copy link; `commands.ts` opens them and hands them what the app can do |
 | `src/core/session.ts` | What happens after an edit: render, save |
 | `src/core/preview.ts` | The sandboxed result: double buffered, with a spare frame |
+| `src/core/errors.ts`, `src/core/fault.ts` | Errors of the dot: showing them, and finding their line |
 | `src/core/mirror.ts`, `src/core/follow.ts` | The result in a tab of its own: how the editor sends the dot, and the tab that shows it |
 | `src/core/patch.ts` | Applies HTML edits to the running page |
 | `src/core/worker.ts` | Off the main thread: packing the link, stopping endless loops, finding out types, and formatting |
@@ -133,6 +134,7 @@ A failure prints the smallest case it found and the command that replays it (`SE
 - **The time knob** is undo and redo: turn it left or right, or use the arrow keys. A click undoes one step.
 - **Numbers and colors** in the code are underlined. Click one, and it is on a knob at the end of its line: drag that to the right or up, with Shift ten times as fast. Alt ↑ and ↓ do the same for the one at the cursor. In CSS, a color like `#abc` goes around the color wheel, or gets lighter and darker if it is gray. Its knob has a ring of dots with the colors to come. One like `pink` becomes the next named color, in the order of the wheel. A whole turn is one step to undo.
 - **Values with options**, such as `flex` in `display: flex` or `email` in `type="email"`, have a thinner line. A click, or Alt ↑ or ↓ at the cursor, lists the options; the arrow keys try them out in the result, and Escape takes that back. Only where the value is that one word: not in shorthands such as `border: 1px solid`.
+- **Errors** of the dot are in the heading of their language, 500 ms after the last key, and the number of the line is marked. Only the first one, as the others often follow from it. A click goes there and shows the whole message. It goes as soon as its line is edited. Errors in scripts of the HTML have no line number.
 - **The result** reaches the edges of the window. Shown alone, it has the page to itself.
 - **A link** from someone else opens on its result. What you change is your own copy. Your own dots open on the code, with the cursor where you left it.
 - **Format code**, in the search, tidies up HTML, CSS and JS, as one step to undo. Shift Alt F does it for the editor with the cursor. Only indentation, spaces and line breaks change; quotes, semicolons and long lines stay as you wrote them. In HTML, a line break between two elements can show as a gap if CSS puts them side by side.
@@ -163,7 +165,7 @@ The divider moves with the arrow keys, Home and End. The dots are a modal dialog
 | An action has a result that is not where the focus is: copied, saved, duplicated, resized by a command | Others see it in the page |
 | A key changed the text: a suggestion, Emmet, commenting, a closing tag, formatting, undo (with what changed) | Screen readers only read out what is typed |
 | A key did nothing, or Tab changed its meaning | Silence sounds like a broken key, or a trap |
-| Something went wrong: a loop was stopped, a dot is too large to save | Once, not after every pause in typing, and again when it is over |
+| Something went wrong: an error in the code, a dot is too large to save | Once, not after every pause in typing, and again when it is over |
 | The search has settled: how many results | The list gets shorter without a word |
 
 It stays silent about indenting, about autosave, about every update of the result, and where a control says it itself.

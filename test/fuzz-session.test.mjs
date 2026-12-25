@@ -48,7 +48,7 @@ before(async () => {
 })
 
 /** Stands in for preview.ts: remembers what the result shows, and with what its scripts ran. */
-const createPreview = (page) => (_host, _onLoop, onStale) => {
+const createPreview = (page) => (_host, onStale) => {
   const preview = (page.preview = { live: null, next: null })
   return {
     prepare() {},

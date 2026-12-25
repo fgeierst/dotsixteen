@@ -52,7 +52,7 @@ function roundTrip(dot) {
   const once = fromHtml(file, 'file.html')
   const twice = fromHtml(toHtml(once), 'file.html')
   return {
-    file, once, twice, shown: look(buildDocument(dot, 0)), saved: look(file), // Without a title it gets the name of the file.
+    file, once, twice, shown: look(buildDocument(dot, 0).replace('//# sourceURL=dot.js\n', '')), saved: look(file), // Without a title it gets the name of the file.
     again: look(toHtml({ ...once, title: dot.title.trim() ? once.title : '' })),
     css: [css(dot.css), css(once.css)],
   }

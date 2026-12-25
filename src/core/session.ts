@@ -28,7 +28,6 @@ const HAS_LOOP = /\b(for|while)\b/
 const MAX_FILE = 10_000_000
 
 const TOO_LARGE = 'Not saved: this dot is too large for a link'
-const LOOP = 'Stopped a loop that ran too long'
 
 /** Beyond this, some chat apps and mail clients cut links off. */
 const LONG_LINK = 8000
@@ -42,11 +41,7 @@ export type Status = { text: string; problem?: boolean; saved?: boolean; size?: 
  */
 export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLElement, steps: History, onStatus: (status: Status) => void) {
   const dot = { ...initial }
-  const preview = createPreview(previewHost, () => {
-    // Every HTML edit runs the script again. Only news if the script is another one.
-    report(LOOP, loopTold ? '' : LOOP)
-    loopTold = true
-  }, () => queueRender())
+  const preview = createPreview(previewHost, () => queueRender())
   const mirror = createMirror(currentDot())
   let renderTimer = 0
   let saveTimer = 0
@@ -58,7 +53,6 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
   let edits = 0
   let savedEdits = 0
   let linkLength = location.hash.length
-  let loopTold = false
   /** The last save failed. That stays until saving works again. */
   let tooLarge = false
   /** What is shown is another problem. That stays until the next edit. */
@@ -86,7 +80,7 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
     const js = HAS_LOOP.test(dot.js) ? await run('guardLoops', dot.js).catch(() => dot.js) : dot.js
     if (turn !== renders) return
     scripted = NEEDS_RUN.test(dot.html)
-    preview.render({ ...dot, js })
+    preview.render({ ...dot, js }, dot.js)
     mirror.render({ ...dot, js })
   }
   const queueRender = (delay = RENDER_DELAY) => {
@@ -176,7 +170,6 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
     if (!tooLarge) refresh()
     clearTimeout(saveTimer)
     saveTimer = window.setTimeout(save, SAVE_DELAY, true)
-    if (field === 'js') loopTold = false
     if (field === 'js') queueRender(EFFECTS.test(value) ? RENDER_DELAY : Math.min(RENDER_DELAY, Math.max(MIN_DELAY, 3 * preview.runTime())))
     else if (field === 'title') mirror.title(value)
     else if (field !== 'md') {
@@ -190,6 +183,7 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
     dot: dot as Readonly<Dot>,
     cursor,
     report,
+    live: preview.live,
     save: () => save(),
     edit,
     /** Goes on in a copy, and returns its title. The original keeps everything up to here. */
