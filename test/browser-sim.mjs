@@ -99,6 +99,7 @@ export function createBrowser({ script, boot, jobs }) {
       location, history, setTimeout, URL, URLSearchParams, structuredClone, console,
       clearTimeout: (id) => drop(timers, id),
       requestAnimationFrame: (run) => setTimeout(run, 16),
+      cancelAnimationFrame: (id) => drop(timers, id),
       performance: { now: () => now - 1e12, mark() {} },
       crypto: { randomUUID: () => `id${++ids}` },
       navigator: { clipboard: { write: async ([item]) => void (page.clipboard = await item['text/plain']) } },

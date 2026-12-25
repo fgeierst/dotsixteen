@@ -7,7 +7,7 @@ This one asks how far the platform itself gets us today, and measures every step
 It is a small HTML/CSS/JS playground: one sheet with the code and a README, the live result, and one thin line of controls. In a wide window the two are side by side, in a tall one the result is on top.
 A "dot" is stored in its own link, so there is no server and no account.
 
-The whole app is one 33 kB page (gzipped). On a CPU slowed down 4x and simulated 4G it paints in about 0.3 s, and typing costs about 27 ms per key.
+The whole app is one 35 kB page (gzipped). On a CPU slowed down 4x and simulated 4G it paints in about 0.3 s, and typing costs about 27 ms per key.
 
 ## The building blocks that make it fast
 
@@ -84,6 +84,7 @@ npm run deploy   # build and upload to Cloudflare
 | `src/editor/history.ts` | Undo and redo: one stack per dot, across its editors |
 | `src/core/layout.ts` | The sheet, the result and the divider |
 | `src/core/knob.ts`, `src/core/knob.css` | The two knobs, the numbers in dots, and all that moves |
+| `src/core/replay.ts` | The play key: types a dot again from its undo steps, see [how](docs/REPLAY.md) |
 | `src/core/options.ts` | The lists of options for values in CSS and HTML |
 | `src/core/keyboard.ts` | The symbols above an on-screen keyboard |
 | `src/solid` | The UI, in Solid |
@@ -115,7 +116,7 @@ A failure prints the smallest case it found and the command that replays it (`SE
 
 - **A prototype:** tested automatically in Chromium only.
 - **Links** hold about 1 MB, which is several megabytes of code. Some chat and mail apps cut off long links, so the app warns from 8 kB (about 15 kB of code).
-- **Recent dots:** the last 50 dots edited in this browser are kept, each with its undo steps and where the cursor was. When storage is full, the oldest go first. The link stays the real copy. New versions keep reading what older ones stored.
+- **Recent dots:** the last 50 dots edited in this browser are kept, each with its undo steps and where the cursor was. Undo goes back 10,000 steps. When storage is full, the undo steps of the oldest dots go first, and then the dots. The link stays the real copy. New versions keep reading what older ones stored.
 - **HTML edits** show at once, but new elements only react after the script has run again, 150 ms later. That resets the dot's state; dots without scripts keep it.
 - **Pictures of dots** are their HTML and CSS, rendered small, without scripts. A dot that a script makes shows its code instead.
 - **Open result in a new tab** shows only the result, full page, and follows your edits. It needs the editor open in the same browser: its link holds no code, so it cannot be used to show others a full-page fake under this domain. Share dots with Copy link. While that tab is open the dot runs in both, so `alert` and `fetch` happen twice. Opening another dot in the editor leaves it at its last result.
@@ -132,7 +133,8 @@ A failure prints the smallest case it found and the command that replays it (`SE
 - **The code** is one sheet that scrolls from HTML to CSS to JS. A click on a heading folds the other two away, and a second one brings them back. Pull the divider all the way over the code, or tap it, and the result has the page to itself; pull or tap it again and the code is back. With the keyboard, Enter on the divider does the same.
 - **Long lines** go on in the next row, so the code never scrolls sideways.
 - **The time knob** is undo and redo: turn it left or right, or use the arrow keys. A click undoes one step.
-- **Numbers and colors** in the code are underlined. Click one, and it is on a knob at the end of its line: drag that to the right or up, with Shift ten times as fast. Alt ↑ and ↓ do the same for the one at the cursor. In CSS, a color like `#abc` goes around the color wheel, or gets lighter and darker if it is gray. Its knob has a ring of dots with the colors to come. One like `pink` becomes the next named color, in the order of the wheel. A whole turn is one step to undo.
+- **The play key** next to it types the dot again from its first step, in the code and the result. It changes nothing that is saved: Escape goes back, and turning the knob goes on from the step that is shown. Code that calls `alert` or `fetch` only runs at the end. More in [docs/REPLAY.md](docs/REPLAY.md).
+- **Numbers and colors** in the code are underlined. Click one, and it is on a knob at the end of its line: drag that to the right or up, with Shift ten times as fast. Alt ↑ and ↓ do the same for the one at the cursor. In CSS, a color like `#abc` goes around the color wheel, or gets lighter and darker if it is gray. Its knob has a ring of dots with the colors to come. One like `pink` becomes the next named color, in the order of the wheel. A whole turn is one step to undo, and so are several of the same value with less than a second between them.
 - **Values with options**, such as `flex` in `display: flex` or `email` in `type="email"`, have a thinner line. A click, or Alt ↑ or ↓ at the cursor, lists the options; the arrow keys try them out in the result, and Escape takes that back. Only where the value is that one word: not in shorthands such as `border: 1px solid`.
 - **Errors** of the dot are in the heading of their language, 500 ms after the last key, and the number of the line is marked. Only the first one, as the others often follow from it. A click goes there and shows the whole message. It goes as soon as its line is edited. Errors in scripts of the HTML have no line number.
 - **The result** reaches the edges of the window. Shown alone, it has the page to itself.
