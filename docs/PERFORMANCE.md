@@ -12,10 +12,10 @@ Modeled on Zed's [`tooling/perf`](https://github.com/zed-industries/zed/tree/mai
 | Tests marked `#[perf]` with an importance | Every metric in `bench/perf.mjs` is `critical` or `important` |
 | Runs repeat until they pass a noise floor | Many rounds, a warm-up, and a 95% interval; a change inside it is "noise" |
 | `perf-compare` of two runs | Two builds in one run, interleaved, so machine drift cancels out |
-| Regressions "shouldn't be accepted without good reason" | CI fails if a critical metric is 5% worse (important: 10%) and clear of the noise |
+| Regressions "shouldn't be accepted without good reason" | `node bench/perf.mjs <new> <old> --gate` fails if a critical metric is 5% worse (important: 10%) and clear of the noise |
 | `warn_if_gt` around slow code | A console warning for any real interaction over 100 ms (`src/core/perf.ts`) |
 
-CI also checks absolute budgets. Comparing a build with itself reports "noise" on every row, as it should.
+`npm run perf` checks absolute budgets. Comparing a build with itself reports "noise" on every row, as it should.
 
 ## Solid or Svelte: Solid, for its size
 
@@ -120,6 +120,23 @@ After a dot, the JS editor lists what the object has. TypeScript can do that too
 In the app it adds only 2.5 MB, because the worker and the parser are there anyway. It loads when the JS editor is first focused, and the startup stays the same: 82 rounds of `bench/perf.mjs` found no difference to the version before. The question goes to the worker at the dot, so the answer is usually there at the first letter.
 
 `node bench/types/run.mjs` compares it with TypeScript 7. How the others were measured, and what ours cannot do: [LANGUAGE-SERVERS.md](LANGUAGE-SERVERS.md#types-in-js).
+
+## Formatting: js-beautify
+
+Measured in Chromium with the CPU slowed down 4x, from localhost. Each of them formats HTML, CSS and JS.
+
+| | Download (gz) | Load | A small JS dot, warm | 50 KB of JS, first run | Half-typed code |
+|:--|--:|--:|--:|--:|:--|
+| **js-beautify 2.0** | **24 kB** | **23 ms** | **1 to 4 ms** | **83 ms** | **Formats it** |
+| Prettier 3.10 | 225 kB | 109 ms | 10 to 23 ms | 500 ms | Refuses |
+| `@wasm-fmt`: oxfmt's JS formatter, Malva, markup_fmt | 1,418 kB | 126 ms | not measured | not measured | Refuses (JS not tested) |
+
+oxfmt itself has no build for browsers. Prettier makes code more uniform: it also rewrites quotes and semicolons, and wraps long lines.
+js-beautify only moves whitespace. We check that after every run, and find the cursor again by it.
+In rare cases it would lose something, such as the comment in ``a/* b */`c` ``. Then we leave the code as it is, and say so.
+Its option to keep short blocks on one line (`preserve-inline`) is off: with nested blocks it breaks lines in odd places, and a second run changes them again.
+
+It loads in the worker, the first time that something is formatted.
 
 ## WebAssembly: no
 

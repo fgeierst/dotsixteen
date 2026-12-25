@@ -174,12 +174,110 @@ describe('app', { concurrency: 6 }, () => {
     await result(page).getByText('SecurityError null').waitFor()
   })
 
+  const fault = (page) => page.locator('h2 .error')
+  const marked = (page) => page.locator('.code-gutter b')
+
   scenario('an endless loop is stopped, reported, and can be fixed', async (page) => {
     await editor(page, 'JS').fill('document.body.append("before"); while (true) {}')
-    await page.getByText('Stopped a loop').waitFor()
-    assert.ok((await page.evaluate(() => window.spoken)).includes('Stopped a loop that ran too long'))
+    await page.locator('#js h2').getByText('Stopped a loop').waitFor()
+    await said(page, 'JS line 1: Stopped a loop that ran too long')
     await editor(page, 'JS').fill('let s = 0; for (const n of [1, 2]) for (let i = 0; i < 100; i++) s += n; document.body.append("sum " + s)')
     await result(page).getByText('sum 300').waitFor()
+    await fault(page).waitFor({ state: 'detached' })
+  })
+
+  scenario('an endless loop is reported even if the dot catches all errors', async (page) => {
+    await editor(page, 'JS').fill('let a\ntry { while (true) {} } catch {}')
+    await fault(page).getByText('Stopped a loop').waitFor()
+    assert.equal(await marked(page).textContent(), '2')
+  })
+
+  scenario('an error is in the heading and at its line, and goes when it is fixed', async (page) => {
+    const js = editor(page, 'JS')
+    await js.fill('const a = 1\n\nnope()')
+    await fault(page).waitFor()
+    assert.equal(await page.locator('#js h2 .error').textContent(), 'Line 3: nope is not defined')
+    assert.equal(await marked(page).textContent(), '3')
+    await said(page, 'JS line 3: nope is not defined')
+    // It moves with the code.
+    await js.evaluate((a) => a.setSelectionRange(0, 0))
+    await page.keyboard.press('Enter')
+    assert.equal(await marked(page).textContent(), '4')
+    // At once, and not after the next run.
+    await js.evaluate((a) => a.setSelectionRange(a.value.length, a.value.length))
+    await page.keyboard.press('Backspace')
+    assert.equal(await fault(page).count(), 0)
+    assert.equal(await marked(page).count(), 0)
+    await js.fill('const nope = 1\nnope')
+    await said(page, 'No more errors')
+    assert.equal((await page.evaluate(() => window.spoken.filter((s) => s.includes('nope')))).length, 1, 'said once')
+  })
+
+  scenario('an error waits for a pause in typing', async (page) => {
+    const js = await write(page, 'JS', '|', '')
+    await page.evaluate(() => {
+      window.typedAt = 0
+      window.shownAfter = []
+      document.addEventListener('input', () => (window.typedAt = performance.now()), true)
+      new MutationObserver(() => document.querySelector('h2 .error') && window.shownAfter.push(performance.now() - window.typedAt)).observe(document.querySelector('#js h2'), { childList: true })
+    })
+    await js.pressSequentially('docu.x', { delay: 120 })
+    await fault(page).getByText('docu is not defined').waitFor()
+    assert.ok((await page.evaluate(() => Math.min(...window.shownAfter))) > 450)
+  })
+
+  scenario('finds the line of errors of every kind, in pages that load and that are written', async (page) => {
+    const js = editor(page, 'JS')
+    await editor(page, 'HTML').fill('<p>\n</p>')
+    await editor(page, 'CSS').fill('p {\n}')
+    for (const [code, line, message] of [
+      ['const a = {\n  x: 1\n  y: 2 }', '3', "Unexpected identifier 'y'"],
+      ['\nPromise.reject(new Error("later"))', '2', 'later'],
+      ['\nfor (const a of [1]) a.b.c()', '2', "Cannot read properties of undefined (reading 'c')"],
+      ['\n\nJSON.parse("{")', '3', /JSON/],
+    ]) {
+      await js.fill(code)
+      const text = fault(page).locator('.message').getByText(message)
+      await text.waitFor()
+      assert.equal(await marked(page).textContent(), line, code)
+      await saved(page)
+      await page.reload()
+      await text.waitFor()
+      assert.equal(await marked(page).textContent(), line, `${code}, loaded`)
+    }
+  })
+
+  scenario('an error in a script of the HTML is in that heading', async (page) => {
+    await editor(page, 'HTML').fill('<script>\nzip()</script>')
+    await page.locator('#html .error').getByText('zip is not defined').waitFor()
+    assert.equal(await marked(page).count(), 0)
+  })
+
+  scenario('a click on an error goes to its line and shows all of it', async (page) => {
+    const js = editor(page, 'JS')
+    await js.fill(`${'// x\n'.repeat(90)}const c = document.createElement('canvas').getContext('2d')\nc.fillRect(1, 2, 3)${'\n// y'.repeat(60)}`)
+    await fault(page).waitFor()
+    await page.locator('.code-sheet').evaluate((e) => (e.scrollTop = 0))
+    // Also where another language is shown alone.
+    await press(page, 'CSS')
+    await fault(page).click()
+    await settled(page)
+    const all = page.locator('.error-text')
+    await all.waitFor()
+    assert.equal(await all.textContent(), "TypeError: Failed to execute 'fillRect' on 'CanvasRenderingContext2D': 4 arguments required, but only 3 present.")
+    assert.match(await js.evaluate((a) => a.value.slice(a.selectionStart)), /^fillRect\(1/)
+    assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'JS code')
+    const [mark, text] = [await marked(page).boundingBox(), await all.boundingBox()]
+    assert.ok(mark.y > 44 && mark.y + mark.height < 720, 'in view')
+    assert.ok(text.y >= mark.y + mark.height - 6 && text.y < mark.y + 60, 'below the line')
+    await page.keyboard.press('Escape')
+    await all.waitFor({ state: 'hidden' })
+  })
+
+  scenario('a message of the dot is only text', async (page) => {
+    await editor(page, 'JS').fill('parent.postMessage({ error: ["<img src=x onerror=alert(1)>", { a: 1 }] }, "*"); parent.postMessage(null, "*")')
+    await fault(page).getByText('<img src=x').waitFor()
+    assert.equal(await page.locator('h2 img').count(), 0)
   })
 
   scenario('a dot that focuses itself does not steal focus from the editor', async (page) => {
@@ -630,6 +728,170 @@ describe('app', { concurrency: 6 }, () => {
     assert.equal((await page.evaluate(() => window.spoken)).at(-1), 'Undone in CSS: p {} removed')
   })
 
+  describe('replay', () => {
+    const code = (page) => page.locator('.code textarea').evaluateAll((all) => all.map((a) => a.value))
+    const at = (page) => time(page).getAttribute('aria-valuetext')
+    const play = (page) => page.getByRole('button', { name: /^(Replay|Pause|Resume)$/ })
+    const over = (page) => page.getByRole('button', { name: 'Replay', exact: true }).waitFor()
+    /** Until the code is another one than at the start or the end. */
+    const midway = (page, field, text) => page.waitForFunction(([f, t]) => { const { value } = document.querySelector(`#${f} textarea`); return value.includes(t) && value.length < window.full[f] && document.querySelector('.play').ariaLabel === 'Pause' }, [field, text])
+    const typed = async (page, texts) => {
+      for (const [name, text] of Object.entries(texts)) {
+        await editor(page, name).focus()
+        for (const word of text.split(/(?<= )/)) await editor(page, name).evaluate((a, word) => { a.setRangeText(word, a.value.length, a.value.length, 'end'); a.dispatchEvent(new InputEvent('input')) }, word)
+      }
+      await saved(page)
+      await page.waitForFunction(() => document.querySelector('.play').ariaDisabled === 'false')
+      // To tell the code that is typed again from the one before the replay has begun.
+      await page.evaluate(() => { window.full = Object.fromEntries(['html', 'css', 'js'].map((f) => [f, document.querySelector(`#${f} textarea`).value.length])) })
+      return code(page)
+    }
+
+    scenario('types the dot again, in the code and the result, and saves nothing of it', async (page) => {
+      assert.equal(await play(page).getAttribute('aria-disabled'), 'true', 'nothing to replay yet')
+      const end = await typed(page, { HTML: '<b>one two</b> <i>three</i>', CSS: 'b { color: red }' })
+      const [url, steps] = [page.url(), await at(page)]
+      await page.evaluate(() => {
+        window.seen = new Set()
+        document.querySelector('#html textarea').addEventListener('input', (e) => window.seen.add(e.target.value))
+      })
+      await play(page).click()
+      await midway(page, 'html', 'one')
+      await result(page).getByText('one').waitFor()
+      assert.equal(await result(page).getByText('three').count(), 0)
+      assert.equal(page.url(), url)
+      assert.equal(await page.locator('.readout').getAttribute('data-on'), '', 'the display counts')
+      await over(page)
+      const seen = await page.evaluate(() => [...window.seen])
+      assert.ok(seen.includes(''), 'from the start')
+      assert.ok(seen.length > 8, `letter by letter: ${seen.length}`)
+      assert.deepEqual([await code(page), await at(page), page.url()], [end, steps, url])
+      await result(page).getByText('three').waitFor()
+      assert.equal(await result(page).locator('b').evaluate((e) => getComputedStyle(e).color), 'rgb(255, 0, 0)')
+    })
+
+    scenario('Escape and a click into the code go back, and the editors take text again', async (page) => {
+      const end = await typed(page, { HTML: '<b>one two three four five six</b>' })
+      const steps = await at(page)
+      await play(page).click()
+      await midway(page, 'html', 'one')
+      assert.equal(await editor(page, 'HTML').evaluate((a) => a.readOnly), true)
+      await page.keyboard.press('Escape')
+      await over(page)
+      assert.deepEqual([await code(page), await at(page)], [end, steps])
+      await result(page).getByText('six').waitFor()
+      await play(page).click()
+      await midway(page, 'html', 'one')
+      await editor(page, 'HTML').click()
+      await over(page)
+      assert.deepEqual([await code(page), await at(page)], [end, steps])
+      await page.keyboard.press('Control+End')
+      await page.keyboard.type('!')
+      assert.equal((await code(page))[0], `${end[0]}!`)
+      await saved(page)
+    })
+
+    scenario('the knob takes over, and that is an undo', async (page) => {
+      const end = await typed(page, { HTML: '<b>one two three four five six seven</b>' })
+      await play(page).click()
+      await midway(page, 'html', 'three')
+      await time(page).focus()
+      await page.keyboard.press('ArrowLeft')
+      await over(page)
+      const [now, all] = (await at(page)).match(/\d+/g).map(Number)
+      assert.ok(now > 0 && now < 5 && all === 7, `${now} of ${all}`)
+      const [html] = await code(page)
+      assert.equal(html, end[0].split(/(?<= )/).slice(0, now).join(''))
+      await saved(page)
+      // From there it plays on.
+      await play(page).click()
+      await over(page)
+      assert.deepEqual([await code(page), await at(page)], [end, '7 of 7 steps'])
+      await saved(page)
+    })
+
+    scenario('leaving in the middle of it loses neither the dot nor its steps', async (page) => {
+      const end = await typed(page, { HTML: '<b>one two three four five six</b>' })
+      const steps = await at(page)
+      await play(page).click()
+      await midway(page, 'html', 'two')
+      await page.reload()
+      await page.waitForFunction(() => document.querySelector('.play').ariaDisabled === 'false')
+      assert.deepEqual([await code(page), await at(page)], [end, steps])
+    })
+
+    scenario('scripts run on the way, but what acts on the outside world only at the end', async (page) => {
+      let alerts = 0
+      page.on('dialog', (d) => (alerts++, d.accept()))
+      await typed(page, { JS: 'document.body.append("ran "); let a; let b; let c; alert("hi"); let d; let e; let f;' })
+      await result(page).getByText('ran').waitFor()
+      await page.waitForTimeout(700)
+      alerts = 0
+      await play(page).click()
+      await midway(page, 'js', 'let c')
+      await result(page).getByText('ran').waitFor()
+      await midway(page, 'js', 'let f')
+      assert.equal(alerts, 0)
+      await over(page)
+      await page.waitForTimeout(700)
+      assert.equal(alerts, 1)
+    })
+
+    scenario('modules run on the way, and errors only show at the end', async (page) => {
+      await typed(page, { JS: 'await 0; document.body.append("ran "); let a; let b; let c; let d; oops() ' })
+      const error = page.getByRole('button', { name: /oops/ })
+      await error.waitFor()
+      await page.evaluate(() => (window.spoken.length = 0))
+      await play(page).click()
+      await midway(page, 'js', 'let b')
+      await result(page).getByText('ran').waitFor()
+      await play(page).click()
+      await page.waitForTimeout(700)
+      assert.equal(await error.count(), 0)
+      await play(page).click()
+      await over(page)
+      await error.waitFor()
+      assert.deepEqual((await spoken(page)).filter((s) => /^JS|errors/.test(s)), [], 'the same error is no news')
+    })
+
+    scenario('what is one step to undo is one step here', async (page) => {
+      await typed(page, { HTML: '<b>one</b><i>two</i> ', CSS: 'b{color:red}i{color:blue}' })
+      await run(page, 'format')
+      await said(page, 'Formatted HTML, CSS')
+      const [end, steps] = [await code(page), await at(page)]
+      const all = Number(steps.split(' ')[0])
+      await page.evaluate(() => {
+        window.half = 0
+        const [html, css] = ['html', 'css'].map((f) => document.querySelector(`#${f} textarea`))
+        const check = () => { if (window.formatted && (html.value === window.formatted[0]) !== (css.value === window.formatted[1])) window.half++ }
+        ;(function frame() { check(); requestAnimationFrame(frame) })()
+      })
+      await play(page).click()
+      await said(page, `Replaying ${all} steps`)
+      await midway(page, 'css', 'b{')
+      await page.evaluate((end) => (window.formatted = end), end)
+      await over(page)
+      assert.deepEqual([await code(page), await at(page), await page.evaluate(() => window.half)], [end, steps, 0])
+      await time(page).focus()
+      await page.keyboard.press('ArrowLeft')
+      assert.deepEqual((await code(page)).slice(0, 2), ['<b>one</b><i>two</i> ', 'b{color:red}i{color:blue}'])
+      assert.equal(await at(page), `${all - 1} of ${all} steps`)
+    })
+
+    scenario('from the search, also in a narrow window, and the dots end it', async (page) => {
+      const end = await typed(page, { CSS: 'p { } b { } i { } u { }' })
+      assert.equal(await play(page).isVisible(), false)
+      await run(page, 'replay')
+      await midway(page, 'css', 'p {')
+      assert.equal(await play(page).isVisible(), true, 'to pause it')
+      await openDots(page)
+      assert.deepEqual(await code(page), end)
+      await page.keyboard.press('Escape')
+      await closed(page)
+      await page.locator('.readout:not([data-on])').waitFor({ state: 'attached' }) // Else it fades while axe looks.
+    }, { viewport: { width: 320, height: 600 } })
+  })
+
   /** Where a text is painted in an editor. */
   const painted = (page, id, text) => page.locator(`#${id} .code-lines .number`, { hasText: text }).first().boundingBox()
 
@@ -686,6 +948,32 @@ describe('app', { concurrency: 6 }, () => {
     // A click on anything else is a click.
     await css.click({ position: { x: 60, y: 10 } })
     assert.equal(await knob.isVisible(), false)
+  })
+
+  scenario('turning the same value again soon goes on with the same step', async (page) => {
+    const css = editor(page, 'CSS')
+    await css.fill('p { margin: 10px; top: 20px }')
+    await time(page).and(page.locator('[aria-valuetext]')).waitFor() // Loaded.
+    const steps = async () => Number((await time(page).getAttribute('aria-valuetext')).split(' ')[0])
+    const start = await steps()
+    /** Several key presses, so close together that a slow machine makes no difference. */
+    const tap = (value, keys, wait = 0) => css.evaluate(async (a, [value, keys, wait]) => {
+      if (wait) await new Promise((done) => setTimeout(done, wait))
+      a.focus()
+      a.setSelectionRange(a.value.indexOf(value), a.value.indexOf(value))
+      for (const key of keys) for (const type of ['keydown', 'keyup']) a.dispatchEvent(new KeyboardEvent(type, { key, altKey: true, bubbles: true, cancelable: true }))
+    }, [value, keys, wait])
+    await tap('10px', ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowUp'])
+    assert.deepEqual([await css.inputValue(), await steps()], ['p { margin: 12px; top: 20px }', start + 1])
+    await tap('20px', ['ArrowUp', 'ArrowUp'])
+    assert.equal(await steps(), start + 2, 'another value is another step')
+    await tap('22px', ['ArrowUp'], 1100)
+    assert.equal(await steps(), start + 3, 'and so is the same one later')
+    for (const text of ['12px; top: 22px', '12px; top: 20px', '10px; top: 20px']) {
+      await page.keyboard.press('ControlOrMeta+z')
+      assert.equal(await css.inputValue(), `p { margin: ${text} }`)
+    }
+    await page.locator('.readout:not([data-on])').waitFor({ state: 'attached' })
   })
 
   scenario('long lines wrap, with the colors under the caret and the numbers beside them', async (page) => {
@@ -866,7 +1154,7 @@ describe('app', { concurrency: 6 }, () => {
     await page.mouse.click(1000, 500)
     await list.waitFor({ state: 'hidden' })
     assert.match(await css.inputValue(), /overflow: auto;/)
-    await page.locator('.choice').waitFor({ state: 'detached' }) // Goes a moment after the list.
+    await page.locator('.choice').waitFor({ state: 'detached' }) // A moment after the list.
   })
 
   scenario('with a finger, the options open and the keyboard stays closed', async (page) => {
@@ -1255,6 +1543,8 @@ describe('app', { concurrency: 6 }, () => {
     assert.equal(await editor(page, 'HTML').inputValue(), '')
     await run(page, 'redo')
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>1</p>')
+    await run(page, 'tidy')
+    await said(page, 'Already formatted')
     await run(page, 'go to result')
     assert.equal(await focused(), 'Result')
     assert.equal(await editor(page, 'CSS').count(), 0)
@@ -1348,7 +1638,7 @@ describe('app', { concurrency: 6 }, () => {
   })
 
   scenario('the theme follows the device, or is light or dark', async (page) => {
-    const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+    const background = () => page.evaluate(() => getComputedStyle(document.querySelector('#app')).backgroundColor)
     const [LIGHT, DARK] = ['rgb(201, 204, 203)', 'rgb(18, 19, 20)']
     const theme = page.getByLabel('Theme')
     const choose = async (label) => {
@@ -2007,6 +2297,28 @@ describe('app', { concurrency: 6 }, () => {
     await result(tab).getByText('two ran').waitFor()
     await page.getByLabel('Dot title').fill('Named')
     await tab.waitForFunction(() => document.title === 'Named · Preview')
+  })
+
+  scenario('what the browser shows around the page has the background of the dot', async (page, context) => {
+    const tinted = (page, color) => page.waitForFunction((c) => {
+      const { content } = document.querySelector('[name=theme-color]')
+      return content === c && getComputedStyle(document.body).backgroundColor === c
+    }, color, { timeout: 5000 })
+    await tinted(page, 'rgb(255, 255, 255)')
+    await editor(page, 'CSS').fill('body { background: rgb(1, 2, 3) }')
+    await tinted(page, 'rgb(1, 2, 3)')
+    const tab = await openPreview(page, context)
+    await tinted(tab, 'rgb(1, 2, 3)')
+    // The root goes before the body, and white is behind both.
+    await editor(page, 'CSS').fill('html { background: rgb(0 0 0 / 0.2) } body { background: red }')
+    await tinted(page, 'rgb(204, 204, 204)')
+    await tinted(tab, 'rgb(204, 204, 204)')
+    // By a script, long after it has painted.
+    await editor(page, 'JS').fill('setTimeout(() => (document.documentElement.style.background = "lime"), 700)')
+    await tinted(page, 'rgb(0, 255, 0)')
+    // Not a color.
+    await editor(page, 'JS').fill('setTimeout(() => parent.postMessage({ background: "url(x)" }, "*"), 100)')
+    await tinted(page, 'rgb(255, 255, 255)')
   })
 
   scenario('a preview tab survives reloads of both tabs, and follows into a duplicate', async (page, context) => {

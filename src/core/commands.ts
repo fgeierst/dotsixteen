@@ -1,6 +1,7 @@
 // Opens the dots, on Ctrl/⌘ K and behind the logo, and what follows on copying the link. Both
 // are in a chunk of their own, which must not import code that the app uses: that would split
 // the app bundle. So it is passed in.
+import { run } from './background'
 import { decodeDot } from './codec'
 import { FIELDS, LABELS } from './dot'
 import { dotUrl, recentDots, timeAgo } from './dots'
@@ -8,11 +9,13 @@ import type { History } from '../editor/history'
 import { replace } from '../editor/keys'
 import { marking } from '../editor/editor'
 import { GROUPS, learnColors } from '../editor/tokenize'
+import { PLAY } from './ui'
 import type { Layout } from './layout'
 import { pickFile } from './pick'
 import { copyLink, copyMarkdown, saveHtml, type Session } from './session'
 import { currentDot, previewLink } from './store'
 import { currentTheme, type Theme } from './theme'
+import { transition } from './transition'
 
 const MAC = /Mac|iP/.test(navigator.platform)
 
@@ -25,7 +28,7 @@ type Shell = {
   duplicate: () => void
   switchTheme: (theme: Theme) => void
 }
-const shared = { learnColors, marking, GROUPS, FIELDS, LABELS, MAC, copyLink, copyMarkdown, currentDot, currentTheme, decodeDot, dotUrl, pickFile, previewLink, recentDots, replace, saveHtml, timeAgo }
+const shared = { PLAY, transition, learnColors, marking, GROUPS, FIELDS, LABELS, MAC, copyLink, copyMarkdown, currentDot, currentTheme, decodeDot, dotUrl, pickFile, previewLink, recentDots, replace, run, saveHtml, timeAgo }
 export type App = Shell & typeof shared
 
 const load = () => import('./palette')
@@ -58,8 +61,8 @@ export function createCommands(shell: Shell) {
     e.preventDefault()
     void openDots(true)
   })
-  // Ahead of time, so that they open at once. The knobs and the help for on-screen keyboards come with them.
-  setTimeout(() => load().then((m) => (m.addKnobs(app), m.addOptions(app), m.helpTyping(app), dispatchEvent(new Event('repaint')))).catch(() => {}), 1000)
+  // Ahead of time, so that they open at once. The knobs, the replay, formatting, the errors and the help for on-screen keyboards come with them.
+  setTimeout(() => load().then((m) => m.addExtras(app)).catch(() => {}), 1000)
 
   return {
     openDots: () => openDots(),

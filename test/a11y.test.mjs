@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe } from 'node:test'
-import { accessible, catchCopies, closed, createScenarios, dots, editor, keyboard, leaveClipboard, makeDot, newDot, openDots, press, tapDivider, reopened, result, run, said, saved, search, settled, spoken, tile, write } from './harness.mjs'
+import { accessible, catchCopies, closed, createScenarios, dots, editor, keyboard, leaveClipboard, makeDot, newDot, openDots, press, tapDivider, reopened, result, run, said, saved, search, settled, spoken, tile, time, write } from './harness.mjs'
 
 /** Where the focus is, by its accessible name. Fails if a keyboard user could not tell: focus lost, off screen, covered or not marked. */
 async function whereAmI(page) {
@@ -65,8 +65,12 @@ const byLogo = async (page) => {
   await dots(page).waitFor()
   return whereAmI(page)
 }
-const lastSpoken = async (page) => (await spoken(page)).at(-1)
+/** Errors in the code are said when they come, and most code here is only words. */
+const withoutErrors = async (page) => (await spoken(page)).filter((s) => !/^JS line|^No more errors/.test(s))
+const lastSpoken = async (page) => (await withoutErrors(page)).at(-1)
 const quiet = (page) => page.evaluate(() => { window.spoken.length = window.urgent.length = 0 })
+/** The knobs and the replay load after a second. */
+const ready = (page) => page.waitForFunction(() => document.querySelector('.play').ariaDisabled === 'false')
 const isWithin = (page, locator) => locator.evaluate((e) => {
   const { left, top, right, bottom } = e.getBoundingClientRect()
   return left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight
@@ -124,9 +128,22 @@ const VIEWS = {
     await editor(page, 'CSS').focus()
     await keyboard(page, 125)
   },
+  'a replay': async (page) => {
+    await editor(page, 'HTML').fill('<p>1</p>')
+    await editor(page, 'CSS').fill('p { color: red }')
+    await ready(page)
+    await run(page, 'replay')
+    await page.locator('.play[data-on]').click()
+    await page.getByRole('button', { name: 'Resume' }).waitFor()
+  },
   'a problem': async (page) => {
     await editor(page, 'JS').fill('while (true) {}')
     await page.getByText('Stopped a loop').waitFor()
+  },
+  'all of an error': async (page) => {
+    await editor(page, 'JS').fill('new Range().setStart(1)')
+    await page.locator('h2 .error').click()
+    await page.locator('.error-text').waitFor()
   },
 }
 
@@ -146,7 +163,7 @@ const SIZES = {
 }
 const MODES = { ...COLORS, ...SIZES }
 
-describe('accessibility', { concurrency: 6 }, () => {
+describe('accessibility', { concurrency: 4 }, () => {
   const { scenario } = createScenarios()
 
   const show = async (page, view) => {
@@ -181,9 +198,12 @@ describe('accessibility', { concurrency: 6 }, () => {
   }
 
   describe('by keyboard', () => {
-    const STOPS = ['Skip to HTML', 'Skip to CSS', 'Skip to JS', 'Skip to README.md', 'Skip to Result', 'HTML', 'HTML code', 'CSS', 'CSS code', 'JS', 'JS code', 'README.md', 'README.md code', 'Resize code and result', 'Inside Result', 'dotfivepen, dots', 'Time', 'Dot title', 'Copy link']
+    const STOPS = ['Skip to HTML', 'Skip to CSS', 'Skip to JS', 'Skip to README.md', 'Skip to Result', 'HTML', 'HTML code', 'CSS', 'CSS code', 'JS', 'JS code', 'README.md', 'README.md code', 'Resize code and result', 'Inside Result', 'dotfivepen, dots', 'Time', 'Replay', 'Dot title', 'Copy link']
 
+    // Too narrow for the replay key. The search has it.
+    const stops = (mode) => STOPS.filter((name) => name !== 'Replay' || mode !== 'zoomed to 400%')
     for (const [mode, options] of Object.entries({ 'at normal size': {}, 'in high contrast': MODES['high contrast, dark'], 'zoomed to 400%': MODES['zoomed to 400%'] })) scenario(`Tab goes through everything and back, ${mode}`, async (page) => {
+      const STOPS = stops(mode)
       const walk = async (key, count) => {
         const names = []
         for (let i = 0; i < count; i++) {
@@ -243,6 +263,32 @@ describe('accessibility', { concurrency: 6 }, () => {
       assert.equal(await keys(page, 'Control+Shift+z', 'Control+Shift+z'), 'CSS code')
       assert.equal(await css.inputValue(), 'p')
       assert.equal(await lastSpoken(page), 'Nothing to redo')
+    })
+
+    scenario('replay, pause and stop, and only the start and the end are said', async (page) => {
+      await write(page, 'CSS', '|', 'one two three four five')
+      await ready(page)
+      await page.keyboard.press('Escape')
+      await tabTo(page, 'Replay')
+      await quiet(page)
+      await page.keyboard.press('Enter')
+      await page.waitForFunction(() => /one/.test(document.querySelector('#css textarea').value) && document.querySelector('#css textarea').value.length < 12)
+      assert.equal(await whereAmI(page), 'Pause')
+      await page.keyboard.press('Enter')
+      assert.equal(await whereAmI(page), 'Resume')
+      const [start, paused, ...more] = await spoken(page)
+      assert.equal(start, 'Replaying 5 steps')
+      assert.match(paused, /^Paused at step [1-3] of 5$/)
+      assert.deepEqual(more, [])
+      assert.match(await time(page).getAttribute('aria-valuetext'), /^[1-3] of 5 steps$/)
+      await page.keyboard.press('Enter')
+      await page.getByRole('button', { name: 'Replay' }).waitFor()
+      assert.equal(await lastSpoken(page), 'Replay finished')
+      assert.equal(await editor(page, 'CSS').inputValue(), 'one two three four five')
+      await page.keyboard.press('Enter')
+      await page.keyboard.press('Escape')
+      await page.getByRole('button', { name: 'Replay' }).waitFor()
+      assert.equal(await lastSpoken(page), 'Replay ended')
     })
 
     scenario('accept, choose and dismiss suggestions', async (page) => {
@@ -467,7 +513,7 @@ describe('accessibility', { concurrency: 6 }, () => {
       assert.equal(await lastSpoken(page), 'Uncommented')
       await quiet(page)
       await keys(page, 'Control+a', 'Tab', 'Shift+Tab')
-      assert.deepEqual(await spoken(page), [], 'indenting is not announced')
+      assert.deepEqual(await withoutErrors(page), [], 'indenting is not announced')
     })
 
     scenario('undo tells what changed, but does not read out long code', async (page) => {
@@ -484,14 +530,14 @@ describe('accessibility', { concurrency: 6 }, () => {
     })
 
     scenario('a stopped loop: again when the script changes, not with every other edit', async (page) => {
-      const loops = async () => (await spoken(page)).filter((m) => m === 'Stopped a loop that ran too long').length
+      const loops = async () => (await spoken(page)).filter((m) => m === 'JS line 1: Stopped a loop that ran too long').length
       const shown = page.getByText('Stopped a loop')
       await editor(page, 'JS').fill('while (true) {}')
       await shown.waitFor()
       assert.equal(await loops(), 1)
       await editor(page, 'HTML').fill('<p>words</p>')
-      await shown.waitFor({ state: 'detached' })
-      await shown.waitFor()
+      await page.waitForTimeout(2500) // It has run again, for a second.
+      assert.ok(await shown.isVisible())
       assert.equal(await loops(), 1, 'still shown, but no news')
       await editor(page, 'JS').fill('while (1) {}')
       await shown.waitFor({ state: 'detached' })

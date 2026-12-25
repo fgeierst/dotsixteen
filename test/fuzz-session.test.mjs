@@ -4,6 +4,7 @@
 //             What is stored for a dot never goes back to an older version of it.
 //             "Saved" is only said, and a link only copied, when it holds the last edit.
 //   Leaving:  Fork, New dot, a recent dot and Back never drop an edit.
+//   Replay:   changes nothing that is saved, and ends up where it should, wherever it is cut off.
 //   Previews: when all is quiet, the result and every preview tab show the dot as it is now,
 //             and its scripts have run with it.
 import assert from 'node:assert/strict'
@@ -48,7 +49,7 @@ before(async () => {
 })
 
 /** Stands in for preview.ts: remembers what the result shows, and with what its scripts ran. */
-const createPreview = (page) => (_host, _onLoop, onStale) => {
+const createPreview = (page) => (_host, onStale) => {
   const preview = (page.preview = { live: null, next: null })
   return {
     prepare() {},
@@ -74,7 +75,7 @@ const createPreview = (page) => (_host, _onLoop, onStale) => {
   }
 }
 
-const newStats = () => ({ links: 0, saved: 0, left: 0, forks: 0, copied: 0, results: 0, previews: 0, shared: 0, unloaded: 0, copiedElsewhere: 0 })
+const newStats = () => ({ links: 0, replays: 0, saved: 0, left: 0, forks: 0, copied: 0, results: 0, previews: 0, shared: 0, unloaded: 0, copiedElsewhere: 0 })
 
 async function simulate(actions, stats) {
   const problems = []
@@ -201,13 +202,27 @@ async function simulate(actions, stats) {
     } else if (!page) return
     else if (a.do === 'edit') {
       const value = a.value.replace('#', `v${++version}`)
-      if (page.typed[a.field] === value) return
+      if (page.typed[a.field] === value || (page.replay && a.field !== 'title')) return
       page.typed[a.field] = value
       dots.get(page.dot).versions.push(list(page.typed))
       dots.get(page.dot).edited = true
       if (a.field !== 'title' && a.field !== 'md') page.contentEdits++
       page.unsaid = true
       page.session.edit(a.field, value)
+    } else if (a.do === 'replay') {
+      // Shows other texts for a while, and then goes back, or stays there: then those are edits.
+      const { typed, session } = page
+      if (!page.replay) {
+        session.startReplay()
+        page.replay = { ...typed }
+        stats.replays++
+      }
+      for (const [field, value, whole] of a.shows) {
+        page.replay[field] = value.replace('#', `v${++version}`)
+        session.edit(field, page.replay[field])
+        if (whole) session.replayed()
+      }
+      if (a.end) endReplay(page, a.end === 'stay')
     } else if (a.do === 'preview') {
       if (browser.tabs.length < 4) browser.open(page.scope.App.previewLink())
     } else if (a.do === 'fork') {
@@ -260,6 +275,21 @@ async function simulate(actions, stats) {
     await browser.settle()
     markShared()
   }
+  const endReplay = (page, stay) => {
+    const { replay, typed, session } = page
+    page.replay = undefined
+    session.endReplay()
+    for (const field of ['html', 'css', 'js', 'md']) {
+      const value = (stay ? replay : typed)[field]
+      if (value !== typed[field]) {
+        typed[field] = value
+        dots.get(page.dot).versions.push(list(typed))
+        dots.get(page.dot).edited = page.unsaid = true
+        if (field !== 'md') page.contentEdits++
+      }
+      session.edit(field, value)
+    }
+  }
   const viewed = (page) => new URLSearchParams(page.scope.location.hash.slice(1)).get('view')
 
   const checkShown = (page, editor) => {
@@ -279,6 +309,7 @@ async function simulate(actions, stats) {
     stats[page === editor ? 'results' : 'previews']++
   }
   const quiet = async () => {
+    for (const page of pages('editor')) if (page.replay && !page.tab.leaving) endReplay(page, false)
     for (let i = 0; ; i++) {
       if (i > 2000) return problem('never becomes quiet')
       const before = new Map(browser.tabs.map((t) => [t, t.page]))
@@ -330,6 +361,10 @@ const actions = fc.array(fc.oneof(
   { weight: 10, arbitrary: edit },
   { weight: 12, arbitrary: fc.record({ do: fc.constant('wait'), steps: fc.array(fc.nat(11), { minLength: 1, maxLength: 8 }) }) },
   { weight: 2, arbitrary: fc.record({ do: fc.constant('become quiet') }) },
+  act(4, 'replay', {
+    shows: fc.array(fc.constantFrom('html', 'css', 'js', 'md').chain((field) => fc.tuple(fc.constant(field), fc.constantFrom(...VALUES[field]), fc.boolean())), { maxLength: 4 }),
+    end: fc.constantFrom('', '', 'stay', 'back'),
+  }),
   act(2, 'preview'),
   act(1, 'new tab'),
   act(2, 'fork'),
