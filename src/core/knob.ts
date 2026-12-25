@@ -85,7 +85,7 @@ function createReadout() {
 }
 
 /** What the knob makes of a value: its new text, what to show and to say, and how far it goes. */
-type Turned = { text: string; shown: string; said: string; max?: number }
+type Turned = { text: string; shown: string; said: string; max?: number; ring?: string; at?: number }
 
 function turnNumber(text: string, digits: number) {
   return (by: number): Turned => {
@@ -120,6 +120,16 @@ function turnName(text: string, names: string[]) {
   }
 }
 
+/** Twelve dots around the knob, as shadows of one. In rem, from its middle. */
+const ring = (dot: (i: number) => { at: number; color: string; edge?: string }) => Array.from({ length: 12 }, (_, i) => {
+  const { at, color, edge } = dot(i)
+  const [x, y] = [Math.sin, (a: number) => -Math.cos(a)].map((f) => `${(1.575 * f((at * Math.PI) / 180)).toFixed(3)}rem`)
+  return `${x} ${y} ${color}${edge ? `, ${x} ${y} 0 1px ${edge}` : ''}`
+}).join()
+const HUES = ring((i) => ({ at: i * 30, color: `light-dark(hsl(${i * 30} 90% 45%), hsl(${i * 30} 100% 62%))` }))
+/** From black to white, with a gap below. */
+const GRAYS = ring((i) => ({ at: -150 + (i * 300) / 11, color: `hsl(0 0% ${(i * 100) / 11}%)`, edge: '#777' }))
+
 /** Takes `#abc` around the color wheel. Grays are not on it: they get lighter and darker. */
 function turnColor(text: string) {
   const alpha = text.length === 9 ? text.slice(7) : text.length === 5 ? text[4].repeat(2) : ''
@@ -127,7 +137,10 @@ function turnColor(text: string) {
   const first = range ? hue : light * 100
   // Always from the first color, so that nothing is lost on the way.
   let at = first
+  // Goes on after a whole turn, so that the knob does not turn back.
+  let turned = first
   return (by: number): Turned => {
+    turned += by * HUE
     at = range ? (at + by * HUE + 3600) % 360 : Math.min(100, Math.max(0, at + by))
     const [h, l] = range ? [at, light] : [0, at / 100]
     const hex = [0, 8, 4].map((n) => {
@@ -137,7 +150,7 @@ function turnColor(text: string) {
     }).join('')
     const shown = String(Math.round(at) % (range ? 360 : 101))
     // Back where it was, it is written as it was.
-    return { text: Math.abs(at - first) < 0.01 ? text : `#${hex}${alpha}`, shown, said: `${range ? 'hue' : 'lightness'} ${shown}`, max: range ? 359 : 100 }
+    return { text: Math.abs(at - first) < 0.01 ? text : `#${hex}${alpha}`, shown, said: `${range ? 'hue' : 'lightness'} ${shown}`, max: range ? 359 : 100, ring: range ? HUES : GRAYS, at: range ? turned : -150 + at * 3 }
   }
 }
 
@@ -212,15 +225,15 @@ export function addKnobs({ history, move, COLORS, LABELS }: App) {
     mark.textContent = text
     if (value.parentElement !== root) root.append(value)
   }
-  const describe = ({ text, shown, said, max }: Turned) => {
+  const describe = ({ shown, said, max, ring, at }: Turned) => {
     knob.ariaLabel = `${on!.name}, on the knob`
     knob.ariaValueNow = shown
     knob.ariaValueMax = max ? String(max) : null
     knob.ariaValueText = max ? said : null
     // The names have a knob like the numbers.
-    const wheel = !!max && !on!.isName
-    patch.toggleAttribute('data-color', wheel)
-    patch.style.setProperty('--color', wheel ? text : '')
+    patch.toggleAttribute('data-ring', !!ring)
+    patch.style.setProperty('--ring', ring ?? '')
+    patch.style.setProperty('--at', `${at ?? 0}deg`)
   }
   const plug = (area: HTMLTextAreaElement, start: number, text: string, isColor: boolean) => {
     const section = area.closest('section')!
@@ -253,9 +266,9 @@ export function addKnobs({ history, move, COLORS, LABELS }: App) {
     turning = false
     place()
     describe(turned)
-    // The dots only have digits.
+    // The dots only have digits. Of other colors the result says enough.
     if (on.isName) read(turned.text, '')
-    else read(name, turned.shown, `var(--${field}-lamp)`)
+    else if (!turned.ring) read(name, turned.shown, `var(--${field}-lamp)`)
     // From inside the editor, the knob does not say it itself.
     if (keys && document.activeElement !== knob) document.ariaNotify(`${name} ${turned.said}`)
   })

@@ -37,12 +37,11 @@
 #html + .patch { --lamp: var(--html-lamp); }
 #css + .patch { --lamp: var(--css-lamp); }
 #js + .patch { --lamp: var(--js-lamp); }
-/* For a color: all hues around the one it has now. The dot shows on any of them. */
-.patch[data-color] .knob::before {
-  background:
-    radial-gradient(circle at 50% 12%, #fff 4%, #111 5% 8%, #0000 9%),
-    radial-gradient(circle closest-side, var(--color) 58%, #111 60% 64%, #0000 66%),
-    conic-gradient(in hsl longer hue, red, red);
+/* For a color: a smaller knob in a ring of dots, which stands still. It shows what turning does, and not the color: that is in the result. */
+.patch[data-ring] .knob {
+  position: relative;
+  &::before { width: 68%; height: 68%; rotate: var(--at); }
+  &::after { content: ''; position: absolute; inset: 0; margin: auto; width: 0.3125rem; height: 0.3125rem; border-radius: 50%; box-shadow: var(--ring); }
 }
 /* In the first row it reaches over the heading, which would cover it. */
 .patch[data-top] { z-index: 3; }
