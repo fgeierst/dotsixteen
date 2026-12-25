@@ -2,6 +2,7 @@
 // that was clicked, or that the cursor is at with Alt and an arrow key. Loads with the dots, a second after the start.
 import type { App } from './commands'
 import type { Field } from './dot'
+import { COLORS } from './colors'
 import { element, style } from './element'
 import css from './knob.css?inline'
 
@@ -154,9 +155,11 @@ function turnColor(text: string) {
   }
 }
 
-export function addKnobs({ history, move, COLORS, LABELS }: App) {
+export function addKnobs({ history, move, learnColors, LABELS }: App) {
   style(css)
   const read = createReadout()
+  learnColors(COLORS)
+  dispatchEvent(new Event('colors'))
 
   const time = document.querySelector<HTMLElement>('.bar .knob')!
   const count = () => [history.can('undo'), history.can('undo') + history.can('redo')]

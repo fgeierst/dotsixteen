@@ -33,9 +33,6 @@ const grammars = { html, css, js } as unknown as Record<string, Grammar>
 const [cssRules, jsRules] = [grammars.css.repository!, grammars.js.repository!]
 cssRules['rule-set'].begin = cssRules['rule-set'].begin!.replace('[^@{};<]*?', '[^@{};<]{0,200}?')
 jsRules.properties.match = jsRules.properties.match!.replace('|', '|(?<![\\w$])')
-// It knows colors only as `#abc`.
-export const COLORS = 'aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen'
-cssRules.values.patterns!.push({ match: `(?<![\\w-])(?:${COLORS.replaceAll(' ', '|')})(?![\\w(-])`, name: 'constant.other.color' })
 // Dots are plain JS, where `i<n` is a comparison and not the start of a JSX tag.
 grammars.js.patterns = grammars.js.patterns.filter((r) => !r.include?.startsWith('#jsx'))
 
@@ -64,7 +61,7 @@ const NO_MATCH: Match = { indices: [[Infinity, Infinity]] }
 const NO_RULES: Rule[] = []
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-const expanded = new WeakMap<Rule[], Map<Grammar, Context[]>>()
+let expanded = new WeakMap<Rule[], Map<Grammar, Context[]>>()
 /** Resolves includes into a flat list of rules, once per rule list. */
 function expand(rules: Rule[], grammar: Grammar, base: Grammar): Context[] {
   let perBase = expanded.get(rules)
@@ -88,6 +85,12 @@ function resolve(rules: Rule[], grammar: Grammar, base: Grammar, active: Set<str
     const list = own.match || own.begin ? [own] : (entry.patterns ?? [])
     return resolve(list, target, base, new Set(active).add(key))
   })
+}
+
+/** The CSS grammar knows colors only as `#abc`. Their names, separated by spaces, come after the start. */
+export function learnColors(names: string) {
+  cssRules.values.patterns!.push({ match: `(?<![\\w-])(?:${names.replaceAll(' ', '|')})(?![\\w(-])`, name: 'constant.other.color' })
+  expanded = new WeakMap()
 }
 
 /** How far a pattern may look ahead or behind. Closer to an edit, an old result is not trusted. */
@@ -159,6 +162,8 @@ export function tokenize(text: string, language: string, limit = text.length, re
           match = m
           at = m.indices[0]![0]
         }
+        // No other can match earlier, and of two in one place the first one wins.
+        if (at === cursor) break
       }
       const close = closing && exec(closing.pattern, cursor, end)
       if (close) {

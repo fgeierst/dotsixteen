@@ -53,7 +53,6 @@ const ICONS = {
   redo: 'm15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',
   pencil: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
   go: 'M5 12h14M13 6l6 6-6 6',
-  types: 'M3 3h18v18H3zM7 11h6M10 11v6M18 11.5h-2a1.5 1.5 0 0 0 0 3h.5a1.5 1.5 0 0 1 0 3H14.5',
 }
 const THEMES: Record<Theme, { title: string; option: string; icon: string }> = {
   system: { title: 'Theme like my device', option: 'Like my device', icon: 'M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M8 21h8M12 17v4' },
@@ -131,56 +130,12 @@ const commandsOf = (app: App): Item[] => {
     { title: 'Go to Result', icon: ICONS.go, words: 'focus', run: () => layout.go('result', true) },
     ...enlarge('code', 'ArrowRight', 'ArrowUp'),
     ...enlarge('result', 'ArrowLeft', 'ArrowDown'),
-    typesCommand(app),
     theme('system'),
     theme('light'),
     theme('dark'),
     { title: 'dotfivepen on GitHub', icon: ICONS.out, words: 'source about', run: () => open(GITHUB, '_blank', 'noopener') },
   ]
 }
-
-/** Suggestions with types. Off at first: the compiler is a large download, which should be a choice. */
-const TYPES_SIZE = '14 MB'
-const types = { on: false, note: `${TYPES_SIZE} download`, changed: () => {} }
-try {
-  types.on = !!localStorage.getItem('typescript')
-} catch {} // Storage is blocked.
-let switches = 0
-
-async function switchTypes({ session, loadTypeScript }: App, on: boolean) {
-  const mine = ++switches
-  const show = (on: boolean, note = `${TYPES_SIZE} download`) => {
-    Object.assign(types, { on, note })
-    types.changed()
-  }
-  show(on, on ? `loading ${TYPES_SIZE}…` : undefined)
-  try {
-    if (on) session.inform(`Loading TypeScript, ${TYPES_SIZE}…`)
-    const typescript = await loadTypeScript()
-    // Switched again in the meantime.
-    if (mine !== switches) return
-    if (!on) return typescript.turnOff()
-    await typescript.turnOn()
-    if (mine !== switches) return
-    show(true)
-    session.inform('TypeScript is on')
-  } catch {
-    if (mine !== switches) return
-    show(false, `${TYPES_SIZE}, did not load`)
-    session.report('TypeScript did not load')
-  }
-}
-
-const typesCommand = (app: App): Item => ({
-  title: `Turn ${types.on ? 'off' : 'on'} TypeScript`,
-  hint: types.on ? undefined : TYPES_SIZE,
-  icon: ICONS.types,
-  words: 'javascript js types suggestions completion autocomplete',
-  run: () => {
-    if (types.on) app.session.inform('TypeScript is off')
-    return switchTypes(app, !types.on)
-  },
-})
 
 /** To a new dot. A link, because the session saves the last edits before one is followed. */
 function leave({ session }: App) {
@@ -488,7 +443,7 @@ function createDots() {
   }
 }
 
-/** Below the pictures, for what is seldom needed. The theme and TypeScript are only here and in the search. */
+/** Below the pictures, for what is seldom needed. The theme is only here and in the search. */
 function createEnd(app: () => App, close: () => void) {
   const file = element('button', { type: 'button', title: 'Or drop a file on the page' }, 'Open a file')
   file.addEventListener('click', () => {
@@ -496,26 +451,13 @@ function createEnd(app: () => App, close: () => void) {
     close()
     app().pickFile(app().session.load)
   })
-  return element('div', { className: 'end' }, file, createThemeSelect(app), createTypesSwitch(app), element('a', { href: GITHUB }, 'GitHub'))
+  return element('div', { className: 'end' }, file, createThemeSelect(app), element('a', { href: GITHUB }, 'GitHub'))
 }
 
 function createThemeSelect(app: () => App) {
   const select = element('select', {}, ...Object.entries(THEMES).map(([value, { option }]) => element('option', { value }, option)))
   select.addEventListener('change', () => app().switchTheme(select.value as Theme))
   return element('label', {}, 'Theme', select)
-}
-
-/** Says itself whether it is on. */
-function createTypesSwitch(app: () => App) {
-  const input = element('input', { type: 'checkbox', role: 'switch' })
-  const note = element('small')
-  input.addEventListener('change', () => switchTypes(app(), input.checked))
-  types.changed = () => {
-    input.checked = types.on
-    note.textContent = types.note
-  }
-  types.changed()
-  return element('label', { title: 'Suggestions by type, in the JS' }, 'TypeScript', note, input)
 }
 
 let toggle: ReturnType<typeof createDots> | undefined

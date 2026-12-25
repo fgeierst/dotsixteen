@@ -87,12 +87,6 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
     if (spoken) document.ariaNotify(spoken, { priority })
   }
 
-  /** News that is no problem. Until the next edit, too. */
-  const inform = (text: string) => {
-    onStatus({ text })
-    document.ariaNotify(text)
-  }
-
   const render = async () => {
     renderTimer = 0
     const turn = ++renders
@@ -201,7 +195,6 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
     dot: dot as Readonly<Dot>,
     cursor,
     report,
-    inform,
     save: () => save(),
     edit,
     /** Goes on in a copy, and returns its title. The original keeps everything up to here. */

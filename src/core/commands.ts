@@ -6,7 +6,7 @@ import { FIELDS, LABELS } from './dot'
 import { dotUrl, recentDots, timeAgo } from './dots'
 import type { History } from '../editor/history'
 import { replace } from '../editor/keys'
-import { COLORS } from '../editor/tokenize'
+import { learnColors } from '../editor/tokenize'
 import type { Layout } from './layout'
 import { pickFile } from './pick'
 import { copyLink, copyMarkdown, saveHtml, type Session } from './session'
@@ -24,8 +24,7 @@ type Shell = {
   duplicate: () => void
   switchTheme: (theme: Theme) => void
 }
-const loadTypeScript = () => import('../editor/typescript')
-const shared = { COLORS, FIELDS, LABELS, MAC, loadTypeScript, copyLink, copyMarkdown, currentDot, currentTheme, decodeDot, dotUrl, pickFile, previewLink, recentDots, replace, saveHtml, timeAgo }
+const shared = { learnColors, FIELDS, LABELS, MAC, copyLink, copyMarkdown, currentDot, currentTheme, decodeDot, dotUrl, pickFile, previewLink, recentDots, replace, saveHtml, timeAgo }
 export type App = Shell & typeof shared
 
 const load = () => import('./palette')
