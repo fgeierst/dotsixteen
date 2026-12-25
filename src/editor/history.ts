@@ -48,7 +48,9 @@ export function createHistory() {
   const listeners: (() => void)[] = []
   const changed = () => listeners.forEach((l) => l())
   /** While a knob turns: the text before that, and the step it has made so far. */
-  let held: { text: string; edit?: Edit } | undefined
+  let held: { text: string; of?: object; edit?: Edit } | undefined
+  /** The one before, and when it ended. */
+  let released: { held: typeof held; time: number } | undefined
   /** While a replay shows other texts: how to end it, and where the cursors were. */
   let replay: { leave: () => void; carets: Map<string, [number, number]> } | undefined
 
@@ -77,8 +79,16 @@ export function createHistory() {
     redo,
     /** How many steps there are. */
     can: (action: 'undo' | 'redo') => (action === 'undo' ? done : undone).length,
-    /** All edits from here on are one step, until this is called without an editor. */
-    hold: (area?: HTMLTextAreaElement) => (held = area && { text: area.value }),
+    /**
+     * All edits from here on are one step, until this is called without an editor. `of`: what is changed. If it is the
+     * same again after a short pause, and nothing else has happened, the step goes on.
+     */
+    hold(area?: HTMLTextAreaElement, of?: object) {
+      if (held) released = { held, time: Date.now() }
+      const before = released?.held
+      const again = of && before?.of === of && before.edit && before.edit === done.at(-1) && Date.now() - released!.time < PAUSE
+      held = area && (again ? before : { text: area.value, of })
+    },
     /** The steps up to now, those that redo would do, the next one first, and the texts. To look at only. */
     steps: () => ({ done: [...done], undone: undone.toReversed(), texts: Object.fromEntries(known) }),
     /** From here on the editors show a replay, and nothing in them is a step. `leave` has to call thaw(), and comes before an undo. */

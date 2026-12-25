@@ -768,6 +768,32 @@ describe('app', { concurrency: 4 }, () => {
     assert.equal(await knob.isVisible(), false)
   })
 
+  scenario('turning the same value again soon goes on with the same step', async (page) => {
+    const css = editor(page, 'CSS')
+    await css.fill('p { margin: 10px; top: 20px }')
+    await time(page).and(page.locator('[aria-valuetext]')).waitFor() // Loaded.
+    const steps = async () => Number((await time(page).getAttribute('aria-valuetext')).split(' ')[0])
+    const start = await steps()
+    /** Several key presses, so close together that a slow machine makes no difference. */
+    const tap = (value, keys, wait = 0) => css.evaluate(async (a, [value, keys, wait]) => {
+      if (wait) await new Promise((done) => setTimeout(done, wait))
+      a.focus()
+      a.setSelectionRange(a.value.indexOf(value), a.value.indexOf(value))
+      for (const key of keys) for (const type of ['keydown', 'keyup']) a.dispatchEvent(new KeyboardEvent(type, { key, altKey: true, bubbles: true, cancelable: true }))
+    }, [value, keys, wait])
+    await tap('10px', ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowUp'])
+    assert.deepEqual([await css.inputValue(), await steps()], ['p { margin: 12px; top: 20px }', start + 1])
+    await tap('20px', ['ArrowUp', 'ArrowUp'])
+    assert.equal(await steps(), start + 2, 'another value is another step')
+    await tap('22px', ['ArrowUp'], 1100)
+    assert.equal(await steps(), start + 3, 'and so is the same one later')
+    for (const text of ['12px; top: 22px', '12px; top: 20px', '10px; top: 20px']) {
+      await page.keyboard.press('ControlOrMeta+z')
+      assert.equal(await css.inputValue(), `p { margin: ${text} }`)
+    }
+    await page.locator('.readout:not([data-on])').waitFor({ state: 'attached' })
+  })
+
   scenario('long lines wrap, with the colors under the caret and the numbers beside them', async (page) => {
     const css = editor(page, 'CSS')
     const long = `p { ${'margin: 1px; '.repeat(20)}top: 42px }`
@@ -946,7 +972,7 @@ describe('app', { concurrency: 4 }, () => {
     await page.mouse.click(1000, 500)
     await list.waitFor({ state: 'hidden' })
     assert.match(await css.inputValue(), /overflow: auto;/)
-    assert.equal(await page.locator('.choice').count(), 0)
+    await page.locator('.choice').waitFor({ state: 'detached' }) // A moment after the list.
   })
 
   scenario('with a finger, the options open and the keyboard stays closed', async (page) => {

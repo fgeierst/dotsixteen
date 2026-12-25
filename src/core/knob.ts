@@ -276,7 +276,7 @@ export function addKnobs({ history, move, learnColors, LABELS }: App): Dial {
     void patch.offsetWidth
     patch.hidden = false
   }
-  const { by: turnValue } = turnable(knob, () => (on?.isName ? NAME : VALUE), (hold) => history.hold(hold ? on?.area : undefined), ({ by, keys }) => {
+  const { by: turnValue } = turnable(knob, () => (on?.isName ? NAME : VALUE), (hold) => history.hold(hold ? on?.area : undefined, on), ({ by, keys }) => {
     if (!on) return
     const { area, start, text, name, field } = on
     const turned = on.turn(by)
@@ -330,7 +330,7 @@ export function addKnobs({ history, move, learnColors, LABELS }: App): Dial {
       else return
     }
     e.preventDefault()
-    if (!e.repeat) history.hold(area)
+    if (!e.repeat) history.hold(area, on)
     turnValue(by, true)
   }, true)
   sheet.addEventListener('keyup', () => history.hold())
