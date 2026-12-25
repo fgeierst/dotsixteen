@@ -1,7 +1,7 @@
 import '@dotsixteen/dot/editor/editor.css'
 import './app.css'
 import './core/notify'
-import { mount } from './solid'
+import { mount } from './app'
 import { afterPaint, mark } from '@dotsixteen/dot/perf'
 import type { Dot } from '@dotsixteen/dot/dot'
 import { openChannel, VIEW } from './core/mirror'

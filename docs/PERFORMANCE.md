@@ -17,7 +17,23 @@ Modeled on Zed's [`tooling/perf`](https://github.com/zed-industries/zed/tree/mai
 
 `npm run perf` checks absolute budgets. Comparing a build with itself reports "noise" on every row, as it should.
 
-## Solid or Svelte: Solid, for its size
+## UI framework: none
+
+Since the end of December 2026 the page around the editors and the result is plain: its markup is a template in `index.html`, and `app.ts` connects it.
+After the start only a few texts and attributes in it change. The editors, the dots drawer and all else never used a framework.
+
+33 rounds of startup, against the last version with Solid and before [what is left out](#what-is-left-out-of-the-startup). Of the 13.9 kB, 9 are Solid itself.
+
+| | With Solid | Without | |
+|:--|--:|--:|:--|
+| Startup bytes (gz) | 36.4 kB | 22.4 kB | -38% |
+| First paint | 284 ms | 252 ms | -11% (-14 to -9%) |
+| Editors ready | 293 ms | 262 ms | -11% (-13 to -8%) |
+| Startup main thread | 249 ms | 223 ms | -10% (-14 to -8%) |
+
+The price: whoever changes a value has to call what shows it, such as `showTitle()`. A framework is worth another look if this page gets lists or parts that come and go.
+
+### Before that: Solid or Svelte
 
 The UI was written in both, with the same DOM and the same core, until December 2026. The last comparison: 146 rounds of startup, 15 of editing, 26 for the title, drawer and memory.
 
@@ -168,16 +184,13 @@ Inlining the entry JS and CSS saves a round trip: first paint at 282 ms instead 
 
 ## What is left out of the startup
 
-In December 2026 the startup went from 35.8 to 31.2 kB, and the first paint from 268 to 252 ms:
-
 | | Saved |
 |:--|--:|
-| Solid without the code that changes children: nothing in the app does, so they are appended once (`fill` in `App.tsx`) | 2.5 kB |
+| A UI framework, see [above](#ui-framework-none) | 9 kB, and before that 3.2 kB of it that the app never used |
 | Grammars reduced to our rules and colors in the build (`grammars.ts`) | 0.7 kB |
 | Files, Markdown and themes load with the dots drawer, a second after the start | 0.7 kB |
-| No class lists and no tracked effects from Solid | 0.7 kB |
 
-Not done: telling the bundler that writing to properties has no side effects breaks Solid and the runner.
+Not done: telling the bundler that writing to properties has no side effects breaks the runner.
 
 ## Perceived speed
 

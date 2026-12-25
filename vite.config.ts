@@ -1,5 +1,4 @@
 // Builds the app. For <dot-sixteen> and the page for embedding see vite.embed.config.ts.
-import solid from '@solidjs/vite-plugin'
 import { defineConfig, type Plugin } from 'vite'
 import { SCOPE, SITE } from './apps/dotsixteen/src/core/site.ts'
 import { licenses, names, noPreload, reducedGrammars, TARGET, types } from './packages/dot/build/plugins.ts'
@@ -12,6 +11,7 @@ const inlineEntry = (): Plugin => ({
     const page = bundle['index.html']
     if (page?.type !== 'asset') return
     page.source = String(page.source)
+      .replace(/<!--.*?-->/gs, '')
       .replace(/>\s+</g, '><')
       // Next to the logo, which has the same shapes: gzip only looks back 32 KB.
       .replace(/(<link rel="icon" href="[^"]*"[^>]*>)(.*)(?=<\/head>)/s, '$2$1')
@@ -59,7 +59,7 @@ const clientMetadata = (): Plugin => ({
 
 export default defineConfig({
   root: 'apps/dotsixteen',
-  plugins: [clientMetadata(), noPreload(), names(), types(), reducedGrammars(), licenses('solid-js', '@solidjs/web', '@solidjs/signals'), solid({ solid: { delegateEvents: false } }), process.env.NO_INLINE ? null : inlineEntry()],
+  plugins: [clientMetadata(), noPreload(), names(), types(), reducedGrammars(), licenses(), process.env.NO_INLINE ? null : inlineEntry()],
   build: { outDir: '../../dist', emptyOutDir: true, target: TARGET, modulePreload: { polyfill: false } },
   worker: { format: 'es', plugins: () => [types()] },
 })

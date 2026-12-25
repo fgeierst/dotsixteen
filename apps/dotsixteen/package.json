@@ -6,8 +6,6 @@
   "type": "module",
   "dependencies": {
     "@atcute/oauth-browser-client": "^7.0.3",
-    "@dotsixteen/dot": "0.1.0",
-    "@solidjs/web": "^2.0.6",
-    "solid-js": "^2.0.6"
+    "@dotsixteen/dot": "0.1.0"
   }
 }

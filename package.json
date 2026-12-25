@@ -17,7 +17,6 @@
     "perf": "npm run build && node bench/perf.mjs dist"
   },
   "devDependencies": {
-    "@solidjs/vite-plugin": "^3.0.1",
     "@types/node": "^26.6.12",
     "@typescript/typescript6": "^6.0.2",
     "axe-core": "^4.14.1",
