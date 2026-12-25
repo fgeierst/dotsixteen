@@ -36,6 +36,7 @@ function roundTrip(dot) {
   const look = (html) => {
     const doc = new DOMParser().parseFromString(html, 'text/html')
     doc.querySelectorAll('meta[charset], meta[name=viewport]').forEach((el) => el.remove())
+    for (const node of [...doc.head.childNodes]) if (node.nodeType === 8 && node.data.startsWith(' README.md\n')) node.remove()
     const bridge = doc.head.querySelector('script')
     if (bridge?.text.includes('const patch=')) bridge.remove()
     const walk = (node) => {
@@ -92,10 +93,11 @@ const JS = [
   'w("#")\n', '  w("#")\n', '\n  if (x) {\n    w("#")\n  }\n', '// #\n', '/* #\n   # */\n', 'w(`#\n    #\n\n\n`)\n', '  w(`#\n    #`)\n', 'w("#\\\n    #")\n', "w('</script> #')\n",
   'w("<!-- #")\n', ';/<!--#/.test(x)\n', 'w(`$${"#"}$&`)\n', 'let # = 1\n', 'w("#"\n', 'let a\n', 'document.write("#")\n',
 ]
+const MD = ['# #\n', '#', '\n\n', '    code #\n', '- #  \n', '```html\n<script>#</script>\n```\n', '</script> #', '<\\/script> #', '<!-- # -->', 'a --> #', '--\\\\> #', '--!> #', '--', '>', '<!-- README.md\n#\n-->', '<style>#</style>', '---\n']
 const TITLES = ['', '#', ' # ', '<b># & "#"</b>', '&amp; #', '#\u00a0', '</title> #', '😀']
-const dots = fc.record({ title: fc.constantFrom(...TITLES), html: pieces(HTML), css: pieces(CSS, 5), js: pieces(JS, 5) }).map(({ title, html, css, js }) => {
-  const [t, h, c, j] = mark([title, '\u0000', ...html, '\u0000', ...css, '\u0000', ...js]).split('\u0000')
-  return { title: t, html: h, css: c, js: j }
+const dots = fc.record({ title: fc.constantFrom(...TITLES), html: pieces(HTML), css: pieces(CSS, 5), js: pieces(JS, 5), md: pieces(MD, 5) }).map(({ title, html, css, js, md }) => {
+  const [t, h, c, j, m] = mark([title, '\u0000', ...html, '\u0000', ...css, '\u0000', ...js, '\u0000', ...md]).split('\u0000')
+  return { title: t, html: h, css: c, js: j, md: m }
 })
 
 test('fuzz: saving a dot as HTML and loading it keeps it', async (t) => {
@@ -108,6 +110,7 @@ test('fuzz: saving a dot as HTML and loading it keeps it', async (t) => {
     const placed = dot.js.includes('document.write')
     for (const field of placed ? ['title', 'css'] : ['title', 'html', 'css', 'js']) assert.equal(words(r.once[field]), words(dot[field]), `the ${field} must keep its text${at}`)
     assert.equal(words(JSON.stringify(r.once)), words(JSON.stringify(dot)), `all text must stay${at}`)
+    assert.equal(r.once.md, dot.md.trimEnd(), `the README must stay exactly as it is${at}`)
     assert.equal(r.css[1], r.css[0], `the CSS must keep its rules${at}`)
     const was = !placed && tokens(dot.js)
     if (was) assert.deepEqual(tokens(r.once.js), was, `the JS must keep its tokens${at}`)
@@ -155,16 +158,32 @@ test('loading keeps blank lines and spaces that are part of a text', async () =>
   assert.equal((await load('<p>x</p>\n<pre>a\n\n\n  b</pre>')).html, '<p>x</p>\n<pre>a\n\n\n  b</pre>')
   assert.equal((await load('<style>\n  a::before { content: "a\\\n    b" }\n</style>')).css, '  a::before { content: "a\\\n    b" }')
   const module = 'import a from "./a.js"\na()'
-  assert.deepEqual(await load(`<p>x</p><script type="module">${module}</script>`), { title: 'a', html: '<p>x</p>', css: '', js: module })
-  assert.match(await page.evaluate((js) => window.Files.toHtml({ title: '', html: '', css: '', js }), module), /<script type="module">/)
+  assert.deepEqual(await load(`<p>x</p><script type="module">${module}</script>`), { title: 'a', html: '<p>x</p>', css: '', js: module, md: '' })
+  assert.match(await page.evaluate((js) => window.Files.toHtml({ title: '', html: '', css: '', js, md: '' }), module), /<script type="module">/)
   const two = `<script type="module">${module}</script>\n<script type="module">${module}</script>`
   const both = await load(two)
   assert.deepEqual([both.html, both.js], [two.slice(0, two.indexOf('</script>') + 9), module], 'modules run in order, so only the last can move')
   assert.equal((await load('<style>\n@import "a.css";\n  a {}\nb {}\n</style>')).css, '@import "a.css";\n\n  a {}\nb {}')
 })
 
+test('the README is a comment in the head, below the title', async () => {
+  const [plain, whole, other, again] = await page.evaluate(() => {
+    const { toHtml, fromHtml } = window.Files
+    const dot = { title: 't', html: '<p>x</p>', css: '', js: '', md: '# Hi\n\na --> b' }
+    const page = { ...dot, html: '<!-- license -->\n<html lang="de"><body>x</body></html>' }
+    const once = fromHtml(toHtml(page), 'a')
+    return [toHtml(dot), toHtml(page), fromHtml('<!-- license -->\n<p>x</p>', 'a'), [once, fromHtml(toHtml(once), 'a')]]
+  })
+  const readme = '<title>t</title>\n<!-- README.md\n# Hi\n\na --\\> b\n-->\n'
+  assert.ok(plain.startsWith('<!doctype html>') && plain.includes(readme), plain)
+  assert.ok(whole.startsWith('<!doctype html>\n<!-- license -->\n<html lang="de">') && whole.includes(readme) && whole.indexOf('charset') < whole.indexOf(readme), whole)
+  assert.equal(again[0].md, '# Hi\n\na --> b')
+  assert.deepEqual(again[1], again[0], 'the second time changes nothing')
+  assert.deepEqual([other.html, other.md], ['<!-- license -->\n<p>x</p>', ''], 'other comments stay')
+})
+
 test('saving keeps comments outside of <html>', async () => {
-  const file = await page.evaluate(() => window.Files.toHtml({ title: '', html: '<!-- license -->\n<html lang="de"><body>x</body></html>', css: '', js: '' }))
+  const file = await page.evaluate(() => window.Files.toHtml({ title: '', html: '<!-- license -->\n<html lang="de"><body>x</body></html>', css: '', js: '', md: '' }))
   assert.match(file, /^<!doctype html>\n<!-- license -->\n<html lang="de">/)
 })
 

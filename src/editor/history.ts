@@ -23,7 +23,9 @@ function merge(last: Edit | undefined, next: Edit): boolean {
 }
 
 /** To tell whether saved steps still belong to the text. */
-const checksum = (texts: string[]) => {
+const checksum = (all: string[]) => {
+  // Without an empty README, as in what older versions have saved.
+  const texts = all.filter((text, i) => text || i < 3)
   let sum = 0
   for (const text of [...texts, String(texts.map((t) => t.length))])
     for (let i = 0; i < text.length; i++) sum = (Math.imul(sum, 31) + text.charCodeAt(i)) | 0

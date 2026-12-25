@@ -4,7 +4,8 @@ import { after, before, test } from 'node:test'
 import { chromium } from 'playwright'
 import { serve } from '../bench/lib/serve.mjs'
 import { iterations, seed as firstSeed } from './fuzz.mjs'
-import { createTokenizer, tokenize } from '../src/editor/tokenize.ts'
+import { COLORS } from '../src/core/colors.ts'
+import { createTokenizer, learnColors, tokenize } from '../src/editor/tokenize.ts'
 
 let browser, page, srv
 before(async () => {
@@ -65,12 +66,21 @@ test('tokenizes the three languages, nested ones included', () => {
   assert.deepEqual(show('const a = `x${1}` // c', 'js'), ['keyword:const', 'property:a', 'string:`x${1}`', 'number:1', 'comment:// c'])
   assert.deepEqual(show('i<n; let b', 'js'), ['keyword:let', 'property:b'])
   assert.deepEqual(show('p { color: red }', 'css'), ['tag:p', 'property:color'])
+  learnColors(COLORS)
+  assert.deepEqual(show('p { color: red }', 'css'), ['tag:p', 'property:color', 'color:red'])
+  assert.deepEqual(show('.red { --tan: #abc; background: dark-red red-x tan }', 'css'), ['tag:.red', 'property:--tan', 'color:#abc', 'property:background', 'color:tan'])
   assert.ok(show('<style>p { top: 1px }</style>', 'html').includes('property:top'))
   assert.ok(show('<script>let x</script>', 'html').includes('keyword:let'))
 })
 
+test('tokenizes Markdown', () => {
+  assert.deepEqual(show('# Hi\n- a `b` [c](d)\n> e\n<!-- f -->', 'md'), ['tag:# Hi', 'keyword:-', 'string:`b`', 'property:[c](d)', 'comment:> e', 'comment:<!-- f -->'])
+  assert.deepEqual(show('```js\n# no heading\n```\n#hash', 'md'), ['string:```js\n# no heading\n```'])
+  assert.deepEqual(show('---\n# Between lines\n---', 'md'), ['tag:# Between lines'])
+})
+
 test('stays fast on hostile input', () => {
-  for (const text of ['a'.repeat(50_000), '<'.repeat(50_000), '{'.repeat(5_000), '"'.repeat(20_001), 'a b '.repeat(5_000)]) for (const l of ['html', 'css', 'js']) {
+  for (const text of ['a'.repeat(50_000), '<'.repeat(50_000), '{'.repeat(5_000), '"'.repeat(20_001), 'a b '.repeat(5_000), '['.repeat(50_000), '`'.repeat(50_000), '![a]('.repeat(10_000), '`a``b```'.repeat(6_000)]) for (const l of ['html', 'css', 'js', 'md']) {
     const start = performance.now()
     tokenize(text, l)
     assert.ok(performance.now() - start < 1000, `${l} took ${(performance.now() - start).toFixed()} ms on ${text.slice(0, 5)}…`)
@@ -82,6 +92,7 @@ test('resuming gives the same colors as starting from the top', () => {
     html: '<p class="a">x &amp; y</p>\n<style>p { top: 1px }</style>\n<!-- c -->\n<script>let a = `b`</script>\n',
     css: '/* c */\n@media (width > 1px) {\n  a, b:hover { color: red; margin: 0 1px }\n}\np { top: 0 }\n',
     js: 'const a = `x${b + 1}`\n// c\nfoo(/r[/]/g, "s", 1)\n/* d\n */\nif (a) { b.c = 2 }\n',
+    md: '# A `b`\n\n- [c](d) `e`\n\n```js\nlet a\n```\n<!-- f\n -->\n> g\n',
   }
   const snippets = ['`', '"', '/*', '*/', '{', '}', '<', '>', '<!--', '-->', 'let x', '\n', '${', '</style>']
   let seed

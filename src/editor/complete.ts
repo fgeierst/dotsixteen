@@ -2,7 +2,7 @@
 // so it must not import code that the app itself uses: that would split the app bundle.
 import expand, { extract } from 'emmet'
 import * as names from 'virtual:names'
-import css from './complete.css?inline'
+import { from, styleLists } from './list'
 import type { replace as Replace, Language } from './keys'
 
 const MAX = 8
@@ -36,9 +36,6 @@ const jsMembers = once(() => {
   return [...new Set(types.flatMap((t) => membersOf(t.prototype)))].sort()
 })
 
-/** From the table. Not `table[name]`: names are typed, and may be `constructor`. */
-const from = (table: Record<string, string>, name: string) => (Object.hasOwn(table, name) ? table[name].split(' ') : [])
-
 /** Only the first few are shown, so what is used most comes first. */
 const COMMON = 'class id style hidden title role tabindex aria-label aria-labelledby aria-describedby aria-hidden aria-expanded aria-controls aria-live aria-current'
 const attributes = once(() => [...COMMON.split(' '), ...names.attributes.split(' '), 'data-', ...Object.getOwnPropertyNames(HTMLElement.prototype).filter((n) => n.startsWith('on'))])
@@ -63,10 +60,10 @@ const pseudos = (list: string, colons: string) => list.split(' ').flatMap((name)
 const pseudoClasses = once(() => pseudos(names.pseudoClasses, ':'))
 const pseudoElements = once(() => pseudos(names.pseudoElements, '::'))
 
-/** What matches in all three panes, so that classes and ids complete across languages. */
+/** What matches in all panes with code, so that classes and ids complete across languages. */
 function* inDot(pattern: RegExp) {
   const words = new Set<string>()
-  for (const area of document.querySelectorAll<HTMLTextAreaElement>('.code textarea')) {
+  for (const area of document.querySelectorAll<HTMLTextAreaElement>('.code textarea:not(#md *)')) {
     for (const [word] of area.value.matchAll(pattern)) words.add(word)
   }
   yield* words
@@ -168,13 +165,11 @@ function emmet(value: string, caret: number, language: Language): { start: numbe
 export type MembersAt = (at: { js: string; offset: number; html: string }) => Promise<string[]>
 
 let lists = 0
-const sheet = new CSSStyleSheet()
-sheet.replaceSync(css)
 
 export function addCompletion(area: HTMLTextAreaElement, language: Language, replace: typeof Replace, rectAt: (offset: number) => DOMRect | null, membersAt?: MembersAt) {
   // In the top layer, so that no pane clips it. Focus stays in the textarea; the
   // active option is conveyed with aria-activedescendant (the ARIA listbox pattern).
-  if (!document.adoptedStyleSheets.includes(sheet)) document.adoptedStyleSheets.push(sheet)
+  styleLists()
   const list = document.createElement('div')
   list.id = `suggestions-${lists++}`
   list.className = 'code-suggestions'
@@ -251,7 +246,7 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, rep
   root.append(word)
   const place = (rect: DOMRect) => {
     const from = root.getBoundingClientRect()
-    word.style.cssText = `left: ${rect.left - from.left + root.scrollLeft}px; top: ${rect.top - from.top}px; width: ${rect.width}px`
+    word.style.cssText = `left: ${rect.left - from.left}px; top: ${rect.top - from.top}px; width: ${rect.width}px`
   }
 
   const update = () => {

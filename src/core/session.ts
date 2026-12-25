@@ -179,7 +179,7 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
     if (field === 'js') loopTold = false
     if (field === 'js') queueRender(EFFECTS.test(value) ? RENDER_DELAY : Math.min(RENDER_DELAY, Math.max(MIN_DELAY, 3 * preview.runTime())))
     else if (field === 'title') mirror.title(value)
-    else {
+    else if (field !== 'md') {
       htmlEdited ||= field === 'html'
       updateFrame ||= requestAnimationFrame(update)
     }
