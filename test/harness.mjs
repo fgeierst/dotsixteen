@@ -17,6 +17,7 @@ export const saved = (page) => page.evaluate(async () => {
     if (!link) continue
     const bytes = Uint8Array.fromBase64(link, { alphabet: 'base64url' })
     const dot = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).json()
+    if (dot.length === 4) dot.push('') // Without a README.
     if (dot.join() === [document.querySelector('.title'), ...document.querySelectorAll('.code textarea')].map((e) => e.value).join()) return
   }
 })
@@ -85,7 +86,7 @@ export function createScenarios() {
     })
     const page = await context.newPage()
     const errors = []
-    page.on('pageerror', (e) => { if (!e.stack?.includes('srcdoc')) errors.push(e.message) }) // errors of the dot are fine
+    page.on('pageerror', (e) => { if (e.name !== 'SyntaxError' && !/srcdoc|dot\.js/.test(e.stack)) errors.push(e.message) }) // errors of the dot are fine
     try {
       await page.goto(srv.url + path)
       await result(page).locator('body').waitFor({ state: 'attached' }) // Empty, so not visible.

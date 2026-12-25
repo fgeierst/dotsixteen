@@ -23,7 +23,7 @@ async function edit() {
     notice = 'This link is damaged, so here is a new dot'
   }
 
-  mount(app, dot ?? { title: randomName(), html: '', css: '', js: '' }, !!dot && !isKnown(), notice)
+  mount(app, dot ?? { title: randomName(), html: '', css: '', js: '', md: '' }, !!dot && !isKnown(), notice)
   mark('editors-mounted')
   afterPaint(() => mark('editors-ready'))
   watchSlowInteractions()

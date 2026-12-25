@@ -1,14 +1,17 @@
 import { parse, type Node } from 'acorn'
 import { GUARD } from './guard.ts'
 
+const tryParse = (code: string, sourceType: 'script' | 'module' = 'script'): Node | undefined => {
+  try {
+    return parse(code, { ecmaVersion: 'latest', sourceType })
+  } catch {}
+}
+export const parsesModule = (code: string) => !!tryParse(code, 'module')
+
 /** `while (x) y()` -> `while (x) {__loop();y()}`, for every kind of loop. */
 export function guardLoops(code: string): string {
-  let ast: Node
-  try {
-    ast = parse(code, { ecmaVersion: 'latest' })
-  } catch {
-    return code // Does not parse, so it will not run either.
-  }
+  const ast = tryParse(code) ?? tryParse(code, 'module')
+  if (!ast) return code // Does not parse, so it will not run either.
   const inserts: [at: number, text: string][] = []
   // Not recursive: a long `a + b + c…` is nested deeper than the call stack allows.
   const todo: unknown[] = [ast]

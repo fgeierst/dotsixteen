@@ -2,6 +2,7 @@ import { run, warmUp } from './background'
 import type { History } from '../editor/history'
 import { FIELDS, type Field, type Dot } from './dot'
 import { createMirror } from './mirror'
+import { isModule, parses } from './module'
 import { createPreview } from './preview'
 import { loadUndo, openDot, rememberDot, saveUndo } from './dots'
 import { currentDot, forkDot, packDot, saveDot } from './store'
@@ -19,14 +20,6 @@ const HALF_TYPED = /<[a-z!/][^<>]*(<|$)/i
 /** HTML that needs a new page to work, or whose changes inside patching does not see. */
 const NEEDS_RUN = /<(script|template)/i
 
-const parses = (js: string) => {
-  try {
-    new Function(js)
-    return true
-  } catch {
-    return false
-  }
-}
 const SAVE_DELAY = 300
 /** Dots without loops skip the guard, and with it the wait for the worker. */
 const HAS_LOOP = /\b(for|while)\b/
@@ -41,7 +34,6 @@ const MAX_FILE = 10_000_000
 const [REPLAY_DELAY, REPLAY_RUN_DELAY] = [250, 500]
 
 const TOO_LARGE = 'Not saved: this dot is too large for a link'
-const LOOP = 'Stopped a loop that ran too long'
 
 /** Beyond this, some chat apps and mail clients cut links off. */
 const LONG_LINK = 8000
@@ -61,14 +53,9 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
    * What a replay still has to do. `whole`: no step is half typed. `stale`: the result needs a new page, or its scripts to run.
    * `owed`: something acts on the outside world, and only runs at the end.
    */
-  let replay: { whole: boolean; stale: boolean; reset: boolean; owed: boolean; looped: boolean; changed: number; ran: number } | undefined
+  let replay: { whole: boolean; stale: boolean; reset: boolean; owed: boolean; changed: number; ran: number } | undefined
   let replayTimer = 0
-  const preview = createPreview(previewHost, () => {
-    if (replay) return void (replay.looped = true)
-    // Every HTML edit runs the script again. Only news if the script is another one.
-    report(LOOP, loopTold ? '' : LOOP)
-    loopTold = true
-  }, () => (replay ? (replay.stale = replay.reset = true) : queueRender()))
+  const preview = createPreview(previewHost, () => (replay ? (replay.stale = replay.reset = true) : queueRender()))
   const mirror = createMirror(currentDot())
   let renderTimer = 0
   let saveTimer = 0
@@ -80,7 +67,6 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
   let edits = 0
   let savedEdits = 0
   let linkLength = location.hash.length
-  let loopTold = false
   /** The last save failed. That stays until saving works again. */
   let tooLarge = false
   /** What is shown is another problem. That stays until the next edit. */
@@ -111,16 +97,20 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
     if (turn !== renders) return
     const page = { ...shown, ...quiet }
     scripted = NEEDS_RUN.test(page.html)
-    preview.render({ ...page, js })
+    preview.render({ ...page, js }, page.js)
     mirror.render({ ...page, js })
   }
+  /** Whether it is more than half-typed. */
+  const runs = async (js: string) => parses(js) || (isModule(js) && (await run('parsesModule', js).catch(() => {})))
   const queueRender = (delay = RENDER_DELAY) => {
     clearTimeout(renderTimer)
     preview.prepare()
-    renderTimer = window.setTimeout(() => {
-      if (parses(dot.js)) void render()
+    const timer = (renderTimer = window.setTimeout(async () => {
+      const good = await runs(dot.js)
+      if (timer !== renderTimer) return // Edited in the meantime.
+      if (good) void render()
       else renderTimer = window.setTimeout(() => render(), BROKEN_DELAY)
-    }, delay)
+    }, delay))
   }
   /** HTML and CSS edits go straight into the running page. Its script runs again after a pause. */
   const update = () => {
@@ -140,14 +130,17 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
   }
 
   /** Shows a replay in the result, at its own pace. */
-  const follow = () => {
+  const follow = async () => {
     replayTimer = 0
     if (!replay) return
     const now = performance.now()
     replay.changed = now
     update()
-    if (!replay.stale || !replay.whole || HALF_TYPED.test(shown.html) || !parses(shown.js)) return
+    if (!replay.stale || !replay.whole || HALF_TYPED.test(shown.html)) return
     if (now < replay.ran + REPLAY_RUN_DELAY) return queueFollow(replay.ran + REPLAY_RUN_DELAY)
+    const { js } = shown
+    // It may have gone on in the meantime. Then the next step brings it back here.
+    if (!(await runs(js)) || !replay?.stale || !replay.whole || js !== shown.js || HALF_TYPED.test(shown.html)) return
     const inHtml = NEEDS_RUN.test(shown.html) && EFFECTS.test(shown.html)
     const acts = inHtml || EFFECTS.test(shown.js)
     replay.owed ||= acts
@@ -236,10 +229,9 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
     if (!tooLarge) refresh()
     clearTimeout(saveTimer)
     saveTimer = window.setTimeout(save, SAVE_DELAY, true)
-    if (field === 'js') loopTold = false
     if (field === 'js') queueRender(EFFECTS.test(value) ? RENDER_DELAY : Math.min(RENDER_DELAY, Math.max(MIN_DELAY, 3 * preview.runTime())))
     else if (field === 'title') mirror.title(value)
-    else {
+    else if (field !== 'md') {
       htmlEdited ||= field === 'html'
       updateFrame ||= requestAnimationFrame(update)
     }
@@ -250,8 +242,10 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
     dot: dot as Readonly<Dot>,
     cursor,
     report,
+    live: preview.live,
     save: () => save(),
     edit,
+    replaying: () => !!replay,
     /** From here on edits only show: nothing is saved, and what acts on the outside world does not run. */
     startReplay() {
       clearTimeout(renderTimer)
@@ -260,7 +254,7 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
       updateFrame = 0
       shown = { ...dot }
       // Starts from a new page: what scripts have added is not in the HTML.
-      replay = { whole: true, stale: true, reset: true, owed: false, looped: false, changed: 0, ran: -Infinity }
+      replay = { whole: true, stale: true, reset: true, owed: false, changed: 0, ran: -Infinity }
       htmlEdited = true
       queueFollow()
     },
@@ -272,14 +266,13 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
     },
     /** Shows the dot again. Edits after this are real. */
     endReplay() {
-      const { stale, owed, looped } = replay!
+      const { stale, owed } = replay!
       const { html, js } = shown
       replay = undefined
       shown = dot
       clearTimeout(replayTimer)
       htmlEdited ||= html !== dot.html
       if (stale || owed || js !== dot.js) queueRender()
-      else if (looped) report(LOOP)
       updateFrame ||= requestAnimationFrame(update)
     },
     /** Goes on in a copy, and returns its title. The original keeps everything up to here. */

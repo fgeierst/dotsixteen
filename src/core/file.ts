@@ -7,9 +7,10 @@ const ATTRS = `(?:"[^"]*"|'[^']*'|[^>"'])*`
  * The parts of a page that a dot keeps elsewhere, or adds by itself. Works on the text, not
  * on a parsed page, so that the rest of the HTML stays exactly as it was written.
  * What is in comments and in the elements of the first group belongs to them, and stays.
+ * But a comment that starts with the name README.md is the README of a saved dot.
  */
 const PARTS = new RegExp(
-  `<!--[^]*?-->|<(noscript|template|textarea|svg)(?=[\\s>/])${ATTRS}>[^]*?</\\1\\s*>|` +
+  `<!-- README\\.md\\n(?<readme>(?:(?!-->)[^])*?)\\n-->\\n?|<!--[^]*?-->|<(?<whole>noscript|template|textarea|svg)(?=[\\s>/])${ATTRS}>[^]*?</\\k<whole>\\s*>|` +
     `(?<indent>^[ \\t]*)?(?:<(?<block>style|script|title)(?=[\\s>/])(?<blockAttrs>${ATTRS})>(?<content>[^]*?)</\\k<block>\\s*>|` +
     `<(?<tag>!doctype|/?html|/?head|/?body|meta|link)(?=[\\s>/])(?<attrs>${ATTRS})>)(?<end>[ \\t]*\\n)?`,
   'gim',
@@ -31,6 +32,9 @@ const parses = (js: string) => {
   }
 }
 
+/** As in module.ts. */
+const isModule = (js: string) => /\b(import|export|await)\b/.test(js) && !parses(js)
+
 /** Where spaces and blank lines may be part of a text. */
 const EXACT = /`|\\\n|<pre|<textarea/i
 
@@ -45,12 +49,15 @@ function tidy(code: string) {
 /** Splits a page into a dot, wherever in it the styles and scripts are. */
 export function fromHtml(source: string, fileName: string): Dot {
   const page = source.replace(/\r\n?/g, '\n')
+  let md = ''
   let title: string | undefined
   const styles: string[] = []
   const scripts: string[] = []
   const imports: string[] = []
   const kept = new Set<string>()
-  const lastStyle = [...page.matchAll(PARTS)].findLast(({ groups }) => groups!.block?.toLowerCase() === 'style')?.index ?? -1
+  const last = (block: string) => [...page.matchAll(PARTS)].findLast(({ groups }) => groups!.block?.toLowerCase() === block)?.index ?? -1
+  const lastStyle = last('style')
+  const lastScript = last('script')
 
   /** Whether the dot has it now, so that it can go from the HTML. */
   const take = (name: string, attrs: string, content: string, index: number): boolean => {
@@ -86,15 +93,19 @@ export function fromHtml(source: string, fileName: string): Dot {
     }
     if (el.hasAttribute('src') || el.hasAttribute('nomodule') || !JS_TYPE.test(get('type')) || PLACED.test(content)) return false
     const js = tidy(content)
-    // All scripts become one. One that does not fit in, such as a module with imports, stays.
-    // A broken one fits if it is the first: it may be the unfinished script of a saved dot.
-    if (!parses([...scripts, js].join('\n;\n')) && (scripts.length || /^module$/i.test(get('type')))) return false
+    // All scripts become one. One that does not fit in stays, such as a module with imports: that has to be the only one,
+    // and the last, because modules run in order. A broken one fits if it is the first: it may be the unfinished script of a saved dot.
+    if (!parses([...scripts, js].join('\n;\n')) && (scripts.length || (/^module$/i.test(get('type')) && !(index === lastScript && isModule(js))))) return false
     if (js) scripts.push(js)
     return true
   }
 
   const html = page.replace(PARTS, (all, ...rest) => {
-    const { indent, block, blockAttrs, content, tag, attrs, end } = rest.at(-1) as Record<string, string | undefined>
+    const { indent, block, blockAttrs, content, tag, attrs, end, readme } = rest.at(-1) as Record<string, string | undefined>
+    if (readme && !md) {
+      md = readme.replace(/--\\(?=\\*!?>)/g, '--')
+      return ''
+    }
     const name = (block ?? tag)?.toLowerCase()
     if (!name || !take(name, blockAttrs ?? attrs ?? '', content ?? '', rest.at(-3))) return all
     return indent !== undefined && end !== undefined ? '' : (indent ?? '') + (end ?? '')
@@ -104,16 +115,19 @@ export function fromHtml(source: string, fileName: string): Dot {
     html: tidy(EXACT.test(html) ? html : html.replace(/\n(?:[ \t]*\n){2,}/g, '\n\n')),
     css: [imports.join('\n'), ...styles].filter(Boolean).join('\n\n'),
     js: scripts.join('\n\n'),
+    md,
   }
 }
 
 const lines = (code: string) => (code.trim() ? `\n${code.trimEnd()}\n` : '')
 
 /** A page that works by itself, and that `fromHtml` takes apart again. */
-export function toHtml({ title, html, css, js }: Dot): string {
+export function toHtml({ title, html, css, js, md }: Dot): string {
   // Escaped as in preview.ts.
   const style = lines(css).replace(/<\/(style)/gi, '<\\/$1')
   const script = lines(js).replace(/<\/(script)/gi, '<\\/$1').replaceAll('<!--', '\\x3C!--')
+  // What would end the comment gets one more backslash than there is, to take off again.
+  const readme = md.trim() && ` README.md${lines(md).replace(/--(?=\\*!?>)/g, '--\\')}`
   // The HTML may be a whole page, such as the one Emmet makes of `!`. Then the rest goes into it.
   if (/<(html|head|body)[\s>]/i.test(html)) {
     const page = new DOMParser().parseFromString(html, 'text/html')
@@ -135,8 +149,10 @@ export function toHtml({ title, html, css, js }: Dot): string {
       meta.content = 'width=device-width'
     }
     page.title = title
+    // Below the charset, which has to be near the start.
+    if (readme) [...page.head.querySelectorAll('meta, title')].at(-1)!.after('\n', page.createComment(readme), '\n')
     if (style) add(page.head, 'style', style)
-    if (script) add(page.body, 'script', script)
+    if (script) Object.assign(add(page.body, 'script', script), isModule(js) && { type: 'module' })
     // Comments may be outside of <html>, such as a license at the top.
     return `<!doctype html>\n${[...page.childNodes].map((n) => (n === page.documentElement ? page.documentElement.outerHTML : n.nodeType === 8 ? `<!--${n.nodeValue}-->` : '')).filter(Boolean).join('\n')}\n`
   }
@@ -146,8 +162,8 @@ export function toHtml({ title, html, css, js }: Dot): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <title>${title.replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</title>
-${style && `<style>${style}</style>\n`}</head>
-<body>${lines(html) || '\n'}${script && `<script>${script}</script>\n`}</body>
+${readme && `<!--${readme}-->\n`}${style && `<style>${style}</style>\n`}</head>
+<body>${lines(html) || '\n'}${script && `<script${isModule(js) ? ' type="module"' : ''}>${script}</script>\n`}</body>
 </html>
 `
 }
@@ -155,11 +171,11 @@ ${style && `<style>${style}</style>\n`}</head>
 /** A name that every system accepts. */
 export const fileName = (title: string) => `${title.replace(/[\\/:*?"<>|\p{Cc}]+/gu, '-').replace(/^[.\s]+|[.\s]+$/g, '') || 'Untitled'}.html`
 
+/** The README, and below it the code. */
 export const toMarkdown = (dot: Dot): string =>
-  (['html', 'css', 'js'] as const)
+  [...(dot.md.trim() ? [`${dot.md.trim()}\n`] : []), ...(['html', 'css', 'js'] as const)
     .map((field) => {
       // Longer than any run of backticks in the code.
       const fence = '`'.repeat(Math.max(3, ...Array.from(dot[field].matchAll(/`+/g), ([run]) => run.length + 1)))
       return `${fence}${field}\n${dot[field].trimEnd()}\n${fence}\n`
-    })
-    .join('\n')
+    })].join('\n')

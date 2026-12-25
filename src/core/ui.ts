@@ -2,7 +2,7 @@
 import type { Field } from './dot'
 
 /** What an empty editor says. */
-export const PLACEHOLDERS: Record<Field, string> = { html: 'Start typing', css: 'Give it a look', js: 'Make it move' }
+export const PLACEHOLDERS: Record<Field, string> = { html: 'Start typing', css: 'Give it a look', js: 'Make it move', md: 'Say what it is' }
 
 /** The logo: a 5 of dots, five high. The dot before it has another color. */
 export const FIVE = 'M4.5.5h0M3.5.5h0M2.5.5h0M2.5 1.5h0M2.5 2.5h0M3.5 2.5h0M4.5 3.5h0M2.5 4.5h0M3.5 4.5h0'

@@ -50,6 +50,25 @@ describe('app', { concurrency: 4 }, () => {
     assert.equal(await result(page).locator('details').evaluate((d) => d.open), true, 'nothing to run, so no reload')
   })
 
+  scenario('links and forms that point into the dot stay in it', async (page) => {
+    await editor(page, 'HTML').fill(`<a href="#there">Go</a> <a href="">Nowhere</a> <form action="#"><button>Send</button></form>
+<form><button>Plain</button></form> <dialog open><form method="dialog"><button>Close</button></form></dialog>
+<div style="height: 3000px"></div><h2 id="there">There</h2>`)
+    const dot = result(page)
+    const scrolled = () => dot.locator('body').evaluate(() => scrollY)
+    await dot.getByText('Go').click()
+    await dot.locator('h2:target').waitFor()
+    assert.ok(await scrolled() > 1000)
+    await dot.getByText('Nowhere').click()
+    assert.equal(await scrolled(), 0)
+    await dot.getByRole('button', { name: 'Send' }).click()
+    await dot.getByRole('button', { name: 'Plain' }).click()
+    await dot.getByRole('button', { name: 'Close' }).click()
+    await dot.locator('dialog:not([open])').waitFor({ state: 'attached' })
+    await page.waitForTimeout(300)
+    assert.equal(await dot.locator('h2').innerText(), 'There', 'still the dot')
+  })
+
   scenario('an HTML edit leaves alone what the script made, then runs it again', async (page) => {
     const html = editor(page, 'HTML')
     await html.fill('<h1>One</h1><div id="app"></div>')
@@ -89,6 +108,29 @@ describe('app', { concurrency: 4 }, () => {
     await js.fill('document.body.append(')
     await page.waitForTimeout(900)
     assert.equal(await result(page).locator('body').innerText(), '', 'but not for long')
+  })
+
+  scenario('JS with imports or a top-level await runs as a module', async (page) => {
+    const js = editor(page, 'JS')
+    const text = result(page).locator('body')
+    const lib = 'data:text/javascript,export default 41'
+    await js.fill(`import n from '${lib}'\nexport const m = n + 1\nlet s = 0; for (const x of [m]) s += x\ndocument.body.append('sum ' + s)`)
+    await result(page).getByText('sum 42').waitFor()
+    await js.fill(`import n from '${lib}'\ndocument.body.append('half'`)
+    await page.waitForTimeout(350)
+    assert.equal(await text.innerText(), 'sum 42', 'half-typed, so the last result stays for a moment')
+    await js.fill(`const { default: n } = await import('${lib}')\ndocument.body.append('awaited ' + n)`)
+    await result(page).getByText('awaited 41').waitFor()
+    await js.fill(`import n from '${lib}'\nwhile (n) {}`)
+    await page.getByText('Stopped a loop').waitFor()
+    await js.fill(`// import and await are only words here\nvar own = 'classic'; document.body.append(window.own)`)
+    await result(page).getByText('classic').waitFor()
+  })
+
+  scenario('a dot may copy to the clipboard', async (page) => {
+    // Only asks: tests share the clipboard of the system. Permissions would say "granted" even where the iframe blocks it.
+    await editor(page, 'JS').fill(`document.body.append('may copy: ' + document.featurePolicy.allowsFeature('clipboard-write'))`)
+    await result(page).getByText('may copy: true').waitFor({ timeout: 5000 })
   })
 
   scenario('opening another dot link in the same tab loads it', async (page) => {
@@ -132,12 +174,110 @@ describe('app', { concurrency: 4 }, () => {
     await result(page).getByText('SecurityError null').waitFor()
   })
 
+  const fault = (page) => page.locator('h2 .error')
+  const marked = (page) => page.locator('.code-gutter b')
+
   scenario('an endless loop is stopped, reported, and can be fixed', async (page) => {
     await editor(page, 'JS').fill('document.body.append("before"); while (true) {}')
-    await page.getByText('Stopped a loop').waitFor()
-    assert.ok((await page.evaluate(() => window.spoken)).includes('Stopped a loop that ran too long'))
+    await page.locator('#js h2').getByText('Stopped a loop').waitFor()
+    await said(page, 'JS line 1: Stopped a loop that ran too long')
     await editor(page, 'JS').fill('let s = 0; for (const n of [1, 2]) for (let i = 0; i < 100; i++) s += n; document.body.append("sum " + s)')
     await result(page).getByText('sum 300').waitFor()
+    await fault(page).waitFor({ state: 'detached' })
+  })
+
+  scenario('an endless loop is reported even if the dot catches all errors', async (page) => {
+    await editor(page, 'JS').fill('let a\ntry { while (true) {} } catch {}')
+    await fault(page).getByText('Stopped a loop').waitFor()
+    assert.equal(await marked(page).textContent(), '2')
+  })
+
+  scenario('an error is in the heading and at its line, and goes when it is fixed', async (page) => {
+    const js = editor(page, 'JS')
+    await js.fill('const a = 1\n\nnope()')
+    await fault(page).waitFor()
+    assert.equal(await page.locator('#js h2 .error').textContent(), 'Line 3: nope is not defined')
+    assert.equal(await marked(page).textContent(), '3')
+    await said(page, 'JS line 3: nope is not defined')
+    // It moves with the code.
+    await js.evaluate((a) => a.setSelectionRange(0, 0))
+    await page.keyboard.press('Enter')
+    assert.equal(await marked(page).textContent(), '4')
+    // At once, and not after the next run.
+    await js.evaluate((a) => a.setSelectionRange(a.value.length, a.value.length))
+    await page.keyboard.press('Backspace')
+    assert.equal(await fault(page).count(), 0)
+    assert.equal(await marked(page).count(), 0)
+    await js.fill('const nope = 1\nnope')
+    await said(page, 'No more errors')
+    assert.equal((await page.evaluate(() => window.spoken.filter((s) => s.includes('nope')))).length, 1, 'said once')
+  })
+
+  scenario('an error waits for a pause in typing', async (page) => {
+    const js = await write(page, 'JS', '|', '')
+    await page.evaluate(() => {
+      window.typedAt = 0
+      window.shownAfter = []
+      document.addEventListener('input', () => (window.typedAt = performance.now()), true)
+      new MutationObserver(() => document.querySelector('h2 .error') && window.shownAfter.push(performance.now() - window.typedAt)).observe(document.querySelector('#js h2'), { childList: true })
+    })
+    await js.pressSequentially('docu.x', { delay: 120 })
+    await fault(page).getByText('docu is not defined').waitFor()
+    assert.ok((await page.evaluate(() => Math.min(...window.shownAfter))) > 450)
+  })
+
+  scenario('finds the line of errors of every kind, in pages that load and that are written', async (page) => {
+    const js = editor(page, 'JS')
+    await editor(page, 'HTML').fill('<p>\n</p>')
+    await editor(page, 'CSS').fill('p {\n}')
+    for (const [code, line, message] of [
+      ['const a = {\n  x: 1\n  y: 2 }', '3', "Unexpected identifier 'y'"],
+      ['\nPromise.reject(new Error("later"))', '2', 'later'],
+      ['\nfor (const a of [1]) a.b.c()', '2', "Cannot read properties of undefined (reading 'c')"],
+      ['\n\nJSON.parse("{")', '3', /JSON/],
+    ]) {
+      await js.fill(code)
+      const text = fault(page).locator('.message').getByText(message)
+      await text.waitFor()
+      assert.equal(await marked(page).textContent(), line, code)
+      await saved(page)
+      await page.reload()
+      await text.waitFor()
+      assert.equal(await marked(page).textContent(), line, `${code}, loaded`)
+    }
+  })
+
+  scenario('an error in a script of the HTML is in that heading', async (page) => {
+    await editor(page, 'HTML').fill('<script>\nzip()</script>')
+    await page.locator('#html .error').getByText('zip is not defined').waitFor()
+    assert.equal(await marked(page).count(), 0)
+  })
+
+  scenario('a click on an error goes to its line and shows all of it', async (page) => {
+    const js = editor(page, 'JS')
+    await js.fill(`${'// x\n'.repeat(90)}const c = document.createElement('canvas').getContext('2d')\nc.fillRect(1, 2, 3)${'\n// y'.repeat(60)}`)
+    await fault(page).waitFor()
+    await page.locator('.code-sheet').evaluate((e) => (e.scrollTop = 0))
+    // Also where another language is shown alone.
+    await press(page, 'CSS')
+    await fault(page).click()
+    await settled(page)
+    const all = page.locator('.error-text')
+    await all.waitFor()
+    assert.equal(await all.textContent(), "TypeError: Failed to execute 'fillRect' on 'CanvasRenderingContext2D': 4 arguments required, but only 3 present.")
+    assert.match(await js.evaluate((a) => a.value.slice(a.selectionStart)), /^fillRect\(1/)
+    assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'JS code')
+    const [mark, text] = [await marked(page).boundingBox(), await all.boundingBox()]
+    assert.ok(mark.y > 44 && mark.y + mark.height < 720, 'in view')
+    assert.ok(text.y >= mark.y + mark.height - 6 && text.y < mark.y + 60, 'below the line')
+    await page.keyboard.press('Escape')
+    await all.waitFor({ state: 'hidden' })
+  })
+
+  scenario('a message of the dot is only text', async (page) => {
+    await editor(page, 'JS').fill('parent.postMessage({ error: ["<img src=x onerror=alert(1)>", { a: 1 }] }, "*"); parent.postMessage(null, "*")')
+    await fault(page).getByText('<img src=x').waitFor()
+    assert.equal(await page.locator('h2 img').count(), 0)
   })
 
   scenario('a dot that focuses itself does not steal focus from the editor', async (page) => {
@@ -169,11 +309,11 @@ describe('app', { concurrency: 4 }, () => {
     assert.equal(caret, 0, 'the painted lines sit exactly on the textarea')
   })
 
-  scenario('skip links lead to the three editors and the result', async (page) => {
+  scenario('skip links lead to the editors and the result', async (page) => {
     await editor(page, 'HTML').fill('<p>x</p>')
     await saved(page)
     const url = page.url()
-    for (const [i, name] of ['HTML', 'CSS', 'JS', 'Result'].entries()) {
+    for (const [i, name] of ['HTML', 'CSS', 'JS', 'README.md', 'Result'].entries()) {
       await forget(page) // Then it opens on its result, without the editors.
       assert.equal(await editor(page, 'HTML').count(), 0)
       await result(page).getByText('x').waitFor()
@@ -204,7 +344,7 @@ describe('app', { concurrency: 4 }, () => {
     assert.equal(await focused(), 'CSS code')
     await page.keyboard.press('Tab')
     assert.equal(await focused(), 'CSS code', 'Escape lasts for one move only')
-    await js.press('Escape')
+    await editor(page, 'README.md').press('Escape')
     await page.keyboard.press('Tab')
     assert.equal(await focused(), 'Resize code and result')
     await page.keyboard.press('Tab')
@@ -214,7 +354,7 @@ describe('app', { concurrency: 4 }, () => {
   scenario('a new dot is empty, with a random name that is kept in its link', async (page) => {
     const name = () => page.getByLabel('Dot title').inputValue()
     const first = await name()
-    for (const pane of ['HTML', 'CSS', 'JS']) assert.equal(await editor(page, pane).inputValue(), '')
+    for (const pane of ['HTML', 'CSS', 'JS', 'README.md']) assert.equal(await editor(page, pane).inputValue(), '')
     assert.match(first, /^[A-Z][a-z]+ [a-z]+$/)
     await editor(page, 'HTML').fill('x')
     await saved(page)
@@ -365,7 +505,7 @@ describe('app', { concurrency: 4 }, () => {
     }
     const top = async (name) => (await box(page, name)).y - (await page.locator('.code-sheet').boundingBox()).y
     const at = async () => [await languages(page), (await pressed(page)).join()]
-    assert.deepEqual(await at(), ['html,css,js', ''], 'all, to begin with')
+    assert.deepEqual(await at(), ['html,css,js,md', ''], 'all, to begin with')
     await press(page, 'CSS')
     assert.deepEqual(await at(), ['css', 'CSS'])
     assert.ok(Math.abs(await top('CSS') - 44) < 2, 'right below the heading of the one before it')
@@ -375,7 +515,7 @@ describe('app', { concurrency: 4 }, () => {
     assert.deepEqual(await at(), ['js', 'JS'], 'another one takes its place')
     assert.ok(Math.abs(await top('JS') - 96) < 2)
     await press(page, 'JS')
-    assert.deepEqual(await at(), ['html,css,js', ''], 'all again')
+    assert.deepEqual(await at(), ['html,css,js,md', ''], 'all again')
     await press(page, 'HTML')
     await tapDivider(page)
     assert.equal(await languages(page), '')
@@ -393,7 +533,7 @@ describe('app', { concurrency: 4 }, () => {
     assert.equal(await languages(page), 'js', 'undo shows what it changes')
     assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'JS code')
     await run(page, 'go to css')
-    assert.equal(await languages(page), 'html,css,js')
+    assert.equal(await languages(page), 'html,css,js,md')
     assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'CSS code')
   })
 
@@ -694,6 +834,23 @@ describe('app', { concurrency: 4 }, () => {
       await over(page)
       await page.waitForTimeout(700)
       assert.equal(alerts, 1)
+    })
+
+    scenario('modules run on the way, and errors only show at the end', async (page) => {
+      await typed(page, { JS: 'await 0; document.body.append("ran "); let a; let b; let c; let d; oops() ' })
+      const error = page.getByRole('button', { name: /oops/ })
+      await error.waitFor()
+      await page.evaluate(() => (window.spoken.length = 0))
+      await play(page).click()
+      await midway(page, 'js', 'let b')
+      await result(page).getByText('ran').waitFor()
+      await play(page).click()
+      await page.waitForTimeout(700)
+      assert.equal(await error.count(), 0)
+      await play(page).click()
+      await over(page)
+      await error.waitFor()
+      assert.deepEqual((await spoken(page)).filter((s) => /^JS|errors/.test(s)), [], 'the same error is no news')
     })
 
     scenario('from the search, also in a narrow window, and the dots end it', async (page) => {
@@ -2013,6 +2170,35 @@ describe('app', { concurrency: 4 }, () => {
     await load(page, htmlFile(whole))
     await page.waitForFunction(() => document.querySelector('#html textarea')?.value.startsWith('<html lang="de">'))
     assert.deepEqual(await panes(page), ['<html lang="de">\n\n<body class="k"><p id="x">hi</p>\n</body></html>', code[1], code[2].replace('</', '<\\/')])
+  })
+
+  scenario('a README is kept with the dot, and is not part of the page', async (page) => {
+    const text = '# Hello\n\nSays `hi`. </script> <!-- <script>\n\n    as it is'
+    await editor(page, 'JS').fill('document.body.append(performance.timeOrigin)')
+    await saved(page)
+    const four = await page.evaluate(() => location.hash)
+    const ran = await result(page).locator('body').innerText()
+    await editor(page, 'README.md').fill(text)
+    await saved(page)
+    assert.equal(await result(page).locator('body').innerText(), ran, 'nothing runs again')
+    await page.reload()
+    assert.equal(await editor(page, 'README.md').inputValue(), text)
+    await undo(page)
+    await saved(page)
+    assert.equal(await page.evaluate(() => location.hash), four, 'without a README the link is as it always was')
+    await editor(page, 'README.md').fill(text)
+    await saved(page)
+    await catchCopies(page)
+    await run(page, 'markdown')
+    await page.getByText('Copied as Markdown').waitFor()
+    assert.ok((await page.evaluate(() => window.copied)).startsWith(`${text}\n\n\`\`\`html\n`))
+    const [download] = await Promise.all([page.waitForEvent('download'), run(page, 'save')])
+    const path = await download.path()
+    assert.ok(readFileSync(path, 'utf8').startsWith('<!doctype html>'))
+    await editor(page, 'README.md').fill('other')
+    await load(page, htmlFile(readFileSync(path)))
+    await page.waitForFunction((t) => document.querySelector('#md textarea')?.value === t, text)
+    assert.equal(await editor(page, 'JS').inputValue(), 'document.body.append(performance.timeOrigin)')
   })
 
   scenario('copies three Markdown code blocks', async (page) => {

@@ -4,6 +4,7 @@
 import css from 'microlighter/grammars/css.js'
 import html from 'microlighter/grammars/html.js'
 import js from 'microlighter/grammars/javascript.js'
+import md from './markdown.ts'
 
 type Captures = Record<string, { name: string }>
 type Rule = {
@@ -28,7 +29,7 @@ export const GROUPS = ['string', 'comment', 'keyword', 'number', 'function', 'ta
 export type Group = (typeof GROUPS)[number]
 export type Token = [start: number, end: number, group: Group]
 
-const grammars = { html, css, js } as unknown as Record<string, Grammar>
+const grammars = { html, css, js, md } as unknown as Record<string, Grammar>
 // Two patterns take seconds on long text without a brace or a colon: bound them.
 const [cssRules, jsRules] = [grammars.css.repository!, grammars.js.repository!]
 cssRules['rule-set'].begin = cssRules['rule-set'].begin!.replace('[^@{};<]*?', '[^@{};<]{0,200}?')

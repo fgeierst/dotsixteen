@@ -53,7 +53,7 @@ async function tabTo(page, name, key = 'Tab') {
     if (at === name) return
     passed.push(at)
     // The way out of an editor.
-    if (/^(HTML|CSS|JS) code$/.test(at)) await page.keyboard.press('Escape')
+    if (/^(HTML|CSS|JS|README\.md) code$/.test(at)) await page.keyboard.press('Escape')
   }
   assert.fail(`${name} is not reachable, only ${passed.join(', ')}`)
 }
@@ -65,7 +65,8 @@ const byLogo = async (page) => {
   await dots(page).waitFor()
   return whereAmI(page)
 }
-const lastSpoken = async (page) => (await spoken(page)).at(-1)
+/** Errors in the code are said when they come, and most code here is only words. */
+const lastSpoken = async (page) => (await spoken(page)).findLast((s) => !/^JS line|^No more errors/.test(s))
 const quiet = (page) => page.evaluate(() => { window.spoken.length = window.urgent.length = 0 })
 /** The knobs and the replay load after a second. */
 const ready = (page) => page.waitForFunction(() => document.querySelector('.play').ariaDisabled === 'false')
@@ -87,6 +88,7 @@ const VIEWS = {
     await editor(page, 'HTML').fill('<!-- c --><p class="x">1</p>')
     await editor(page, 'CSS').fill('/* c */ p { color: red; margin: 1px }')
     await editor(page, 'JS').fill('// c\nconst a = "x" + f(1)')
+    await editor(page, 'README.md').fill('# a\n- `b` [c](d)\n> e')
   },
   'the way out of an editor': async (page) => { await editor(page, 'JS').press('Escape') },
   'a skip link': async (page) => { await page.keyboard.press('Tab') },
@@ -137,6 +139,11 @@ const VIEWS = {
     await editor(page, 'JS').fill('while (true) {}')
     await page.getByText('Stopped a loop').waitFor()
   },
+  'all of an error': async (page) => {
+    await editor(page, 'JS').fill('new Range().setStart(1)')
+    await page.locator('h2 .error').click()
+    await page.locator('.error-text').waitFor()
+  },
 }
 
 const MODES = {
@@ -162,7 +169,7 @@ describe('accessibility', { concurrency: 4 }, () => {
   }, options)
 
   describe('by keyboard', () => {
-    const STOPS = ['Skip to HTML', 'Skip to CSS', 'Skip to JS', 'Skip to Result', 'HTML', 'HTML code', 'CSS', 'CSS code', 'JS', 'JS code', 'Resize code and result', 'Inside Result', 'dotfivepen, dots', 'Time', 'Replay', 'Dot title', 'Copy link']
+    const STOPS = ['Skip to HTML', 'Skip to CSS', 'Skip to JS', 'Skip to README.md', 'Skip to Result', 'HTML', 'HTML code', 'CSS', 'CSS code', 'JS', 'JS code', 'README.md', 'README.md code', 'Resize code and result', 'Inside Result', 'dotfivepen, dots', 'Time', 'Replay', 'Dot title', 'Copy link']
 
     // Too narrow for the replay key. The search has it.
     const stops = (mode) => STOPS.filter((name) => name !== 'Replay' || mode !== 'zoomed to 400%')
@@ -202,10 +209,8 @@ describe('accessibility', { concurrency: 4 }, () => {
       await result(page).getByText('hello').waitFor()
     })
 
-    scenario('an editor says how to leave it, to everyone', async (page) => {
-      const hint = () => page.locator('#js h2').evaluate((e) => getComputedStyle(e, '::after').content)
+    scenario('an editor says how to leave it, to screen readers', async (page) => {
       await editor(page, 'JS').focus()
-      assert.match(await hint(), /Esc, then Tab to leave/)
       assert.equal(await editor(page, 'JS').evaluate((e) => document.getElementById(e.getAttribute('aria-describedby')).textContent), 'Press Escape, then Tab to leave the editor')
       // Someone who only wanted to pass by.
       await keys(page, 'Shift+Tab')
@@ -215,11 +220,9 @@ describe('accessibility', { concurrency: 4 }, () => {
       assert.deepEqual(await spoken(page), ['Press Escape, then Tab to leave the editor'], 'once is enough')
       await keys(page, 'Escape')
       assert.equal(await lastSpoken(page), 'Tab now leaves the editor')
-      assert.match(await hint(), /Tab leaves now/)
       await page.keyboard.type('x')
-      assert.match(await hint(), /Esc, then Tab/, 'no longer')
-      assert.equal(await keys(page, 'Escape', 'Tab'), 'Resize code and result')
-      assert.equal(await hint(), 'none')
+      assert.equal(await keys(page, 'Tab'), 'JS code', 'no longer')
+      assert.equal(await keys(page, 'Escape', 'Tab'), 'README.md')
     })
 
     scenario('undo and redo, up to the last step', async (page) => {
@@ -498,14 +501,14 @@ describe('accessibility', { concurrency: 4 }, () => {
     })
 
     scenario('a stopped loop: again when the script changes, not with every other edit', async (page) => {
-      const loops = async () => (await spoken(page)).filter((m) => m === 'Stopped a loop that ran too long').length
+      const loops = async () => (await spoken(page)).filter((m) => m === 'JS line 1: Stopped a loop that ran too long').length
       const shown = page.getByText('Stopped a loop')
       await editor(page, 'JS').fill('while (true) {}')
       await shown.waitFor()
       assert.equal(await loops(), 1)
       await editor(page, 'HTML').fill('<p>words</p>')
-      await shown.waitFor({ state: 'detached' })
-      await shown.waitFor()
+      await page.waitForTimeout(2500) // It has run again, for a second.
+      assert.ok(await shown.isVisible())
       assert.equal(await loops(), 1, 'still shown, but no news')
       await editor(page, 'JS').fill('while (1) {}')
       await shown.waitFor({ state: 'detached' })

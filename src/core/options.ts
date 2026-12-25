@@ -59,7 +59,7 @@ export function addOptions({ history, marking, GROUPS }: App) {
   style(css)
   const NAME = GROUPS.indexOf('property') + 1
   marking.mark = (text, from, to, colors, language) => {
-    if (language === 'js') return
+    if (language === 'js' || language === 'md') return
     for (const { nameAt, start, text: { length } } of valuesIn(text, from, to, language === 'html')) {
       // Not in comments and texts.
       if (colors[nameAt - from] === NAME) for (let i = 0; i < length; i++) colors[start - from + i] |= 16 // OPTION of editor.ts.

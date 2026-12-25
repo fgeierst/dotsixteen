@@ -60,10 +60,10 @@ const pseudos = (list: string, colons: string) => list.split(' ').flatMap((name)
 const pseudoClasses = once(() => pseudos(names.pseudoClasses, ':'))
 const pseudoElements = once(() => pseudos(names.pseudoElements, '::'))
 
-/** What matches in all three panes, so that classes and ids complete across languages. */
+/** What matches in all panes with code, so that classes and ids complete across languages. */
 function* inDot(pattern: RegExp) {
   const words = new Set<string>()
-  for (const area of document.querySelectorAll<HTMLTextAreaElement>('.code textarea')) {
+  for (const area of document.querySelectorAll<HTMLTextAreaElement>('.code textarea:not(#md *)')) {
     for (const [word] of area.value.matchAll(pattern)) words.add(word)
   }
   yield* words

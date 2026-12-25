@@ -117,13 +117,13 @@ The replay never touches the undo stacks or the saved dot. It works on copies, a
 
 1. They run at the end of a step, at most every 500 ms, and only if the code parses.
 2. If the JS has `alert`, `fetch` or the like (`EFFECTS` in `session.ts`), it runs only once, at the end. The same goes for scripts in the HTML, but not for handlers such as `onclick`.
-3. The message about a stopped loop is held back until the end.
+3. Errors are not shown on the way, because most steps are half a thought. If one is left at the end, it shows then.
 
 Preview tabs follow the replay, because they are sent what the result shows. That is useful for presenting.
 
 **Saving.** Because the undo stacks and the saved dot stay as they are, closing the page in the middle of a replay loses nothing.
 
-**Size.** The key has to be in the page from the start: what loads later must not move anything. The rest loads later. The start grew by 1.1 kB (3%), for the key and what the session and the history have to know. So its limit in `bench/perf.mjs` is now 34,500 bytes. The other measurements show no difference beyond the noise.
+**Size.** The key has to be in the page from the start: what loads later must not move anything. The rest loads later. The start grew by 1.1 kB (3%), for the key and what the session and the history have to know. So its limit in `bench/perf.mjs` went up by as much. The other measurements show no difference beyond the noise.
 
 ### View transitions
 

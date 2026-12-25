@@ -28,6 +28,12 @@ const KEYS = [
   ['=', '=', 'Equals sign', 'js'],
   [';', ';', 'Semicolon', 'js'],
   ['.', '.', 'Dot', 'js'],
+  ['#', '#', 'Hash', 'md'],
+  ['-', '-', 'Hyphen', 'md'],
+  ['*', '*', 'Asterisk', 'md'],
+  ['`', '`', 'Backtick', 'md'],
+  ['[', '[', 'Opening bracket', 'md'],
+  ['(', '(', 'Opening parenthesis', 'md'],
 ]
 const HIDE = 'M6 9l6 6 6-6'
 

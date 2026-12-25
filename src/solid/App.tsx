@@ -34,7 +34,7 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
   let session!: Session
   let commands!: ReturnType<typeof createCommands>
 
-  const isBlank = () => FIELDS.every((f) => !session.dot[f].trim())
+  const isBlank = () => FIELDS.every((f) => f === 'md' || !session.dot[f].trim())
   const edit = (field: Field | 'title', value: string) => {
     if (session?.edit(field, value)) setBlank(isBlank())
   }

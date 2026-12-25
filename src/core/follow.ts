@@ -33,7 +33,7 @@ export function follow(host: HTMLElement, id: string, tools: { openChannel: type
         clearTimeout(timer)
         if (host.childElementCount) document.ariaNotify(`Now showing ${data.render.title || 'Untitled'}`)
         host.innerHTML = '<main class="preview"></main>'
-        preview = tools.createPreview(host.firstElementChild as HTMLElement, () => {}, ask)
+        preview = tools.createPreview(host.firstElementChild as HTMLElement, ask)
       }
       preview.render(data.render)
     } else if ('moved' in data) {
