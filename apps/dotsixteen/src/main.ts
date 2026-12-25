@@ -20,13 +20,13 @@ else await edit()
 async function edit() {
   let dot: Dot | null = null
   let notice = ''
-  /** What came of signing in, to publish: nothing, or what went wrong. */
+  /** What came of signing in: nothing, or what went wrong. */
   let signedIn: string | undefined
   if (params.has('state') && (params.has('code') || params.has('error'))) {
-    const { finishLogin } = await import('./core/publish')
+    const { finishLogin } = await import('./core/account')
     const login = await finishLogin(params)
     signedIn = login.problem
-    resumeDot(login.id)
+    resumeDot(login.id, login.link)
   }
   if (isPublishedLink()) app.textContent = 'Loading…'
   try {

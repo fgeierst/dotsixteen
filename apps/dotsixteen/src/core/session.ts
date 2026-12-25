@@ -2,7 +2,7 @@ import type { History } from '@dotsixteen/dot/editor/history'
 import { FIELDS, type Field, type Dot } from '@dotsixteen/dot/dot'
 import { createMirror } from './mirror'
 import { createRunner } from '@dotsixteen/dot/runner'
-import { loadUndo, openDot, rememberDot, saveUndo } from './dots'
+import { isSignedIn, loadUndo, openDot, rememberDot, saveUndo } from './dots'
 import { currentDot, forkDot, isPublishedLink, packDot, saveDot } from './store'
 
 const SAVE_DELAY = 300
@@ -43,7 +43,8 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
   const refresh = (saved = false) => {
     problem = false
     const origin = foreign && (edits ? 'Your copy' : 'From a link')
-    const length = linkLength > LONG_LINK && `${(linkLength / 1000).toFixed(1)} kB link, some apps may cut it off`
+    // With an account, a short link is what gets copied.
+    const length = linkLength > LONG_LINK && !isSignedIn() && `${(linkLength / 1000).toFixed(1)} kB link, some apps may cut it off`
     onStatus({ text: [origin, length].filter(Boolean).join(' · '), saved, size: linkLength ? `${(linkLength / 1000).toFixed(1)} kB` : '' })
   }
   /** `spoken` is empty for what is shown again, but no news. */
@@ -131,10 +132,16 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
     cursor,
     report,
     live: runner.live,
-    /** Not needed for a published dot that is as it was opened: its link is good, and shorter. */
-    save: async () => (!edits && isPublishedLink()) || save(),
-    /** Puts the dot into the recent ones, edited or not. */
-    keep: () => save(),
+    /** Takes back what report() said. */
+    refresh: () => refresh(),
+    /**
+     * Also puts the dot into the recent ones. Not one that is as it was opened, if its link is short, or if that would
+     * put someone else's dot into one's own account.
+     */
+    save: async () => (!edits && (isPublishedLink() || (foreign && isSignedIn()))) || save(),
+    /** Whether there are edits that no save has reached. */
+    unsaved: () => edits !== savedEdits,
+    saveAll,
     edit,
     replaying: runner.replaying,
     startReplay: runner.startReplay,
@@ -189,15 +196,19 @@ export type Session = ReturnType<typeof createSession>
 /** Safari only lets a page copy right when it is clicked. So it gets a promise of what is still being made. */
 export const copy = (text: Promise<string>) => navigator.clipboard.write([new ClipboardItem({ 'text/plain': text })])
 
-export async function copyLink(session: Session): Promise<string | void> {
+/** The link that was copied last. */
+export let copiedLink = ''
+
+/** `shorten` finds a shorter link, if there is one. */
+export async function copyLink(session: Session, shorten?: () => Promise<string | undefined>): Promise<string | void> {
   let unsaved = false
   try {
-    await copy(session.save().then((saved) => {
+    await copy(session.save().then(async (saved) => {
       unsaved = !saved
       if (unsaved) throw new Error('Not saved')
-      return location.href
+      return (copiedLink = (await shorten?.()) ?? location.href)
     }))
-    return location.href.length > LONG_LINK ? 'Link copied. It is long: some apps may cut it off' : 'Link copied'
+    return copiedLink.length > LONG_LINK ? 'Link copied. It is long: some apps may cut it off' : 'Link copied'
   } catch {
     if (!unsaved) session.report('Copy failed. Copy the address bar instead.')
   }

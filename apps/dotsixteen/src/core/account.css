@@ -1,5 +1,5 @@
-/* Added by publish.ts when it is first needed. */
-#publish {
+/* Added by account.ts when it is first needed. */
+#account {
   width: min(26rem, 100vw - 1rem);
   max-height: calc(100dvh - 1rem);
   padding: 1.25rem;

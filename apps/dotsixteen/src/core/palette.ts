@@ -56,6 +56,7 @@ const RECENT = 3
 const COMMON = ['Copy link', 'Format code', 'Save as HTML']
 /** Not among the recent commands: these are always there, next to what they are for. */
 const FIXED = ['New dot', 'Fork', 'Delete this dot']
+const LOGIN = 'Log in with AT Protocol'
 const GITHUB = 'https://github.com/fgeierst/dotsixteen'
 
 const ICONS = {
@@ -65,7 +66,7 @@ const ICONS = {
   open: 'M12 15V3M7 8l5-5 5 5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4',
   link: 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7',
   out: 'M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6',
-  publish: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18',
+  account: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18',
   save: 'M12 3v12M7 10l5 5 5-5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4',
   send: 'M12 15V3M8 6l4-4 4 4M6 10H5v11h14V10h-1',
   size: 'M12 4v16M8 8l-4 4 4 4M16 8l4 4-4 4',
@@ -168,7 +169,6 @@ const commandsOf = (app: App): Item[] => {
     { title: 'Fork', icon: ICONS.copy, words: 'copy duplicate', run: fork },
     { title: 'Open HTML file…', icon: ICONS.open, words: 'load import upload', run: () => pickFile(session.load) },
     { title: 'Copy link', icon: ICONS.link, words: 'share url', run: () => find('.copy').click() },
-    { title: 'Publish…', icon: ICONS.publish, words: 'share short link at protocol atproto bluesky update take down sign out', run: app.publish },
     { title: 'Open result in a new tab', icon: ICONS.out, words: 'preview', url: previewLink, run: () => open(previewLink(), '_blank', 'noopener') },
     { title: 'Save as HTML', icon: ICONS.save, words: 'download export file', run: async () => done(await app.saveHtml(session)) },
     { title: 'Copy as Markdown', icon: ICONS.copy, words: 'export share', run: () => markdown(app) },
@@ -185,6 +185,7 @@ const commandsOf = (app: App): Item[] => {
     theme('system'),
     theme('light'),
     theme('dark'),
+    { title: app.isSignedIn() ? 'Your account' : LOGIN, icon: ICONS.account, words: 'atproto bluesky sign in sign out logout sync publish account', run: () => app.account() },
     { title: 'dotsixteen on GitHub', icon: ICONS.out, words: 'source about', run: () => open(GITHUB, '_blank', 'noopener') },
   ]
 }
@@ -493,11 +494,19 @@ function createDots() {
     recent.rows.replaceChildren(...rows)
     none.hidden = !!dots.length
     browse.querySelector('select')!.value = app.currentTheme()
+    browse.querySelector('.login')!.textContent = app.isSignedIn() ? nameOf(app) : LOGIN
+    browse.querySelector('.sync')!.textContent = app.syncing
     keys.textContent = app.MAC ? '⌘ K' : 'Ctrl K'
     hint.textContent = `${app.MAC ? 'Command' : 'Control'} Enter opens a dot in a new tab`
     exit.ariaLabel = `Back to ${session.dot.title || 'Untitled'}`
   }
 
+  addEventListener('sync', () => (browse.querySelector('.sync')!.textContent = app?.syncing ?? ''))
+  addEventListener('synced', () => {
+    if (!dialog.open) return
+    // Not under the finger of someone who is about to delete one, or to bring it back.
+    if (!recent.rows.contains(document.activeElement) && !recent.rows.querySelector('.deleted')) showTiles()
+  })
   input.addEventListener('input', () => {
     search()
     count()
@@ -544,6 +553,8 @@ function createDots() {
   }
 }
 
+const nameOf = (app: App) => `@${app.savedAccount()!.handle}`
+
 /** Below the pictures, for what is seldom needed. The theme is only here and in the search. */
 function createEnd(app: () => App, close: () => void) {
   const file = element('button', { type: 'button', title: 'Or drop a file on the page' }, 'Open a file')
@@ -552,7 +563,12 @@ function createEnd(app: () => App, close: () => void) {
     close()
     app().pickFile(app().session.load)
   })
-  return element('div', { className: 'end' }, file, createThemeSelect(app), element('a', { href: GITHUB }, 'GitHub'))
+  const login = element('button', { type: 'button', className: 'login' })
+  login.addEventListener('click', () => {
+    close()
+    app().account()
+  })
+  return element('div', { className: 'end' }, file, createThemeSelect(app), element('a', { href: GITHUB }, 'GitHub'), login, element('span', { className: 'sync', role: 'status' }))
 }
 
 function createThemeSelect(app: () => App) {
@@ -595,10 +611,10 @@ export function offerMore(app: App, done: string) {
   const result = element('a', { href: previewLink(), target: '_blank', rel: 'noopener', title: 'Follows your edits while this editor is open' }, icon(ICONS.out), 'Open result in a new tab')
   result.addEventListener('click', close)
   popover = element('section', { className: 'more', popover: 'auto', ariaLabel: done }, heading,
-    ...(done.startsWith('Link') ? [element('p', {}, 'Whoever opens it sees the result first. What they change is their own copy.')] : []),
+    ...(done.startsWith('Link') ? [element('p', {}, `Whoever opens it sees the result first${app.copiedLink().includes('#at=') ? ', always as you have it now' : ''}. What they change is their own copy.`)] : []),
     ...('share' in navigator ? [row(ICONS.send, 'Send with another app', async () => {
       close()
-      await navigator.share({ title: session.dot.title, url: location.href }).catch(() => {}) // Canceled.
+      await navigator.share({ title: session.dot.title, url: done.startsWith('Link') ? app.copiedLink() : location.href }).catch(() => {}) // Canceled.
     })] : []),
     result,
     row(ICONS.save, 'Save as HTML', async () => {
@@ -607,10 +623,10 @@ export function offerMore(app: App, done: string) {
       if (saved) tell(saved)
     }),
     row(ICONS.copy, 'Copy as Markdown', () => markdown(app)),
-    row(ICONS.publish, 'Publish, for a short link', () => {
+    ...(app.isSignedIn() ? [] : [row(ICONS.account, 'Log in, for short links', () => {
       close()
-      app.publish()
-    }),
+      app.account()
+    })]),
   )
   const button = document.querySelector<HTMLElement>('.copy')!
   // Tab moves on past its end. Then it would only be in the way.

@@ -2,16 +2,25 @@
 //   dots         a small index, newest first, so that listing does not read every dot
 //   dot:<id>     what the link holds
 //   undo:<id>    its undo steps
-//   at:<id>      where it is published, or what it was made from; see Source
+//   at:<id>      its record in the account, or what it was made from; see Source
+//   account      who is signed in; then sync.ts keeps all of these in that account too
+//   gone         records of deleted dots, by address, that are still to be deleted there, and when that was
 // People's work is in here, so new versions must keep reading what older ones wrote:
 // add keys and fields, or convert the old ones. test/app.test.mjs holds samples.
 // A tab knows its dot by the id in history.state, which survives a reload and Back.
 export type Entry = { id: string; title: string; time: number; size: number }
-/** A record on AT Protocol, in this version. `fork`: the dot is a copy of it, also if both are by the same person. */
-export type Source = { uri: string; cid: string; fork?: true }
+/**
+ * A record on AT Protocol, in this version, or none yet if `cid` is empty. `fork`: the dot is a copy of it, also if
+ * both are by the same person. `time`: that of the dot when the two were the same. If it has another one now, it was edited.
+ */
+export type Source = { uri: string; cid: string; fork?: true; time?: number }
+/** `out`: the login has ended by itself. The dots are still that account's. */
+export type Account = { did: string; handle: string; out?: true }
 
 const INDEX = 'dots'
 const LIMIT = 50
+/** With an account, this is only a copy of what is there. */
+const ACCOUNT_LIMIT = 1000
 /** Characters for the undo steps of all dots. Browsers give about 5 million to a site. */
 const UNDO_SPACE = 2_000_000
 
@@ -22,8 +31,18 @@ const attempt = <T>(fn: () => T): T | undefined => {
   } catch {}
 }
 
-export const recentDots = (): Entry[] => attempt(() => JSON.parse(localStorage.getItem(INDEX) ?? '[]')) ?? []
-const linkOf = (id: string) => attempt(() => localStorage.getItem(`dot:${id}`))
+const read = <T>(key: string): T | undefined => attempt(() => JSON.parse(localStorage.getItem(key) ?? 'null')) ?? undefined
+
+export const savedAccount = () => read<Account>('account')
+export function isSignedIn() {
+  const account = savedAccount()
+  return !!account && !account.out
+}
+/** Tells sync.ts that there is something to do. */
+const changed = () => dispatchEvent(new Event('dots'))
+
+export const recentDots = (): Entry[] => read(INDEX) ?? []
+export const linkOf = (id: string) => attempt(() => localStorage.getItem(`dot:${id}`))
 
 /** The dot in this tab. A link that was opened by hand is recognized by what it holds. */
 export function dotId(link: string | null): string {
@@ -66,12 +85,13 @@ export function rememberDot(id: string, title: string, link: string) {
     // Copying the link saves too, but does not make a dot newer.
     if (localStorage.getItem(`dot:${id}`) === link) return
     const others = recentDots().filter((p) => p.id !== id)
+    const limit = savedAccount() ? ACCOUNT_LIMIT : LIMIT
     const store = (list: Entry[]) => localStorage.setItem(INDEX, JSON.stringify(list))
     for (;;) {
       try {
         localStorage.setItem(`dot:${id}`, link)
-        store([{ id, title, time: Date.now(), size: link.length }, ...others.slice(0, LIMIT - 1)])
-        others.slice(LIMIT - 1).forEach(forget)
+        store([{ id, title, time: Date.now(), size: link.length }, ...others.slice(0, limit - 1)])
+        others.slice(limit - 1).forEach(forget)
         return
       } catch (error) {
         // Full: make room, oldest first. Steps go before dots, also the own ones: they are written again on leaving.
@@ -84,6 +104,7 @@ export function rememberDot(id: string, title: string, link: string) {
       }
     }
   })
+  changed() // Not above: an error there would look like full storage.
 }
 
 /** Returns what puts it back where it was, with its undo steps. That returns whether it could. Nothing, if there was none to delete. */
@@ -97,6 +118,9 @@ export const deleteDot = (id: string): (() => boolean) | undefined =>
     if (at < 0 || !link) return
     localStorage.setItem(INDEX, JSON.stringify(dots.toSpliced(at, 1)))
     forget(dots[at])
+    const gone = source?.cid && !source.fork && source.uri.startsWith(`at://${savedAccount()?.did}/`) ? source.uri : ''
+    if (gone) localStorage.setItem('gone', JSON.stringify({ ...read('gone'), [gone]: Date.now() }))
+    changed()
     return () => attempt(() => {
       // Edited in another tab since then: that is newer.
       if (linkOf(id)) return true
@@ -108,7 +132,13 @@ export const deleteDot = (id: string): (() => boolean) | undefined =>
         throw error
       }
       if (steps !== null) saveUndo(id, steps)
-      if (source) saveSource(id, source)
+      if (source) {
+        const { [gone]: waiting, ...rest } = read<Record<string, number>>('gone') ?? {}
+        localStorage.setItem('gone', JSON.stringify(rest))
+        // Already deleted in the account: then it is put there again.
+        saveSource(id, gone && !waiting ? { ...source, cid: '', time: 0 } : source)
+      }
+      changed()
       return true
     }) ?? false
   })
@@ -150,7 +180,7 @@ export const saveSource = (id: string, source: Source | undefined) =>
     if (!source) localStorage.removeItem(`at:${id}`)
     else if (localStorage.getItem(`dot:${id}`)) localStorage.setItem(`at:${id}`, JSON.stringify(source))
   })
-export const loadSource = (id: string): Source | undefined => attempt(() => JSON.parse(localStorage.getItem(`at:${id}`) ?? 'null')) ?? undefined
+export const loadSource = (id: string) => read<Source>(`at:${id}`)
 
 const UNITS = [['day', 86_400_000], ['hour', 3_600_000], ['minute', 60_000]] as const
 

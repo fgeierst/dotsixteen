@@ -61,6 +61,21 @@ export async function getRecord(pds: string, did: string, key: string) {
   return { cid: String(cid), value }
 }
 
+export type Listed = { uri: string; cid: string; value: unknown }
+
+/** All dots of an account. */
+export async function listRecords(pds: string, did: string): Promise<Listed[]> {
+  const all: Listed[] = []
+  let cursor = ''
+  do {
+    const page = await getJson(`${pds}/xrpc/com.atproto.repo.listRecords?${new URLSearchParams({ repo: did, collection: COLLECTION, limit: '100', ...(cursor && { cursor }) })}`)
+    const records = page.records as Listed[]
+    all.push(...records)
+    cursor = records.length ? String(page.cursor ?? '') : ''
+  } while (cursor)
+  return all
+}
+
 /** Throws on anything that is not a dot: anyone can write records. */
 export function fromRecord(value: unknown): Dot {
   if (!isObject(value) || value.$type !== COLLECTION || typeof value.title !== 'string' || !Array.isArray(value.files)) throw new Error('Not a dot')

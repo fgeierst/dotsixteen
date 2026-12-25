@@ -85,7 +85,7 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string; signedI
     // A dot from someone else is there to be looked at, all others to go on with.
     // Not into the editor on a touch screen: no keyboard opens without a tap.
     layout.go(foreign ? 'result' : session.cursor ?? 'html', !foreign && !matchMedia('(pointer: coarse)').matches)
-    if (props.signedIn !== undefined) void commands.publish(props.signedIn)
+    if (props.signedIn !== undefined) commands.arrive(props.signedIn)
   })
 
   return (

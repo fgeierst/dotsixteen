@@ -1,8 +1,8 @@
-// Where dots live: in the URL. Published ones are read from AT Protocol, see at.ts, and go on in the URL once they are edited.
+// Where dots live: in the URL. Those that link to an account are read from AT Protocol, see at.ts, and go on in the URL once they are edited.
 import { run } from '@dotsixteen/dot/background'
 import { decodeDot, encodeDot } from '@dotsixteen/dot/codec'
 import type { Dot } from '@dotsixteen/dot/dot'
-import { dotId, latestLink, loadSource, recentDots, rememberDot, saveSource, type Source } from './dots'
+import { dotId, latestLink, linkOf, loadSource, recentDots, rememberDot, savedAccount, saveSource, type Source } from './dots'
 import { VIEW } from './mirror'
 
 const PARAM = 'dot'
@@ -31,13 +31,8 @@ let id = ''
 /** Which of the recent dots this page shows. Kept, because the address may already be the next dot's. */
 export const currentDot = () => (id ||= dotId(linkedDot()))
 
+/** What the dot of this page was made from, until it is among the recent ones. From then on that is with it. */
 let source: Source | undefined
-/** Where the dot of this page is published, or what it was made from. */
-export const currentSource = () => (source ??= loadSource(currentDot()))
-export function setSource(to: Source | undefined) {
-  source = to
-  saveSource(currentDot(), to)
-}
 /** Whether the address is that of a published dot. It is short, and stays until the first edit. */
 export const isPublishedLink = () => !!publishedDot()
 
@@ -50,17 +45,29 @@ export const previewLink = () => `./#${VIEW}=${currentDot()}`
 /** From here on this page is a new dot. Back returns to the one it came from. False if this page is about to be replaced. */
 export function forkDot(): boolean {
   if (location.href !== address) return false
-  const from = currentSource()
-  source = from && { ...from, fork: true }
+  const from = loadSource(currentDot()) ?? source
+  source = from?.cid ? { uri: from.uri, cid: from.cid, fork: true } : undefined
   id = crypto.randomUUID()
   history.pushState({ id }, '')
   return true
 }
 
 export async function loadDot(): Promise<Dot | null> {
-  const text = latestLink(linkedDot())
+  let text = latestLink(linkedDot())
   const at = !text && publishedDot()
-  if (at) {
+  const [did, key] = at ? at.split('/') : []
+  if (key && savedAccount()?.did === did) {
+    // One's own, so this is that dot and not a copy. It may be here already.
+    const known = recentDots().find((dot) => {
+      const at = loadSource(dot.id)
+      return dot.id === key || (at && !at.fork && at.uri.startsWith(`at://${did}/`) && at.uri.endsWith(`/${key}`))
+    })
+    id = known?.id ?? key
+    history.replaceState({ id }, '')
+    text = known ? linkOf(id) ?? null : null
+    if (text) show(text)
+  }
+  if (at && !text) {
     const found = await (await import('./at')).read(at)
     source = found.source
     return found.dot
@@ -70,9 +77,9 @@ export async function loadDot(): Promise<Dot | null> {
   return decodeDot(text)
 }
 
-/** After a login elsewhere: this page is that dot again. */
-export function resumeDot(id: string | null) {
-  history.replaceState(id && { id }, '', location.pathname)
+/** After a login elsewhere: this page is that dot again, or the one that link is to. */
+export function resumeDot(id: string | null, link = '') {
+  history.replaceState(id && { id }, '', location.pathname + link)
   address = location.href
 }
 
@@ -90,7 +97,7 @@ export async function saveDot(dot: Dot): Promise<number> {
   const text = await packDot(dot)
   rememberDot(id, dot.title, text)
   if (id === currentDot()) {
-    if (source) saveSource(id, source)
+    if (source && !loadSource(id)) saveSource(id, source)
     if (location.href === address) show(text)
   }
   return location.href.length

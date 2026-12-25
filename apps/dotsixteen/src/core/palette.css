@@ -105,6 +105,8 @@
   label { display: flex; align-items: center; gap: 0.375rem; }
   select { border: 0; background: none; font-family: inherit; cursor: pointer; @media (any-pointer: coarse) { font-size: max(1rem, 16px); } }
   option { background: var(--panel); }
+  .login { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sync:empty { display: none; }
 }
 
 #palette-list:not([hidden]) { display: flex; flex-direction: column; padding: 0.5rem 0; scroll-padding: 0.5rem; > * { flex: none; } }

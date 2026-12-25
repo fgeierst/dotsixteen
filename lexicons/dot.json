@@ -5,7 +5,7 @@
     "main": {
       "type": "record",
       "description": "A small web page made of HTML, CSS and JS.",
-      "key": "tid",
+      "key": "any",
       "record": {
         "type": "object",
         "required": ["title", "files", "createdAt"],

@@ -5,9 +5,9 @@
 Most web editors bring their own text engine, compression, dialogs and layout, from a time when browsers had none.
 This one asks how far the platform itself gets us today, and measures every step.
 It is a small HTML/CSS/JS playground: one sheet with the code and a README, the live result, and one thin line of controls. In a wide window the two are side by side, in a tall one the result is on top.
-A "dot" is stored in its own link, so there is no server and no account. Those who want a short link can publish it into an account of their own.
+A "dot" is stored in its own link, so there is no server and no account. Those who want can keep their dots in an account of their own on AT Protocol, the one they have with Bluesky for example.
 
-The whole app is one 36 kB page (gzipped). On a CPU slowed down 4x and simulated 4G it paints in about 0.3 s, and typing costs about 27 ms per key.
+The whole app is one 37 kB page (gzipped). On a CPU slowed down 4x and simulated 4G it paints in about 0.3 s, and typing costs about 27 ms per key.
 
 ## The building blocks that make it fast
 
@@ -24,7 +24,7 @@ The whole app is one 36 kB page (gzipped). On a CPU slowed down 4x and simulated
 | A spare iframe, ready before it is needed | JS edits show in about 55 ms, down from 166 |
 | `<iframe sandbox>` as a picture | The recent dots show what they look like, without storing or making images. Their scripts do not run |
 | `BroadcastChannel` | The full-page result in another tab follows edits, without a server |
-| `import()` when needed | Suggestions and Emmet (37 kB), types for the JS (63 kB), formatting (24 kB), the dots and their search (9 kB), loading and saving files (2 kB), and publishing (11 kB) stay out of the startup |
+| `import()` when needed | Suggestions and Emmet (37 kB), types for the JS (63 kB), formatting (24 kB), the dots and their search (9 kB), loading and saving files (2 kB), and the account (13 kB) stay out of the startup |
 | View transitions | The result slides over the code, and a new theme opens like an eye, in a few lines and never while typing |
 | Scroll-driven animations | The line below a heading shows how far that language is read. No scroll listener |
 | `@starting-style`, `linear()`, `sibling-index()` | All that springs, drops in or folds away is CSS. It loads a second after the start, and nothing moves for people who prefer that |
@@ -53,7 +53,7 @@ All numbers, methods and caveats: [docs/PERFORMANCE.md](docs/PERFORMANCE.md). Sp
 
 ```sh
 npm install
-npm run dev      # develop; add `-- --host 127.0.0.1` to try publishing
+npm run dev      # develop; add `-- --host 127.0.0.1` to try logging in
 npm run build    # static site in dist/
 npm test         # in Chromium
 npm run fuzz     # only the fuzz tests, see below
@@ -116,7 +116,7 @@ It takes the part after `#` of any dot link.
 | `packages/dot/src/worker.ts` | Off the main thread: packing the link, stopping endless loops, finding out types, and formatting |
 | `packages/dot/src/format.ts`, `apps/dotsixteen/src/core/formatting.ts` | Format code: the work, in the worker, and the command and key for it |
 | `apps/dotsixteen/src/core/store.ts` | Loading and saving |
-| `apps/dotsixteen/src/core/at.ts`, `apps/dotsixteen/src/core/publish.ts` | Published dots on AT Protocol: reading them, and writing them after a login. `lexicons/dot.json` says what a record holds, `apps/dotsixteen/src/core/site.ts` where the app is |
+| `apps/dotsixteen/src/core/account.ts`, `apps/dotsixteen/src/core/sync.ts`, `apps/dotsixteen/src/core/at.ts` | The account on AT Protocol: logging in and when to sync, how to sync, and reading records. `lexicons/dot.json` says what a record holds, `apps/dotsixteen/src/core/site.ts` where the app is |
 | `packages/dot/src/file.ts` | Dots as HTML files and as Markdown |
 | `apps/dotsixteen/src/core/dots.ts` | The recent dots and their undo steps, in `localStorage` |
 | `packages/dot/src/editor/history.ts` | Undo and redo: one stack per dot, across its editors |
@@ -155,7 +155,7 @@ A failure prints the smallest case it found and the command that replays it (`SE
 - **A prototype:** tested automatically in Chromium only.
 - **Links** hold about 1 MB, which is several megabytes of code. Some chat and mail apps cut off long links, so the app warns from 8 kB (about 15 kB of code).
 - **Recent dots:** the last 50 dots edited in this browser are kept, each with its undo steps and where the cursor was. Undo goes back 10,000 steps. When storage is full, the undo steps of the oldest dots go first, and then the dots. The link stays the real copy. New versions keep reading what older ones stored.
-- **Published dots** are public, and need the server of their author's account. They hold up to 1 MB of code, not compressed. See [how publishing works](docs/ATPROTO.md).
+- **Dots in an account** are public, and links to them need the server of that account. A dot can have up to 1 MB of code there, not compressed. See [how the account works](docs/ATPROTO.md).
 - **HTML edits** show at once, but new elements only react after the script has run again, 150 ms later. That resets the dot's state; dots without scripts keep it.
 - **Pictures of dots** are their HTML and CSS, rendered small, without scripts. A dot that a script makes shows its code instead.
 - **Open result in a new tab** shows only the result, full page, and follows your edits. It needs the editor open in the same browser: its link holds no code, so it cannot be used to show others a full-page fake under this domain. Share dots with Copy link. While that tab is open the dot runs in both, so `alert` and `fetch` happen twice. Opening another dot in the editor leaves it at its last result.
@@ -180,7 +180,7 @@ A failure prints the smallest case it found and the command that replays it (`SE
 - **A link** from someone else opens on its result. What you change is your own copy. Your own dots open on the code, with the cursor where you left it.
 - **Format code**, in the search, tidies up HTML, CSS and JS, as one step to undo. Shift Alt F does it for the editor with the cursor. Only indentation, spaces and line breaks change; quotes, semicolons and long lines stay as you wrote them. In HTML, a line break between two elements can show as a gap if CSS puts them side by side.
 - **Copy link** copies at once, and then offers other ways to share: another app, the result in a new tab, an HTML file, or Markdown.
-- **Publish**, there or in the search, puts the dot into your own account on AT Protocol, such as the one you have with Bluesky, and copies a short link to it. It is public. Edits stay in your browser until you publish again, and Take down removes it.
+- **Log in with AT Protocol**, below the dots, keeps all dots in your own account, such as the one you have with Bluesky. You find them on every device, and Copy link gives a short link that always shows the dot as it is now. **All your dots are public then.** Without it, they stay in your browser as before.
 - **readme.md** is for notes about the dot, in Markdown. It is saved in the link and in files, there as a comment in the head, but it is not part of the page, and it is not rendered. Copy as Markdown puts it above the code.
 - **Saving** is silent. The display only speaks up when there is something to know, such as a link that is too long.
 - **On a touch screen** the time knob and the symbols that the language needs are above the on-screen keyboard. They show while an editor has the focus. On a phone, suggestions take the place of the symbols. A tap on a number or a color opens its knob and not the keyboard. The keyboard does not change how code and result are arranged.
