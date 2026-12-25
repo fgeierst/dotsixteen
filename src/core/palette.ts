@@ -281,9 +281,11 @@ function createDots() {
 
   const dialog = element('dialog', { id: 'dots', ariaLabel: 'Dots', tabIndex: -1 })
   dialog.setAttribute('closedby', 'any')
-  const input = element('input', { type: 'text', placeholder: 'Search dots', autocomplete: 'off', spellcheck: false, role: 'combobox', ariaLabel: 'Search dots, code and commands', ariaAutoComplete: 'list', ariaExpanded: 'false' })
+  const input = element('input', { id: 'palette-search', type: 'text', autocomplete: 'off', spellcheck: false, role: 'combobox', ariaAutoComplete: 'list', ariaExpanded: 'false' })
   input.setAttribute('aria-controls', 'palette-list')
   input.setAttribute('aria-describedby', 'palette-hint')
+  const label = element('label', { htmlFor: input.id }, 'Search dots and commands')
+  const keys = element('kbd')
   const list = element('div', { id: 'palette-list', role: 'listbox', ariaLabel: 'Results', tabIndex: -1 }) // Else Tab stops there, because it scrolls.
   const empty = element('p', { className: 'empty', role: 'status' })
   const hint = element('p', { id: 'palette-hint', hidden: true })
@@ -300,7 +302,7 @@ function createDots() {
   exit.addEventListener('click', close)
   // The search is first, so that Tab goes from there to what it is for. On touch screens it is shown at the bottom.
   // The bar, which has the other heading, is hidden.
-  dialog.append(element('h1', {}, 'Dots'), element('search', {}, exit, input), list, empty, hint, browse)
+  dialog.append(element('h1', {}, 'Dots'), element('search', {}, label, exit, element('div', { className: 'field' }, input, keys)), list, empty, hint, browse)
   document.querySelector('main')!.before(dialog)
 
   // Pictures are drawn when they come into view, one after the other.
@@ -489,6 +491,7 @@ function createDots() {
     recent.rows.replaceChildren(...rows)
     none.hidden = !!dots.length
     browse.querySelector('select')!.value = app.currentTheme()
+    keys.textContent = app.MAC ? '⌘ K' : 'Ctrl K'
     hint.textContent = `${app.MAC ? 'Command' : 'Control'} Enter opens a dot in a new tab`
     exit.ariaLabel = `Back to ${session.dot.title || 'Untitled'}`
   }

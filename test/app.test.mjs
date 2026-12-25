@@ -1460,6 +1460,14 @@ describe('app', { concurrency: 4 }, () => {
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>2b</p>')
   })
 
+  scenario('the search says what it is for, and its keys', async (page) => {
+    await makeDot(page, 'Fern', '<p>1</p>')
+    await search(page, 'fern')
+    await dots(page).getByText('Search dots and commands').click()
+    await dots(page).getByText(/^(Ctrl|⌘) K$/).waitFor()
+    assert.equal(await field(page).evaluate((i) => i === document.activeElement), true)
+  })
+
   scenario('the search finds dots by their code', async (page) => {
     await makeDot(page, 'First', '<p>\n  <b title="<i>">Needle</b> in hay\n</p>')
     await newDot(page)
