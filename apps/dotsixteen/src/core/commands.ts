@@ -36,7 +36,7 @@ const load = () => import('./palette')
 export function createCommands(shell: Shell) {
   const app = { ...shell, ...shared }
   /** Said, not swallowed: on a tablet nobody can look into the console. */
-  const failed = (error: unknown) => shell.session.report(`The menu did not open. ${error}`)
+  const failed = (error: unknown) => shell.session.report(`Not opened: ${error}`)
   /** `byKey`: goes on with the last search. From the logo it starts with the pictures. */
   const openDots = async (byKey = false) => {
     // What is typed before the search has loaded is meant for it, not for the editor.

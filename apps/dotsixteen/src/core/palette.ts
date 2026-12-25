@@ -297,7 +297,7 @@ function createDots() {
   const recent = section('Dots', element('span', {}, 'Kept only in this browser'))
   const none = element('p', {}, 'Dots you edit show up here.')
   const browse = element('div', { className: 'browse' }, commands.el, recent.el, none, createEnd(() => app, () => close()))
-  const exit = element('button', { type: 'button', className: 'back' }, icon(ICONS.back))
+  const exit = element('button', { type: 'button', className: 'key back' }, icon(ICONS.back))
   const close = () => dialog.close()
   exit.addEventListener('click', close)
   // The search is first, so that Tab goes from there to what it is for. On touch screens it is shown at the bottom.

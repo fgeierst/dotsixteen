@@ -135,7 +135,7 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
           </div>
           <span class="size" title="Length of the link">{status().size}</span>
         </div>
-        <button type="button" class="key dark copy" aria-label="Copy link" title="Copy link" onClick={() => commands.share()}><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d={LINK} /></svg></button>
+        <button type="button" class="key ink copy" aria-label="Copy link" title="Copy link" onClick={() => commands.share()}><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d={LINK} /></svg></button>
         {/* keyboard.ts adds the help for on-screen keyboards. */}
       </header>
     </>

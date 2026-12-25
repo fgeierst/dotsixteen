@@ -56,7 +56,7 @@ export function helpTyping({ replace }: App) {
     const el = button(name, look, () => press(key))
     if (language) el.dataset.in = language
     return el
-  }), button('Hide the keyboard', icon(HIDE), () => (document.activeElement as HTMLElement).blur(), 'key dark'))
+  }), button('Hide the keyboard', icon(HIDE), () => (document.activeElement as HTMLElement).blur(), 'key ink'))
   // Pressing keeps the caret in the editor.
   keys.addEventListener('mousedown', (e) => e.preventDefault())
   document.querySelector('header')!.append(keys)

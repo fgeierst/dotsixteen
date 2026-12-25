@@ -40,16 +40,16 @@
   position: absolute;
   z-index: 1;
   position-anchor: --value;
-  top: calc(anchor(center) - 1.75rem);
-  left: min(anchor(right) + 0.5rem, 100% - 4.5rem);
+  top: calc(anchor(center) - 1.5rem);
+  left: min(anchor(right) + 0.5rem, 100% - 4rem);
   right: 1rem;
   display: flex;
   justify-content: end;
   align-items: center;
   pointer-events: none;
   /* The cable. */
-  &::before { content: ''; flex: 1; height: 0.25rem; background: radial-gradient(circle, var(--lamp) 0.125rem, #0000 0.14rem) right / 0.625rem 100%; }
-  .knob { flex: none; width: 3.5rem; height: 3.5rem; pointer-events: auto; &::before { width: 100%; height: 100%; background: radial-gradient(circle at 50% 18%, var(--panel) 7%, #0000 9%) var(--lamp); } }
+  &::before { content: ''; flex: 1; height: 0.25rem; background: radial-gradient(circle, var(--lamp) 0.125rem, #0000 0.14rem) right / 0.75rem 100%; }
+  .knob { flex: none; pointer-events: auto; place-content: center; &::before { width: 3rem; height: 3rem; background: radial-gradient(circle at 50% 18%, var(--panel) 8%, #0000 10%) var(--lamp); } }
 }
 #html + .patch { --lamp: var(--html-lamp); }
 #css + .patch { --lamp: var(--css-lamp); }
@@ -58,13 +58,20 @@
 /* For a color: a smaller knob in a ring of dots, which stands still. It shows what turning does, and not the color: that is in the result. */
 .patch[data-ring] .knob {
   position: relative;
-  &::before { width: 68%; height: 68%; rotate: var(--at); }
-  &::after { content: ''; position: absolute; inset: 0; margin: auto; width: 0.3125rem; height: 0.3125rem; border-radius: 50%; box-shadow: var(--ring); }
+  &::before { width: 1.75rem; height: 1.75rem; rotate: var(--at); }
+  &::after { content: ''; position: absolute; inset: 0; margin: auto; width: 0.25rem; height: 0.25rem; border-radius: 50%; box-shadow: var(--ring); }
 }
 /* In the first row it reaches over the heading, which would cover it. */
 .patch[data-top] { z-index: 3; }
 [data-folded] + .patch { display: none; }
 .knob:active { cursor: grabbing; }
+
+@media (hover: hover) {
+  .key:not([aria-disabled='true']):hover { background: color-mix(in srgb, var(--key), var(--text) 8%); }
+  .ink.key:hover { background: color-mix(in srgb, var(--text), var(--bg) 16%); }
+  /* The seam around it in the color of the sheet, because the button itself reaches the edges. */
+  .code-sheet h2 button:hover { background: var(--on); box-shadow: inset 0 0 0 0.25rem var(--bg); &:active { background: linear-gradient(var(--on), var(--on)) var(--on); } }
+}
 
 .readout {
   position: absolute;
@@ -83,7 +90,7 @@
   svg { flex: none; height: 1.5rem; stroke: var(--lamp, currentColor); stroke-width: 0.9; }
 }
 
-@media (max-width: 40rem) { .readout { gap: 0.5rem; padding: 0 0.625rem; svg { height: 1.125rem; } } }
+@media (max-width: 40rem) { .readout { gap: 0.5rem; svg { height: 1.125rem; } } }
 
 @media (prefers-reduced-motion: no-preference) {
   .key, .knob::before, .code-sheet button::before { transition: 0.3s var(--spring); transition-property: translate, box-shadow, rotate, scale, background-color, border-color; }

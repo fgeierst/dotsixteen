@@ -1,17 +1,18 @@
 /* An error of the dot, in the heading of its language and at its line. Added by errors.ts. */
-.code-sheet h2:has(> .error) > :first-child { flex: none; }
+.code-sheet h2:has(> .error) > :first-child { flex: none; padding-right: 0.5rem; }
 .code-sheet h2 > .error {
   min-width: 0;
   gap: 0.5rem;
-  padding-left: 1rem;
+  padding-left: 0.75rem;
   color: var(--error);
-  font-weight: 400;
   text-align: left;
   text-transform: none;
   &::before { display: none; }
+  /* A line and no layer: on that, red has too little contrast. */
+  &:hover { background: none; .message { text-decoration: underline; } }
 }
 .error, .code-gutter {
-  b { padding: 0.125rem 0.3125rem; margin: 0 -0.3125rem; border-radius: 0.25rem; background: var(--error); color: var(--bg); font-weight: inherit; forced-color-adjust: none; @media (forced-colors: active) { color: Canvas; } }
+  b { padding: 0.125rem 0.25rem; margin: 0 -0.25rem; border-radius: 0.25rem; background: var(--error); color: var(--bg); font-weight: inherit; forced-color-adjust: none; @media (forced-colors: active) { color: Canvas; } }
 }
 .error b { margin: 0; }
 .message { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -23,16 +24,16 @@
   position-anchor: --error;
   position-area: block-end span-inline-end;
   position-try: flip-block;
-  margin: 0.25rem 0.5rem 0.25rem 2.5rem;
+  margin: 0.25rem 0;
   max-width: min(34rem, 100vw - 2rem);
   max-height: 40vh;
   overflow: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--muted) transparent;
   overscroll-behavior: contain;
-  padding: 0.625rem 0.875rem;
+  padding: 0.75rem;
   border: 1px solid var(--line);
-  border-radius: 0.4375rem;
+  border-radius: 0.5rem;
   background: var(--panel);
   color: var(--text);
   color-scheme: dark;

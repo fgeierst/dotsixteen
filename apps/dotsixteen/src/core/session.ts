@@ -197,7 +197,7 @@ export async function copyLink(session: Session): Promise<string | void> {
     }))
     return location.href.length > LONG_LINK ? 'Link copied. It is long: some apps may cut it off' : 'Link copied'
   } catch {
-    if (!unsaved) session.report('Copy failed. Copy the address bar instead.')
+    if (!unsaved) session.report('Not copied: copy the address bar instead')
   }
 }
 
@@ -206,7 +206,7 @@ export async function copyMarkdown({ dot, report }: Session): Promise<string | v
     await copy(import('@dotsixteen/dot/file').then(({ toMarkdown }) => toMarkdown(dot)))
     return 'Copied as Markdown'
   } catch {
-    report('Copy failed')
+    report('Not copied: the browser did not allow it')
   }
 }
 
@@ -220,6 +220,6 @@ export async function saveHtml({ dot, report }: Session): Promise<string | void>
     setTimeout(() => URL.revokeObjectURL(a.href), 60_000)
     return `Saved as ${a.download}`
   } catch {
-    report('Saving the file failed')
+    report('Not saved: the file could not be written')
   }
 }

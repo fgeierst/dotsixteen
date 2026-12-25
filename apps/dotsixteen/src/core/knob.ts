@@ -138,7 +138,7 @@ function turnName(text: string, names: string[]) {
 /** Twelve dots around the knob, as shadows of one. In rem, from its middle. */
 const ring = (dot: (i: number) => { at: number; color: string; edge?: string }) => Array.from({ length: 12 }, (_, i) => {
   const { at, color, edge } = dot(i)
-  const [x, y] = [Math.sin, (a: number) => -Math.cos(a)].map((f) => `${(1.575 * f((at * Math.PI) / 180)).toFixed(3)}rem`)
+  const [x, y] = [Math.sin, (a: number) => -Math.cos(a)].map((f) => `${(1.375 * f((at * Math.PI) / 180)).toFixed(3)}rem`)
   return `${x} ${y} ${color}${edge ? `, ${x} ${y} 0 1px ${edge}` : ''}`
 }).join()
 const HUES = ring((i) => ({ at: i * 30, color: `light-dark(hsl(${i * 30} 90% 45%), hsl(${i * 30} 100% 62%))` }))
