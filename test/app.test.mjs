@@ -686,14 +686,14 @@ describe('app', { concurrency: 4 }, () => {
 
   scenario('a color goes on the knob too, and keeps its text when turned back', async (page) => {
     const css = editor(page, 'CSS')
-    await css.fill('h1 { background: pink }\np { color: #808080; fill: #f008 }')
+    await css.fill('h1 { background: #ffc0cb }\np { color: #808080; fill: #f008 }')
     await time(page).and(page.locator('[aria-valuetext]')).waitFor()
     const click = async (text) => {
       const { x, y, width, height } = await page.locator('#css .code-lines .color', { hasText: text }).boundingBox()
       await page.mouse.click(x + width / 2, y + height / 2)
     }
     const knob = page.locator('.patch .knob')
-    await click('pink')
+    await click('#ffc0cb')
     assert.equal(await knob.getAttribute('aria-label'), 'background, on the knob')
     assert.equal(await knob.getAttribute('aria-valuetext'), 'hue 350')
     await knob.focus()
@@ -701,7 +701,7 @@ describe('app', { concurrency: 4 }, () => {
     assert.match(await css.inputValue(), /background: #ffd5c0 }/)
     await accessible(page, 'with a color on the knob')
     await page.keyboard.press('PageDown')
-    assert.match(await css.inputValue(), /background: pink }/)
+    assert.match(await css.inputValue(), /background: #ffc0cb }/)
     await click('#808080')
     await knob.focus()
     await page.keyboard.press('PageUp')
@@ -713,6 +713,39 @@ describe('app', { concurrency: 4 }, () => {
     assert.equal((await spoken(page)).at(-1), 'fill hue 3')
     await page.keyboard.press('ControlOrMeta+z')
     assert.match(await css.inputValue(), /fill: #f008 }/)
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('.readout')).visibility === 'hidden')
+  })
+
+  scenario('a named color goes through the names, and around', async (page) => {
+    const css = editor(page, 'CSS')
+    await css.fill('h1 { background: grey }')
+    await time(page).and(page.locator('[aria-valuetext]')).waitFor()
+    const { x, y, width, height } = await page.locator('#css .code-lines .color').boundingBox()
+    await page.mouse.click(x + width / 2, y + height / 2)
+    const knob = page.locator('.patch .knob')
+    assert.equal(await knob.getAttribute('aria-valuetext'), 'grey')
+    assert.equal(await page.locator('.patch[data-color]').count(), 0, 'the simple knob')
+    await knob.focus()
+    const count = 1 + Number(await knob.getAttribute('aria-valuemax'))
+    const seen = []
+    for (let i = 0; i < count; i++) {
+      await page.keyboard.press('ArrowUp')
+      seen.push((await css.inputValue()).slice(17, -2))
+    }
+    assert.equal(seen.at(-1), 'grey', 'around, and back at its own spelling')
+    assert.equal(new Set(seen).size, count)
+    assert.equal(count, 139, 'each color once')
+    assert.deepEqual(seen.slice(0, 2), ['darkgray', 'silver'])
+    await page.keyboard.press('ArrowDown')
+    assert.match(await css.inputValue(), /background: dimgr[ae]y }/)
+    await page.waitForFunction(() => document.querySelector('.readout span').textContent.startsWith('dimgr'))
+    await settled(page)
+    const at = await knob.boundingBox()
+    await page.mouse.move(at.x + 28, at.y + 28)
+    await page.mouse.down()
+    await page.mouse.move(at.x + 28, at.y + 17, { steps: 3 })
+    await page.mouse.up()
+    assert.match(await css.inputValue(), /background: grey }/, 'one step for ten pixels')
     await page.waitForFunction(() => getComputedStyle(document.querySelector('.readout')).visibility === 'hidden')
   })
 

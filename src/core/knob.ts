@@ -6,7 +6,7 @@ import { element, style } from './element'
 import css from './knob.css?inline'
 
 /** Pixels per step. */
-const [VALUE, TIME] = [5, 14]
+const [VALUE, NAME, TIME] = [5, 10, 14]
 /** Whose numbers are small: a step of 1 would be too much. */
 const FINE = /opacity|scale|line-height|duration|delay/i
 const FINE_UNIT = /^(r?em|m?s|fr)\b/
@@ -17,7 +17,7 @@ const HUE = 3
 type Held = { by: number; keys: boolean }
 
 /** Turned by dragging to the right or up, and by the arrow keys. */
-function turnable(el: HTMLElement, pixels: number, hold: (on: boolean) => void, turn: (held: Held) => void) {
+function turnable(el: HTMLElement, pixels: () => number, hold: (on: boolean) => void, turn: (held: Held) => void) {
   let [last, rest, turns, moved] = [0, 0, 0, false]
   const by = (steps: number, keys: boolean) => {
     turn({ by: steps, keys })
@@ -36,9 +36,9 @@ function turnable(el: HTMLElement, pixels: number, hold: (on: boolean) => void, 
     if (!el.hasPointerCapture(e.pointerId)) return
     rest += e.clientX - e.clientY - last
     last = e.clientX - e.clientY
-    const steps = Math.trunc(rest / pixels)
+    const steps = Math.trunc(rest / pixels())
     if (!steps) return
-    rest -= steps * pixels
+    rest -= steps * pixels()
     moved = true
     by(steps * (e.shiftKey ? 10 : 1), false)
   })
@@ -76,7 +76,7 @@ function createReadout() {
     }
     name.textContent = title
     path.setAttribute('d', d)
-    svg.setAttribute('viewBox', `0 0 ${x - 1} 5`)
+    svg.setAttribute('viewBox', `0 0 ${Math.max(0, x - 1)} 5`)
     el.style.setProperty('--lamp', lamp)
     el.dataset.on = ''
     clearTimeout(timer)
@@ -95,16 +95,36 @@ function turnNumber(text: string, digits: number) {
   }
 }
 
-/** Goes around the color wheel. Grays are not on it: they get lighter and darker. */
-function turnColor(text: string) {
+/** Hue in degrees, lightness from 0 to 1, and the range of the channels, which is 0 for grays. Takes a name or `#rrggbb`. */
+function hueOf(color: string) {
   const context = document.createElement('canvas').getContext('2d')!
-  context.fillStyle = text.slice(0, text[0] !== '#' ? undefined : text.length > 5 ? 7 : 4)
+  context.fillStyle = color
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(String(context.fillStyle).slice(i, i + 2), 16) / 255)
-  const alpha = text[0] !== '#' ? '' : text.length === 9 ? text.slice(7) : text.length === 5 ? text[4].repeat(2) : ''
   const [max, min] = [Math.max(r, g, b), Math.min(r, g, b)]
   const range = max - min
-  const light = (max + min) / 2
-  const first = !range ? light * 100 : 60 * (max === r ? ((g - b) / range + 6) % 6 : max === g ? (b - r) / range + 2 : (r - g) / range + 4)
+  const hue = !range ? 0 : 60 * (max === r ? ((g - b) / range + 6) % 6 : max === g ? (b - r) / range + 2 : (r - g) / range + 4)
+  return { hue, light: (max + min) / 2, range }
+}
+
+/** Goes through the names, along the color wheel and then the grays, and around again. */
+function turnName(text: string, names: string[]) {
+  const all = names.map((name) => ({ name, ...hueOf(name) }))
+    .sort((a, b) => Number(!a.range) - Number(!b.range) || a.hue - b.hue || a.light - b.light || a.range - b.range)
+    // Some colors have two names. One is enough, but not another one than in the code.
+    .filter(({ name, hue, light, range }, i, all) => name === text || !all.some((o, j) => o.hue === hue && o.light === light && o.range === range && (o.name === text || j < i)))
+  let at = all.findIndex(({ name }) => name === text)
+  return (by: number): Turned => {
+    at = (((at + by) % all.length) + all.length) % all.length
+    const { name } = all[at]
+    return { text: name, shown: String(at), said: name, max: all.length - 1 }
+  }
+}
+
+/** Takes `#abc` around the color wheel. Grays are not on it: they get lighter and darker. */
+function turnColor(text: string) {
+  const alpha = text.length === 9 ? text.slice(7) : text.length === 5 ? text[4].repeat(2) : ''
+  const { hue, light, range } = hueOf(text.slice(0, text.length > 5 ? 7 : 4))
+  const first = range ? hue : light * 100
   // Always from the first color, so that nothing is lost on the way.
   let at = first
   return (by: number): Turned => {
@@ -121,13 +141,13 @@ function turnColor(text: string) {
   }
 }
 
-export function addKnobs({ history, move, LABELS }: App) {
+export function addKnobs({ history, move, COLORS, LABELS }: App) {
   style(css)
   const read = createReadout()
 
   const time = document.querySelector<HTMLElement>('.bar .knob')!
   const count = () => [history.can('undo'), history.can('undo') + history.can('redo')]
-  const travel = turnable(time, TIME, () => {}, ({ by, keys }) => {
+  const travel = turnable(time, () => TIME, () => {}, ({ by, keys }) => {
     const action = by < 0 ? 'undo' : 'redo'
     // A key says that there is nothing left. While dragging, that is where it stops.
     for (let i = Math.abs(by); i && (keys || history.can(action)); i--) move(action)
@@ -150,7 +170,7 @@ export function addKnobs({ history, move, LABELS }: App) {
   const value = element('span', { className: 'value', ariaHidden: 'true' }, mark)
   const knob = element('div', { className: 'knob', role: 'slider', tabIndex: 0, title: 'Turn to change the value. With Shift ten times as fast.' })
   const patch = element('div', { className: 'patch', hidden: true }, knob)
-  let on: { area: HTMLTextAreaElement; start: number; text: string; field: Field; name: string; turn: (by: number) => Turned } | undefined
+  let on: { area: HTMLTextAreaElement; start: number; text: string; field: Field; name: string; isName: boolean; turn: (by: number) => Turned } | undefined
   let turning = false
 
   const unplug = () => {
@@ -197,8 +217,10 @@ export function addKnobs({ history, move, LABELS }: App) {
     knob.ariaValueNow = shown
     knob.ariaValueMax = max ? String(max) : null
     knob.ariaValueText = max ? said : null
-    patch.toggleAttribute('data-color', !!max)
-    patch.style.setProperty('--color', max ? text : '')
+    // The names have a knob like the numbers.
+    const wheel = !!max && !on!.isName
+    patch.toggleAttribute('data-color', wheel)
+    patch.style.setProperty('--color', wheel ? text : '')
   }
   const plug = (area: HTMLTextAreaElement, start: number, text: string, isColor: boolean) => {
     const section = area.closest('section')!
@@ -209,8 +231,9 @@ export function addKnobs({ history, move, LABELS }: App) {
     // A minus that is no subtraction belongs to it.
     if (!isColor && /(^|[^\w)\s-]\s*|\s)-$/.test(line)) [start, text] = [start - 1, `-${text}`]
     const fine = FINE.test(name) || (field === 'css' && FINE_UNIT.test(area.value.slice(start + text.length)))
-    const turn = isColor ? turnColor(text) : turnNumber(text, Math.max(text.split('.')[1]?.length ?? 0, fine ? 1 : 0))
-    on = { area, start, text, field, name, turn }
+    const isName = isColor && text[0] !== '#'
+    const turn = isName ? turnName(text, COLORS.split(' ')) : isColor ? turnColor(text) : turnNumber(text, Math.max(text.split('.')[1]?.length ?? 0, fine ? 1 : 0))
+    on = { area, start, text, field, name, isName, turn }
     if (patch.previousElementSibling !== section) section.after(patch)
     // Again for each number, so that the cable is laid anew.
     patch.hidden = true
@@ -219,7 +242,7 @@ export function addKnobs({ history, move, LABELS }: App) {
     void patch.offsetWidth
     patch.hidden = false
   }
-  const { by: turnValue } = turnable(knob, VALUE, (hold) => history.hold(hold ? on?.area : undefined), ({ by, keys }) => {
+  const { by: turnValue } = turnable(knob, () => (on?.isName ? NAME : VALUE), (hold) => history.hold(hold ? on?.area : undefined), ({ by, keys }) => {
     if (!on) return
     const { area, start, text, name, field } = on
     const turned = on.turn(by)
@@ -230,7 +253,9 @@ export function addKnobs({ history, move, LABELS }: App) {
     turning = false
     place()
     describe(turned)
-    read(name, turned.shown, `var(--${field}-lamp)`)
+    // The dots only have digits.
+    if (on.isName) read(turned.text, '')
+    else read(name, turned.shown, `var(--${field}-lamp)`)
     // From inside the editor, the knob does not say it itself.
     if (keys && document.activeElement !== knob) document.ariaNotify(`${name} ${turned.said}`)
   })
