@@ -53,7 +53,7 @@ async function tabTo(page, name, key = 'Tab') {
     if (at === name) return
     passed.push(at)
     // The way out of an editor.
-    if (/^(HTML|CSS|JS) code$/.test(at)) await page.keyboard.press('Escape')
+    if (/^(HTML|CSS|JS|README\.md) code$/.test(at)) await page.keyboard.press('Escape')
   }
   assert.fail(`${name} is not reachable, only ${passed.join(', ')}`)
 }
@@ -85,6 +85,7 @@ const VIEWS = {
     await editor(page, 'HTML').fill('<!-- c --><p class="x">1</p>')
     await editor(page, 'CSS').fill('/* c */ p { color: red; margin: 1px }')
     await editor(page, 'JS').fill('// c\nconst a = "x" + f(1)')
+    await editor(page, 'README.md').fill('# a\n- `b` [c](d)\n> e')
   },
   'the way out of an editor': async (page) => { await editor(page, 'JS').press('Escape') },
   'a skip link': async (page) => { await page.keyboard.press('Tab') },
@@ -152,7 +153,7 @@ describe('accessibility', { concurrency: 4 }, () => {
   }, options)
 
   describe('by keyboard', () => {
-    const STOPS = ['Skip to HTML', 'Skip to CSS', 'Skip to JS', 'Skip to Result', 'HTML', 'HTML code', 'CSS', 'CSS code', 'JS', 'JS code', 'Resize code and result', 'Inside Result', 'dotfivepen, dots', 'Time', 'Dot title', 'Copy link']
+    const STOPS = ['Skip to HTML', 'Skip to CSS', 'Skip to JS', 'Skip to README.md', 'Skip to Result', 'HTML', 'HTML code', 'CSS', 'CSS code', 'JS', 'JS code', 'README.md', 'README.md code', 'Resize code and result', 'Inside Result', 'dotfivepen, dots', 'Time', 'Dot title', 'Copy link']
 
     for (const [mode, options] of Object.entries({ 'at normal size': {}, 'in high contrast': MODES['high contrast, dark'], 'zoomed to 400%': MODES['zoomed to 400%'] })) scenario(`Tab goes through everything and back, ${mode}`, async (page) => {
       const walk = async (key, count) => {
@@ -205,7 +206,7 @@ describe('accessibility', { concurrency: 4 }, () => {
       assert.match(await hint(), /Tab leaves now/)
       await page.keyboard.type('x')
       assert.match(await hint(), /Esc, then Tab/, 'no longer')
-      assert.equal(await keys(page, 'Escape', 'Tab'), 'Resize code and result')
+      assert.equal(await keys(page, 'Escape', 'Tab'), 'README.md')
       assert.equal(await hint(), 'none')
     })
 

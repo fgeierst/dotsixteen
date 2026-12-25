@@ -1,5 +1,5 @@
 // Editing comforts for a plain <textarea>.
-export type Language = 'html' | 'css' | 'js'
+export type Language = 'html' | 'css' | 'js' | 'md'
 
 const INDENT = '  '
 const PAIRS: Record<string, string> = { '(': ')', '[': ']', '{': '}', '"': '"', "'": "'", '`': '`' }
@@ -9,6 +9,7 @@ const COMMENTS: Record<Language, [string, string, RegExp, RegExp]> = {
   html: ['<!-- ', ' -->', /(?<=^\s*)<!-- ?/, / ?-->\s*$/],
   css: ['/* ', ' */', /(?<=^\s*)\/\* ?/, / ?\*\/\s*$/],
   js: ['// ', '', /(?<=^\s*)\/\/ ?/, /$/],
+  md: ['<!-- ', ' -->', /(?<=^\s*)<!-- ?/, / ?-->\s*$/],
 }
 
 /** Replaces [start, end) and puts the selection at [from, to). */

@@ -17,6 +17,7 @@ export const saved = (page) => page.evaluate(async () => {
     if (!link) continue
     const bytes = Uint8Array.fromBase64(link, { alphabet: 'base64url' })
     const dot = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).json()
+    if (dot.length === 4) dot.push('') // Without a README.
     if (dot.join() === [document.querySelector('.title'), ...document.querySelectorAll('.code textarea')].map((e) => e.value).join()) return
   }
 })

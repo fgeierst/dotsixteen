@@ -24,6 +24,7 @@
 #html { --lamp: #7ea2ff; }
 #css { --lamp: #ffb81c; }
 #js { --lamp: #ff7a48; }
+#md { --lamp: #4fc98a; }
 
 @media (prefers-contrast: more) {
   :root { --muted: var(--text); --line: var(--text); }

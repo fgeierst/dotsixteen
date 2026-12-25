@@ -15,14 +15,14 @@ import { bundle, check, mostlyChecked } from './fuzz.mjs'
 
 /** Too large for a link. */
 const HUGE = '<!--huge-->'
-const encodeDot = ({ title, html, css, js }) => {
-  const link = '1' + Buffer.from(JSON.stringify([title, html, css, js])).toString('base64url')
+const encodeDot = ({ title, html, css, js, md }) => {
+  const link = '1' + Buffer.from(JSON.stringify([title, html, css, js, md])).toString('base64url')
   return html.includes(HUGE) ? link.padEnd(1_000_001, '_') : link
 }
 const decode = (link) => JSON.parse(Buffer.from(link.slice(1), 'base64url'))
 const guardLoops = (js) => `guarded ${js}`
 const HAS_LOOP = /\b(for|while)\b/
-const list = ({ title, html, css, js }) => [title, html, css, js]
+const list = ({ title, html, css, js, md }) => [title, html, css, js, md]
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
 let script
@@ -85,7 +85,7 @@ async function simulate(actions, stats) {
 
   const boot = async (page) => {
     const { scope } = page
-    scope.decodeLink = (text) => { const [title, html, css, js] = decode(text); return { title, html, css, js } }
+    scope.decodeLink = (text) => { const [title, html, css, js, md] = decode(text); return { title, html, css, js, md } }
     scope.previewIn = createPreview(page)
     const { App } = scope
     const host = { innerHTML: '', firstElementChild: {} }
@@ -95,7 +95,7 @@ async function simulate(actions, stats) {
       App.follow(host, view, { openChannel: App.openChannel, createPreview: scope.previewIn, param: App.VIEW })
       return
     }
-    const dot = (await App.loadDot()) ?? { title: 'New', html: '', css: '', js: '' }
+    const dot = (await App.loadDot()) ?? { title: 'New', html: '', css: '', js: '', md: '' }
     page.kind = 'editor'
     page.typed = { ...dot }
     page.dot = App.currentDot()
@@ -205,7 +205,7 @@ async function simulate(actions, stats) {
       page.typed[a.field] = value
       dots.get(page.dot).versions.push(list(page.typed))
       dots.get(page.dot).edited = true
-      if (a.field !== 'title') page.contentEdits++
+      if (a.field !== 'title' && a.field !== 'md') page.contentEdits++
       page.unsaid = true
       page.session.edit(a.field, value)
     } else if (a.do === 'preview') {
@@ -320,10 +320,11 @@ const VALUES = {
   title: ['', 'Title #', 'Dot # (copy)', 'Dot # (copy 9)'],
   html: ['', '<p>#</p>', '<p>#</p>', '<p>#</p', '<p>#</p><scr', '<script>#</script>', '<template>#</template>', `${HUGE}#`],
   css: ['', 'p { top: #px }', '/* # */'],
+  md: ['', '# #', '#'],
   // Loops go through the worker, so that an old result can come after a new one.
   js: ['', ' ', 'log("#")', 'for (const x of []) log("#")', 'for (;0;) "#"', 'while (0) "#"', 'while (0) log("#")', 'alert("#")', 'log("#"', '// #'],
 }
-const edit = fc.constantFrom('html', 'html', 'js', 'js', 'css', 'title').chain((field) => fc.record({ do: fc.constant('edit'), tab: fc.nat(3), field: fc.constant(field), value: fc.constantFrom(...VALUES[field]) }))
+const edit = fc.constantFrom('html', 'html', 'js', 'js', 'css', 'md', 'title').chain((field) => fc.record({ do: fc.constant('edit'), tab: fc.nat(3), field: fc.constant(field), value: fc.constantFrom(...VALUES[field]) }))
 const act = (weight, name, more = {}) => ({ weight, arbitrary: fc.record({ do: fc.constant(name), tab: fc.nat(3), ...more }) })
 const actions = fc.array(fc.oneof(
   { weight: 10, arbitrary: edit },

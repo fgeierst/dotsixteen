@@ -169,11 +169,11 @@ describe('app', { concurrency: 4 }, () => {
     assert.equal(caret, 0, 'the painted lines sit exactly on the textarea')
   })
 
-  scenario('skip links lead to the three editors and the result', async (page) => {
+  scenario('skip links lead to the editors and the result', async (page) => {
     await editor(page, 'HTML').fill('<p>x</p>')
     await saved(page)
     const url = page.url()
-    for (const [i, name] of ['HTML', 'CSS', 'JS', 'Result'].entries()) {
+    for (const [i, name] of ['HTML', 'CSS', 'JS', 'README.md', 'Result'].entries()) {
       await forget(page) // Then it opens on its result, without the editors.
       assert.equal(await editor(page, 'HTML').count(), 0)
       await result(page).getByText('x').waitFor()
@@ -204,7 +204,7 @@ describe('app', { concurrency: 4 }, () => {
     assert.equal(await focused(), 'CSS code')
     await page.keyboard.press('Tab')
     assert.equal(await focused(), 'CSS code', 'Escape lasts for one move only')
-    await js.press('Escape')
+    await editor(page, 'README.md').press('Escape')
     await page.keyboard.press('Tab')
     assert.equal(await focused(), 'Resize code and result')
     await page.keyboard.press('Tab')
@@ -214,7 +214,7 @@ describe('app', { concurrency: 4 }, () => {
   scenario('a new dot is empty, with a random name that is kept in its link', async (page) => {
     const name = () => page.getByLabel('Dot title').inputValue()
     const first = await name()
-    for (const pane of ['HTML', 'CSS', 'JS']) assert.equal(await editor(page, pane).inputValue(), '')
+    for (const pane of ['HTML', 'CSS', 'JS', 'README.md']) assert.equal(await editor(page, pane).inputValue(), '')
     assert.match(first, /^[A-Z][a-z]+ [a-z]+$/)
     await editor(page, 'HTML').fill('x')
     await saved(page)
@@ -365,7 +365,7 @@ describe('app', { concurrency: 4 }, () => {
     }
     const top = async (name) => (await box(page, name)).y - (await page.locator('.code-sheet').boundingBox()).y
     const at = async () => [await languages(page), (await pressed(page)).join()]
-    assert.deepEqual(await at(), ['html,css,js', ''], 'all, to begin with')
+    assert.deepEqual(await at(), ['html,css,js,md', ''], 'all, to begin with')
     await press(page, 'CSS')
     assert.deepEqual(await at(), ['css', 'CSS'])
     assert.ok(Math.abs(await top('CSS') - 44) < 2, 'right below the heading of the one before it')
@@ -375,7 +375,7 @@ describe('app', { concurrency: 4 }, () => {
     assert.deepEqual(await at(), ['js', 'JS'], 'another one takes its place')
     assert.ok(Math.abs(await top('JS') - 96) < 2)
     await press(page, 'JS')
-    assert.deepEqual(await at(), ['html,css,js', ''], 'all again')
+    assert.deepEqual(await at(), ['html,css,js,md', ''], 'all again')
     await press(page, 'HTML')
     await tapDivider(page)
     assert.equal(await languages(page), '')
@@ -393,7 +393,7 @@ describe('app', { concurrency: 4 }, () => {
     assert.equal(await languages(page), 'js', 'undo shows what it changes')
     assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'JS code')
     await run(page, 'go to css')
-    assert.equal(await languages(page), 'html,css,js')
+    assert.equal(await languages(page), 'html,css,js,md')
     assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'CSS code')
   })
 
@@ -1645,6 +1645,33 @@ describe('app', { concurrency: 4 }, () => {
     await load(page, htmlFile(whole))
     await page.waitForFunction(() => document.querySelector('#html textarea')?.value.startsWith('<html lang="de">'))
     assert.deepEqual(await panes(page), ['<html lang="de">\n\n<body class="k"><p id="x">hi</p>\n</body></html>', code[1], code[2].replace('</', '<\\/')])
+  })
+
+  scenario('a README is kept with the dot, and is not part of the page', async (page) => {
+    const text = '# Hello\n\nSays `hi`. </script> <!-- <script>\n\n    as it is'
+    await editor(page, 'JS').fill('document.body.append(performance.timeOrigin)')
+    await saved(page)
+    const four = await page.evaluate(() => location.hash)
+    const ran = await result(page).locator('body').innerText()
+    await editor(page, 'README.md').fill(text)
+    await saved(page)
+    assert.equal(await result(page).locator('body').innerText(), ran, 'nothing runs again')
+    await page.reload()
+    assert.equal(await editor(page, 'README.md').inputValue(), text)
+    await undo(page)
+    await saved(page)
+    assert.equal(await page.evaluate(() => location.hash), four, 'without a README the link is as it always was')
+    await editor(page, 'README.md').fill(text)
+    await saved(page)
+    await catchCopies(page)
+    await run(page, 'markdown')
+    await page.getByText('Copied as Markdown').waitFor()
+    assert.ok((await page.evaluate(() => window.copied)).startsWith(`${text}\n\n\`\`\`html\n`))
+    const [download] = await Promise.all([page.waitForEvent('download'), run(page, 'save')])
+    await editor(page, 'README.md').fill('other')
+    await load(page, htmlFile(readFileSync(await download.path())))
+    await page.waitForFunction((t) => document.querySelector('#md textarea')?.value === t, text)
+    assert.equal(await editor(page, 'JS').inputValue(), 'document.body.append(performance.timeOrigin)')
   })
 
   scenario('copies three Markdown code blocks', async (page) => {

@@ -4,6 +4,7 @@
   --html-lamp: #7ea2ff;
   --css-lamp: #ffb81c;
   --js-lamp: #ff7a48;
+  --md-lamp: #4fc98a;
   /* Overshoots a little, like something with a weight. */
   --spring: linear(0, 0.29 11%, 0.8 25%, 1.05 36%, 1.09 44%, 1.04 58%, 0.99 74%, 1);
 }
@@ -37,6 +38,7 @@
 #html + .patch { --lamp: var(--html-lamp); }
 #css + .patch { --lamp: var(--css-lamp); }
 #js + .patch { --lamp: var(--js-lamp); }
+#md + .patch { --lamp: var(--md-lamp); }
 [data-folded] + .patch { display: none; }
 .knob:active { cursor: grabbing; }
 

@@ -23,10 +23,14 @@ export function createEditor(host: HTMLElement, { scroller = host, language, val
   const area = document.createElement('textarea')
   area.value = value
   area.setSelectionRange(0, 0)
-  area.spellcheck = false
-  area.autocapitalize = 'off'
   area.setAttribute('autocomplete', 'off')
-  area.setAttribute('autocorrect', 'off')
+  // Prose gets the help that code does not want.
+  const prose = language === 'md'
+  if (!prose) {
+    area.spellcheck = false
+    area.autocapitalize = 'off'
+    area.setAttribute('autocorrect', 'off')
+  }
   area.setAttribute('aria-label', label)
   area.placeholder = placeholder
   if (describedBy) area.setAttribute('aria-describedby', describedBy)
@@ -179,7 +183,7 @@ export function createEditor(host: HTMLElement, { scroller = host, language, val
 
   history.add(area, language, onMove)
   addKeys(area, language)
-  area.addEventListener('focus', () => {
+  if (!prose) area.addEventListener('focus', () => {
     // Not before the first second is over: a page may open with the focus in here.
     setTimeout(async () => {
       const { addCompletion } = await import('./complete')
