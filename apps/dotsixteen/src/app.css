@@ -281,7 +281,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .about { flex: 1; min-width: 0; }
 .title { display: block; width: 100%; height: 1.75rem; font-size: 1rem; text-overflow: ellipsis; }
 .status, .size { color: var(--muted); font-size: 0.75rem; }
-.status { padding-bottom: 0.25rem; &.problem { color: var(--problem); } }
+.status { padding-bottom: 0.25rem; &[data-problem] { color: var(--problem); } }
 
 /* The name goes first. */
 @container (max-width: 14rem) { .size { display: none; } }

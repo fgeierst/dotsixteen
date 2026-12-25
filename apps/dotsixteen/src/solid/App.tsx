@@ -124,7 +124,7 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
                 edit('title', e.currentTarget.value)
               }}
             />
-            <p class={status().problem ? 'status problem' : 'status'} hidden={!status().text} textContent={status().text} />
+            <p class="status" data-problem={status().problem} hidden={!status().text} textContent={status().text} />
           </div>
           <span class="size" title="Length of the link" textContent={status().size ?? ''} />
         </div>
