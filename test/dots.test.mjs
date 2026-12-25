@@ -21,3 +21,16 @@ test('a save that storage refuses deletes no other dot', async () => {
   assert.deepEqual([...items], before)
   assert.equal(recentDots().length, 50)
 })
+
+test('a deleted dot that comes back still knows where it is published', async () => {
+  const items = new Map()
+  globalThis.localStorage = { getItem: (key) => items.get(key) ?? null, removeItem: (key) => items.delete(key), setItem: (key, value) => items.set(key, value) }
+  const { deleteDot, loadSource, rememberDot, saveSource } = await import('../apps/dotsixteen/src/core/dots.ts')
+  const source = { uri: 'at://did:plc:x/de.dotsixteen.dot/k', cid: 'c' }
+  rememberDot('one', 'One', '1abc')
+  saveSource('one', source)
+  const undo = deleteDot('one')
+  assert.equal(loadSource('one'), undefined)
+  undo()
+  assert.deepEqual(loadSource('one'), source)
+})

@@ -17,7 +17,7 @@ html, body, #app { height: 100%; }
 [hidden] { display: none !important; }
 body {
   margin: 0;
-  /* Seen only around the page: tint.ts gives it the background of the dot. */
+  /* Seen only around the page. In a preview tab, tint.ts gives it the background of the dot. */
   background: var(--case);
   color: var(--text);
   font: 0.875rem/1.25rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -260,7 +260,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .about { flex: 1; min-width: 0; }
 .title { display: block; width: 100%; height: 1.75rem; font-size: 1rem; text-overflow: ellipsis; outline: none; }
 .status, .size { color: var(--muted); font-size: 0.75rem; }
-.status { line-height: 1rem; &.problem { color: var(--error); } }
+.status { line-height: 1rem; &[data-problem] { color: var(--error); } }
 
 /* The name goes first. */
 @container (max-width: 14rem) { .size { display: none; } }

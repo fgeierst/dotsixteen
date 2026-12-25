@@ -3,13 +3,9 @@ import { FIELDS, type Field, type Dot } from '@dotsixteen/dot/dot'
 import { createMirror } from './mirror'
 import { createRunner } from '@dotsixteen/dot/runner'
 import { loadUndo, openDot, rememberDot, saveUndo } from './dots'
-import { tint } from './tint'
-import { currentDot, forkDot, packDot, saveDot } from './store'
+import { currentDot, forkDot, isPublishedLink, packDot, saveDot } from './store'
 
 const SAVE_DELAY = 300
-
-/** In bytes. More would not fit in a link, and could freeze the page. */
-const MAX_FILE = 10_000_000
 
 const TOO_LARGE = 'Not saved: this dot is too large for a link'
 
@@ -108,7 +104,7 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
   })
 
   refresh()
-  const runner = createRunner(previewHost, dot, { onRender: mirror.render, onUpdate: mirror.update, onBackground: tint })
+  const runner = createRunner(previewHost, dot, { onRender: mirror.render, onUpdate: mirror.update })
 
   /** Returns false if nothing changed. */
   const edit = (field: Field | 'title', value: string): boolean => {
@@ -132,7 +128,10 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
     cursor,
     report,
     live: runner.live,
-    save: () => save(),
+    /** Not needed for a published dot that is as it was opened: its link is good, and shorter. */
+    save: async () => (!edits && isPublishedLink()) || save(),
+    /** Puts the dot into the recent ones, edited or not. */
+    keep: () => save(),
     edit,
     replaying: runner.replaying,
     startReplay: runner.startReplay,
@@ -153,18 +152,10 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
     async open(id: string) {
       if (id !== currentDot() && (await saveAll())) openDot(id)
     },
-    /** Opens an HTML file as a new dot. The one before stays in the recent dots, even if it was never edited. */
-    async load(file: File) {
-      if (!/\.html?$/i.test(file.name) && file.type !== 'text/html') return report('Not loaded: this is not an HTML file')
-      let next: Dot | undefined
-      try {
-        const { fromHtml } = await import('@dotsixteen/dot/file')
-        if (file.size < MAX_FILE) next = fromHtml(await file.text(), file.name)
-      } catch {
-        return report('Not loaded: the file could not be read')
-      }
-      const link = next && (await packDot(next).catch(() => ''))
-      if (!next || !link) return report('Not loaded: this file is too large for a link')
+    /** Opens a dot that this browser does not have yet. The one before stays in the recent dots, even if it was never edited. */
+    async openNew(next: Dot) {
+      const link = await packDot(next).catch(() => '')
+      if (!link) return report('Not loaded: this file is too large for a link')
       if (FIELDS.some((f) => dot[f].trim()) && !(await save())) return
       if (!(await saveAll())) return
       const id = crypto.randomUUID()
@@ -182,11 +173,10 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
 }
 export type Session = ReturnType<typeof createSession>
 
-// These return what was done, to be announced. Nothing, if it failed: then the session has reported it.
-
 /** Safari only lets a page copy right when it is clicked. So it gets a promise of what is still being made. */
-const copy = (text: Promise<string>) => navigator.clipboard.write([new ClipboardItem({ 'text/plain': text })])
+export const copy = (text: Promise<string>) => navigator.clipboard.write([new ClipboardItem({ 'text/plain': text })])
 
+/** Returns what was done, to be announced. Nothing, if it failed: then the session has reported it. */
 export async function copyLink(session: Session): Promise<string | void> {
   let unsaved = false
   try {
@@ -198,28 +188,5 @@ export async function copyLink(session: Session): Promise<string | void> {
     return location.href.length > LONG_LINK ? 'Link copied. It is long: some apps may cut it off' : 'Link copied'
   } catch {
     if (!unsaved) session.report('Not copied: copy the address bar instead')
-  }
-}
-
-export async function copyMarkdown({ dot, report }: Session): Promise<string | void> {
-  try {
-    await copy(import('@dotsixteen/dot/file').then(({ toMarkdown }) => toMarkdown(dot)))
-    return 'Copied as Markdown'
-  } catch {
-    report('Not copied: the browser did not allow it')
-  }
-}
-
-export async function saveHtml({ dot, report }: Session): Promise<string | void> {
-  try {
-    const { toHtml, fileName } = await import('@dotsixteen/dot/file')
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob([toHtml(dot)], { type: 'text/html' }))
-    a.download = fileName(dot.title)
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(a.href), 60_000)
-    return `Saved as ${a.download}`
-  } catch {
-    report('Not saved: the file could not be written')
   }
 }

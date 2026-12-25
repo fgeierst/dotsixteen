@@ -6,7 +6,9 @@ import { announce } from '../announce'
 import type { MembersAt } from './complete'
 import { createHistory, type History } from './history'
 import { addKeys, replace, type Language } from './keys'
-import { createTokenizer, GROUPS } from './tokenize'
+import { most } from './most'
+import { GROUPS } from './grammars'
+import { createTokenizer } from './tokenize'
 
 /** Lines rendered beyond each edge, so that scrolling does not outrun rendering. */
 const OVERSCAN = 5
@@ -82,15 +84,7 @@ export function createEditor(host: HTMLElement, { scroller = host, language, val
     return [from < rows.at(-1)! ? lineAt(from) : starts.length, to > 0 ? end : 0]
   }
   /** The line that has this row, or the nearest one. */
-  const lineAt = (row: number) => {
-    let [low, high] = [0, starts.length - 1]
-    while (low < high) {
-      const middle = (low + high + 1) >> 1
-      if (rows[middle] <= row) low = middle
-      else high = middle - 1
-    }
-    return low
-  }
+  const lineAt = (row: number) => most(starts.length - 1, (line) => rows[line] <= row)
 
   /** Counts the rows. Only lines that may not fit in one are measured, once each: that forces a layout. */
   const count = () => {

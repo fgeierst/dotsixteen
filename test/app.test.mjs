@@ -428,6 +428,23 @@ describe('app', { concurrency: 6 }, () => {
     assert.ok(strip.slice(0, 2).every(Number.isInteger), 'on whole pixels')
   }, { viewport })
 
+  scenario('showing all languages again does not cut off the first one', async (page) => {
+    await editor(page, 'HTML').fill('1\n2\n3\n4\n5')
+    const sheet = page.locator('.code-sheet')
+    assert.ok(await sheet.evaluate((e) => e.scrollHeight > e.clientHeight), 'it can scroll a little')
+    for (const name of ['HTML', 'CSS', 'JS', 'README.md']) {
+      await press(page, name)
+      await press(page, name)
+      assert.equal(await sheet.evaluate((e) => e.scrollTop), 0, name)
+    }
+    // Out of view, it is still scrolled to.
+    await editor(page, 'HTML').fill('line\n'.repeat(60))
+    await press(page, 'CSS')
+    await press(page, 'CSS')
+    const [top, heading] = await sheet.evaluate((e) => [e.getBoundingClientRect().top, document.querySelector('#css h2').getBoundingClientRect().top])
+    assert.ok(heading >= top && heading < 720, 'in view')
+  }, { viewport: { width: 1440, height: 900 } })
+
   scenario('a tap on the divider leaves the result alone, and brings the code back', async (page) => {
     await tapDivider(page)
     assert.equal(await editor(page, 'CSS').count(), 0, 'the editors are not reachable')
@@ -2397,26 +2414,36 @@ describe('app', { concurrency: 6 }, () => {
     await tab.waitForFunction(() => document.title === 'Named · Preview')
   })
 
-  scenario('what the browser shows around the page has the background of the dot', async (page, context) => {
+  scenario('what the browser shows around the page has the color of the app, or in a preview tab of the dot', async (page, context) => {
     const tinted = (page, color) => page.waitForFunction((c) => {
       const { content } = document.querySelector('[name=theme-color]')
       return content === c && getComputedStyle(document.body).backgroundColor === c
     }, color, { timeout: 5000 })
-    await tinted(page, 'rgb(255, 255, 255)')
+    const light = 'rgb(201, 204, 203)'
+    const dark = 'rgb(18, 19, 20)'
+    await tinted(page, light)
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await tinted(page, dark)
+    await run(page, 'theme: light')
+    await tinted(page, light)
+    await run(page, 'theme: dark')
+    await page.emulateMedia({ colorScheme: 'light' })
+    await page.reload()
+    await tinted(page, dark)
+
     await editor(page, 'CSS').fill('body { background: rgb(1, 2, 3) }')
-    await tinted(page, 'rgb(1, 2, 3)')
     const tab = await openPreview(page, context)
     await tinted(tab, 'rgb(1, 2, 3)')
     // The root goes before the body, and white is behind both.
     await editor(page, 'CSS').fill('html { background: rgb(0 0 0 / 0.2) } body { background: red }')
-    await tinted(page, 'rgb(204, 204, 204)')
     await tinted(tab, 'rgb(204, 204, 204)')
     // By a script, long after it has painted.
     await editor(page, 'JS').fill('setTimeout(() => (document.documentElement.style.background = "lime"), 700)')
-    await tinted(page, 'rgb(0, 255, 0)')
+    await tinted(tab, 'rgb(0, 255, 0)')
     // Not a color.
     await editor(page, 'JS').fill('setTimeout(() => parent.postMessage({ background: "url(x)" }, "*"), 100)')
-    await tinted(page, 'rgb(255, 255, 255)')
+    await tinted(tab, 'rgb(255, 255, 255)')
+    await tinted(page, dark)
   })
 
   scenario('a preview tab survives reloads of both tabs, and follows into a fork', async (page, context) => {

@@ -105,7 +105,7 @@ The replay never touches the undo stacks or the saved dot. It works on copies, a
 | `packages/dot/src/editor/history.ts` | `steps()` gives the steps. After `freeze()`, `input` events are not recorded, and `save()` uses the cursor from before. `thaw(n)` ends that at a step |
 | `packages/dot/src/runner.ts` | Splits the dot in two: the one that is saved and copied, and the one that is shown. A replay only changes the second |
 | `apps/dotsixteen/src/core/knob.ts` | Lets the player turn the knob and hold the display. Turning by hand ends the replay |
-| `apps/dotsixteen/src/solid/App.tsx`, `apps/dotsixteen/src/app.css` | The key |
+| `apps/dotsixteen/index.html`, `apps/dotsixteen/src/app.css` | The key |
 | `apps/dotsixteen/src/core/palette.ts` | The command "Replay" |
 | `apps/dotsixteen/src/core/dots.ts` | The room for steps |
 
