@@ -109,9 +109,9 @@
   [role='separator']::after { transition: scale 0.3s var(--spring); }
   [data-view='code'] [role='separator']:is(:hover, :active)::after { scale: 1.35; }
   /* With the result alone its key hops once towards it: something is there to be pulled. */
-  [data-view='result'] [role='separator']::after { animation: peek 0.7s 0.3s var(--spring); }
+  [data-view='result'] [role='separator'] { animation: peek 0.7s 0.3s var(--spring); }
   @keyframes peek { 40% { translate: 0 -0.3rem; } }
-  [data-wide] [data-view='result'] [role='separator']::after { animation-name: peek-aside; }
+  [data-wide] [data-view='result'] [role='separator'] { animation-name: peek-aside; }
   @keyframes peek-aside { 40% { translate: 0.3rem; } }
 
   /* The link is drawn again when it has been copied. */

@@ -481,8 +481,16 @@ describe('app', { concurrency: 4 }, () => {
     assert.equal(await view(), 'result')
     await tapDivider(page)
     assert.deepEqual(await divider.boundingBox(), start, 'as it was')
-    // Out of the result, the code comes along, and a short pull is enough.
+    // Out of the result, the code comes along, and a short pull is enough. A tap that slips is none.
     await tapDivider(page)
+    const key = await divider.boundingBox()
+    assert.ok(wide ? key.x < 20 : key.x + key.width > viewport.width - 20, 'the key is in its corner')
+    const slip = 6
+    await page.mouse.move(key.x + key.width / 2, key.y + key.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(key.x + key.width / 2 + slip, key.y + key.height / 2 - slip, { steps: 3 })
+    await drop()
+    assert.equal(await view(), 'result')
     await pullTo(0.3)
     assert.equal(await view(), 'code')
     await drop()

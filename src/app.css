@@ -141,42 +141,43 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .app[data-view='result'] {
   .sheet { display: none; }
   .preview { flex: 1; }
-  /* The way back to the code says so, and looks like a key. */
+  /* The way back to the code floats over the dot, which can have any color: hence the ring. */
   [role='separator'] {
-    flex-basis: 2.5rem;
+    position: absolute;
+    right: 1rem;
+    bottom: 1rem;
+    z-index: 2;
+    padding: 0.75rem 1.125rem;
+    border: 1px solid #0000;
+    border-radius: 1.5rem;
+    background: var(--text);
+    box-shadow: 0 0 0 2px var(--bg), 0 4px 16px #0006;
+    color: var(--bg);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    white-space: nowrap;
     cursor: pointer;
-    &::after {
-      content: '↑ Show code' / '';
-      width: fit-content;
-      height: fit-content;
-      padding: 0.25rem 0.875rem;
-      border: 1px solid #0000;
-      border-radius: 0.4375rem;
-      background: var(--key);
-      box-shadow: 0 2px var(--edge);
-      color: var(--text);
-      font-size: 0.8125rem;
-      line-height: 1.25rem;
-      white-space: nowrap;
-    }
+    outline-offset: 2px !important;
+    &::after { content: '↑ Show code' / ''; display: block; position: static; width: auto; height: auto; background: none; box-shadow: none; color: inherit; }
   }
-  /* The result has the page to itself, with the divider at its edge to pull the code back.
+  /* The result has the page to itself, with the divider as a key on top to pull the code back.
      The display stays if it has something to say, as that a dot is from a link: else a dot could pose as a site of its own. */
   ~ .bar {
     position: absolute;
-    bottom: 2.5rem;
+    bottom: 0;
     z-index: 2;
-    width: min(100%, 16rem);
+    /* Beside the key. */
+    width: min(100% - 10rem, 16rem);
     border-radius: 0 0.6875rem 0 0;
     background: var(--case);
     &:has(.status[hidden]), .logo, .knob, .play, .copy { display: none; }
   }
   :where([data-wide]) & {
-    grid-template: minmax(0, 1fr) / 1.75rem minmax(0, 1fr);
-    /* Read from the bottom up, so this arrow points to the right. */
-    [role='separator'] { grid-area: 1 / 1; &::after { content: '↓ Show code' / ''; padding: 0.875rem 0; writing-mode: sideways-lr; } }
-    .preview { grid-area: 1 / 2; }
-    ~ .bar { inset: 0 auto auto 1.75rem; min-width: 0; border-radius: 0 0 0.6875rem; }
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    /* On the side that the code comes from. */
+    [role='separator'] { grid-area: auto; right: auto; left: 1rem; &::after { content: '→ Show code' / ''; } }
+    .preview { grid-area: 1 / 1; }
+    ~ .bar { inset: 0 auto auto 0; width: 16rem; min-width: 0; border-radius: 0 0 0.6875rem; }
   }
 }
 

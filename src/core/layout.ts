@@ -66,13 +66,18 @@ export function createLayout(onShow: (place?: Place) => void) {
   })
   place()
 
-  /** Where a pull began, and whether it has moved: a tap has not. */
-  let pull = { x: 0, y: 0, alone: false, split, moved: false, up: false }
+  /** Where a pull began, how much of the code must be left to keep it, and whether it has moved: a tap has not. */
+  let pull = { x: 0, y: 0, alone: 0, split, moved: false, up: false }
+  /** How much of the page is on the side of the code, in percent. */
+  const codeSide = (e: PointerEvent) => {
+    const { left, top, right, bottom } = main.getBoundingClientRect()
+    return 100 * (wide ? (e.clientX - left) / (right - left) : (bottom - e.clientY) / (bottom - top))
+  }
   // Capturing the pointer keeps the drag going over the result's iframe.
   separator.addEventListener('pointerdown', (e) => {
     if (e.button) return
     separator.setPointerCapture(e.pointerId)
-    pull = { x: e.clientX, y: e.clientY, alone: isResult(), split: { ...split }, moved: false, up: false }
+    pull = { x: e.clientX, y: e.clientY, alone: isResult() ? codeSide(e) + 4 : 12, split: { ...split }, moved: false, up: false }
     // Without the default, no text gets selected, but neither does the separator get focus.
     e.preventDefault()
     separator.focus({ focusVisible: false } as FocusOptions)
@@ -92,7 +97,7 @@ export function createLayout(onShow: (place?: Place) => void) {
     if (!pull.moved) return pull.up && toggle('result', false)
     // How much of the code is left. Out of the result, a short pull is enough.
     const left = wide ? split.wide : 100 - split.tall
-    const alone = left < (pull.alone ? 4 : 12)
+    const alone = left < pull.alone
     const settle = () => {
       if (alone) split = pull.split
       place()
