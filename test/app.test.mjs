@@ -1299,7 +1299,7 @@ describe('app', { concurrency: 6 }, () => {
     return { sheet, line }
   }
 
-  for (const by of ['the bar', 'Escape', 'its arrow', 'the key that opened it', 'the dot that is open']) scenario(`the sheet with the dots goes away by ${by}, and leaves everything as it was`, async (page) => {
+  for (const by of ['the bar', 'Escape', 'its cross', 'the key that opened it', 'the dot that is open']) scenario(`the sheet with the dots goes away by ${by}, and leaves everything as it was`, async (page) => {
     await makeDot(page, 'Pine', '<button>0</button>')
     await editor(page, 'JS').fill('let n = 0; document.querySelector("button").onclick = (e) => (e.target.textContent = ++n)\ndocument.body.style.margin = 0; document.querySelector("button").style = "width: 100%; height: 100vh"')
     await saved(page)
@@ -1330,7 +1330,7 @@ describe('app', { concurrency: 6 }, () => {
     await ({
       'the bar': () => page.mouse.click(400, 30),
       Escape: () => page.keyboard.press('Escape'),
-      'its arrow': () => page.getByRole('button', { name: 'Back to Pine' }).click(),
+      'its cross': () => page.getByRole('button', { name: 'Close dots' }).click(),
       'the key that opened it': () => page.keyboard.press('ControlOrMeta+k'),
       'the dot that is open': () => tile(page, 'Pine').click(),
     })[by]()
@@ -1376,10 +1376,53 @@ describe('app', { concurrency: 6 }, () => {
     await page.keyboard.type('dark')
     const first = await dots(page).getByRole('option').first().boundingBox()
     assert.ok(first.y - line.y - line.height < 60, 'results are next to the search')
-    await page.getByRole('button', { name: /^Back to/ }).tap()
+    await page.getByRole('button', { name: 'Close dots' }).tap()
     await closed(page)
     assert.equal(await page.evaluate(() => document.activeElement.className), 'key logo')
   }, { viewport: { width, height }, hasTouch: true, isMobile: true })
+
+  for (const native of [true, false]) for (const [width, height] of [[390, 844], [1180, 820]]) scenario(`a cross takes the place of the logo and always closes the dots, ${width} pixels wide${native ? '' : ', in a browser without closedby'}`, async (page) => {
+    if (!native) {
+      await page.addInitScript(() => {
+        delete HTMLDialogElement.prototype.closedBy
+        const { setAttribute } = Element.prototype
+        Element.prototype.setAttribute = function (name, value) { if (name !== 'closedby') setAttribute.call(this, name, value) }
+      })
+      await page.reload()
+    }
+    const logo = await page.locator('.logo').boundingBox()
+    const [x, y] = [logo.x + logo.width / 2, logo.y + logo.height / 2]
+    const cross = page.getByRole('button', { name: 'Close dots' })
+    for (let i = 0; i < 5; i++) {
+      await page.touchscreen.tap(x, y)
+      await dots(page).waitFor()
+      assert.deepEqual(await cross.boundingBox(), logo)
+      if (i === 2) await page.getByRole('combobox', { name: 'Search dots' }).tap()
+      await page.touchscreen.tap(x, y)
+      await closed(page)
+    }
+    // The rest of the bar closes them too.
+    await page.touchscreen.tap(x, y)
+    await dots(page).waitFor()
+    await page.touchscreen.tap(x + 150, y)
+    await closed(page)
+  }, { viewport: { width, height }, hasTouch: true, isMobile: true })
+
+  scenario('without the logo in sight, the cross is beside the search', async (page) => {
+    const beside = async () => {
+      await search(page)
+      const { sheet } = await places(page)
+      const cross = await page.getByRole('button', { name: 'Close dots' }).boundingBox()
+      assert.ok(cross.y >= sheet.y && cross.y + cross.height <= sheet.y + sheet.height)
+      await page.getByRole('button', { name: 'Close dots' }).click()
+      await closed(page)
+    }
+    await tapDivider(page)
+    await beside()
+    await tapDivider(page)
+    await page.setViewportSize({ width: 800, height: 400 })
+    await beside()
+  })
 
   scenario('pictures of dots run no scripts', async (page, context) => {
     let asked = 0
