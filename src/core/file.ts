@@ -31,6 +31,9 @@ const parses = (js: string) => {
   }
 }
 
+/** As in module.ts. */
+const isModule = (js: string) => /\b(import|export|await)\b/.test(js) && !parses(js)
+
 /** Where spaces and blank lines may be part of a text. */
 const EXACT = /`|\\\n|<pre|<textarea/i
 
@@ -50,7 +53,9 @@ export function fromHtml(source: string, fileName: string): Dot {
   const scripts: string[] = []
   const imports: string[] = []
   const kept = new Set<string>()
-  const lastStyle = [...page.matchAll(PARTS)].findLast(({ groups }) => groups!.block?.toLowerCase() === 'style')?.index ?? -1
+  const last = (block: string) => [...page.matchAll(PARTS)].findLast(({ groups }) => groups!.block?.toLowerCase() === block)?.index ?? -1
+  const lastStyle = last('style')
+  const lastScript = last('script')
 
   /** Whether the dot has it now, so that it can go from the HTML. */
   const take = (name: string, attrs: string, content: string, index: number): boolean => {
@@ -86,9 +91,9 @@ export function fromHtml(source: string, fileName: string): Dot {
     }
     if (el.hasAttribute('src') || el.hasAttribute('nomodule') || !JS_TYPE.test(get('type')) || PLACED.test(content)) return false
     const js = tidy(content)
-    // All scripts become one. One that does not fit in, such as a module with imports, stays.
-    // A broken one fits if it is the first: it may be the unfinished script of a saved dot.
-    if (!parses([...scripts, js].join('\n;\n')) && (scripts.length || /^module$/i.test(get('type')))) return false
+    // All scripts become one. One that does not fit in stays, such as a module with imports: that has to be the only one,
+    // and the last, because modules run in order. A broken one fits if it is the first: it may be the unfinished script of a saved dot.
+    if (!parses([...scripts, js].join('\n;\n')) && (scripts.length || (/^module$/i.test(get('type')) && !(index === lastScript && isModule(js))))) return false
     if (js) scripts.push(js)
     return true
   }
@@ -136,7 +141,7 @@ export function toHtml({ title, html, css, js }: Dot): string {
     }
     page.title = title
     if (style) add(page.head, 'style', style)
-    if (script) add(page.body, 'script', script)
+    if (script) Object.assign(add(page.body, 'script', script), isModule(js) && { type: 'module' })
     // Comments may be outside of <html>, such as a license at the top.
     return `<!doctype html>\n${[...page.childNodes].map((n) => (n === page.documentElement ? page.documentElement.outerHTML : n.nodeType === 8 ? `<!--${n.nodeValue}-->` : '')).filter(Boolean).join('\n')}\n`
   }
@@ -147,7 +152,7 @@ export function toHtml({ title, html, css, js }: Dot): string {
 <meta name="viewport" content="width=device-width">
 <title>${title.replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</title>
 ${style && `<style>${style}</style>\n`}</head>
-<body>${lines(html) || '\n'}${script && `<script>${script}</script>\n`}</body>
+<body>${lines(html) || '\n'}${script && `<script${isModule(js) ? ' type="module"' : ''}>${script}</script>\n`}</body>
 </html>
 `
 }

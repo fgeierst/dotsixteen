@@ -2,6 +2,7 @@
 // opaque-origin iframe: no access to our DOM, storage or cookies.
 import { GUARD } from './guard.ts'
 import type { Dot } from './dot'
+import { isModule } from './module'
 import { patch } from './patch'
 import { mark } from './perf'
 
@@ -22,10 +23,8 @@ addEventListener('message',e=>{const d=e.data;if(e.source!==parent)return;e.stop
 if(d.css!=null)s.textContent=d.css;
 if(d.html)try{const [o,n]=d.html.map(h=>new DOMParser().parseFromString(h,'text/html').body);patch(document.body,o,n)}catch{parent.postMessage('stale','*')}
 p()});
-addEventListener('click',e=>{const a=e.composedPath().find(n=>n.localName==='a'||n.localName==='area'),h=a?.getAttribute('href')?.trim();
-if(e.defaultPrevented||e.ctrlKey||e.metaKey||e.shiftKey||h==null||!/^(#|$)/.test(h)||!/^(_self)?$/i.test(a.getAttribute('target')??''))return;e.preventDefault();location.replace('about:srcdoc'+(h||'#'))});
-addEventListener('submit',e=>{const g=n=>e.submitter?.getAttribute('form'+n)??e.target.getAttribute(n)??'';
-if(/^\\s*(#|$)/.test(g('action'))&&!/^dialog$/i.test(g('method'))&&!/^_blank$/i.test(g('target')))e.preventDefault()});
+addEventListener('click',e=>{const a=e.composedPath().find(n=>n.matches?.('a,area'));if(!(e.defaultPrevented||e.ctrlKey||e.metaKey||e.shiftKey)&&a?.matches(':is([href=""],[href^="#"]):not([target=_blank])')){e.preventDefault();location.replace('about:srcdoc'+(a.getAttribute('href')||'#'))}});
+addEventListener('submit',e=>{if(/^(#[^,]*)?,(?!dialog)[^,]*,(?!_blank)/i.test(['action','method','target'].map(n=>e.submitter?.getAttribute('form'+n)??e.target.getAttribute(n))))e.preventDefault()});
 addEventListener('DOMContentLoaded',p);addEventListener('pagehide',()=>parent.postMessage({gone:id},'*'));
 let n=0,t=0;self.${GUARD}=()=>{if(n++%16)return;const now=performance.now();if(!t){t=now;setTimeout(()=>t=0)}else if(now-t>${LOOP_LIMIT}){parent.postMessage('loop','*');throw new Error('Loop stopped after ${LOOP_LIMIT} ms')}}})`
 
@@ -33,12 +32,12 @@ let n=0,t=0;self.${GUARD}=()=>{if(n++%16)return;const now=performance.now();if(!
 const SPARE = `<script>addEventListener('message',e=>{if(e.source===parent){document.open();document.write(e.data);document.close()}});parent.postMessage('ready','*')</script>`
 
 /** The script comes last in the body, wherever half-typed HTML puts that. */
-const buildBody = (html: string, script = '') => `<body>${html}\n<script>${script}</script></body>`
+const buildBody = (html: string, script = '', type = '') => `<body>${html}\n<script${type}>${script}</script></body>`
 
 export function buildDocument({ title, html, css, js }: Dot, id: number): string {
   const style = css.replace(/<\/(style)/gi, '<\\/$1')
   const script = js.replace(/<\/(script)/gi, '<\\/$1').replaceAll('<!--', '\\x3C!--') // `\\!` is an error in /…/u.
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title.replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</title><style>${style}</style><script>${BRIDGE}(${id})</script></head>${buildBody(html, script)}</html>`
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title.replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</title><style>${style}</style><script>${BRIDGE}(${id})</script></head>${buildBody(html, script, isModule(js) ? ' type="module"' : '')}</html>`
 }
 
 /** `id` is when it began to load. */
@@ -60,6 +59,7 @@ export function createPreview(host: HTMLElement, onLoopStopped: () => void, onSt
     const el = document.createElement('iframe')
     el.title = 'Result'
     el.setAttribute('sandbox', SANDBOX)
+    el.allow = 'clipboard-write' // Copy buttons. Only while the result has the focus.
     // Until shown it must not take focus away from the editor.
     el.inert = true
     el.srcdoc = srcdoc

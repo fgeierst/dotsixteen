@@ -24,3 +24,9 @@ try {
 `<a href="#there">` works, unless a script calls `stopPropagation()` on the click without `preventDefault()`. Then the app opens inside the result.
 
 **Why:** relative addresses in a dot are those of the app. The dot catches such clicks on `window` (`src/core/preview.ts`), and a stopped one does not get there.
+
+## A stylesheet linked in the HTML wins over the CSS
+
+On CodePen, the external stylesheets of a pen come before its CSS. Here a `<link rel="stylesheet">` in the HTML comes after it, so a library such as Bootstrap overrides the dot's own rules.
+
+**Instead:** import it at the top of the CSS: `@import url("https://cdn.example/library.css");`. Pages opened as a file are changed that way by themselves.

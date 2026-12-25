@@ -26,3 +26,7 @@ test('stops endless loops, even around a try/catch', () => {
 test('leaves strings, comments and broken code alone', () => {
   for (const code of ['"while (true) {}"', '// for (;;)', 'while (', '`for (;;) ${1}`']) assert.equal(guardLoops(code), code)
 })
+
+test('guards modules too', () => {
+  assert.equal(guardLoops('import a from "a"\nwhile (await a()) a()'), 'import a from "a"\nwhile (await a()) {__loop();a()}')
+})

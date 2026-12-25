@@ -154,6 +154,12 @@ test('loading keeps blank lines and spaces that are part of a text', async () =>
   const load = (html) => page.evaluate((html) => window.Files.fromHtml(html, 'a.html'), html)
   assert.equal((await load('<p>x</p>\n<pre>a\n\n\n  b</pre>')).html, '<p>x</p>\n<pre>a\n\n\n  b</pre>')
   assert.equal((await load('<style>\n  a::before { content: "a\\\n    b" }\n</style>')).css, '  a::before { content: "a\\\n    b" }')
+  const module = 'import a from "./a.js"\na()'
+  assert.deepEqual(await load(`<p>x</p><script type="module">${module}</script>`), { title: 'a', html: '<p>x</p>', css: '', js: module })
+  assert.match(await page.evaluate((js) => window.Files.toHtml({ title: '', html: '', css: '', js }), module), /<script type="module">/)
+  const two = `<script type="module">${module}</script>\n<script type="module">${module}</script>`
+  const both = await load(two)
+  assert.deepEqual([both.html, both.js], [two.slice(0, two.indexOf('</script>') + 9), module], 'modules run in order, so only the last can move')
   assert.equal((await load('<style>\n@import "a.css";\n  a {}\nb {}\n</style>')).css, '@import "a.css";\n\n  a {}\nb {}')
 })
 

@@ -110,6 +110,29 @@ describe('app', { concurrency: 4 }, () => {
     assert.equal(await result(page).locator('body').innerText(), '', 'but not for long')
   })
 
+  scenario('JS with imports or a top-level await runs as a module', async (page) => {
+    const js = editor(page, 'JS')
+    const text = result(page).locator('body')
+    const lib = 'data:text/javascript,export default 41'
+    await js.fill(`import n from '${lib}'\nexport const m = n + 1\nlet s = 0; for (const x of [m]) s += x\ndocument.body.append('sum ' + s)`)
+    await result(page).getByText('sum 42').waitFor()
+    await js.fill(`import n from '${lib}'\ndocument.body.append('half'`)
+    await page.waitForTimeout(350)
+    assert.equal(await text.innerText(), 'sum 42', 'half-typed, so the last result stays for a moment')
+    await js.fill(`const { default: n } = await import('${lib}')\ndocument.body.append('awaited ' + n)`)
+    await result(page).getByText('awaited 41').waitFor()
+    await js.fill(`import n from '${lib}'\nwhile (n) {}`)
+    await page.getByText('Stopped a loop').waitFor()
+    await js.fill(`// import and await are only words here\nvar own = 'classic'; document.body.append(window.own)`)
+    await result(page).getByText('classic').waitFor()
+  })
+
+  scenario('a dot may copy to the clipboard', async (page) => {
+    // Only asks: tests share the clipboard of the system.
+    await editor(page, 'JS').fill(`navigator.permissions.query({ name: 'clipboard-write' }).then(({ state }) => document.body.append('copying is ' + state))`)
+    await result(page).getByText('copying is granted').waitFor()
+  })
+
   scenario('opening another dot link in the same tab loads it', async (page) => {
     const starter = page.url()
     await editor(page, 'HTML').fill('<p>first</p>')

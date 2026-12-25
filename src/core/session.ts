@@ -2,6 +2,7 @@ import { run, warmUp } from './background'
 import type { History } from '../editor/history'
 import { FIELDS, type Field, type Dot } from './dot'
 import { createMirror } from './mirror'
+import { isModule, parses } from './module'
 import { createPreview } from './preview'
 import { loadUndo, openDot, rememberDot, saveUndo } from './dots'
 import { currentDot, forkDot, packDot, saveDot } from './store'
@@ -19,14 +20,6 @@ const HALF_TYPED = /<[a-z!/][^<>]*(<|$)/i
 /** HTML that needs a new page to work, or whose changes inside patching does not see. */
 const NEEDS_RUN = /<(script|template)/i
 
-const parses = (js: string) => {
-  try {
-    new Function(js)
-    return true
-  } catch {
-    return false
-  }
-}
 const SAVE_DELAY = 300
 /** Dots without loops skip the guard, and with it the wait for the worker. */
 const HAS_LOOP = /\b(for|while)\b/
@@ -99,10 +92,12 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
   const queueRender = (delay = RENDER_DELAY) => {
     clearTimeout(renderTimer)
     preview.prepare()
-    renderTimer = window.setTimeout(() => {
-      if (parses(dot.js)) void render()
+    const timer = (renderTimer = window.setTimeout(async () => {
+      const good = parses(dot.js) || (isModule(dot.js) && (await run('parsesModule', dot.js).catch(() => {})))
+      if (timer !== renderTimer) return // Edited in the meantime.
+      if (good) void render()
       else renderTimer = window.setTimeout(render, BROKEN_DELAY)
-    }, delay)
+    }, delay))
   }
   /** HTML and CSS edits go straight into the running page. Its script runs again after a pause. */
   const update = () => {
