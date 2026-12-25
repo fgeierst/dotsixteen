@@ -76,6 +76,10 @@ scenario('two dots on a page of another origin', '/two', async (page) => {
   assert.equal(await result(page).locator('html').getAttribute('lang'), 'de')
   await accessible(page)
 
+  // The page can give it colors.
+  await page.addStyleTag({ content: 'dot-five { --bg: rgb(1, 1, 1) }' })
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('dot-five').shadowRoot.querySelector('.dot')).backgroundColor), 'rgb(1, 1, 1)')
+
   // An edit is patched in, so what the script has done stays.
   await page.evaluate(() => { window.changes = 0; document.addEventListener('change', (e) => { if (e.target.localName === 'dot-five') window.changes++ }) })
   await replace(page, 'CSS', 'button { color: rgb(4, 5, 6) }')
