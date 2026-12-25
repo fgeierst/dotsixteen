@@ -1017,8 +1017,8 @@ describe('app', { concurrency: 4 }, () => {
     assert.equal(await page.getByRole('group', { name: 'Typing help' }).count(), 0)
   }, { viewport: { width: 390, height: 844 } })
 
-  /** The dots in the grid, without "New dot". */
-  const titles = async (page) => (await dots(page).locator('.tile > span:not(.picture)').allInnerTexts()).slice(1)
+  /** The dots in the list, without "New dot". */
+  const titles = async (page) => (await dots(page).locator('.tile .text').allInnerTexts()).slice(1)
   const duplicate = async (page, title) => {
     await (await openDots(page)).getByRole('button', { name: 'Duplicate' }).click()
     await page.waitForFunction((t) => document.querySelector('.title').value === t, title)
@@ -1040,6 +1040,7 @@ describe('app', { concurrency: 4 }, () => {
     assert.deepEqual(await titles(page), ['Second', 'First'])
     assert.match(await tile(page, 'First').innerText(), /just now/)
     assert.equal(await tile(page, 'Second').getAttribute('aria-current'), 'page')
+    assert.match(await tile(page, 'Second').innerText(), /Open now/)
     await dots(page).locator('iframe').nth(1).waitFor()
     await accessible(page)
     // Switching at once must not lose the last edit.
@@ -1136,8 +1137,8 @@ describe('app', { concurrency: 4 }, () => {
     else assert.ok(sheet.y === 64 && sheet.height === height - 64 && sheet.x === 0)
     assert.ok(line.y - sheet.y < 10)
     assert.equal(await page.evaluate(() => document.activeElement.id), 'dots', 'the keyboard stays closed')
-    const columns = await dots(page).locator('ul').evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(' ').length)
-    assert.equal(columns, { 390: 3, 820: 4, 1180: 4 }[width])
+    const [row, rows] = [await tile(page, 'New dot').boundingBox(), await dots(page).locator('ul').boundingBox()]
+    assert.deepEqual([row.x, row.width, row.height], [rows.x, rows.width, 56], 'rows, as in the search')
     await page.getByRole('combobox', { name: 'Search dots' }).tap()
     await keyboard(page, 340)
     ;({ sheet, line } = await places(page))
@@ -1483,7 +1484,7 @@ describe('app', { concurrency: 4 }, () => {
     await tapDivider(page)
     await openDots(page)
     assert.equal(await dots(page).evaluate((e) => getComputedStyle(e).transitionDuration), '0s')
-    assert.equal(await dots(page).locator('.picture').first().evaluate((e) => getComputedStyle(e).transitionDuration), '0s')
+    assert.equal(await dots(page).locator('li').first().evaluate((e) => getComputedStyle(e).animationName), 'none')
   })
 
   scenario('below the dots it says where they are kept, and where this comes from', async (page) => {

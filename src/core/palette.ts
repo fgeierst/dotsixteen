@@ -373,11 +373,11 @@ function createDots() {
     activate(Math.max(0, items.findIndex((item) => keyOf(item) === key)))
   }
 
-  /** New dot, this dot, and the others. */
+  /** New dot, this dot, and the others. They look like the results of the search. */
   const showTiles = () => {
     const { session, currentDot, recentDots, dotUrl, timeAgo, duplicate, FIELDS } = app
     const tile = (pic: HTMLElement, title: string, run: () => unknown, url: () => string | undefined, ...rest: HTMLElement[]) => {
-      const button = element('button', { type: 'button', className: 'tile' }, pic, element('span', {}, title), ...rest)
+      const button = element('button', { type: 'button', className: 'tile' }, pic, element('span', { className: 'text' }, highlight(title, [])), ...rest)
       button.addEventListener('click', (e) => {
         const to = (e.ctrlKey || e.metaKey) && url()
         if (to) return open(to, '_blank', 'noopener')
@@ -386,12 +386,12 @@ function createDots() {
       })
       return button
     }
-    const plus = element('span', { className: 'picture plus', ariaHidden: 'true' }, icon(ICONS.plus))
+    const plus = element('span', { className: 'plus' }, icon(ICONS.plus))
     const rows = [element('li', {}, tile(plus, 'New dot', () => leave(app), () => './'))]
     const dots = recentDots()
     const here = dots.find(({ id }) => id === currentDot())
     if (here || FIELDS.some((f) => session.dot[f].trim())) {
-      const current = tile(picture(() => codeOf(app, session.dot)), session.dot.title || 'Untitled', () => {}, () => undefined)
+      const current = tile(picture(() => codeOf(app, session.dot)), session.dot.title || 'Untitled', () => {}, () => undefined, element('span', { className: 'hint' }, 'Open now'))
       current.ariaCurrent = 'page'
       const copy = element('button', { type: 'button', className: 'duplicate', title: 'Continue in a copy' }, 'Duplicate')
       copy.addEventListener('click', () => {
@@ -402,7 +402,7 @@ function createDots() {
     }
     for (const { id, title, time } of dots) {
       if (id === currentDot()) continue
-      const when = element('time', { dateTime: new Date(time).toISOString() }, timeAgo(time))
+      const when = element('time', { className: 'hint', dateTime: new Date(time).toISOString() }, timeAgo(time))
       rows.push(element('li', {}, tile(picture(() => unpack(app, id)), title || 'Untitled', () => session.open(id), () => dotUrl(id), when)))
     }
     tiles.replaceChildren(...rows)

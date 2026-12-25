@@ -146,7 +146,7 @@ A failure prints the smallest case it found and the command that replays it (`SE
 ## Dots and search
 
 The logo, or Ctrl K (⌘ K on a Mac), opens the dots over the code, and in a tall window over the result too. The page behind them stays as it is, and so does the line with the controls. The arrow, Escape, Ctrl K or a click outside lead back.
-The dot that is open has an orange ring.
+Each dot is a row with its picture, its title and when it was last edited, the same before a search as in its results. The one that is open says so.
 The search goes through the dots, by title and by code, and all commands. Start with `>` for commands only.
 Enter opens or runs the selected one; Ctrl or ⌘ Enter opens a dot in a new tab. Opened again with the keys within 90 seconds, also after switching dots, the search is as you left it. The shortcut does not work while the focus is inside the result, because that is a page of its own.
 Below the dots are the theme, which follows your device unless you choose one, and Open a file.
