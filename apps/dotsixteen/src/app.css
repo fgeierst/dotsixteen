@@ -1,36 +1,13 @@
 /* What moves, and what is only for the knobs, is in core/knob.css, which loads later. */
 :root {
   color-scheme: light dark;
-  /* The housing, and the seams between its plates. */
-  --case: light-dark(#c9cccb, #121314);
-  --bg: light-dark(#e6e8e7, #1e2021);
-  --key: light-dark(#f3f4f3, #2f3233);
-  /* The side of a key, below it. */
-  --edge: light-dark(#a3a8a6, #000);
-  /* The display, and what lies on top for a moment. Black in both themes. */
-  --panel: #0b0c0c;
-  --text: light-dark(#141616, #f0f2f1);
-  --muted: light-dark(#4a504e, #a9afad);
-  --line: light-dark(#a3a8a6, #4b5250);
-  /* What is chosen, or pointed at. */
-  --on: light-dark(#00000014, #ffffff24);
-  --problem: #ff9a70;
-  /* Each language as text, and as a light. */
-  --html: light-dark(#1b4fd6, #93b3ff);
-  --css: light-dark(#7d5200, #ffc94a);
-  --js: light-dark(#a8330a, #ff8f63);
   /* Room for the name in the bar. */
   --wide-min: 24rem;
 }
-#html { --lamp: #7ea2ff; }
-#css { --lamp: #ffb81c; }
-#js { --lamp: #ff7a48; }
-#md { --lamp: #4fc98a; }
-
-@media (prefers-contrast: more) {
-  :root { --muted: var(--text); --line: var(--text); }
-}
-@media (forced-colors: active) { :root { --muted: CanvasText; --problem: CanvasText; } }
+#html { --lamp: var(--html-lamp); }
+#css { --lamp: var(--css-lamp); }
+#js { --lamp: var(--js-lamp); }
+#md { --lamp: var(--md-lamp); }
 
 /* Only for screen readers. */
 .spoken { position: fixed; clip-path: inset(50%); }
@@ -111,7 +88,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .app .preview { flex: 0 0 var(--tall); min-width: 0; min-height: 0; }
 /* Inside, and in two colors: it lies on the dot, which can have any. */
 .app .preview[data-focused]::after { content: ''; position: absolute; inset: 0; z-index: 2; outline: 2px solid var(--text); outline-offset: -2px; box-shadow: inset 0 0 0 4px var(--bg); pointer-events: none; }
-.blank { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; color: #5f5f69; pointer-events: none; }
+.blank { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; color: var(--muted); color-scheme: light; pointer-events: none; }
 
 [role='separator'] {
   flex: 0 0 1rem;
@@ -237,7 +214,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 }
 .key.logo svg { width: 2rem; }
 .logo path { stroke-width: 0.9; }
-.hot { stroke: #ff5a1f; }
+.hot { stroke: var(--dot); }
 .knob {
   display: grid;
   place-items: center;
@@ -275,13 +252,13 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   padding: 0 0.75rem;
   border-radius: 0.4375rem;
   background: var(--panel);
-  color: #fff;
+  color: var(--text);
   color-scheme: dark;
 }
 .about { flex: 1; min-width: 0; }
 .title { display: block; width: 100%; height: 1.75rem; font-size: 1rem; text-overflow: ellipsis; }
 .status, .size { color: var(--muted); font-size: 0.75rem; }
-.status { padding-bottom: 0.25rem; &.problem { color: var(--problem); } }
+.status { padding-bottom: 0.25rem; &.problem { color: var(--error); } }
 
 /* The name goes first. */
 @container (max-width: 14rem) { .size { display: none; } }

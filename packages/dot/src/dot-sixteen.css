@@ -1,19 +1,8 @@
-/* The page can set the height, and the variables below. All else stays as it is, whatever the page does. */
+/* The page can set the height, and the variables in tokens.css. All else stays as it is, whatever the page does. */
 :host {
   display: block;
   height: 24rem;
   container-type: inline-size;
-  --bg: light-dark(#e6e8e7, #1e2021);
-  --panel: #0b0c0c;
-  --text: light-dark(#141616, #f0f2f1);
-  --muted: light-dark(#4a504e, #a9afad);
-  --line: light-dark(#a3a8a6, #4b5250);
-  --on: light-dark(#00000014, #ffffff24);
-  --html: light-dark(#1b4fd6, #93b3ff);
-  --css: light-dark(#7d5200, #ffc94a);
-  --js: light-dark(#a8330a, #ff8f63);
-  @media (prefers-contrast: more) { --muted: var(--text); --line: var(--text); }
-  @media (forced-colors: active) { --muted: CanvasText; }
 }
 :host([hidden]) { display: none; }
 .dot {
@@ -33,9 +22,9 @@
 }
 [hidden] { display: none !important; }
 p { margin: 0; }
-.editor { --lamp: #7ea2ff; }
-.editor.css { --lamp: #ffb81c; }
-.editor.js { --lamp: #ff7a48; }
+.editor { --lamp: var(--html-lamp); }
+.editor.css { --lamp: var(--css-lamp); }
+.editor.js { --lamp: var(--js-lamp); }
 
 .sheet {
   position: relative;
@@ -55,7 +44,7 @@ p { margin: 0; }
 .result iframe[inert] { z-index: 0; }
 .result[data-focused]::after { content: ''; position: absolute; inset: 0; z-index: 2; outline: 2px solid var(--text); outline-offset: -2px; box-shadow: inset 0 0 0 4px var(--bg); pointer-events: none; }
 .note { padding: 1.25rem; }
-.result .note { color: #141616; }
+.result .note { color: var(--text); color-scheme: light; }
 .problem { grid-column: 1 / -1; padding: 0.5rem 1.25rem; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 
 @container (min-width: 40rem) {

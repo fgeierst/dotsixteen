@@ -1,7 +1,4 @@
 /* An error of the dot, in the heading of its language and at its line. Added by errors.ts. */
-:root { --error: light-dark(#b8001f, #ff9a70); --on-error: light-dark(#fff, #111); }
-@media (forced-colors: active) { :root { --error: CanvasText; --on-error: Canvas; } }
-
 .code-sheet h2:has(> .error) > :first-child { flex: none; }
 .code-sheet h2 > .error {
   min-width: 0;
@@ -14,7 +11,7 @@
   &::before { display: none; }
 }
 .error, .code-gutter {
-  b { padding: 0.125rem 0.3125rem; margin: 0 -0.3125rem; border-radius: 0.25rem; background: var(--error); color: var(--on-error); font-weight: inherit; forced-color-adjust: none; }
+  b { padding: 0.125rem 0.3125rem; margin: 0 -0.3125rem; border-radius: 0.25rem; background: var(--error); color: var(--bg); font-weight: inherit; forced-color-adjust: none; @media (forced-colors: active) { color: Canvas; } }
 }
 .error b { margin: 0; }
 .message { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -31,10 +28,11 @@
   max-height: 40vh;
   overflow: auto;
   padding: 0.625rem 0.875rem;
-  border: 1px solid #4b5250;
+  border: 1px solid var(--line);
   border-radius: 0.4375rem;
   background: var(--panel);
-  color: #fff;
+  color: var(--text);
+  color-scheme: dark;
   font-weight: 400;
   overflow-wrap: anywhere;
 }

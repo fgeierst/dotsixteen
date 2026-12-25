@@ -38,7 +38,7 @@
   tab-size: inherit;
 }
 .code textarea::placeholder { color: var(--muted); opacity: 1; }
-.code textarea::selection { background: light-dark(#0969da33, #388bfd66); color: transparent; }
+.code textarea::selection { background: color-mix(in srgb, var(--lamp) 25%, #0000); color: transparent; }
 
 .code-lines, .code-ruler, .code-gutter {
   position: absolute;

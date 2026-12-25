@@ -7,6 +7,7 @@
   "description": "Edits and runs dots: the runtime, the code editor, and <dot-sixteen>, which puts both on any page",
   "exports": {
     "./editor/editor.css": "./src/editor/editor.css",
+    "./tokens.css": "./src/tokens.css",
     "./*": "./src/*.ts"
   },
   "dependencies": {
