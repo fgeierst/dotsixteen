@@ -198,11 +198,6 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
     > div { grid-template-rows: minmax(0, 0fr); visibility: hidden; }
     button::before { border-color: var(--muted); background: none; }
   }
-  /* The way out, for those who see. Others hear it, as the description of the field. */
-  @media (not (pointer: coarse)) {
-    section:has(textarea:focus) h2::after { content: 'Esc, then Tab to leave' / ''; font-weight: 400; }
-    section:has(textarea[data-leaving]) h2::after { content: 'Tab leaves now' / ''; color: var(--text); }
-  }
   /* So that the last language can go up too. */
   &::after { content: ''; display: block; height: 45%; }
 }

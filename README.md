@@ -142,7 +142,7 @@ Below the dots are the theme, which follows your device unless you choose one, a
 
 ## Accessibility
 
-**By keyboard.** Tab accepts a suggestion, expands an Emmet abbreviation (HTML and CSS) or indents; press Escape and then Tab to leave an editor. The heading of the focused editor shows this, and when Tab is about to leave.
+**By keyboard.** Tab accepts a suggestion, expands an Emmet abbreviation (HTML and CSS) or indents; press Escape and then Tab to leave an editor. Screen readers are told this, and when Tab is about to leave; it is not shown.
 The knobs turn with the arrow keys.
 The first Tab stops on the page are skip links to the editors and the result. Suggestions are an ARIA listbox: arrow keys choose, Escape closes. The search works the same way.
 The divider moves with the arrow keys, Home and End. The dots are a modal dialog, and the focus goes back to where it was when they close.

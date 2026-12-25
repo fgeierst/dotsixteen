@@ -190,10 +190,8 @@ describe('accessibility', { concurrency: 4 }, () => {
       await result(page).getByText('hello').waitFor()
     })
 
-    scenario('an editor says how to leave it, to everyone', async (page) => {
-      const hint = () => page.locator('#js h2').evaluate((e) => getComputedStyle(e, '::after').content)
+    scenario('an editor says how to leave it, to screen readers', async (page) => {
       await editor(page, 'JS').focus()
-      assert.match(await hint(), /Esc, then Tab to leave/)
       assert.equal(await editor(page, 'JS').evaluate((e) => document.getElementById(e.getAttribute('aria-describedby')).textContent), 'Press Escape, then Tab to leave the editor')
       // Someone who only wanted to pass by.
       await keys(page, 'Shift+Tab')
@@ -203,11 +201,9 @@ describe('accessibility', { concurrency: 4 }, () => {
       assert.deepEqual(await spoken(page), ['Press Escape, then Tab to leave the editor'], 'once is enough')
       await keys(page, 'Escape')
       assert.equal(await lastSpoken(page), 'Tab now leaves the editor')
-      assert.match(await hint(), /Tab leaves now/)
       await page.keyboard.type('x')
-      assert.match(await hint(), /Esc, then Tab/, 'no longer')
+      assert.equal(await keys(page, 'Tab'), 'JS code', 'no longer')
       assert.equal(await keys(page, 'Escape', 'Tab'), 'README.md')
-      assert.equal(await hint(), 'none')
     })
 
     scenario('undo and redo, up to the last step', async (page) => {

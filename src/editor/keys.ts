@@ -98,10 +98,9 @@ function typed(area: HTMLTextAreaElement, char: string, language: Language): boo
 
 export function addKeys(area: HTMLTextAreaElement, language: Language) {
   // Tab indents, so keyboard users need a way out (WCAG 2.1.2): Escape, then Tab.
-  // An attribute, so that the hint in the heading can show it.
-  const isLeaving = () => area.hasAttribute('data-leaving')
-  const leave = (on: boolean) => area.toggleAttribute('data-leaving', on)
-  area.addEventListener('blur', () => leave(false))
+  // Said to screen readers, but not shown.
+  let leaving = false
+  area.addEventListener('blur', () => (leaving = false))
   /** Nothing typed yet: Tab may have been meant to pass by. */
   let passing = false
   area.addEventListener('focus', () => (passing = true))
@@ -109,8 +108,8 @@ export function addKeys(area: HTMLTextAreaElement, language: Language) {
 
   area.addEventListener('keydown', (e) => {
     if (e.isComposing || e.defaultPrevented || e.key === 'Shift') return
-    const wasLeaving = isLeaving()
-    leave(e.key === 'Escape')
+    const wasLeaving = leaving
+    leaving = e.key === 'Escape'
     if (e.key === 'Escape' && !wasLeaving) say('Tab now leaves the editor')
     const mod = e.ctrlKey || e.metaKey
     const { value, selectionStart: a, selectionEnd: b } = area
