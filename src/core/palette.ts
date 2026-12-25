@@ -55,7 +55,7 @@ const RECENT = 3
 /** Until others have been used. */
 const COMMON = ['Copy link', 'Format code', 'Save as HTML']
 /** Not among the recent commands: these are always there, next to what they are for. */
-const FIXED = ['New dot', 'Duplicate', 'Delete this dot']
+const FIXED = ['New dot', 'Fork', 'Delete this dot']
 const GITHUB = 'https://github.com/fgeierst/dotfivepen'
 
 const ICONS = {
@@ -148,7 +148,7 @@ function recentCommands(app: App): Item[] {
 const isKept = ({ currentDot, recentDots }: App) => recentDots().some(({ id }) => id === currentDot())
 
 const commandsOf = (app: App): Item[] => {
-  const { FIELDS, LABELS, MAC, history, session, layout, tell, move, duplicate, pickFile, previewLink, switchTheme } = app
+  const { FIELDS, LABELS, MAC, history, session, layout, tell, move, fork, pickFile, previewLink, switchTheme } = app
   const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!
   const done = (message: string | void) => message && tell(message)
   /** Moves the divider by keys: it knows its limits, and saves. Without dragging: for voice control, and for hands that cannot. */
@@ -164,7 +164,7 @@ const commandsOf = (app: App): Item[] => {
   const theme = (to: Theme) => ({ title: THEMES[to].title, icon: THEMES[to].icon, words: 'theme: switch appearance color mode', run: () => (switchTheme(to), tell(`Theme: ${to}`)) })
   return [
     { title: 'New dot', icon: ICONS.plus, words: 'create', url: () => './', run: () => leave(app) },
-    { title: 'Duplicate', icon: ICONS.copy, words: 'copy fork', run: duplicate },
+    { title: 'Fork', icon: ICONS.copy, words: 'copy duplicate', run: fork },
     { title: 'Open HTML file…', icon: ICONS.open, words: 'load import upload', run: () => pickFile(session.load) },
     { title: 'Copy link', icon: ICONS.link, words: 'share url', run: () => find('.copy').click() },
     { title: 'Open result in a new tab', icon: ICONS.out, words: 'preview', url: previewLink, run: () => open(previewLink(), '_blank', 'noopener') },
@@ -425,7 +425,7 @@ function createDots() {
 
   /** The recent commands, this dot, and the others. They look like the results of the search. */
   const showTiles = () => {
-    const { session, currentDot, recentDots, deleteDot, dotUrl, timeAgo, duplicate, FIELDS } = app
+    const { session, currentDot, recentDots, deleteDot, dotUrl, timeAgo, fork, FIELDS } = app
     const tile = (pic: Element, title: string, run: () => unknown, url: () => string | undefined, ...rest: HTMLElement[]) => {
       const button = element('button', { type: 'button', className: 'tile' }, pic, element('span', { className: 'text' }, highlight(title, [])), ...rest)
       button.addEventListener('click', (e) => {
@@ -441,13 +441,14 @@ function createDots() {
       return element('li', {}, tile(icon(path!), title, used, () => url?.(), ...(hint ? [element('span', { className: 'hint' }, hint)] : [])))
     }))
     const remover = (title: string, run: () => void) => {
-      const button = element('button', { type: 'button', className: 'delete', title: 'Delete', ariaLabel: `Delete ${title}` }, icon(ICONS.trash))
+      const button = element('button', { type: 'button', ariaLabel: `Delete ${title}` }, 'Delete')
       button.addEventListener('click', run)
       return button
     }
+    const actions = (...buttons: HTMLElement[]) => element('div', { className: 'actions' }, ...buttons)
     /** Without a question before it. Until the dots are closed, its row can bring it back. */
     const removable = (id: string, title: string, button: HTMLElement) => {
-      const row = element('li', {}, button, remover(title, () => {
+      const row = element('li', {}, button, actions(remover(title, () => {
         const restore = deleteDot(id)
         if (!restore) return
         const undo = element('button', { type: 'button', className: 'restore', ariaLabel: `Undo deleting ${title}` }, 'Undo')
@@ -459,7 +460,7 @@ function createDots() {
         })
         row.replaceWith(gone)
         undo.focus()
-      }))
+      })))
       return row
     }
     const rows: HTMLElement[] = []
@@ -468,17 +469,17 @@ function createDots() {
     if (here || FIELDS.some((f) => session.dot[f].trim())) {
       const current = tile(picture(() => codeOf(app, session.dot)), session.dot.title || 'Untitled', () => {}, () => undefined, element('span', { className: 'hint' }, 'Open now'))
       current.ariaCurrent = 'page'
-      const copy = element('button', { type: 'button', className: 'duplicate', title: 'Continue in a copy' }, 'Duplicate')
+      const copy = element('button', { type: 'button', title: 'Continue in a copy' }, 'Fork')
       copy.addEventListener('click', () => {
         close()
-        duplicate()
+        fork()
       })
       const remove = remover(session.dot.title || 'Untitled', () => {
         close()
         void deleteThis(app)
       })
       remove.title = 'Delete, and start a new dot'
-      rows.push(element('li', {}, current, ...(here ? [remove] : []), copy))
+      rows.push(element('li', {}, current, actions(copy, ...(here ? [remove] : []))))
     }
     for (const { id, title, time } of dots) {
       if (id === currentDot()) continue

@@ -123,9 +123,11 @@ async function simulate(actions, stats) {
       const original = dots.get(page.dot)
       if (!original.shared && original.edited && !same(stored(page.dot), original.versions.at(-1))) problem(`forking ${page.dot} dropped its last edit`)
       page.dot = state.id
-      const [, , n] = /( \(copy(?: (\d+))?\))$/.exec(page.typed.title) ?? []
       const title = page.typed.title
-      page.typed.title = n ? title.replace(/\d+\)$/, `${Number(n) + 1})`) : title.endsWith(' (copy)') ? title.replace(/\)$/, ' 2)') : `${title} (copy)`
+      const numbers = title.match(/\d+/g)
+      const last = numbers?.at(-1)
+      const at = title.lastIndexOf(last)
+      page.typed.title = last ? title.slice(0, at) + `${Number(last) + 1}`.padStart(last.length, '0') + title.slice(at + last.length) : `${title || 'Untitled'} 2`
       dots.set(page.dot, { versions: [list(page.typed)], stored: -1, shared: false, edited: true })
       stats.forks++
     }
@@ -228,7 +230,7 @@ async function simulate(actions, stats) {
     } else if (a.do === 'fork') {
       if (page.going) return
       page.going = page.forking = true
-      void page.session.duplicate().then(() => (page.going = page.forking = false))
+      void page.session.fork().then(() => (page.going = page.forking = false))
     } else if (a.do === 'open') {
       // Not one that is open elsewhere: two editors of one dot overwrite each other.
       const open = pages('editor').map((p) => p.dot)
@@ -348,7 +350,7 @@ async function simulate(actions, stats) {
 }
 
 const VALUES = {
-  title: ['', 'Title #', 'Dot # (copy)', 'Dot # (copy 9)'],
+  title: ['', 'Title #', 'Dot', 'Dot 9 (#) x', 'Dot 099'],
   html: ['', '<p>#</p>', '<p>#</p>', '<p>#</p', '<p>#</p><scr', '<script>#</script>', '<template>#</template>', `${HUGE}#`],
   css: ['', 'p { top: #px }', '/* # */'],
   md: ['', '# #', '#'],

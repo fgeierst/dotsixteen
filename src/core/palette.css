@@ -52,8 +52,6 @@
 .browse { padding-top: 0.5rem; }
 .browse ul { margin: 0; padding: 0; list-style: none; }
 .browse li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
   border-radius: 0.4375rem;
   @media (hover: hover) { &:hover { background: var(--on); } }
 }
@@ -62,18 +60,12 @@
   text-align: start;
   &:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
 }
-.delete {
-  display: grid;
-  place-items: center;
-  width: 2.75rem;
-  border-radius: 0.4375rem;
-  color: var(--muted);
-  &:hover { color: var(--text); }
-  &:focus-visible { outline-offset: -2px; }
-}
 .browse .deleted {
+  display: flex;
   align-items: center;
-  min-height: 3.5rem;
+  justify-content: space-between;
+  /* As high as the row it stands for, so that nothing moves. */
+  min-height: 4.75rem;
   padding: 0 0.625rem;
   color: var(--muted);
   span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -81,18 +73,21 @@
 }
 .restore { min-height: 2.75rem; padding: 0 0.5rem; margin-right: -0.5rem; text-decoration: underline; text-underline-offset: 0.1875rem; &:focus-visible { outline-offset: -2px; } }
 /* Below the title, where a result of the search has its code. */
-.duplicate {
-  position: relative;
-  justify-self: start;
-  min-height: 1.5rem;
+.actions {
+  display: flex;
+  gap: 1.5rem;
   margin: -0.5rem 0 0.25rem 5rem;
-  color: var(--muted);
-  font-size: 0.875rem;
-  text-decoration: underline;
-  text-underline-offset: 0.1875rem;
-  &:hover { color: var(--text); }
-  /* Easier to touch: up to the next row. */
-  &::after { content: ''; position: absolute; inset: 0 -0.75rem -0.25rem; }
+  button {
+    position: relative;
+    min-height: 1.5rem;
+    color: var(--muted);
+    font-size: 0.875rem;
+    text-decoration: underline;
+    text-underline-offset: 0.1875rem;
+    &:hover { color: var(--text); }
+    /* Easier to touch: up to the next one, and the next row. */
+    &::after { content: ''; position: absolute; inset: 0 -0.75rem -0.25rem; }
+  }
 }
 .browse > p { padding: 0.5rem 0.625rem; color: var(--muted); font-size: 0.875rem; }
 .end {

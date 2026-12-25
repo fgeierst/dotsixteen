@@ -1209,10 +1209,10 @@ describe('app', { concurrency: 4 }, () => {
 
   /** The dots in the list, without the commands. */
   const titles = async (page) => dots(page).locator('.dots .tile .text').allInnerTexts()
-  const duplicate = async (page, title) => {
-    await (await openDots(page)).getByRole('button', { name: 'Duplicate' }).click()
+  const fork = async (page, title) => {
+    await (await openDots(page)).getByRole('button', { name: 'Fork', exact: true }).click()
     await page.waitForFunction((t) => document.querySelector('.title').value === t, title)
-    await said(page, `Duplicated: this is now ${title}`)
+    await said(page, `Forked: this is now ${title}`)
   }
   const undo = async (page) => {
     await editor(page, 'HTML').press('ControlOrMeta+z')
@@ -1433,7 +1433,7 @@ describe('app', { concurrency: 4 }, () => {
     assert.equal(await selected(page), 'dotfivepen on GitHub', 'wraps around')
     await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.type('fork')
-    assert.deepEqual(await found(page), ['Fern fork', 'Duplicate'], 'the better match first')
+    assert.deepEqual(await found(page), ['Fork', 'Fern fork'], 'the better match first')
     await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.type('theme')
     assert.deepEqual(await found(page), ['Theme like my device', 'Light theme', 'Dark theme'])
@@ -1578,8 +1578,8 @@ describe('app', { concurrency: 4 }, () => {
     await run(page, 'rename')
     await page.keyboard.type('Oak')
     assert.equal(await page.getByLabel('Dot title').inputValue(), 'Oak')
-    await run(page, 'duplicate')
-    await said(page, 'Duplicated: this is now Oak (copy)')
+    await run(page, 'fork')
+    await said(page, 'Forked: this is now Oak 2')
     await run(page, 'new')
     await page.waitForFunction(() => !location.hash)
   })
@@ -1751,20 +1751,27 @@ describe('app', { concurrency: 4 }, () => {
     assert.deepEqual(await commands(), ['New dot', 'Dark theme', 'Go to CSS', 'Copy link'])
   })
 
-  scenario('a duplicate is a copy of its own, with the undo steps so far', async (page) => {
+  scenario('a fork counts up the last number in the title', async (page) => {
+    for (const [title, next] of [['Tree 9', 'Tree 10'], ['Level 3 of 7, hard', 'Level 3 of 8, hard'], ['Take 007', 'Take 008'], ['', 'Untitled 2']]) {
+      await makeDot(page, title, `<p>${next}</p>`)
+      await fork(page, next)
+    }
+  })
+
+  scenario('a fork is a copy of its own, with the undo steps so far', async (page) => {
     await makeDot(page, 'Tree', '<p>1</p>')
-    await editor(page, 'HTML').fill('<p>2</p>') // Not saved yet when duplicating.
-    await duplicate(page, 'Tree (copy)')
+    await editor(page, 'HTML').fill('<p>2</p>') // Not saved yet when forking.
+    await fork(page, 'Tree 2')
     await undo(page)
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>1</p>')
     await editor(page, 'HTML').fill('<p>branch</p>')
     await saved(page)
-    await duplicate(page, 'Tree (copy 2)')
+    await fork(page, 'Tree 3')
     await openDots(page)
-    assert.deepEqual(await titles(page), ['Tree (copy 2)', 'Tree (copy)', 'Tree'])
+    assert.deepEqual(await titles(page), ['Tree 3', 'Tree 2', 'Tree'])
     await page.keyboard.press('Escape')
     await page.goBack()
-    await reopened(page, 'Tree (copy)')
+    await reopened(page, 'Tree 2')
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>branch</p>')
     await page.goBack()
     await reopened(page, 'Tree')
@@ -2097,7 +2104,7 @@ describe('app', { concurrency: 4 }, () => {
 
   scenario('Back right after an edit keeps the edit, and the dot it goes to', async (page) => {
     await makeDot(page, 'Start', '<p>original</p>')
-    await duplicate(page, 'Start (copy)')
+    await fork(page, 'Start 2')
     await page.evaluate(() => {
       const area = document.querySelector('#html textarea')
       area.value = '<p>last edit</p>'
@@ -2107,8 +2114,8 @@ describe('app', { concurrency: 4 }, () => {
     await reopened(page, 'Start')
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>original</p>')
     await openDots(page)
-    await tile(page, 'Start (copy)').click()
-    await reopened(page, 'Start (copy)')
+    await tile(page, 'Start 2').click()
+    await reopened(page, 'Start 2')
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>last edit</p>')
   })
 
@@ -2366,7 +2373,7 @@ describe('app', { concurrency: 4 }, () => {
     await tab.waitForFunction(() => document.title === 'Named · Preview')
   })
 
-  scenario('a preview tab survives reloads of both tabs, and follows into a duplicate', async (page, context) => {
+  scenario('a preview tab survives reloads of both tabs, and follows into a fork', async (page, context) => {
     await makeDot(page, 'Start', '<p>one</p>')
     const tab = await openPreview(page, context)
     await result(tab).getByText('one').waitFor()
@@ -2378,12 +2385,12 @@ describe('app', { concurrency: 4 }, () => {
     await result(tab).getByText('two').waitFor()
 
     const before = tab.url()
-    await duplicate(page, 'Start (copy)')
+    await fork(page, 'Start 2')
     await editor(page, 'HTML').fill('<p>three</p>')
     await result(tab).getByText('three').waitFor()
     assert.notEqual(tab.url(), before)
     assert.equal(tab.url(), await page.evaluate(() => `${location.origin}/#view=${history.state.id}`))
-    await tab.waitForFunction(() => document.title === 'Start (copy) · Preview')
+    await tab.waitForFunction(() => document.title === 'Start 2 · Preview')
   })
 
   scenario('a preview tab comes back after the dot has left its page', async (page, context) => {

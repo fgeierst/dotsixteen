@@ -56,7 +56,7 @@ export async function packDot(dot: Dot): Promise<string> {
 
 /** Resolves with the length of the link. Throws if the dot does not fit. The dot must not change meanwhile. */
 export async function saveDot(dot: Dot): Promise<number> {
-  // Not after the wait: by then this page may show a duplicate.
+  // Not after the wait: by then this page may show a fork.
   const id = currentDot()
   const text = await packDot(dot)
   rememberDot(id, dot.title, text)

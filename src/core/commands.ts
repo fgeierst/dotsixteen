@@ -25,7 +25,7 @@ type Shell = {
   layout: Layout
   tell: (message: string) => void
   move: (action: 'undo' | 'redo') => void
-  duplicate: () => void
+  fork: () => void
   switchTheme: (theme: Theme) => void
 }
 const shared = { PLAY, transition, learnColors, marking, GROUPS, FIELDS, LABELS, MAC, copyLink, copyMarkdown, currentDot, currentTheme, decodeDot, deleteDot, dotUrl, pickFile, previewLink, recentDots, replace, run, saveHtml, timeAgo }
