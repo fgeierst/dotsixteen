@@ -1,4 +1,4 @@
-import { createEffect, createSignal, onSettled } from 'solid-js'
+import { createEffect, createSignal } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { createEditor } from '@dotsixteen/dot/editor/editor'
 import { createHistory } from '@dotsixteen/dot/editor/history'
@@ -20,6 +20,7 @@ const fill = (children: JSX.Element[]) => (el: HTMLElement) => el.append(...(chi
 
 const PLACES = Object.entries({ ...LABELS, result: 'Result' }) as [Place, string][]
 
+/** `start` is for when the elements are in the page. */
 export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
   // The dot is only read once: the editors own the text from here on.
   const { dot, foreign, notice } = props
@@ -58,7 +59,7 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
     document.title = `${t || 'Untitled'} · dotsixteen`
   })
 
-  onSettled(() => {
+  const start = () => {
     layout = createLayout((place) => setShown(place))
     for (const f of FIELDS)
       createEditor(hosts[f], {
@@ -80,9 +81,9 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
     // A dot from someone else is there to be looked at, all others to go on with.
     // Not into the editor on a touch screen: no keyboard opens without a tap.
     layout.go(foreign ? 'result' : session.cursor ?? 'html', !foreign && !matchMedia('(pointer: coarse)').matches)
-  })
+  }
 
-  return (
+  const elements = (
     <>
       <nav class="skip" aria-label="Skip to" ref={fill(PLACES.map(([id, name]) => (
         <button type="button" class="key" onClick={() => layout.go(id, true)} textContent={`Skip to ${name}`} />
@@ -132,5 +133,6 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
         {/* keyboard.ts adds the help for on-screen keyboards. */}
       </header>
     </>
-  )
+  ) as Node[]
+  return { elements, start }
 }

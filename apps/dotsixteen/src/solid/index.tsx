@@ -4,6 +4,8 @@ import { App } from './App'
 
 /** Not with render(), which is for content that can change as a whole: see `fill` in App.tsx. */
 export const mount = (target: HTMLElement, dot: Dot, foreign: boolean, notice: string) => {
-  createRoot(() => target.append(...(App({ dot, foreign, notice }) as Node[])))
+  const { elements, start } = createRoot(() => App({ dot, foreign, notice }))
+  target.append(...elements)
+  start()
   flush()
 }
