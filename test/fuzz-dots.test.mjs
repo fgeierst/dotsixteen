@@ -112,8 +112,9 @@ test('fuzz: recent dots match a simple list', async (t) => {
       model = wanted.slice(0, kept)
       assert.ok(kept > 0, 'the dot itself is kept')
       const lost = kept < wanted.length && kept < LIMIT
-      // An entry of the list may come on top.
-      if (dropped(model, (size) => lost || storage.used() + size + 100 > QUOTA)) emptied++
+      // An entry of the list may come on top, and the dot that is one too many: it only goes after the new one is stored.
+      const extra = 100 + (wanted[LIMIT] ? cost(wanted[LIMIT]) : 0)
+      if (dropped(model, (size) => lost || storage.used() + size + extra > QUOTA)) emptied++
       if (lost) assert.ok(model.every((d) => d.undo === null), 'no dot goes while there are steps to give up')
       if (kept < Math.min(LIMIT, wanted.length)) {
         full++
