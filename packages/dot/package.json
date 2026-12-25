@@ -12,6 +12,7 @@
   "dependencies": {
     "acorn": "^8.19.2",
     "emmet": "^2.4.11",
+    "js-beautify": "^2.0.3",
     "microlighter": "^2.2.0"
   }
 }

@@ -107,14 +107,18 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
 
   /** Returns false if nothing changed. */
   const edit = (field: Field | 'title', value: string): boolean => {
+    if (field !== 'title' && runner.replaying()) {
+      runner.show(field, value)
+      return false
+    }
     if (dot[field] === value) return false
     dot[field] = value
     edits++
     if (!tooLarge) refresh()
     clearTimeout(saveTimer)
     saveTimer = window.setTimeout(save, SAVE_DELAY, true)
+    runner.edited(field)
     if (field === 'title') mirror.title(value)
-    else runner.edited(field)
     return true
   }
 
@@ -125,6 +129,10 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
     live: runner.live,
     save: () => save(),
     edit,
+    replaying: runner.replaying,
+    startReplay: runner.startReplay,
+    replayed: runner.replayed,
+    endReplay: runner.endReplay,
     /** Goes on in a copy, and returns its title. The original keeps everything up to here. */
     async duplicate() {
       if (!(await saveAll()) || reloading) return

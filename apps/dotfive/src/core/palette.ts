@@ -6,12 +6,23 @@ import type { App } from './commands'
 import type { Theme } from './theme'
 import type { Dot } from '@dotfive/dot/dot'
 import { element, icon, style, text } from './element'
+import { showErrors } from './errors'
+import { addFormatting, formatCode, FORMATTED } from './formatting'
+import { helpTyping } from './keyboard'
+import { addKnobs } from './knob'
+import { addOptions } from './options'
 import css from './palette.css?inline'
+import { addReplay, canReplay, endReplay, playReplay } from './replay'
 
-export { showErrors } from './errors'
-export { helpTyping } from './keyboard'
-export { addKnobs } from './knob'
-export { addOptions } from './options'
+/** All that the editors can do without at the start. */
+export function addExtras(app: App) {
+  addReplay(app, addKnobs(app))
+  addOptions(app)
+  addFormatting(app)
+  helpTyping(app)
+  showErrors(app)
+  dispatchEvent(new Event('repaint'))
+}
 
 /** `lower` is what gets searched. */
 type Code = { label: string; text: string; lower: string }
@@ -53,8 +64,10 @@ const ICONS = {
   size: 'M12 4v16M8 8l-4 4 4 4M16 8l4 4-4 4',
   undo: 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
   redo: 'm15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',
+  play: 'M7 4v16l13-8z',
   pencil: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
   go: 'M5 12h14M13 6l6 6-6 6',
+  lines: 'M4 5h16M9 10h11M9 15h11M4 20h16',
 }
 const THEMES: Record<Theme, { title: string; option: string; icon: string }> = {
   system: { title: 'Theme like my device', option: 'Like my device', icon: 'M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M8 21h8M12 17v4' },
@@ -127,6 +140,8 @@ const commandsOf = (app: App): Item[] => {
     { title: 'Copy as Markdown', icon: ICONS.copy, words: 'export share', run: () => markdown(app) },
     ...(history.can('undo') ? [{ title: 'Undo', icon: ICONS.undo, hint: MAC ? '⌘ Z' : 'Ctrl Z', run: () => move('undo') }] : []),
     ...(history.can('redo') ? [{ title: 'Redo', icon: ICONS.redo, hint: MAC ? '⇧ ⌘ Z' : 'Shift Ctrl Z', run: () => move('redo') }] : []),
+    ...(canReplay() ? [{ title: 'Replay', icon: ICONS.play, words: 'play session time history', run: playReplay }] : []),
+    { title: 'Format code', icon: ICONS.lines, hint: MAC ? '⇧ ⌥ F' : 'Shift Alt F', words: 'tidy beautify prettier indent clean', run: () => formatCode(app, FORMATTED) },
     { title: 'Rename this dot', icon: ICONS.pencil, words: 'title', run: () => find<HTMLInputElement>('.title').select() },
     ...FIELDS.map((f) => ({ title: `Go to ${LABELS[f]}`, icon: ICONS.go, words: 'focus', run: () => layout.go(f, true) })),
     { title: 'Go to Result', icon: ICONS.go, words: 'focus', run: () => layout.go('result', true) },
@@ -430,6 +445,7 @@ function createDots() {
 
   return (current: App, query: string, byKey: boolean) => {
     if (dialog.open) return close()
+    endReplay()
     app = current
     const kept = byKey && !query && Date.now() - left.time < KEEP_MS
     input.value = kept ? left.query : query

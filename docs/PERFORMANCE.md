@@ -121,6 +121,23 @@ In the app it adds only 2.5 MB, because the worker and the parser are there anyw
 
 `node bench/types/run.mjs` compares it with TypeScript 7. How the others were measured, and what ours cannot do: [LANGUAGE-SERVERS.md](LANGUAGE-SERVERS.md#types-in-js).
 
+## Formatting: js-beautify
+
+Measured in Chromium with the CPU slowed down 4x, from localhost. Each of them formats HTML, CSS and JS.
+
+| | Download (gz) | Load | A small JS dot, warm | 50 KB of JS, first run | Half-typed code |
+|:--|--:|--:|--:|--:|:--|
+| **js-beautify 2.0** | **24 kB** | **23 ms** | **1 to 4 ms** | **83 ms** | **Formats it** |
+| Prettier 3.10 | 225 kB | 109 ms | 10 to 23 ms | 500 ms | Refuses |
+| `@wasm-fmt`: oxfmt's JS formatter, Malva, markup_fmt | 1,418 kB | 126 ms | not measured | not measured | Refuses (JS not tested) |
+
+oxfmt itself has no build for browsers. Prettier makes code more uniform: it also rewrites quotes and semicolons, and wraps long lines.
+js-beautify only moves whitespace. We check that after every run, and find the cursor again by it.
+In rare cases it would lose something, such as the comment in ``a/* b */`c` ``. Then we leave the code as it is, and say so.
+Its option to keep short blocks on one line (`preserve-inline`) is off: with nested blocks it breaks lines in odd places, and a second run changes them again.
+
+It loads in the worker, the first time that something is formatted.
+
 ## WebAssembly: no
 
 Candidates were the dot's link compression (`bench/codec`). Brotli makes links 6 to 15% shorter, but has to load before a dot can open.

@@ -11,11 +11,18 @@ const QUOTA = 5000
 /** ... a link holds at most 1 MB, and undo steps are capped too. So one dot always fits by itself. */
 const MAX_LINK = 1000
 const MAX_UNDO = 1200
+/** ... and those of all dots together. */
+const UNDO_SPACE = 2000
 const LIMIT = 50
 
 let load
 before(async () => {
-  const { js } = await bundle('Dots', `export * from '/apps/dotfive/src/core/dots.ts'`)
+  const { js } = await bundle('Dots', `export * from '/apps/dotfive/src/core/dots.ts'`, [{
+    name: 'scaled down',
+    enforce: 'pre',
+    transform: (code, id) => (id.endsWith('dots.ts') ? code.replace('UNDO_SPACE = 2_000_000', `UNDO_SPACE = ${UNDO_SPACE}`) : null),
+  }])
+  assert.ok(!/2_000_000|2e6|2000000/.test(js), 'the space for undo steps must be scaled down')
   load = new Function('localStorage', 'history', 'location', `${js};return Dots`)
 })
 
@@ -55,6 +62,7 @@ const earlier = fc.array(fc.record({ size: fc.nat(200), undo: fc.boolean() }), {
 test('fuzz: recent dots match a simple list', async (t) => {
   let full = 0
   let refused = 0
+  let emptied = 0
   await check(t, 500, fc.property(earlier, fc.array(action, { maxLength: 40, size: 'medium' }), (earlier, actions) => {
     const storage = createStorage()
     const history = { state: null, replaceState: (state) => (history.state = state) }
@@ -82,6 +90,16 @@ test('fuzz: recent dots match a simple list', async (t) => {
       assert.deepEqual([...storage.items.keys()].filter((k) => /^(dot|undo):/.test(k)).sort(), expected.sort(), `nothing else is stored, after ${step}`)
     }
 
+    /** Takes over which steps are gone: the oldest, and as few as possible. */
+    const dropped = (order, needed) => {
+      const had = order.filter((d) => d.undo !== null)
+      const gone = had.filter((d) => dots.loadUndo(d.id) === null)
+      assert.deepEqual(gone, had.slice(had.length - gone.length), 'the oldest steps go first')
+      if (gone.length) assert.ok(needed(`undo:${gone[0].id}${gone[0].undo}`.length), `the steps of ${gone[0].id} were given up without need`)
+      for (const d of gone) d.undo = null
+      return gone.length
+    }
+
     const save = (id, title, link) => {
       const before = model
       const old = before.find((d) => d.id === id)
@@ -93,6 +111,11 @@ test('fuzz: recent dots match a simple list', async (t) => {
       const kept = dots.recentDots().length
       model = wanted.slice(0, kept)
       assert.ok(kept > 0, 'the dot itself is kept')
+      const lost = kept < wanted.length && kept < LIMIT
+      // An entry of the list may come on top, and the dot that is one too many: it only goes after the new one is stored.
+      const extra = 100 + (wanted[LIMIT] ? cost(wanted[LIMIT]) : 0)
+      if (dropped(model, (size) => lost || storage.used() + size + extra > QUOTA)) emptied++
+      if (lost) assert.ok(model.every((d) => d.undo === null), 'no dot goes while there are steps to give up')
       if (kept < Math.min(LIMIT, wanted.length)) {
         full++
         // While making room, the old list is still there. That costs up to one entry for each dot given up.
@@ -111,7 +134,14 @@ test('fuzz: recent dots match a simple list', async (t) => {
         const before = at && dots.loadUndo(at.id)
         dots.saveUndo(at?.id ?? 'unknown', undo)
         // When full, the old ones stay. They no longer fit the text, which loading them notices.
-        if (at) at.undo = dots.loadUndo(at.id) === undo && !storage.blocked ? undo : before
+        if (at) {
+          at.undo = dots.loadUndo(at.id) === undo && !storage.blocked ? undo : before
+          const others = model.filter((d) => d !== at)
+          const all = () => model.reduce((sum, d) => sum + (d.undo?.length ?? 0), 0)
+          const [had, kept] = [all(), at.undo?.length ?? 0]
+          if (dropped(others, (size) => storage.used() + size + (at.undo === undo ? 0 : a.size) > QUOTA || kept + others.reduce((sum, d) => sum + (dots.loadUndo(d.id)?.length ?? 0), 0) + size > UNDO_SPACE)) emptied++
+          if (at.undo === undo && undo !== before) assert.ok(all() <= UNDO_SPACE, `steps take ${all()} of ${had}`)
+        }
       } else if (a.do === 'open link') {
         history.state = null
         const id = dots.dotId(at?.link ?? 'unknown')
@@ -123,5 +153,5 @@ test('fuzz: recent dots match a simple list', async (t) => {
       matches(JSON.stringify(a))
     }
   }))
-  t.diagnostic(`storage ran full in ${full} saves, and refused ${refused}`)
+  t.diagnostic(`storage ran full in ${full} saves, refused ${refused}, and gave up steps ${emptied} times`)
 })

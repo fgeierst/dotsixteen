@@ -7,7 +7,7 @@ This one asks how far the platform itself gets us today, and measures every step
 It is a small HTML/CSS/JS playground: one sheet with the code and a README, the live result, and one thin line of controls. In a wide window the two are side by side, in a tall one the result is on top.
 A "dot" is stored in its own link, so there is no server and no account.
 
-The whole app is one 33 kB page (gzipped). On a CPU slowed down 4x and simulated 4G it paints in about 0.3 s, and typing costs about 27 ms per key.
+The whole app is one 35 kB page (gzipped). On a CPU slowed down 4x and simulated 4G it paints in about 0.3 s, and typing costs about 27 ms per key.
 
 ## The building blocks that make it fast
 
@@ -24,7 +24,7 @@ The whole app is one 33 kB page (gzipped). On a CPU slowed down 4x and simulated
 | A spare iframe, ready before it is needed | JS edits show in about 55 ms, down from 166 |
 | `<iframe sandbox>` as a picture | The recent dots show what they look like, without storing or making images. Their scripts do not run |
 | `BroadcastChannel` | The full-page result in another tab follows edits, without a server |
-| `import()` when needed | Suggestions and Emmet (37 kB), types for the JS (63 kB), the dots and their search (9 kB), and loading and saving files (2 kB) stay out of the startup |
+| `import()` when needed | Suggestions and Emmet (37 kB), types for the JS (63 kB), formatting (24 kB), the dots and their search (9 kB), and loading and saving files (2 kB) stay out of the startup |
 | View transitions | The result slides over the code, and a new theme opens like an eye, in a few lines and never while typing |
 | Scroll-driven animations | The line below a heading shows how far that language is read. No scroll listener |
 | `@starting-style`, `linear()`, `sibling-index()` | All that springs, drops in or folds away is CSS. It loads a second after the start, and nothing moves for people who prefer that |
@@ -42,6 +42,7 @@ The whole app is one 33 kB page (gzipped). On a CPU slowed down 4x and simulated
 | WebAssembly | Brotli in WASM, fflate, lz-string, native deflate | Native: Brotli's links are 6 to 15% shorter, but it costs a 563 kB download |
 | Better suggestions | A table of names, the HTML and CSS language servers | The table, made from the servers' own data: 9 kB instead of 274 |
 | Types in JS | TypeScript 6 and 7, `@tsrs/wasm`, Tern, our own | Our own, with TypeScript's types packed into a table: 63 kB instead of 13.6 MB, and it nearly always lists the same, see [the research](docs/LANGUAGE-SERVERS.md#types-in-js) |
+| Formatting code | js-beautify, Prettier, oxfmt in WASM | js-beautify: 24 kB instead of 225 or 1,418, and it also takes half-typed code, see [why](docs/PERFORMANCE.md#formatting-js-beautify) |
 | Web worker | On and off the main thread | Worker: 1 to 3 ms blocked instead of 8 to 65 |
 | A custom interface font | Excalifont as a file, inlined, none | None: it delayed first paint by 30 to 40 ms |
 | Updating the result | New iframe, spare iframe, `innerHTML`, patching in place | Patching for HTML and CSS, a spare iframe for JS: 3 to 10 times faster, see [how](docs/PERFORMANCE.md#from-key-press-to-result) |
@@ -111,13 +112,15 @@ It takes the part after `#` of any dot link.
 | `apps/dotfive/src/core/errors.ts`, `packages/dot/src/fault.ts` | Errors of the dot: showing them, and finding their line |
 | `apps/dotfive/src/core/mirror.ts`, `apps/dotfive/src/core/follow.ts` | The result in a tab of its own: how the editor sends the dot, and the tab that shows it |
 | `packages/dot/src/patch.ts` | Applies HTML edits to the running page |
-| `packages/dot/src/worker.ts` | Off the main thread: packing the link, stopping endless loops, and finding out types |
+| `packages/dot/src/worker.ts` | Off the main thread: packing the link, stopping endless loops, finding out types, and formatting |
+| `packages/dot/src/format.ts`, `apps/dotfive/src/core/formatting.ts` | Format code: the work, in the worker, and the command and key for it |
 | `apps/dotfive/src/core/store.ts` | Loading and saving. **A server would go here** |
 | `packages/dot/src/file.ts` | Dots as HTML files and as Markdown |
 | `apps/dotfive/src/core/dots.ts` | The recent dots and their undo steps, in `localStorage` |
 | `packages/dot/src/editor/history.ts` | Undo and redo: one stack per dot, across its editors |
 | `apps/dotfive/src/core/layout.ts` | The sheet, the result and the divider |
 | `apps/dotfive/src/core/knob.ts`, `apps/dotfive/src/core/knob.css` | The two knobs, the numbers in dots, and all that moves |
+| `apps/dotfive/src/core/replay.ts` | The play key: types a dot again from its undo steps, see [how](docs/REPLAY.md) |
 | `apps/dotfive/src/core/options.ts` | The lists of options for values in CSS and HTML |
 | `apps/dotfive/src/core/keyboard.ts` | The symbols above an on-screen keyboard |
 | `apps/dotfive/src/solid` | The UI, in Solid |
@@ -132,6 +135,7 @@ It takes the part after `#` of any dot link.
 | `test/fuzz-session.test.mjs` | In any order of edits, slow saves, duplicates, Back and reloads, the link, the recent dots and the preview tabs end up with what was typed. Runs in a simulated browser, `test/browser-sim.mjs` |
 | `test/fuzz-dots.test.mjs` | The recent dots match a simple list, also when storage is full or refuses to write |
 | `test/fuzz-file.test.mjs` | Loading an HTML file loses no text; saving a dot and loading it again keeps its meaning |
+| `test/fuzz-format.test.mjs` | Formatting any piece of code changes only whitespace, and the cursor stays at its character |
 | `test/fuzz-loops.test.mjs` | Code with the loop guard behaves the same, and the guard runs once per round |
 | `test/fuzz-types.test.mjs` | At every dot, in whatever half-written code, the question for its type gets an answer, and soon |
 
@@ -148,7 +152,7 @@ A failure prints the smallest case it found and the command that replays it (`SE
 
 - **A prototype:** tested automatically in Chromium only.
 - **Links** hold about 1 MB, which is several megabytes of code. Some chat and mail apps cut off long links, so the app warns from 8 kB (about 15 kB of code).
-- **Recent dots:** the last 50 dots edited in this browser are kept, each with its undo steps and where the cursor was. When storage is full, the oldest go first. The link stays the real copy. New versions keep reading what older ones stored.
+- **Recent dots:** the last 50 dots edited in this browser are kept, each with its undo steps and where the cursor was. Undo goes back 10,000 steps. When storage is full, the undo steps of the oldest dots go first, and then the dots. The link stays the real copy. New versions keep reading what older ones stored.
 - **HTML edits** show at once, but new elements only react after the script has run again, 150 ms later. That resets the dot's state; dots without scripts keep it.
 - **Pictures of dots** are their HTML and CSS, rendered small, without scripts. A dot that a script makes shows its code instead.
 - **Open result in a new tab** shows only the result, full page, and follows your edits. It needs the editor open in the same browser: its link holds no code, so it cannot be used to show others a full-page fake under this domain. Share dots with Copy link. While that tab is open the dot runs in both, so `alert` and `fetch` happen twice. Opening another dot in the editor leaves it at its last result.
@@ -165,11 +169,13 @@ A failure prints the smallest case it found and the command that replays it (`SE
 - **The code** is one sheet that scrolls from HTML to CSS to JS. A click on a heading folds the other two away, and a second one brings them back. Pull the divider all the way over the code, or tap it, and the result has the page to itself; pull or tap it again and the code is back. With the keyboard, Enter on the divider does the same.
 - **Long lines** go on in the next row, so the code never scrolls sideways.
 - **The time knob** is undo and redo: turn it left or right, or use the arrow keys. A click undoes one step.
-- **Numbers and colors** in the code are underlined. Click one, and it is on a knob at the end of its line: drag that to the right or up, with Shift ten times as fast. Alt ↑ and ↓ do the same for the one at the cursor. In CSS, a color like `#abc` goes around the color wheel, or gets lighter and darker if it is gray. Its knob has a ring of dots with the colors to come. One like `pink` becomes the next named color, in the order of the wheel. A whole turn is one step to undo.
+- **The play key** next to it types the dot again from its first step, in the code and the result. It changes nothing that is saved: Escape goes back, and turning the knob goes on from the step that is shown. Code that calls `alert` or `fetch` only runs at the end. More in [docs/REPLAY.md](docs/REPLAY.md).
+- **Numbers and colors** in the code are underlined. Click one, and it is on a knob at the end of its line: drag that to the right or up, with Shift ten times as fast. Alt ↑ and ↓ do the same for the one at the cursor. In CSS, a color like `#abc` goes around the color wheel, or gets lighter and darker if it is gray. Its knob has a ring of dots with the colors to come. One like `pink` becomes the next named color, in the order of the wheel. A whole turn is one step to undo, and so are several of the same value with less than a second between them.
 - **Values with options**, such as `flex` in `display: flex` or `email` in `type="email"`, have a thinner line. A click, or Alt ↑ or ↓ at the cursor, lists the options; the arrow keys try them out in the result, and Escape takes that back. Only where the value is that one word: not in shorthands such as `border: 1px solid`.
 - **Errors** of the dot are in the heading of their language, 500 ms after the last key, and the number of the line is marked. Only the first one, as the others often follow from it. A click goes there and shows the whole message. It goes as soon as its line is edited. Errors in scripts of the HTML have no line number.
 - **The result** reaches the edges of the window. Shown alone, it has the page to itself.
 - **A link** from someone else opens on its result. What you change is your own copy. Your own dots open on the code, with the cursor where you left it.
+- **Format code**, in the search, tidies up HTML, CSS and JS, as one step to undo. Shift Alt F does it for the editor with the cursor. Only indentation, spaces and line breaks change; quotes, semicolons and long lines stay as you wrote them. In HTML, a line break between two elements can show as a gap if CSS puts them side by side.
 - **Copy link** copies at once, and then offers other ways to share: another app, the result in a new tab, an HTML file, or Markdown.
 - **readme.md** is for notes about the dot, in Markdown. It is saved in the link and in files, there as a comment in the head, but it is not part of the page, and it is not rendered. Copy as Markdown puts it above the code.
 - **Saving** is silent. The display only speaks up when there is something to know, such as a link that is too long.
@@ -195,7 +201,7 @@ The divider moves with the arrow keys, Home and End. The dots are a modal dialog
 | When | Because |
 |:--|:--|
 | An action has a result that is not where the focus is: copied, saved, duplicated, resized by a command | Others see it in the page |
-| A key changed the text: a suggestion, Emmet, commenting, a closing tag, undo (with what changed) | Screen readers only read out what is typed |
+| A key changed the text: a suggestion, Emmet, commenting, a closing tag, formatting, undo (with what changed) | Screen readers only read out what is typed |
 | A key did nothing, or Tab changed its meaning | Silence sounds like a broken key, or a trap |
 | Something went wrong: an error in the code, a dot is too large to save | Once, not after every pause in typing, and again when it is over |
 | The search has settled: how many results | The list gets shorter without a word |

@@ -16,7 +16,7 @@ import { median, quantile, ratioCI } from './lib/stats.mjs'
 // Budgets are for a 4x slower CPU and 4G. Times leave room for slower CI machines;
 // bytes do not vary, so they are tight. Raise one only with a reason in the commit.
 const METRICS = {
-  'startup bytes (gz)': { importance: 'critical', budget: 34_000 },
+  'startup bytes (gz)': { importance: 'critical', budget: 35_500 },
   'first paint ms': { importance: 'critical', budget: 600 },
   'editors ready ms': { importance: 'critical', budget: 700 },
   'result painted ms': { importance: 'critical', budget: 1000 },
@@ -108,9 +108,9 @@ async function measureEditing(browser, url) {
 const builds = await Promise.all(dirs.slice(0, 2).map(async (dir) => ({
   name: dir === 'dist' ? 'dist' : basename(dir),
   ...(await serve(dir)),
-  // Everything needed before the dot shows; the worker, completion, lists, types, palette, preview tab and files come later.
+  // Everything needed before the dot shows; the worker, completion, lists, types, palette, formatting, preview tab and files come later.
   samples: { 'startup bytes (gz)': [
-    ['index.html', ...readdirSync(join(dir, 'assets')).filter((f) => !/^(worker|types|complete|list|palette|follow|file)-/.test(f)).map((f) => join('assets', f))]
+    ['index.html', ...readdirSync(join(dir, 'assets')).filter((f) => !/^(worker|types|complete|list|palette|format|follow|file)-/.test(f)).map((f) => join('assets', f))]
       .reduce((sum, f) => sum + gzipSync(readFileSync(join(dir, f)), { level: 9 }).length, 0),
   ] },
 })))

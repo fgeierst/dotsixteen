@@ -16,15 +16,28 @@ const FINE_UNIT = /^(r?em|m?s|fr)\b/
 /** Degrees per step around the color wheel. */
 const HUE = 3
 
+/** What a replay needs of the time knob. */
+export type Dial = {
+  /** Turns it by so many steps, without doing them. */
+  spin: (steps: number) => void
+  /** Shows a step on the display. It stays there until it is shown for the last time. */
+  show: (now: number, all: number, last?: boolean) => void
+  /** Gives the step to screen readers. */
+  describe: (now: number, all: number) => void
+}
+
 type Held = { by: number; keys: boolean }
 
 /** Turned by dragging to the right or up, and by the arrow keys. */
 function turnable(el: HTMLElement, pixels: () => number, hold: (on: boolean) => void, turn: (held: Held) => void) {
   let [last, rest, turns, moved] = [0, 0, 0, false]
-  const by = (steps: number, keys: boolean) => {
-    turn({ by: steps, keys })
+  const spin = (steps: number) => {
     turns += Math.max(-3, Math.min(3, steps))
     el.style.setProperty('--turn', `${turns * 24}deg`)
+  }
+  const by = (steps: number, keys: boolean) => {
+    turn({ by: steps, keys })
+    spin(steps)
   }
   // The focus stays where it is: else the on-screen keyboard would close.
   el.addEventListener('mousedown', (e) => e.preventDefault())
@@ -53,13 +66,13 @@ function turnable(el: HTMLElement, pixels: () => number, hold: (on: boolean) => 
     by(steps, true)
   })
   el.addEventListener('keyup', () => hold(false))
-  return { by, wasDragged: () => moved }
+  return { by, spin, wasDragged: () => moved }
 }
 
 /** Five dots high, three wide. Each row is an octal digit. */
 const GLYPHS: Record<string, string> = { 0: '75557', 1: '26227', 2: '71747', 3: '71717', 4: '55711', 5: '74717', 6: '74757', 7: '71111', 8: '75757', 9: '75717', '-': '00700', '.': '00004', '/': '11244' }
 
-/** Shows a number on the display, in dots, over the name of the dot. It goes by itself. */
+/** Shows a number on the display, in dots, over the name of the dot. It goes by itself, unless it is to stay. */
 function createReadout() {
   const name = element('span')
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
@@ -68,7 +81,7 @@ function createReadout() {
   el.append(svg)
   document.querySelector('.screen')!.append(el)
   let timer = 0
-  return (title: string, number: string, lamp = '') => {
+  return (title: string, number: string, lamp = '', stay = false) => {
     let [x, d] = [0, '']
     for (const char of number) {
       ;[...GLYPHS[char]].forEach((row, y) => {
@@ -82,7 +95,7 @@ function createReadout() {
     el.style.setProperty('--lamp', lamp)
     el.dataset.on = ''
     clearTimeout(timer)
-    timer = window.setTimeout(() => delete el.dataset.on, 900)
+    if (!stay) timer = window.setTimeout(() => delete el.dataset.on, 900)
   }
 }
 
@@ -156,7 +169,7 @@ function turnColor(text: string) {
   }
 }
 
-export function addKnobs({ history, move, learnColors, LABELS }: App) {
+export function addKnobs({ history, move, learnColors, LABELS }: App): Dial {
   style(css)
   const read = createReadout()
   learnColors(COLORS)
@@ -164,20 +177,25 @@ export function addKnobs({ history, move, learnColors, LABELS }: App) {
   const time = document.querySelector<HTMLElement>('.bar .knob')!
   const count = () => [history.can('undo'), history.can('undo') + history.can('redo')]
   const travel = turnable(time, () => TIME, () => {}, ({ by, keys }) => {
+    // The knob takes over from a replay, at the step that it shows.
+    history.settle()
     const action = by < 0 ? 'undo' : 'redo'
     // A key says that there is nothing left. While dragging, that is where it stops.
     for (let i = Math.abs(by); i && (keys || history.can(action)); i--) move(action)
     read('time', count().join('/'))
   })
   time.addEventListener('click', () => travel.wasDragged() || travel.by(-1, true))
-  history.watch(() => {
-    const [now, all] = count()
+  const describeTime = (now: number, all: number) => {
     const said = `${now} of ${all} steps`
     if (said === time.ariaValueText) return // Most key presses add to the last step.
     time.ariaValueNow = String(now)
     time.ariaValueMin = '0'
     time.ariaValueMax = String(all)
     time.ariaValueText = said
+  }
+  history.watch(() => {
+    const [now, all] = count()
+    describeTime(now, all)
   })
 
   const sheet = document.querySelector<HTMLElement>('.code-sheet')!
@@ -228,7 +246,7 @@ export function addKnobs({ history, move, learnColors, LABELS }: App) {
     mark.textContent = text
     if (value.parentElement !== root) root.append(value)
   }
-  const describe = ({ shown, said, max, ring, at }: Turned) => {
+  const describeValue = ({ shown, said, max, ring, at }: Turned) => {
     knob.ariaLabel = `${on!.name}, on the knob`
     knob.ariaValueNow = shown
     knob.ariaValueMax = max ? String(max) : null
@@ -254,11 +272,11 @@ export function addKnobs({ history, move, learnColors, LABELS }: App) {
     // Again for each number, so that the cable is laid anew.
     patch.hidden = true
     place()
-    describe(turn(0))
+    describeValue(turn(0))
     void patch.offsetWidth
     patch.hidden = false
   }
-  const { by: turnValue } = turnable(knob, () => (on?.isName ? NAME : VALUE), (hold) => history.hold(hold ? on?.area : undefined), ({ by, keys }) => {
+  const { by: turnValue } = turnable(knob, () => (on?.isName ? NAME : VALUE), (hold) => history.hold(hold ? on?.area : undefined, on), ({ by, keys }) => {
     if (!on) return
     const { area, start, text, name, field } = on
     const turned = on.turn(by)
@@ -268,7 +286,7 @@ export function addKnobs({ history, move, learnColors, LABELS }: App) {
     area.dispatchEvent(new InputEvent('input'))
     turning = false
     place()
-    describe(turned)
+    describeValue(turned)
     // The dots only have digits. Of other colors the result says enough.
     if (on.isName) read(turned.text, '')
     else if (!turned.ring) read(name, turned.shown, `var(--${field}-lamp)`)
@@ -312,8 +330,10 @@ export function addKnobs({ history, move, learnColors, LABELS }: App) {
       else return
     }
     e.preventDefault()
-    if (!e.repeat) history.hold(area)
+    if (!e.repeat) history.hold(area, on)
     turnValue(by, true)
   }, true)
   sheet.addEventListener('keyup', () => history.hold())
+
+  return { spin: travel.spin, show: (now, all, last) => read(last ? 'time' : 'replay', `${now}/${all}`, '', !last), describe: describeTime }
 }

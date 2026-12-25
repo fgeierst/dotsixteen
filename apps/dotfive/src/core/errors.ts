@@ -75,6 +75,8 @@ export function showErrors({ session, layout, LABELS, tell }: App) {
 
   const update = () => {
     clearTimeout(timer)
+    // Most steps on the way are half a thought. When it ends, the result paints once more, and this runs again.
+    if (session.replaying()) return
     const frame = session.live()
     if (frame?.error === error) return
     const wait = typed + QUIET - performance.now()
