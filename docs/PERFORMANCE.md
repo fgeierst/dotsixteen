@@ -12,10 +12,10 @@ Modeled on Zed's [`tooling/perf`](https://github.com/zed-industries/zed/tree/mai
 | Tests marked `#[perf]` with an importance | Every metric in `bench/perf.mjs` is `critical` or `important` |
 | Runs repeat until they pass a noise floor | Many rounds, a warm-up, and a 95% interval; a change inside it is "noise" |
 | `perf-compare` of two runs | Two builds in one run, interleaved, so machine drift cancels out |
-| Regressions "shouldn't be accepted without good reason" | CI fails if a critical metric is 5% worse (important: 10%) and clear of the noise |
+| Regressions "shouldn't be accepted without good reason" | `node bench/perf.mjs <new> <old> --gate` fails if a critical metric is 5% worse (important: 10%) and clear of the noise |
 | `warn_if_gt` around slow code | A console warning for any real interaction over 100 ms (`src/core/perf.ts`) |
 
-CI also checks absolute budgets. Comparing a build with itself reports "noise" on every row, as it should.
+`npm run perf` checks absolute budgets. Comparing a build with itself reports "noise" on every row, as it should.
 
 ## Solid or Svelte: Solid, for its size
 

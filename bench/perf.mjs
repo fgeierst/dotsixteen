@@ -13,7 +13,7 @@ import { launch, openPage, taskMs, typeAndMeasure } from './lib/browser.mjs'
 import { serve } from './lib/serve.mjs'
 import { median, quantile, ratioCI } from './lib/stats.mjs'
 
-// Budgets are for a 4x slower CPU and 4G. Times leave room for slower CI machines;
+// Budgets are for a 4x slower CPU and 4G. Times leave room for slower machines;
 // bytes do not vary, so they are tight. Raise one only with a reason in the commit.
 const METRICS = {
   'startup bytes (gz)': { importance: 'critical', budget: 35_500 },
