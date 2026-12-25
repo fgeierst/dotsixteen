@@ -7,9 +7,10 @@ const ATTRS = `(?:"[^"]*"|'[^']*'|[^>"'])*`
  * The parts of a page that a dot keeps elsewhere, or adds by itself. Works on the text, not
  * on a parsed page, so that the rest of the HTML stays exactly as it was written.
  * What is in comments and in the elements of the first group belongs to them, and stays.
+ * But a comment that starts with the name README.md is the README of a saved dot.
  */
 const PARTS = new RegExp(
-  `<!--[^]*?-->|<(noscript|template|textarea|svg)(?=[\\s>/])${ATTRS}>[^]*?</\\1\\s*>|` +
+  `<!-- README\\.md\\n(?<readme>(?:(?!-->)[^])*?)\\n-->\\n?|<!--[^]*?-->|<(?<whole>noscript|template|textarea|svg)(?=[\\s>/])${ATTRS}>[^]*?</\\k<whole>\\s*>|` +
     `(?<indent>^[ \\t]*)?(?:<(?<block>style|script|title)(?=[\\s>/])(?<blockAttrs>${ATTRS})>(?<content>[^]*?)</\\k<block>\\s*>|` +
     `<(?<tag>!doctype|/?html|/?head|/?body|meta|link)(?=[\\s>/])(?<attrs>${ATTRS})>)(?<end>[ \\t]*\\n)?`,
   'gim',
@@ -42,16 +43,10 @@ function tidy(code: string) {
   return shared > 0 && shared < Infinity ? text.replace(new RegExp(`^[ \\t]{1,${shared}}`, 'gm'), '') : text
 }
 
-/** The README of a saved dot: a comment on top of the file, that starts with this name. */
-const README = /^\s*<!-- README\.md\n([^]*?)\n-->\n?/
-
 /** Splits a page into a dot, wherever in it the styles and scripts are. */
 export function fromHtml(source: string, fileName: string): Dot {
+  const page = source.replace(/\r\n?/g, '\n')
   let md = ''
-  const page = source.replace(/\r\n?/g, '\n').replace(README, (_, text) => {
-    md = text.replace(/--\\(?=\\*!?>)/g, '--')
-    return ''
-  })
   let title: string | undefined
   const styles: string[] = []
   const scripts: string[] = []
@@ -101,7 +96,11 @@ export function fromHtml(source: string, fileName: string): Dot {
   }
 
   const html = page.replace(PARTS, (all, ...rest) => {
-    const { indent, block, blockAttrs, content, tag, attrs, end } = rest.at(-1) as Record<string, string | undefined>
+    const { indent, block, blockAttrs, content, tag, attrs, end, readme } = rest.at(-1) as Record<string, string | undefined>
+    if (readme && !md) {
+      md = readme.replace(/--\\(?=\\*!?>)/g, '--')
+      return ''
+    }
     const name = (block ?? tag)?.toLowerCase()
     if (!name || !take(name, blockAttrs ?? attrs ?? '', content ?? '', rest.at(-3))) return all
     return indent !== undefined && end !== undefined ? '' : (indent ?? '') + (end ?? '')
@@ -123,7 +122,7 @@ export function toHtml({ title, html, css, js, md }: Dot): string {
   const style = lines(css).replace(/<\/(style)/gi, '<\\/$1')
   const script = lines(js).replace(/<\/(script)/gi, '<\\/$1').replaceAll('<!--', '\\x3C!--')
   // What would end the comment gets one more backslash than there is, to take off again.
-  const readme = md.trim() && `<!-- README.md${lines(md).replace(/--(?=\\*!?>)/g, '--\\')}-->\n`
+  const readme = md.trim() && ` README.md${lines(md).replace(/--(?=\\*!?>)/g, '--\\')}`
   // The HTML may be a whole page, such as the one Emmet makes of `!`. Then the rest goes into it.
   if (/<(html|head|body)[\s>]/i.test(html)) {
     const page = new DOMParser().parseFromString(html, 'text/html')
@@ -145,18 +144,20 @@ export function toHtml({ title, html, css, js, md }: Dot): string {
       meta.content = 'width=device-width'
     }
     page.title = title
+    // Below the charset, which has to be near the start.
+    if (readme) [...page.head.querySelectorAll('meta, title')].at(-1)!.after('\n', page.createComment(readme), '\n')
     if (style) add(page.head, 'style', style)
     if (script) add(page.body, 'script', script)
     // Comments may be outside of <html>, such as a license at the top.
-    return `${readme}<!doctype html>\n${[...page.childNodes].map((n) => (n === page.documentElement ? page.documentElement.outerHTML : n.nodeType === 8 ? `<!--${n.nodeValue}-->` : '')).filter(Boolean).join('\n')}\n`
+    return `<!doctype html>\n${[...page.childNodes].map((n) => (n === page.documentElement ? page.documentElement.outerHTML : n.nodeType === 8 ? `<!--${n.nodeValue}-->` : '')).filter(Boolean).join('\n')}\n`
   }
-  return `${readme}<!doctype html>
+  return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <title>${title.replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</title>
-${style && `<style>${style}</style>\n`}</head>
+${readme && `<!--${readme}-->\n`}${style && `<style>${style}</style>\n`}</head>
 <body>${lines(html) || '\n'}${script && `<script>${script}</script>\n`}</body>
 </html>
 `

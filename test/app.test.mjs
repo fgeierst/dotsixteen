@@ -1669,7 +1669,7 @@ describe('app', { concurrency: 4 }, () => {
     assert.ok((await page.evaluate(() => window.copied)).startsWith(`${text}\n\n\`\`\`html\n`))
     const [download] = await Promise.all([page.waitForEvent('download'), run(page, 'save')])
     const path = await download.path()
-    assert.ok(readFileSync(path, 'utf8').startsWith('\uFEFF<!-- README.md\n# Hello'))
+    assert.ok(readFileSync(path, 'utf8').startsWith('<!doctype html>'))
     await editor(page, 'README.md').fill('other')
     await load(page, htmlFile(readFileSync(path)))
     await page.waitForFunction((t) => document.querySelector('#md textarea')?.value === t, text)

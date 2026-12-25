@@ -36,6 +36,7 @@ function roundTrip(dot) {
   const look = (html) => {
     const doc = new DOMParser().parseFromString(html, 'text/html')
     doc.querySelectorAll('meta[charset], meta[name=viewport]').forEach((el) => el.remove())
+    for (const node of [...doc.head.childNodes]) if (node.nodeType === 8 && node.data.startsWith(' README.md\n')) node.remove()
     const bridge = doc.head.querySelector('script')
     if (bridge?.text.includes('const patch=')) bridge.remove()
     const walk = (node) => {
@@ -159,14 +160,19 @@ test('loading keeps blank lines and spaces that are part of a text', async () =>
   assert.equal((await load('<style>\n@import "a.css";\n  a {}\nb {}\n</style>')).css, '@import "a.css";\n\n  a {}\nb {}')
 })
 
-test('the README is a comment on top of the file', async () => {
-  const [plain, whole, other] = await page.evaluate(() => {
+test('the README is a comment in the head, below the title', async () => {
+  const [plain, whole, other, again] = await page.evaluate(() => {
     const { toHtml, fromHtml } = window.Files
     const dot = { title: 't', html: '<p>x</p>', css: '', js: '', md: '# Hi\n\na --> b' }
-    return [toHtml(dot), toHtml({ ...dot, html: '<!-- license -->\n<html lang="de"><body>x</body></html>' }), fromHtml('<!-- license -->\n<p>x</p>', 'a')]
+    const page = { ...dot, html: '<!-- license -->\n<html lang="de"><body>x</body></html>' }
+    const once = fromHtml(toHtml(page), 'a')
+    return [toHtml(dot), toHtml(page), fromHtml('<!-- license -->\n<p>x</p>', 'a'), [once, fromHtml(toHtml(once), 'a')]]
   })
-  assert.ok(plain.startsWith('<!-- README.md\n# Hi\n\na --\\> b\n-->\n<!doctype html>\n<html'), plain)
-  assert.ok(whole.startsWith('<!-- README.md\n# Hi\n\na --\\> b\n-->\n<!doctype html>\n<!-- license -->\n<html lang="de">'), whole)
+  const readme = '<title>t</title>\n<!-- README.md\n# Hi\n\na --\\> b\n-->\n'
+  assert.ok(plain.startsWith('<!doctype html>') && plain.includes(readme), plain)
+  assert.ok(whole.startsWith('<!doctype html>\n<!-- license -->\n<html lang="de">') && whole.includes(readme) && whole.indexOf('charset') < whole.indexOf(readme), whole)
+  assert.equal(again[0].md, '# Hi\n\na --> b')
+  assert.deepEqual(again[1], again[0], 'the second time changes nothing')
   assert.deepEqual([other.html, other.md], ['<!-- license -->\n<p>x</p>', ''], 'other comments stay')
 })
 

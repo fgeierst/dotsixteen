@@ -128,7 +128,7 @@ A failure prints the smallest case it found and the command that replays it (`SE
 - **The result** reaches the edges of the window. Shown alone, it has the page to itself.
 - **A link** from someone else opens on its result. What you change is your own copy. Your own dots open on the code, with the cursor where you left it.
 - **Copy link** copies at once, and then offers other ways to share: another app, the result in a new tab, an HTML file, or Markdown.
-- **readme.md** is for notes about the dot, in Markdown. It is saved in the link and in files, there as a comment on top, but it is not part of the page, and it is not rendered. Copy as Markdown puts it above the code.
+- **readme.md** is for notes about the dot, in Markdown. It is saved in the link and in files, there as a comment in the head, but it is not part of the page, and it is not rendered. Copy as Markdown puts it above the code.
 - **Saving** is silent. The display only speaks up when there is something to know, such as a link that is too long.
 - **On a touch screen** the time knob and the symbols that the language needs are above the on-screen keyboard. On a phone, suggestions take the place of the symbols. A tap on a number opens its knob and not the keyboard.
 
