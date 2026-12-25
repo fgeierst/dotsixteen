@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromium } from 'playwright'
-import { patch } from '../src/core/patch.ts'
+import { patch } from '../packages/dot/src/patch.ts'
 import { iterations, seed } from './fuzz.mjs'
 
 test('patching gives the same page as parsing anew', async () => {

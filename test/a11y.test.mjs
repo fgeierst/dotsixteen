@@ -60,7 +60,7 @@ async function tabTo(page, name, key = 'Tab') {
 
 /** Opens the dots with the logo. */
 const byLogo = async (page) => {
-  await page.getByRole('button', { name: 'dotfivepen, dots' }).focus()
+  await page.getByRole('button', { name: 'dotfive, dots' }).focus()
   await page.keyboard.press('Enter')
   await dots(page).waitFor()
   return whereAmI(page)
@@ -178,7 +178,7 @@ describe('accessibility', { concurrency: 4 }, () => {
   }, options)
 
   describe('by keyboard', () => {
-    const STOPS = ['Skip to HTML', 'Skip to CSS', 'Skip to JS', 'Skip to README.md', 'Skip to Result', 'HTML', 'HTML code', 'CSS', 'CSS code', 'JS', 'JS code', 'README.md', 'README.md code', 'Resize code and result', 'Inside Result', 'dotfivepen, dots', 'Time', 'Replay', 'Dot title', 'Copy link']
+    const STOPS = ['Skip to HTML', 'Skip to CSS', 'Skip to JS', 'Skip to README.md', 'Skip to Result', 'HTML', 'HTML code', 'CSS', 'CSS code', 'JS', 'JS code', 'README.md', 'README.md code', 'Resize code and result', 'Inside Result', 'dotfive, dots', 'Time', 'Replay', 'Dot title', 'Copy link']
 
     // Too narrow for the replay key. The search has it.
     const stops = (mode) => STOPS.filter((name) => name !== 'Replay' || mode !== 'zoomed to 400%')
@@ -297,7 +297,7 @@ describe('accessibility', { concurrency: 4 }, () => {
       await leaveClipboard(page)
       assert.equal(await byLogo(page), 'Search dots and commands')
       await tabTo(page, 'Fork')
-      assert.equal(await keys(page, 'Enter'), 'dotfivepen, dots')
+      assert.equal(await keys(page, 'Enter'), 'dotfive, dots')
       await said(page, 'Forked')
       assert.equal(await lastSpoken(page), 'Forked: this is now Tree 2')
       await tabTo(page, 'Copy link')
@@ -346,20 +346,20 @@ describe('accessibility', { concurrency: 4 }, () => {
       await (await chooser).setFiles(file('photo.png', 'image/png'))
       await page.getByText('Not loaded').waitFor()
       assert.equal(await lastSpoken(page), 'Not loaded: this is not an HTML file')
-      assert.equal(await whereAmI(page), 'dotfivepen, dots')
+      assert.equal(await whereAmI(page), 'dotfive, dots')
       await byLogo(page)
       await tabTo(page, 'Open a file')
       const again = page.waitForEvent('filechooser')
       await page.keyboard.press('Enter')
       await (await again).setFiles(file('mine.html', 'text/html'))
       await reopened(page, 'mine')
-      assert.equal(await page.title(), 'mine · dotfivepen', 'the title tells what has opened')
+      assert.equal(await page.title(), 'mine · dotfive', 'the title tells what has opened')
     })
 
     scenario('go back to an earlier dot', async (page) => {
       await twoDots(page)
       await byLogo(page)
-      assert.equal(await keys(page, 'Escape'), 'dotfivepen, dots')
+      assert.equal(await keys(page, 'Escape'), 'dotfive, dots')
       await byLogo(page)
       assert.equal(await keys(page, 'Tab'), 'New dot')
       assert.match(await keys(page, 'Tab', 'Tab', 'Tab', 'Tab'), /^Second/)
@@ -368,7 +368,7 @@ describe('accessibility', { concurrency: 4 }, () => {
       assert.match(await keys(page, 'Tab'), /^First/)
       await page.keyboard.press('Enter')
       await reopened(page, 'First')
-      assert.equal(await page.title(), 'First · dotfivepen')
+      assert.equal(await page.title(), 'First · dotfive')
     })
 
     scenario('switch the theme', async (page) => {
@@ -381,10 +381,10 @@ describe('accessibility', { concurrency: 4 }, () => {
     })
 
     scenario('show the result alone, and resize it', async (page) => {
-      const divider = page.getByRole('separator', { name: 'Resize code and result' })
+      const divider = page.getByRole('separator')
       const says = () => divider.evaluate((e) => [document.querySelector('main').dataset.view, e.ariaValueNow, e.ariaValueText])
       await divider.focus()
-      assert.equal(await keys(page, 'Enter'), 'Resize code and result', 'the focus stays')
+      assert.equal(await keys(page, 'Enter'), 'Show code', 'the focus stays')
       assert.deepEqual(await says(), ['result', '0', 'Result alone'])
       assert.deepEqual(await spoken(page), [], 'the divider says it itself')
       await keys(page, 'ArrowLeft')
@@ -645,7 +645,7 @@ describe('accessibility', { concurrency: 4 }, () => {
       const width = () => page.getByRole('region', { name: 'Result', exact: true }).evaluate((e) => e.offsetWidth)
       for (const [name, sign] of [['result', 1], ['code', -1]]) {
         const before = await width()
-        await say(page, 'dotfivepen, dots')
+        await say(page, 'dotfive, dots')
         await dots(page).waitFor()
         await page.keyboard.type('enlarge') // Dictated.
         await say(page, `Enlarge ${name}`, 'option')
@@ -669,11 +669,11 @@ describe('accessibility', { concurrency: 4 }, () => {
     scenario('the dots and what follows on copying', async (page) => {
       await makeDot(page, 'Tree', '<p>1</p>')
       await leaveClipboard(page)
-      await say(page, 'dotfivepen, dots')
+      await say(page, 'dotfive, dots')
       await dots(page).waitFor()
       await say(page, 'Fork')
       await said(page, 'Forked')
-      await say(page, 'dotfivepen, dots')
+      await say(page, 'dotfive, dots')
       await dots(page).waitFor()
       await say(page, 'Back to Tree 2')
       await closed(page)
@@ -681,7 +681,7 @@ describe('accessibility', { concurrency: 4 }, () => {
       await page.getByRole('heading', { name: 'Link copied' }).waitFor()
       await say(page, 'Copy as Markdown')
       await page.getByRole('heading', { name: 'Copied as Markdown' }).waitFor()
-      await say(page, 'dotfivepen, dots')
+      await say(page, 'dotfive, dots')
       await dots(page).waitFor()
       await page.keyboard.type('dark') // Dictated.
       await say(page, 'Dark theme', 'option')

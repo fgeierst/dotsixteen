@@ -1,4 +1,4 @@
-# dotfivepen
+# dotfive
 
 **A research prototype: what could a browser-first code editor look like, built with modern web techniques?**
 
@@ -47,7 +47,7 @@ The whole app is one 35 kB page (gzipped). On a CPU slowed down 4x and simulated
 | A custom interface font | Excalifont as a file, inlined, none | None: it delayed first paint by 30 to 40 ms |
 | Updating the result | New iframe, spare iframe, `innerHTML`, patching in place | Patching for HTML and CSS, a spare iframe for JS: 3 to 10 times faster, see [how](docs/PERFORMANCE.md#from-key-press-to-result) |
 
-All numbers, methods and caveats: [docs/PERFORMANCE.md](docs/PERFORMANCE.md). Speed budgets, modeled on [Zed's](https://github.com/zed-industries/zed/tree/main/tooling/perf), run in CI.
+All numbers, methods and caveats: [docs/PERFORMANCE.md](docs/PERFORMANCE.md). Speed budgets, modeled on [Zed's](https://github.com/zed-industries/zed/tree/main/tooling/perf), are checked by `npm run perf`.
 
 ## Run it
 
@@ -63,31 +63,68 @@ npm run deploy   # build and upload to Cloudflare
 
 `dist/` works on any static host at the root of a domain.
 
+## Put a dot on another page
+
+`npm run build` also makes `dist/embed`: the `<dot-five>` element, and a page for an `<iframe>`.
+
+```html
+<script type="module" src="https://YOUR-HOST/embed/dot-five.js"></script>
+<dot-five label="Card">
+  <pre data-lang="html">&lt;button>Press&lt;/button></pre>
+  <pre data-lang="css">button { color: teal }</pre>
+</dot-five>
+```
+
+| | |
+|:--|:--|
+| `src` | A link to a dot, in place of the `<pre>` elements |
+| `view` | `split` (as without it), `code` or `result` |
+| `label` | What screen readers call it. Give each dot on a page its own |
+| `el.dot` | Its title and code. Set it to start with something else |
+| `change` | The event after each edit |
+| `await el.check('return document.title')` | Runs the body of an async function inside the dot, once that shows the last edit. For feedback, not for grades: a dot can fake the answer |
+
+The page sets its height and its colors: `dot-five { --bg: …; --text: … }`, see `packages/dot/src/dot-five.css`. Without JavaScript the page shows the `<pre>` elements. The host has to send `Access-Control-Allow-Origin` for `/embed`, as `apps/dotfive/public/_headers` does.
+
+**With a content security policy** the element needs `script-src 'unsafe-inline' https://YOUR-HOST; worker-src blob: https://YOUR-HOST`, because a dot inherits the policy of the page. Where that is not possible, as in many an LMS, use the page. It only needs to be allowed in a frame:
+
+```html
+<iframe title="Card" src="https://YOUR-HOST/embed/?view=split#dot=1…" width="100%" height="500"></iframe>
+```
+
+It takes the part after `#` of any dot link.
+
 ## Where things are
 
 | Where | What |
 |:--|:--|
-| `src/editor` | The code editor: a native `<textarea>` with highlighted lines painted below it |
-| `src/editor/complete.ts` | Suggestions and [Emmet](https://docs.emmet.io) on Tab; loads when an editor is first focused |
-| `src/types` | What an object in the JS has, for the suggestions. Its table of the browser's types is made by `build/types.ts` |
-| `src/core/palette.ts` | The dots, the search, and what follows on Copy link; `commands.ts` opens them and hands them what the app can do |
-| `src/core/session.ts` | What happens after an edit: render, save |
-| `src/core/preview.ts` | The sandboxed result: double buffered, with a spare frame |
-| `src/core/errors.ts`, `src/core/fault.ts` | Errors of the dot: showing them, and finding their line |
-| `src/core/mirror.ts`, `src/core/follow.ts` | The result in a tab of its own: how the editor sends the dot, and the tab that shows it |
-| `src/core/patch.ts` | Applies HTML edits to the running page |
-| `src/core/worker.ts` | Off the main thread: packing the link, stopping endless loops, finding out types, and formatting |
-| `src/core/format.ts`, `src/core/formatting.ts` | Format code: the work, in the worker, and the command and key for it |
-| `src/core/store.ts` | Loading and saving. **A server would go here** |
-| `src/core/file.ts` | Dots as HTML files and as Markdown |
-| `src/core/dots.ts` | The recent dots and their undo steps, in `localStorage` |
-| `src/editor/history.ts` | Undo and redo: one stack per dot, across its editors |
-| `src/core/layout.ts` | The sheet, the result and the divider |
-| `src/core/knob.ts`, `src/core/knob.css` | The two knobs, the numbers in dots, and all that moves |
-| `src/core/replay.ts` | The play key: types a dot again from its undo steps, see [how](docs/REPLAY.md) |
-| `src/core/options.ts` | The lists of options for values in CSS and HTML |
-| `src/core/keyboard.ts` | The symbols above an on-screen keyboard |
-| `src/solid` | The UI, in Solid |
+| `packages/dot` | What other pages can use: running a dot, the editor, and `<dot-five>`, which is both. Knows nothing about links in the address bar, saving, or the app |
+| `packages/dot/src/dot-five.ts` | The `<dot-five>` element |
+| `packages/dot/src/runner.ts` | What an edit does to the result: patch it or run it again, and when |
+| `apps/dotfive` | The app, which uses the package from source |
+| `apps/dotfive/embed` | The page for an `<iframe>` |
+| `packages/dot/src/editor` | The code editor: a native `<textarea>` with highlighted lines painted below it |
+| `packages/dot/src/editor/complete.ts` | Suggestions and [Emmet](https://docs.emmet.io) on Tab; loads when an editor is first focused |
+| `packages/dot/src/types` | What an object in the JS has, for the suggestions. Its table of the browser's types is made by `packages/dot/build/types.ts` |
+| `apps/dotfive/src/core/palette.ts` | The dots, the search, and what follows on Copy link; `commands.ts` opens them and hands them what the app can do |
+| `apps/dotfive/src/core/session.ts` | Saving, copies, and moving between dots |
+| `packages/dot/src/preview.ts` | The sandboxed result: double buffered, with a spare frame |
+| `apps/dotfive/src/core/errors.ts`, `packages/dot/src/fault.ts` | Errors of the dot: showing them, and finding their line |
+| `apps/dotfive/src/core/mirror.ts`, `apps/dotfive/src/core/follow.ts` | The result in a tab of its own: how the editor sends the dot, and the tab that shows it |
+| `apps/dotfive/src/core/tint.ts` | Gives the browser's bars the background of the dot |
+| `packages/dot/src/patch.ts` | Applies HTML edits to the running page |
+| `packages/dot/src/worker.ts` | Off the main thread: packing the link, stopping endless loops, finding out types, and formatting |
+| `packages/dot/src/format.ts`, `apps/dotfive/src/core/formatting.ts` | Format code: the work, in the worker, and the command and key for it |
+| `apps/dotfive/src/core/store.ts` | Loading and saving. **A server would go here** |
+| `packages/dot/src/file.ts` | Dots as HTML files and as Markdown |
+| `apps/dotfive/src/core/dots.ts` | The recent dots and their undo steps, in `localStorage` |
+| `packages/dot/src/editor/history.ts` | Undo and redo: one stack per dot, across its editors |
+| `apps/dotfive/src/core/layout.ts` | The sheet, the result and the divider |
+| `apps/dotfive/src/core/knob.ts`, `apps/dotfive/src/core/knob.css` | The two knobs, the numbers in dots, and all that moves |
+| `apps/dotfive/src/core/replay.ts` | The play key: types a dot again from its undo steps, see [how](docs/REPLAY.md) |
+| `apps/dotfive/src/core/options.ts` | The lists of options for values in CSS and HTML |
+| `apps/dotfive/src/core/keyboard.ts` | The symbols above an on-screen keyboard |
+| `apps/dotfive/src/solid` | The UI, in Solid |
 
 ## Fuzz tests
 
@@ -130,20 +167,20 @@ A failure prints the smallest case it found and the command that replays it (`SE
 
 ## How it works
 
-- **The code** is one sheet that scrolls from HTML to CSS to JS. A click on a heading folds the other two away, and a second one brings them back. Pull the divider all the way over the code, or tap it, and the result has the page to itself; pull or tap it again and the code is back. With the keyboard, Enter on the divider does the same.
+- **The code** is one sheet that scrolls from HTML to CSS to JS. A click on a heading folds the other two away, and a second one brings them back. Pull the divider all the way over the code, or tap it, and the result has the page to itself; the divider is then a key that floats over it, “Show code”: tap or pull it, and the code is back. With the keyboard, Enter on the divider does the same.
 - **Long lines** go on in the next row, so the code never scrolls sideways.
 - **The time knob** is undo and redo: turn it left or right, or use the arrow keys. A click undoes one step.
 - **The play key** next to it types the dot again from its first step, in the code and the result. It changes nothing that is saved: Escape goes back, and turning the knob goes on from the step that is shown. Code that calls `alert` or `fetch` only runs at the end. More in [docs/REPLAY.md](docs/REPLAY.md).
 - **Numbers and colors** in the code are underlined. Click one, and it is on a knob at the end of its line: drag that to the right or up, with Shift ten times as fast. Alt ↑ and ↓ do the same for the one at the cursor. In CSS, a color like `#abc` goes around the color wheel, or gets lighter and darker if it is gray. Its knob has a ring of dots with the colors to come. One like `pink` becomes the next named color, in the order of the wheel. A whole turn is one step to undo, and so are several of the same value with less than a second between them.
 - **Values with options**, such as `flex` in `display: flex` or `email` in `type="email"`, have a thinner line. A click, or Alt ↑ or ↓ at the cursor, lists the options; the arrow keys try them out in the result, and Escape takes that back. Only where the value is that one word: not in shorthands such as `border: 1px solid`.
 - **Errors** of the dot are in the heading of their language, 500 ms after the last key, and the number of the line is marked. Only the first one, as the others often follow from it. A click goes there and shows the whole message. It goes as soon as its line is edited. Errors in scripts of the HTML have no line number.
-- **The result** reaches the edges of the window. Shown alone, it has the page to itself.
+- **The result** reaches the edges of the window. Shown alone, it has the page to itself. The browser's own bars, where they take a color from the page, get the background color of the dot.
 - **A link** from someone else opens on its result. What you change is your own copy. Your own dots open on the code, with the cursor where you left it.
 - **Format code**, in the search, tidies up HTML, CSS and JS, as one step to undo. Shift Alt F does it for the editor with the cursor. Only indentation, spaces and line breaks change; quotes, semicolons and long lines stay as you wrote them. In HTML, a line break between two elements can show as a gap if CSS puts them side by side.
 - **Copy link** copies at once, and then offers other ways to share: another app, the result in a new tab, an HTML file, or Markdown.
 - **readme.md** is for notes about the dot, in Markdown. It is saved in the link and in files, there as a comment in the head, but it is not part of the page, and it is not rendered. Copy as Markdown puts it above the code.
 - **Saving** is silent. The display only speaks up when there is something to know, such as a link that is too long.
-- **On a touch screen** the time knob and the symbols that the language needs are above the on-screen keyboard. On a phone, suggestions take the place of the symbols. A tap on a number or a color opens its knob and not the keyboard. The keyboard does not change how code and result are arranged.
+- **On a touch screen** the time knob and the symbols that the language needs are above the on-screen keyboard. They show while an editor has the focus. On a phone, suggestions take the place of the symbols. A tap on a number or a color opens its knob and not the keyboard. The keyboard does not change how code and result are arranged.
 
 ## Dots and search
 
@@ -180,3 +217,7 @@ It stays silent about indenting, about autosave, about every update of the resul
 
 `npm test` checks all this. Every test of the app ends with a check by axe; `test/a11y.test.mjs` opens every view in seven modes, and walks through the keyboard flows, where after each key the focus must be visible, marked and named.
 It checks what screen readers and voice control are given, not what they make of it: **it has not been tested with real ones yet.**
+
+## License
+
+[MIT](LICENSE). The code of others that goes into the build is listed in `dist/licenses.txt`.

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { parse } from 'acorn'
 import * as fc from 'fast-check'
-import { makeTypes } from '../build/types.ts'
-import { engine } from '../src/types/engine.ts'
+import { makeTypes } from '../packages/dot/build/types.ts'
+import { engine } from '../packages/dot/src/types/engine.ts'
 import { check, mostlyChecked } from './fuzz.mjs'
 
 const { names } = engine(makeTypes(), parse)

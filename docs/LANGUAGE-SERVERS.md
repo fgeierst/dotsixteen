@@ -6,7 +6,7 @@
 
 **Ship the language servers' data before their code.** A 9 kB table of names and values, taken from Microsoft's HTML and CSS services, is enough for the 17 cases we tested. The services themselves cost 274 kB and add no further names in those cases.
 
-1. **Built:** the table, a scan for custom properties, and better JS members, all in `src/editor/complete.ts`. It finds 17 of 17 expected suggestions, against 8 before.
+1. **Built:** the table, a scan for custom properties, and better JS members, all in `packages/dot/src/editor/complete.ts`. It finds 17 of 17 expected suggestions, against 8 before.
 2. **If descriptions, hover or error checking are wanted:** run the HTML and CSS services in their own worker, loaded on first focus.
 3. **Built:** types in JS, with a small engine of our own instead of TypeScript. It is a 63 kB download, so it is on for everyone. See [Types in JS](#types-in-js).
 
@@ -101,7 +101,7 @@ Latency was taken on the main thread, because the CPU slowdown does not reach wo
 
 TypeScript 7 was in the app for a day, as a setting with a 14 MB download and about 160 MB of memory. So we looked for the same suggestions at a radically lower price.
 
-**What we chose:** suggestions need one answer, "what does the thing before this dot have?", and no error checking. That takes about 700 lines (`src/types`) and a table of the browser's types, which the build makes from TypeScript's own files (`build/types.ts`).
+**What we chose:** suggestions need one answer, "what does the thing before this dot have?", and no error checking. That takes about 700 lines (`packages/dot/src/types`) and a table of the browser's types, which the build makes from TypeScript's own files (`packages/dot/build/types.ts`).
 
 | Option | Download | Memory | Knows, of 132 | Wrong, of 168 | Per suggestion |
 |:--|--:|--:|--:|--:|--:|
@@ -149,7 +149,7 @@ Monaco and Zed run the same HTML and CSS engines, and both keep them off the thr
 
 ```mermaid
 flowchart TB
-  subgraph dot [dotfivepen]
+  subgraph dot [dotfive]
     d1["Textarea, complete.ts<br>makes the suggestions itself"] <-->|postMessage| d2["worker.ts<br>packs links, guards loops, finds types"]
   end
   subgraph monaco [Monaco: a web worker each]
@@ -192,11 +192,11 @@ flowchart LR
     words["The dot<br>classes, ids, other words"] --> complete
   end
   complete <-.-> services["Step 2: HTML and CSS services<br>own worker, on first focus"]
-  complete <--> types["Step 3: src/types in worker.ts<br>what the thing before the dot has"]
+  complete <--> types["Step 3: packages/dot/src/types in worker.ts<br>what the thing before the dot has"]
   style services stroke-dasharray: 5 4
 ```
 
-**Step 1: better names, no server (built).** The build makes the table (`vite.config.ts`), and the browser drops the CSS names it does not know. Custom properties are collected with their `--`.
+**Step 1: better names, no server (built).** The build makes the table (`packages/dot/build/plugins.ts`), and the browser drops the CSS names it does not know. Custom properties are collected with their `--`.
 
 **Step 2: HTML and CSS services**
 
@@ -208,12 +208,12 @@ flowchart LR
 
 **Step 3: types in JS (built).** See [above](#types-in-js).
 
-For step 2, add the new chunk's name to the pattern in `bench/perf.mjs` that lists what loads later. Otherwise CI counts it as startup size.
+For step 2, add the new chunk's name to the pattern in `bench/perf.mjs` that lists what loads later. Otherwise `npm run perf` counts it as startup size.
 
 ## Risks and open questions
 
 - **We maintain the engine ourselves.** New syntax comes with acorn and new browser APIs with TypeScript's files, but a new way to infer a type is ours to write.
-- **The build still needs TypeScript 6**, to read those files: version 7 has no parser that other programs can call. If the files change so that `build/types.ts` no longer understands them, `test/types.test.mjs` fails.
+- **The build still needs TypeScript 6**, to read those files: version 7 has no parser that other programs can call. If the files change so that `packages/dot/build/types.ts` no longer understands them, `test/types.test.mjs` fails.
 - **The quality test is small**, and we wrote its programs ourselves.
 - **Step 2 was not measured inside the app**, and nothing on a real phone.
 - **Screen readers need a decision.** Descriptions and signatures are more to read out while typing.
