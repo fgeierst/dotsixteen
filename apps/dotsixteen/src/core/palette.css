@@ -40,7 +40,7 @@
   @media (forced-colors: active) { input:focus { outline: 2px solid Highlight; outline-offset: -2px; } }
 }
 /* Its own ring stays inside, because these clip. */
-.browse, #palette-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.browse, #palette-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--muted) transparent; }
 .picture {
   position: relative;
   flex: none;

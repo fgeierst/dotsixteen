@@ -27,6 +27,9 @@
   max-width: min(34rem, 100vw - 2rem);
   max-height: 40vh;
   overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--muted) transparent;
+  overscroll-behavior: contain;
   padding: 0.625rem 0.875rem;
   border: 1px solid var(--line);
   border-radius: 0.4375rem;

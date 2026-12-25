@@ -11,4 +11,4 @@ dot-sixteen { height: 100%; }
 footer { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.25rem 0.75rem; }
 p { margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 a { flex: none; padding: 0.25rem 0; color: inherit; }
-a:focus-visible { outline: 2px solid; outline-offset: 2px; }
+a:focus-visible { outline: 2px solid; outline-offset: 3px; }

@@ -5,6 +5,26 @@
   --spring: linear(0, 0.29 11%, 0.8 25%, 1.05 36%, 1.09 44%, 1.04 58%, 0.99 74%, 1);
 }
 
+/* The ring goes around the part that turns, or that is there to be grabbed. That one is over the code and the result:
+   its halo keeps it apart from any dot. */
+.knob:focus-visible { outline: none; &::before { outline: 2px solid var(--text); outline-offset: 2px; } }
+[data-view='code'] [role='separator']:focus-visible {
+  outline: none;
+  z-index: 2;
+  &::after { background: var(--text); color: var(--text); }
+  &::before { content: ''; position: absolute; inset: 0; margin: auto; width: 2.75rem; height: 0.75rem; border-radius: 1rem; background: var(--case); outline: 2px solid var(--text); box-shadow: 0 0 0 4px var(--bg); }
+  [data-wide] &::before { inset: 0 -0.5rem; width: 0.75rem; height: 2.75rem; }
+  &:active::before { display: none; }
+}
+[data-view='result'] [role='separator']:focus-visible { outline-offset: 2px; box-shadow: 0 0 0 2px var(--bg), 0 0 0 6px var(--bg); }
+
+/* While a file is dragged over the page. The result would keep the drop to itself. */
+[data-dropping] {
+  main { outline: 2px dashed var(--text); outline-offset: -4px; }
+  main > * { opacity: 0.5; }
+  iframe { pointer-events: none; }
+}
+
 /* A number that is on the knob, and the line behind it, where the cable starts. */
 .value {
   position: absolute;

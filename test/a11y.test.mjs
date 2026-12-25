@@ -21,13 +21,14 @@ async function whereAmI(page) {
       const hit = document.elementFromPoint((x1 + x2) / 2, (y1 + y2) / 2)
       if (!el.contains(hit) && !hit?.contains(el)) problems.push(`covered by ${hit?.outerHTML.slice(0, 80)}`)
     }
-    const outlined = [[el], [el.querySelector('.picture')], [el.closest('.preview'), '::after']].some(([e, part]) => {
+    const outlined = [[el], [el.closest('.screen')], [el.matches('[role=slider], [role=separator]') && el, '::before'], [el.closest('.preview'), '::after']].some(([e, part]) => {
       const { outlineStyle, outlineWidth } = e ? getComputedStyle(e, part) : {}
       return outlineStyle && outlineStyle !== 'none' && parseFloat(outlineWidth) >= 1
     })
-    // The editors and the search have no frame: their text cursor shows it.
+    // An editor has no frame, but its text cursor and a bar at its side.
     const cursor = el.matches('.code textarea, #dots input') && getComputedStyle(el).caretColor
-    const marked = outlined || (cursor && !/^rgba\(.*, 0\)$/.test(cursor))
+    const bar = !el.matches('.code textarea') || getComputedStyle(el.closest('section'), '::before').width === '4px'
+    const marked = outlined || (cursor && bar && !/^rgba\(.*, 0\)$/.test(cursor))
     if (!marked) problems.push('no focus indicator')
     return { name, problems }
   })
