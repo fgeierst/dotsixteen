@@ -3,6 +3,7 @@ import { FIELDS, type Field, type Dot } from '@dotfive/dot/dot'
 import { createMirror } from './mirror'
 import { createRunner } from '@dotfive/dot/runner'
 import { loadUndo, openDot, rememberDot, saveUndo } from './dots'
+import { tint } from './tint'
 import { currentDot, forkDot, packDot, saveDot } from './store'
 
 const SAVE_DELAY = 300
@@ -103,7 +104,7 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
   })
 
   refresh()
-  const runner = createRunner(previewHost, dot, { onRender: mirror.render, onUpdate: mirror.update })
+  const runner = createRunner(previewHost, dot, { onRender: mirror.render, onUpdate: mirror.update, onBackground: tint })
 
   /** Returns false if nothing changed. */
   const edit = (field: Field | 'title', value: string): boolean => {

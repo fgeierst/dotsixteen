@@ -8,11 +8,12 @@ import { openChannel, VIEW } from './core/mirror'
 import { randomName } from './core/name'
 import { createPreview } from '@dotfive/dot/preview'
 import { isKnown, loadDot } from './core/store'
+import { tint } from './core/tint'
 
 const app = document.getElementById('app')!
 const view = new URLSearchParams(location.hash.slice(1)).get(VIEW)
 
-if (view) (await import('./core/follow')).follow(app, view, { openChannel, createPreview, param: VIEW })
+if (view) (await import('./core/follow')).follow(app, view, { openChannel, createPreview: (host, onStale) => createPreview(host, onStale, { onBackground: tint }), param: VIEW })
 else await edit()
 
 async function edit() {

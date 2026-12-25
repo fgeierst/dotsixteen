@@ -208,7 +208,7 @@ flowchart LR
 
 **Step 3: types in JS (built).** See [above](#types-in-js).
 
-For step 2, add the new chunk's name to the pattern in `bench/perf.mjs` that lists what loads later. Otherwise CI counts it as startup size.
+For step 2, add the new chunk's name to the pattern in `bench/perf.mjs` that lists what loads later. Otherwise `npm run perf` counts it as startup size.
 
 ## Risks and open questions
 
