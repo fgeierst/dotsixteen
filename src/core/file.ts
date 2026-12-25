@@ -42,14 +42,20 @@ function tidy(code: string) {
   return shared > 0 && shared < Infinity ? text.replace(new RegExp(`^[ \\t]{1,${shared}}`, 'gm'), '') : text
 }
 
+/** The README of a saved dot: a comment on top of the file, that starts with this name. */
+const README = /^\s*<!-- README\.md\n([^]*?)\n-->\n?/
+
 /** Splits a page into a dot, wherever in it the styles and scripts are. */
 export function fromHtml(source: string, fileName: string): Dot {
-  const page = source.replace(/\r\n?/g, '\n')
+  let md = ''
+  const page = source.replace(/\r\n?/g, '\n').replace(README, (_, text) => {
+    md = text.replace(/--\\(?=\\*!?>)/g, '--')
+    return ''
+  })
   let title: string | undefined
   const styles: string[] = []
   const scripts: string[] = []
   const imports: string[] = []
-  const readmes: string[] = []
   const kept = new Set<string>()
   const lastStyle = [...page.matchAll(PARTS)].findLast(({ groups }) => groups!.block?.toLowerCase() === 'style')?.index ?? -1
 
@@ -85,10 +91,6 @@ export function fromHtml(source: string, fileName: string): Dot {
       if (css) styles.push(media && !/^all$/i.test(media) ? `@media ${media} {\n${css}\n}` : css)
       return true
     }
-    if (el.hasAttribute('data-readme')) {
-      readmes.push(content.replace(/^\n|\n$/g, '').replace(/<\\(\\*)(?=\/script|!--)/gi, '<$1'))
-      return true
-    }
     if (el.hasAttribute('src') || el.hasAttribute('nomodule') || !JS_TYPE.test(get('type')) || PLACED.test(content)) return false
     const js = tidy(content)
     // All scripts become one. One that does not fit in, such as a module with imports, stays.
@@ -109,7 +111,7 @@ export function fromHtml(source: string, fileName: string): Dot {
     html: tidy(EXACT.test(html) ? html : html.replace(/\n(?:[ \t]*\n){2,}/g, '\n\n')),
     css: [imports.join('\n'), ...styles].filter(Boolean).join('\n\n'),
     js: scripts.join('\n\n'),
-    md: readmes.join('\n\n'),
+    md,
   }
 }
 
@@ -120,8 +122,8 @@ export function toHtml({ title, html, css, js, md }: Dot): string {
   // Escaped as in preview.ts.
   const style = lines(css).replace(/<\/(style)/gi, '<\\/$1')
   const script = lines(js).replace(/<\/(script)/gi, '<\\/$1').replaceAll('<!--', '\\x3C!--')
-  // In a script that never runs, so that the page stays the same. One more backslash than there is, to take off again.
-  const readme = lines(md).replace(/<(?=\\*(\/script|!--))/gi, '<\\')
+  // What would end the comment gets one more backslash than there is, to take off again.
+  const readme = md.trim() && `<!-- README.md${lines(md).replace(/--(?=\\*!?>)/g, '--\\')}-->\n`
   // The HTML may be a whole page, such as the one Emmet makes of `!`. Then the rest goes into it.
   if (/<(html|head|body)[\s>]/i.test(html)) {
     const page = new DOMParser().parseFromString(html, 'text/html')
@@ -144,22 +146,17 @@ export function toHtml({ title, html, css, js, md }: Dot): string {
     }
     page.title = title
     if (style) add(page.head, 'style', style)
-    if (readme) {
-      const el = add(page.head, 'script', readme)
-      el.setAttribute('type', 'text/markdown')
-      el.setAttribute('data-readme', '')
-    }
     if (script) add(page.body, 'script', script)
     // Comments may be outside of <html>, such as a license at the top.
-    return `<!doctype html>\n${[...page.childNodes].map((n) => (n === page.documentElement ? page.documentElement.outerHTML : n.nodeType === 8 ? `<!--${n.nodeValue}-->` : '')).filter(Boolean).join('\n')}\n`
+    return `${readme}<!doctype html>\n${[...page.childNodes].map((n) => (n === page.documentElement ? page.documentElement.outerHTML : n.nodeType === 8 ? `<!--${n.nodeValue}-->` : '')).filter(Boolean).join('\n')}\n`
   }
-  return `<!doctype html>
+  return `${readme}<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <title>${title.replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</title>
-${style && `<style>${style}</style>\n`}${readme && `<script type="text/markdown" data-readme>${readme}</script>\n`}</head>
+${style && `<style>${style}</style>\n`}</head>
 <body>${lines(html) || '\n'}${script && `<script>${script}</script>\n`}</body>
 </html>
 `

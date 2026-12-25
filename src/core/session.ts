@@ -273,7 +273,8 @@ export async function saveHtml({ dot, report }: Session): Promise<string | void>
   try {
     const { toHtml, fileName } = await import('./file')
     const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob([toHtml(dot)], { type: 'text/html' }))
+    // The mark says that it is UTF-8: below a long README, browsers may not find the <meta> that does.
+    a.href = URL.createObjectURL(new Blob(['\uFEFF', toHtml(dot)], { type: 'text/html' }))
     a.download = fileName(dot.title)
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 60_000)
