@@ -122,6 +122,8 @@ export function createTokenizer(language: string) {
  */
 export function tokenize(text: string, language: string, limit = text.length, resumable = [0]): Token[] {
   const base = grammars[language]
+  // What the last lines are can depend on what follows, as a selector on its brace.
+  limit = Math.min(text.length, limit + REACH)
   const tokens: Token[] = []
   // Per pattern, its next match: most patterns match rarely, so most lookups are free.
   const next = new Map<string, Match>()

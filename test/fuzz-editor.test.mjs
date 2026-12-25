@@ -283,3 +283,10 @@ test('fuzz: editing and undo keep every text intact', async (t) => {
   }))
   t.diagnostic(JSON.stringify(total))
 })
+
+test('the last lines are colored by what follows them, also when that is not rendered', async () => {
+  const start = ['', '/* c */\na, b:hover {\n  color: red;\n}\n'.repeat(4), '']
+  const actions = [{ do: 'select', pane: 1, from: 0, to: 1006 }, { do: 'paste', pane: 1, text: '' }, { do: 'undo', pane: 0, times: 1 }, { do: 'enter', pane: 1, wait: 0 }]
+  const { error } = await page.evaluate(([fields, start, actions]) => window.runCase(fields, start, actions), [FIELDS, start, actions])
+  if (error) throw new Error(error)
+})
