@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe } from 'node:test'
-import { accessible, catchCopies, closed, createScenarios, dots, editor, keyboard, leaveClipboard, makeDot, newDot, openDots, press, reopened, result, run, said, saved, search, settled, spoken, tile, write } from './harness.mjs'
+import { accessible, catchCopies, closed, createScenarios, dots, editor, keyboard, leaveClipboard, makeDot, newDot, openDots, press, tapDivider, reopened, result, run, said, saved, search, settled, spoken, tile, write } from './harness.mjs'
 
 /** Where the focus is, by its accessible name. Fails if a keyboard user could not tell: focus lost, off screen, covered or not marked. */
 async function whereAmI(page) {
@@ -112,7 +112,7 @@ const VIEWS = {
     await dots(page).locator('.snippet').waitFor()
   },
   'the search, with nothing found': (page) => search(page, 'zzz'),
-  'the result alone': (page) => press(page, 'Result'),
+  'the result alone': (page) => tapDivider(page),
   'a dot from a link': async (page) => {
     await makeDot(page, 'Shared', '<p>1</p>')
     await page.evaluate(() => localStorage.clear())
@@ -152,7 +152,7 @@ describe('accessibility', { concurrency: 4 }, () => {
   }, options)
 
   describe('by keyboard', () => {
-    const STOPS = ['Skip to HTML', 'Skip to CSS', 'Skip to JS', 'Skip to Result', 'HTML', 'HTML code', 'CSS', 'CSS code', 'JS', 'JS code', 'Resize code and result', 'Inside Result', 'dotfivepen, dots', 'Result', 'Time', 'Dot title', 'Copy link']
+    const STOPS = ['Skip to HTML', 'Skip to CSS', 'Skip to JS', 'Skip to Result', 'HTML', 'HTML code', 'CSS', 'CSS code', 'JS', 'JS code', 'Resize code and result', 'Inside Result', 'dotfivepen, dots', 'Time', 'Dot title', 'Copy link']
 
     for (const [mode, options] of Object.entries({ 'at normal size': {}, 'in high contrast': MODES['high contrast, dark'], 'zoomed to 400%': MODES['zoomed to 400%'] })) scenario(`Tab goes through everything and back, ${mode}`, async (page) => {
       const walk = async (key, count) => {
@@ -329,14 +329,18 @@ describe('accessibility', { concurrency: 4 }, () => {
     })
 
     scenario('show the result alone, and resize it', async (page) => {
-      const button = page.getByRole('button', { name: 'Result', exact: true })
-      await button.focus()
-      assert.equal(await keys(page, 'Enter'), 'Code', 'the key now brings the code back')
-      assert.deepEqual(await spoken(page), [], 'the button says it itself')
-      assert.equal(await page.getByRole('separator').count(), 0)
-      assert.equal(await keys(page, 'Enter'), 'Result')
       const divider = page.getByRole('separator', { name: 'Resize code and result' })
+      const says = () => divider.evaluate((e) => [document.querySelector('main').dataset.view, e.ariaValueNow, e.ariaValueText])
       await divider.focus()
+      assert.equal(await keys(page, 'Enter'), 'Resize code and result', 'the focus stays')
+      assert.deepEqual(await says(), ['result', '0', 'Result alone'])
+      assert.deepEqual(await spoken(page), [], 'the divider says it itself')
+      await keys(page, 'ArrowLeft')
+      assert.deepEqual(await says(), ['result', '0', 'Result alone'], 'it cannot go further')
+      await keys(page, 'ArrowRight')
+      assert.deepEqual(await says(), ['code', '40', null])
+      await keys(page, 'Enter', 'Enter')
+      assert.deepEqual(await says(), ['code', '40', null])
       assert.equal(await keys(page, 'ArrowRight'), 'Resize code and result')
       // Without limits of its own, a separator goes from 0 to 100, so that its value is the percentage.
       assert.deepEqual(await divider.evaluate((e) => [e.ariaValueNow, e.ariaValueMin, e.ariaValueMax]), ['45', null, null])
@@ -390,8 +394,8 @@ describe('accessibility', { concurrency: 4 }, () => {
       const at = async (query) => (await run(page, query), whereAmI(page))
       await editor(page, 'CSS').focus()
       assert.equal(await at('go to result'), 'Inside Result')
-      await page.getByRole('button', { name: 'Code', exact: true }).focus()
-      assert.equal(await keys(page, 'Enter'), 'Result')
+      await page.getByRole('separator').focus()
+      assert.equal(await keys(page, 'Enter'), 'Resize code and result')
       await page.getByRole('button', { name: 'JS', exact: true }).focus()
       assert.equal(await keys(page, 'Enter'), 'JS')
       assert.equal(await at('go to css'), 'CSS code')
@@ -598,7 +602,7 @@ describe('accessibility', { concurrency: 4 }, () => {
         assert.equal(await lastSpoken(page), `${name} enlarged`)
       }
       // Not offered when it could not do anything.
-      await press(page, 'Result')
+      await tapDivider(page)
       await search(page, '>enlarge')
       assert.equal(await dots(page).getByRole('option').count(), 0)
     })

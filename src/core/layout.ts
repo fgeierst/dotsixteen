@@ -1,7 +1,7 @@
 // The sheet, the result, and the divider between them. Works on the markup alone:
 //   main.app          data-view is `code` or `result`
 //   .code-sheet       scrolls one section per language, under headings that stay in view; data-folded leaves only the heading
-//   [role=separator]  moves with the pointer and the keyboard
+//   [role=separator]  moves with the pointer and the keyboard; pulled all the way over the code, or tapped, it leaves the result alone
 import { FIELDS, type Field } from './dot'
 import { transition } from './transition'
 
@@ -34,14 +34,19 @@ export function createLayout(onShow: (place?: Place) => void) {
   let wide = isWide()
 
   const side = () => (wide ? 'wide' : 'tall')
-  const place = (percent = split[side()]) => {
-    split[side()] = percent
+  const isResult = () => main.dataset.view === 'result'
+  /** While it is pulled it goes over all of the code, else it leaves room for both. */
+  const place = (percent = split[side()], pulled = false) => {
+    const [min, max] = !pulled ? [MIN, MAX] : wide ? [0, MAX] : [MIN, 100]
+    split[side()] = Math.min(max, Math.max(min, percent))
+    main.parentElement!.toggleAttribute('data-pulled', pulled)
     // On whole pixels, so that its dots are sharp and in the middle.
-    for (const s of ['wide', 'tall'] as const) main.parentElement!.style.setProperty(`--${s}`, `round(${(split[s] = Math.min(MAX, Math.max(MIN, split[s])))}%, 1px)`)
+    for (const s of ['wide', 'tall'] as const) main.parentElement!.style.setProperty(`--${s}`, `round(${split[s]}%, 1px)`)
     main.parentElement!.toggleAttribute('data-wide', wide)
     separator.ariaOrientation = wide ? 'vertical' : 'horizontal'
     // Of 0 to 100, unless said otherwise.
-    separator.ariaValueNow = String(Math.round(split[side()]))
+    separator.ariaValueNow = String(isResult() ? (wide ? 0 : 100) : Math.round(split[side()]))
+    separator.ariaValueText = isResult() ? 'Result alone' : null
   }
   const save = () => {
     try {
@@ -60,43 +65,69 @@ export function createLayout(onShow: (place?: Place) => void) {
   })
   place()
 
+  /** Where a pull began, and whether it has moved: a tap has not. */
+  let pull = { x: 0, y: 0, alone: false, split, moved: false, up: false }
   // Capturing the pointer keeps the drag going over the result's iframe.
   separator.addEventListener('pointerdown', (e) => {
     if (e.button) return
     separator.setPointerCapture(e.pointerId)
+    pull = { x: e.clientX, y: e.clientY, alone: isResult(), split: { ...split }, moved: false, up: false }
     // Without the default, no text gets selected, but neither does the separator get focus.
     e.preventDefault()
-    separator.focus()
+    separator.focus({ focusVisible: false } as FocusOptions)
   })
   separator.addEventListener('pointermove', (e) => {
     if (!separator.hasPointerCapture(e.pointerId)) return
-    const [a, b] = [$('.sheet'), $('#result')].map((el) => el.getBoundingClientRect())
+    if (!pull.moved && Math.hypot(e.clientX - pull.x, e.clientY - pull.y) < 4) return
+    pull.moved = true
+    // The code comes along with the finger.
+    if (isResult()) show(false, only)
+    const { left, top, right, bottom } = main.getBoundingClientRect()
     const { width, height } = separator.getBoundingClientRect()
-    place(100 * (wide ? (e.clientX - width / 2 - a.left) / (b.right - a.left) : (e.clientY - height / 2 - b.top) / (a.bottom - b.top)))
+    place(100 * (wide ? (e.clientX - width / 2 - left) / (right - left) : (e.clientY - height / 2 - top) / (bottom - top)), true)
   })
-  separator.addEventListener('lostpointercapture', save)
+  separator.addEventListener('pointerup', () => (pull.up = true))
+  separator.addEventListener('lostpointercapture', () => {
+    if (!pull.moved) return pull.up && toggle('result', false)
+    // How much of the code is left. Out of the result, a short pull is enough.
+    const left = wide ? split.wide : 100 - split.tall
+    const alone = left < (pull.alone ? 4 : 12)
+    const settle = () => {
+      if (alone) split = pull.split
+      place()
+      save()
+    }
+    if (alone) arrange(true, only, settle)
+    else if (left < MIN) transition('panes', settle)
+    else settle()
+  })
+  // From assistive technology, which has no pointer. The others are taps, see above.
+  separator.addEventListener('click', (e) => e.detail || toggle('result', false))
   separator.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') return toggle('result', false)
     const now = split[side()]
     const to = { ArrowLeft: now - STEP, ArrowUp: now - STEP, ArrowRight: now + STEP, ArrowDown: now + STEP, Home: MIN, End: MAX }[e.key]
     if (to === undefined) return
     e.preventDefault()
+    // From the result alone, towards the code: that comes back as it was.
+    if (isResult()) return (wide ? to > now : to < now) && toggle('result', false)
     place(to)
     save()
   })
 
   /** The language that is shown alone. Without one, all are. */
   let only: Field | undefined
-  const isResult = () => main.dataset.view === 'result'
-  const arrange = (result: boolean, field: Field | undefined, then = () => {}) => {
-    const show = () => {
-      only = field
-      main.dataset.view = result ? 'result' : 'code'
-      for (const s of sections) s.toggleAttribute('data-folded', !!only && s.id !== only)
-      onShow(result ? 'result' : only)
-      then()
-    }
-    if (result === isResult()) show()
-    else transition('panes', show)
+  const show = (result: boolean, field: Field | undefined, then = () => {}) => {
+    only = field
+    main.dataset.view = result ? 'result' : 'code'
+    for (const s of sections) s.toggleAttribute('data-folded', !!only && s.id !== only)
+    place()
+    onShow(result ? 'result' : only)
+    then()
+  }
+  const arrange = (result: boolean, field: Field | undefined, then?: () => void) => {
+    if (result === isResult()) show(result, field, then)
+    else transition('panes', () => show(result, field, then))
   }
   const isHidden = (field: Field) => !!only && field !== only
   const enter = (to: Place, focus: boolean) => {
@@ -108,7 +139,7 @@ export function createLayout(onShow: (place?: Place) => void) {
   /** Shows the result, or scrolls to a language. */
   const go = (to: Place, focus = false) => arrange(to === 'result', to !== 'result' && isHidden(to) ? undefined : only, () => enter(to, focus))
 
-  /** For the buttons: one language alone, and the second time all again. The result covers the code, or not. */
+  /** For the headings: one language alone, and the second time all again. For the divider: the result covers the code, or not. */
   const toggle = (to: Place, focus: boolean) => {
     if (to === 'result') arrange(!isResult(), only)
     else arrange(false, only !== to ? to : undefined, () => enter(to, focus))
