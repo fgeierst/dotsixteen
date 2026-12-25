@@ -13,7 +13,7 @@ Modeled on Zed's [`tooling/perf`](https://github.com/zed-industries/zed/tree/mai
 | Runs repeat until they pass a noise floor | Many rounds, a warm-up, and a 95% interval; a change inside it is "noise" |
 | `perf-compare` of two runs | Two builds in one run, interleaved, so machine drift cancels out |
 | Regressions "shouldn't be accepted without good reason" | `node bench/perf.mjs <new> <old> --gate` fails if a critical metric is 5% worse (important: 10%) and clear of the noise |
-| `warn_if_gt` around slow code | A console warning for any real interaction over 100 ms (`packages/dot/src/perf.ts`) |
+| `warn_if_gt` around slow code | A console warning for any real interaction over 100 ms (`packages/dot/src/slow.ts`) |
 
 `npm run perf` checks absolute budgets. Comparing a build with itself reports "noise" on every row, as it should.
 
@@ -166,6 +166,19 @@ The loop guard is needed because sandboxed iframes can share our process: an end
 
 Inlining the entry JS and CSS saves a round trip: first paint at 282 ms instead of 340 (-17%), for the same bytes.
 
+## What is left out of the startup
+
+In December 2026 the startup went from 35.8 to 31.2 kB, and the first paint from 268 to 252 ms:
+
+| | Saved |
+|:--|--:|
+| Solid without the code that changes children: nothing in the app does, so they are appended once (`fill` in `App.tsx`) | 2.5 kB |
+| Grammars reduced to our rules and colors in the build (`grammars.ts`) | 0.7 kB |
+| Files, Markdown and themes load with the dots drawer, a second after the start | 0.7 kB |
+| No class lists and no tracked effects from Solid | 0.7 kB |
+
+Not done: telling the bundler that writing to properties has no side effects breaks Solid and the runner.
+
 ## Perceived speed
 
 - The result loads in a hidden frame and swaps in once painted, so edits never flash white.
@@ -200,6 +213,8 @@ What we built on this:
 1. **HTML: patched into the running page at once.** We compare the old source with the new one, not with the page, so what a script changed elsewhere stays. If the page no longer matches, it reloads. The script runs again after the 150 ms pause, and dots without one never reload.
 2. **JS: written into a spare iframe** that was prepared before. The pause adapts to how long the last run took: 50 to 150 ms.
 3. **Half-typed code waits.** JS that does not parse keeps the last good result for 500 ms more, and code that calls `alert` or `fetch` keeps the full pause. HTML with an unfinished tag is not patched.
+
+The spare iframe is made after the first key press has painted. Within it, it made that key the slowest: without, the typing latency (p95) is 24 to 32% lower.
 
 `test/patch.test.mjs` makes random edits and checks that patching gives the same page as a reload.
 
