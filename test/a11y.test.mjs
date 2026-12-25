@@ -103,6 +103,10 @@ const VIEWS = {
     await press(page, 'Copy link')
     await page.getByRole('region', { name: 'Link copied' }).waitFor()
   },
+  'publishing, before signing in': async (page) => {
+    await run(page, 'publish')
+    await page.getByLabel('Your handle').waitFor()
+  },
   'no dots yet': openDots,
   'the dots': async (page) => {
     await twoDots(page)

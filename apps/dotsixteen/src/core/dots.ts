@@ -2,10 +2,13 @@
 //   dots         a small index, newest first, so that listing does not read every dot
 //   dot:<id>     what the link holds
 //   undo:<id>    its undo steps
+//   at:<id>      where it is published, or what it was made from; see Source
 // People's work is in here, so new versions must keep reading what older ones wrote:
 // add keys and fields, or convert the old ones. test/app.test.mjs holds samples.
 // A tab knows its dot by the id in history.state, which survives a reload and Back.
 export type Entry = { id: string; title: string; time: number; size: number }
+/** A record on AT Protocol, in this version. `fork`: the dot is a copy of it, also if both are by the same person. */
+export type Source = { uri: string; cid: string; fork?: true }
 
 const INDEX = 'dots'
 const LIMIT = 50
@@ -43,6 +46,7 @@ export function latestLink(link: string | null): string | null {
 const forget = ({ id }: Entry) => {
   localStorage.removeItem(`dot:${id}`)
   localStorage.removeItem(`undo:${id}`)
+  localStorage.removeItem(`at:${id}`)
 }
 
 /**
@@ -89,6 +93,7 @@ export const deleteDot = (id: string): (() => boolean) | undefined =>
     const at = dots.findIndex((p) => p.id === id)
     const link = linkOf(id)
     const steps = loadUndo(id)
+    const source = loadSource(id)
     if (at < 0 || !link) return
     localStorage.setItem(INDEX, JSON.stringify(dots.toSpliced(at, 1)))
     forget(dots[at])
@@ -103,6 +108,7 @@ export const deleteDot = (id: string): (() => boolean) | undefined =>
         throw error
       }
       if (steps !== null) saveUndo(id, steps)
+      if (source) saveSource(id, source)
       return true
     }) ?? false
   })
@@ -138,3 +144,10 @@ export const saveUndo = (id: string, steps: string) =>
     }
   })
 export const loadUndo = (id: string) => attempt(() => localStorage.getItem(`undo:${id}`)) ?? null
+
+export const saveSource = (id: string, source: Source | undefined) =>
+  attempt(() => {
+    if (!source) localStorage.removeItem(`at:${id}`)
+    else if (localStorage.getItem(`dot:${id}`)) localStorage.setItem(`at:${id}`, JSON.stringify(source))
+  })
+export const loadSource = (id: string): Source | undefined => attempt(() => JSON.parse(localStorage.getItem(`at:${id}`) ?? 'null')) ?? undefined

@@ -3,8 +3,7 @@ import { FIELDS, type Field, type Dot } from '@dotsixteen/dot/dot'
 import { createMirror } from './mirror'
 import { createRunner } from '@dotsixteen/dot/runner'
 import { loadUndo, openDot, rememberDot, saveUndo } from './dots'
-import { tint } from './tint'
-import { currentDot, forkDot, packDot, saveDot } from './store'
+import { currentDot, forkDot, isPublishedLink, packDot, saveDot } from './store'
 
 const SAVE_DELAY = 300
 
@@ -105,7 +104,7 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
   })
 
   refresh()
-  const runner = createRunner(previewHost, dot, { onRender: mirror.render, onUpdate: mirror.update, onBackground: tint })
+  const runner = createRunner(previewHost, dot, { onRender: mirror.render, onUpdate: mirror.update })
 
   /** Returns false if nothing changed. */
   const edit = (field: Field | 'title', value: string): boolean => {
@@ -129,7 +128,10 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
     cursor,
     report,
     live: runner.live,
-    save: () => save(),
+    /** Not needed for a published dot that is as it was opened: its link is good, and shorter. */
+    save: async () => (!edits && isPublishedLink()) || save(),
+    /** Puts the dot into the recent ones, edited or not. */
+    keep: () => save(),
     edit,
     replaying: runner.replaying,
     startReplay: runner.startReplay,
@@ -171,17 +173,18 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
 }
 export type Session = ReturnType<typeof createSession>
 
+/** Safari only lets a page copy right when it is clicked. So it gets a promise of what is still being made. */
+export const copy = (text: Promise<string>) => navigator.clipboard.write([new ClipboardItem({ 'text/plain': text })])
+
 /** Returns what was done, to be announced. Nothing, if it failed: then the session has reported it. */
 export async function copyLink(session: Session): Promise<string | void> {
   let unsaved = false
   try {
-    const link = session.save().then((saved) => {
+    await copy(session.save().then((saved) => {
       unsaved = !saved
       if (unsaved) throw new Error('Not saved')
       return location.href
-    })
-    // Safari only lets a page copy right when it is clicked. So it gets a promise of what is still being saved.
-    await navigator.clipboard.write([new ClipboardItem({ 'text/plain': link })])
+    }))
     return location.href.length > LONG_LINK ? 'Link copied. It is long: some apps may cut it off' : 'Link copied'
   } catch {
     if (!unsaved) session.report('Copy failed. Copy the address bar instead.')

@@ -13,8 +13,9 @@ import { GROUPS } from '@dotsixteen/dot/editor/grammars'
 import { learnColors } from '@dotsixteen/dot/editor/tokenize'
 import { PLAY } from './ui'
 import type { Layout } from './layout'
-import { copyLink, type Session } from './session'
-import { currentDot, previewLink } from './store'
+import { copy, copyLink, type Session } from './session'
+import { atLink, currentDot, currentSource, previewLink, setSource } from './store'
+import { tintAsApp } from './tint'
 import { transition } from './transition'
 
 const MAC = /Mac|iP/.test(navigator.platform)
@@ -27,15 +28,17 @@ type Shell = {
   move: (action: 'undo' | 'redo') => void
   fork: () => void
 }
-const shared = { PLAY, transition, learnColors, marking, GROUPS, FIELDS, LABELS, MAC, copyLink, currentDot, decodeDot, deleteDot, dotUrl, previewLink, recentDots, replace, run }
-export type App = Shell & typeof shared
+const shared = { PLAY, transition, tintAsApp, atLink, copy, currentSource, setSource, learnColors, marking, GROUPS, FIELDS, LABELS, MAC, copyLink, currentDot, decodeDot, deleteDot, dotUrl, previewLink, recentDots, replace, run }
+export type App = Shell & typeof shared & { publish: () => void }
 
 const load = () => import('./palette')
 
 export function createCommands(shell: Shell) {
-  const app = { ...shell, ...shared }
+  const app: App = { ...shell, ...shared, publish: () => publish() }
   /** Said, not swallowed: on a tablet nobody can look into the console. */
   const failed = (error: unknown) => shell.session.report(`The menu did not open. ${error}`)
+  /** `note`: what came of signing in, if that is where the page comes from. */
+  const publish = (note?: string) => import('./publish').then((m) => m.openPublish(app, note)).catch(failed)
   /** `byKey`: goes on with the last search. From the logo it starts with the pictures. */
   const openDots = async (byKey = false) => {
     // What is typed before the search has loaded is meant for it, not for the editor.
@@ -71,6 +74,7 @@ export function createCommands(shell: Shell) {
 
   return {
     openDots: () => openDots(),
+    publish,
     /** Copies the link at once. Other ways to share are offered after that. */
     async share() {
       const done = await copyLink(shell.session)

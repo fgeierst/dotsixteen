@@ -21,7 +21,7 @@ const fill = (children: JSX.Element[]) => (el: HTMLElement) => el.append(...(chi
 const PLACES = Object.entries({ ...LABELS, result: 'Result' }) as [Place, string][]
 
 /** `start` is for when the elements are in the page. */
-export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
+export function App(props: { dot: Dot; foreign: boolean; notice: string; signedIn?: string }) {
   // The dot is only read once: the editors own the text from here on.
   const { dot, foreign, notice } = props
   const [title, setTitle] = createSignal(dot.title)
@@ -81,6 +81,7 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
     // A dot from someone else is there to be looked at, all others to go on with.
     // Not into the editor on a touch screen: no keyboard opens without a tap.
     layout.go(foreign ? 'result' : session.cursor ?? 'html', !foreign && !matchMedia('(pointer: coarse)').matches)
+    if (props.signedIn !== undefined) void commands.publish(props.signedIn)
   }
 
   const elements = (
