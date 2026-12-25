@@ -15,11 +15,17 @@ const LOOP_LIMIT = 1000
 // Runs first inside the dot: applies edits without a reload, reports each paint,
 // tells when the dot leaves its page (a link was clicked; by id, because the message has no
 // source by then), and defines the loop guard. Its clock restarts whenever a loop lets other tasks run.
+// Links to a place in the dot, and forms without an address, stay in it: relative addresses are those of
+// the app, which would open inside the result. Not with <base>, because that breaks `//cdn.example`.
 const BRIDGE = `(id=>{const patch=${patch},m=document.currentScript,s=m.previousElementSibling,p=()=>requestAnimationFrame(()=>setTimeout(()=>parent.postMessage('painted','*')));m.remove();
 addEventListener('message',e=>{const d=e.data;if(e.source!==parent)return;e.stopImmediatePropagation();
 if(d.css!=null)s.textContent=d.css;
 if(d.html)try{const [o,n]=d.html.map(h=>new DOMParser().parseFromString(h,'text/html').body);patch(document.body,o,n)}catch{parent.postMessage('stale','*')}
 p()});
+addEventListener('click',e=>{const a=e.composedPath().find(n=>n.localName==='a'||n.localName==='area'),h=a?.getAttribute('href')?.trim();
+if(e.defaultPrevented||e.ctrlKey||e.metaKey||e.shiftKey||h==null||!/^(#|$)/.test(h)||!/^(_self)?$/i.test(a.getAttribute('target')??''))return;e.preventDefault();location.replace('about:srcdoc'+(h||'#'))});
+addEventListener('submit',e=>{const g=n=>e.submitter?.getAttribute('form'+n)??e.target.getAttribute(n)??'';
+if(/^\\s*(#|$)/.test(g('action'))&&!/^dialog$/i.test(g('method'))&&!/^_blank$/i.test(g('target')))e.preventDefault()});
 addEventListener('DOMContentLoaded',p);addEventListener('pagehide',()=>parent.postMessage({gone:id},'*'));
 let n=0,t=0;self.${GUARD}=()=>{if(n++%16)return;const now=performance.now();if(!t){t=now;setTimeout(()=>t=0)}else if(now-t>${LOOP_LIMIT}){parent.postMessage('loop','*');throw new Error('Loop stopped after ${LOOP_LIMIT} ms')}}})`
 

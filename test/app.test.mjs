@@ -50,6 +50,25 @@ describe('app', { concurrency: 4 }, () => {
     assert.equal(await result(page).locator('details').evaluate((d) => d.open), true, 'nothing to run, so no reload')
   })
 
+  scenario('links and forms that point into the dot stay in it', async (page) => {
+    await editor(page, 'HTML').fill(`<a href="#there">Go</a> <a href="">Nowhere</a> <form action="#"><button>Send</button></form>
+<form><button>Plain</button></form> <dialog open><form method="dialog"><button>Close</button></form></dialog>
+<div style="height: 3000px"></div><h2 id="there">There</h2>`)
+    const dot = result(page)
+    const scrolled = () => dot.locator('body').evaluate(() => scrollY)
+    await dot.getByText('Go').click()
+    await dot.locator('h2:target').waitFor()
+    assert.ok(await scrolled() > 1000)
+    await dot.getByText('Nowhere').click()
+    assert.equal(await scrolled(), 0)
+    await dot.getByRole('button', { name: 'Send' }).click()
+    await dot.getByRole('button', { name: 'Plain' }).click()
+    await dot.getByRole('button', { name: 'Close' }).click()
+    await dot.locator('dialog:not([open])').waitFor({ state: 'attached' })
+    await page.waitForTimeout(300)
+    assert.equal(await dot.locator('h2').innerText(), 'There', 'still the dot')
+  })
+
   scenario('an HTML edit leaves alone what the script made, then runs it again', async (page) => {
     const html = editor(page, 'HTML')
     await html.fill('<h1>One</h1><div id="app"></div>')
