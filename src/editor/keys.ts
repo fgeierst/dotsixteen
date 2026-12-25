@@ -1,4 +1,6 @@
 // Editing comforts for a plain <textarea>.
+import { announce as say } from '../core/announce'
+
 export type Language = 'html' | 'css' | 'js' | 'md'
 
 const INDENT = '  '
@@ -20,8 +22,6 @@ export function replace(area: HTMLTextAreaElement, start: number, end: number, t
 }
 
 const WAY_OUT = 'Press Escape, then Tab to leave the editor'
-/** For what a script changes in the text: screen readers only read out what is typed. */
-const say = (message: string) => document.ariaNotify(message)
 
 /** Rewrites each selected line, and says which way it went, if given words for it. */
 function mapLines(area: HTMLTextAreaElement, change: (lines: string[]) => string[], longer = '', shorter = '') {

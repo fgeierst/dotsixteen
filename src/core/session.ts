@@ -1,28 +1,11 @@
-import { run, warmUp } from './background'
 import type { History } from '../editor/history'
 import { FIELDS, type Field, type Dot } from './dot'
 import { createMirror } from './mirror'
-import { isModule, parses } from './module'
-import { createPreview } from './preview'
+import { createRunner } from './runner'
 import { loadUndo, openDot, rememberDot, saveUndo } from './dots'
 import { currentDot, forkDot, packDot, saveDot } from './store'
 
-/** Running the dot's script again resets its state, so wait for a short pause. */
-const RENDER_DELAY = 150
-/** The shortest pause, for JS that ran quickly the last time. */
-const MIN_DELAY = 50
-/** Code that does not parse is half-typed. The last good result stays until this much later. */
-const BROKEN_DELAY = 500
-/** These act on the outside world, so they keep the full pause. */
-const EFFECTS = /\b(alert|confirm|prompt|print|fetch|open)\b/
-/** An unfinished tag swallows what follows. Not worth showing at once. */
-const HALF_TYPED = /<[a-z!/][^<>]*(<|$)/i
-/** HTML that needs a new page to work, or whose changes inside patching does not see. */
-const NEEDS_RUN = /<(script|template)/i
-
 const SAVE_DELAY = 300
-/** Dots without loops skip the guard, and with it the wait for the worker. */
-const HAS_LOOP = /\b(for|while)\b/
 
 /** In bytes. More would not fit in a link, and could freeze the page. */
 const MAX_FILE = 10_000_000
@@ -36,19 +19,13 @@ const LONG_LINK = 8000
 export type Status = { text: string; problem?: boolean; saved?: boolean; size?: string }
 
 /**
- * Everything that happens after an edit. The UI only reports edits and shows what comes back.
+ * What happens after an edit: runner.ts shows it, and this saves it. The UI only reports edits and shows what comes back.
  * `foreign`: the dot came with a link, and this browser does not have it yet.
  */
 export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLElement, steps: History, onStatus: (status: Status) => void) {
   const dot = { ...initial }
-  const preview = createPreview(previewHost, () => queueRender())
   const mirror = createMirror(currentDot())
-  let renderTimer = 0
   let saveTimer = 0
-  let updateFrame = 0
-  let htmlEdited = false
-  /** Whether the page shown has run scripts of its HTML. Taking them out does not undo what they did. */
-  let scripted = false
   // Counted, because edits and leaving can both happen while a save is under way.
   let edits = 0
   let savedEdits = 0
@@ -57,8 +34,6 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
   let tooLarge = false
   /** What is shown is another problem. That stays until the next edit. */
   let problem = false
-
-  let renders = 0
 
   /** Says what there is to say. */
   const refresh = (saved = false) => {
@@ -72,37 +47,6 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
     problem = true
     onStatus({ text, problem: true })
     if (spoken) document.ariaNotify(spoken, { priority })
-  }
-
-  const render = async () => {
-    renderTimer = 0
-    const turn = ++renders
-    const js = HAS_LOOP.test(dot.js) ? await run('guardLoops', dot.js).catch(() => dot.js) : dot.js
-    if (turn !== renders) return
-    scripted = NEEDS_RUN.test(dot.html)
-    preview.render({ ...dot, js }, dot.js)
-    mirror.render({ ...dot, js })
-  }
-  const queueRender = (delay = RENDER_DELAY) => {
-    clearTimeout(renderTimer)
-    preview.prepare()
-    const timer = (renderTimer = window.setTimeout(async () => {
-      const good = parses(dot.js) || (isModule(dot.js) && (await run('parsesModule', dot.js).catch(() => {})))
-      if (timer !== renderTimer) return // Edited in the meantime.
-      if (good) void render()
-      else renderTimer = window.setTimeout(render, BROKEN_DELAY)
-    }, delay))
-  }
-  /** HTML and CSS edits go straight into the running page. Its script runs again after a pause. */
-  const update = () => {
-    updateFrame = 0
-    const halfTyped = HALF_TYPED.test(dot.html)
-    scripted ||= NEEDS_RUN.test(dot.html)
-    const html = halfTyped ? undefined : dot.html
-    const shown = preview.update(dot.css, html)
-    mirror.update(dot.css, html)
-    if (!shown || (htmlEdited && (halfTyped || dot.js.trim() || scripted))) queueRender()
-    htmlEdited = false
   }
 
   const write = async (auto: boolean) => {
@@ -159,8 +103,7 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
   })
 
   refresh()
-  void render()
-  setTimeout(warmUp, 500)
+  const runner = createRunner(previewHost, dot, { onRender: mirror.render, onUpdate: mirror.update })
 
   /** Returns false if nothing changed. */
   const edit = (field: Field | 'title', value: string): boolean => {
@@ -170,12 +113,8 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
     if (!tooLarge) refresh()
     clearTimeout(saveTimer)
     saveTimer = window.setTimeout(save, SAVE_DELAY, true)
-    if (field === 'js') queueRender(EFFECTS.test(value) ? RENDER_DELAY : Math.min(RENDER_DELAY, Math.max(MIN_DELAY, 3 * preview.runTime())))
-    else if (field === 'title') mirror.title(value)
-    else if (field !== 'md') {
-      htmlEdited ||= field === 'html'
-      updateFrame ||= requestAnimationFrame(update)
-    }
+    if (field === 'title') mirror.title(value)
+    else runner.edited(field)
     return true
   }
 
@@ -183,7 +122,7 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
     dot: dot as Readonly<Dot>,
     cursor,
     report,
-    live: preview.live,
+    live: runner.live,
     save: () => save(),
     edit,
     /** Goes on in a copy, and returns its title. The original keeps everything up to here. */

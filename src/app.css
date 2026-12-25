@@ -32,7 +32,7 @@
 }
 @media (forced-colors: active) { :root { --muted: CanvasText; --problem: CanvasText; } }
 
-/* See notify.ts. */
+/* Only for screen readers. */
 .spoken { position: fixed; clip-path: inset(50%); }
 
 * { box-sizing: border-box; }

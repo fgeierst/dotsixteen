@@ -2,11 +2,11 @@
 // gives us editing, IME, touch and screen reader support; below it the visible
 // lines, highlighted; and their numbers. A keystroke rewrites the lines whose colors
 // or text changed (mostly one), however long the document is.
+import { announce } from '../core/announce'
 import type { MembersAt } from './complete'
 import { createHistory, type History } from './history'
 import { addKeys, replace, type Language } from './keys'
 import { createTokenizer, GROUPS } from './tokenize'
-import './editor.css'
 
 /** Lines rendered beyond each edge, so that scrolling does not outrun rendering. */
 const OVERSCAN = 5
@@ -22,9 +22,9 @@ const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;' }
 const escape = (s: string) => s.replace(/[&<]/g, (c) => ESCAPES[c])
 
 /** `scroller` is what the lines scroll in. Several editors can share one. */
-type Options = { scroller?: HTMLElement; language: Language; value: string; label: string; placeholder?: string; describedBy?: string; onInput: (value: string) => void; history?: History; onMove?: (action: 'undo' | 'redo') => void; membersAt?: MembersAt }
+type Options = { scroller?: HTMLElement; language: Language; value: string; label: string; placeholder?: string; describedBy?: string; onInput: (value: string) => void; history?: History; onMove?: (action: 'undo' | 'redo') => void; membersAt?: MembersAt; signal?: AbortSignal }
 
-export function createEditor(host: HTMLElement, { scroller = host, language, value, label, placeholder = '', describedBy, onInput, history = createHistory(), onMove, membersAt }: Options) {
+export function createEditor(host: HTMLElement, { scroller = host, language, value, label, placeholder = '', describedBy, onInput, history = createHistory(), onMove, membersAt, signal }: Options) {
   const area = document.createElement('textarea')
   area.value = value
   area.setSelectionRange(0, 0)
@@ -224,7 +224,7 @@ export function createEditor(host: HTMLElement, { scroller = host, language, val
     top = area.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scrollTop
     reveal()
     // An on-screen keyboard has opened, for example.
-    if (height < seen && document.activeElement === area) follow()
+    if (height < seen && (area.getRootNode() as Document | ShadowRoot).activeElement === area) follow()
   })
   resized.observe(scroller)
   // Editors above this one, which grow with their text.
@@ -252,14 +252,15 @@ export function createEditor(host: HTMLElement, { scroller = host, language, val
   }
 
   // There is more to mark now: options, and the names of colors.
-  addEventListener('repaint', paint)
+  addEventListener('repaint', paint, { signal })
+  signal?.addEventListener('abort', () => resized.disconnect())
   history.add(area, language, onMove)
   addKeys(area, language)
   if (!prose) area.addEventListener('focus', () => {
     // Not before the first second is over: a page may open with the focus in here.
     setTimeout(async () => {
       const { addCompletion } = await import('./complete')
-      addCompletion(area, language, replace, rectAt, membersAt)
+      addCompletion(area, language, { replace, announce, rectAt, membersAt, textOf: history.textOf })
     }, Math.max(0, 1000 - performance.now()))
   }, { once: true })
   update()

@@ -6,6 +6,7 @@ const tryParse = (code: string, sourceType: 'script' | 'module' = 'script'): Nod
     return parse(code, { ecmaVersion: 'latest', sourceType })
   } catch {}
 }
+export const parsesScript = (code: string) => !!tryParse(code)
 export const parsesModule = (code: string) => !!tryParse(code, 'module')
 
 /** `while (x) y()` -> `while (x) {__loop();y()}`, for every kind of loop. */

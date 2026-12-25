@@ -1,7 +1,7 @@
 // Work that must not compete with typing. Loaded after startup, so its size does not delay the first paint.
 import { parse } from 'acorn'
 import { encodeDot } from './codec'
-import { guardLoops, parsesModule } from './loops'
+import { guardLoops, parsesModule, parsesScript } from './loops'
 
 // 63 kB, so not before the JS editor is used.
 let types: Promise<ReturnType<typeof import('../types').createTypes>> | undefined
@@ -12,7 +12,10 @@ const loadTypes = () => (types ??= import('../types').then((m) => m.createTypes(
 /** The members of what stands before the dot at `offset`. None if its type is not known. */
 const membersAt = async ({ js, offset, html }: { js: string; offset: number; html: string }) => (await loadTypes()).names(js, offset, { html }).sort()
 
-const jobs = { encodeDot, guardLoops, parsesModule, membersAt }
+/** As one or the other. */
+const parses = (code: string) => parsesScript(code) || parsesModule(code)
+
+const jobs = { encodeDot, guardLoops, parses, parsesModule, parsesScript, membersAt }
 export type Jobs = typeof jobs
 
 addEventListener('message', async ({ data: { id, job, input } }) => {

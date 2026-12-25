@@ -60,22 +60,23 @@ const pseudos = (list: string, colons: string) => list.split(' ').flatMap((name)
 const pseudoClasses = once(() => pseudos(names.pseudoClasses, ':'))
 const pseudoElements = once(() => pseudos(names.pseudoElements, '::'))
 
-/** What matches in all panes with code, so that classes and ids complete across languages. */
-function* inDot(pattern: RegExp) {
+type TextOf = (language: Language) => string
+/** What matches in all editors of the dot with code, so that classes and ids complete across languages. */
+function* inDot(textOf: TextOf, pattern: RegExp) {
   const words = new Set<string>()
-  for (const area of document.querySelectorAll<HTMLTextAreaElement>('.code textarea:not(#md *)')) {
-    for (const [word] of area.value.matchAll(pattern)) words.add(word)
+  for (const language of ['html', 'css', 'js'] as const) {
+    for (const [word] of textOf(language).matchAll(pattern)) words.add(word)
   }
   yield* words
 }
-const dotWords = () => inDot(/[a-z_$][\w$-]{2,}/gi)
-/** Where they are set: in CSS, or as a string in JS. */
-const customProperties = () => inDot(/(?<![\w!-])--[\w-]+(?=\s*[:'"`])/g)
 
 type Suggestions = { start: number; words: Iterable<string>[]; property?: boolean }
 
 /** What can stand at the caret, best source first. */
-function suggest(value: string, caret: number, language: Language): Suggestions | null {
+function suggest(value: string, caret: number, language: Language, textOf: TextOf): Suggestions | null {
+  const dotWords = () => inDot(textOf, /[a-z_$][\w$-]{2,}/gi)
+  /** Where they are set: in CSS, or as a string in JS. */
+  const customProperties = () => inDot(textOf, /(?<![\w!-])--[\w-]+(?=\s*[:'"`])/g)
   const line = value.slice(value.lastIndexOf('\n', caret - 1) + 1, caret)
   const prefix = (language === 'js' ? /[\w$]*$/ : /[\w-]*$/).exec(line)![0]
   const start = caret - prefix.length
@@ -166,10 +167,13 @@ export type MembersAt = (at: { js: string; offset: number; html: string }) => Pr
 
 let lists = 0
 
-export function addCompletion(area: HTMLTextAreaElement, language: Language, replace: typeof Replace, rectAt: (offset: number) => DOMRect | null, membersAt?: MembersAt) {
+/** What the editor lends, because this must not import it. */
+type Tools = { replace: typeof Replace; announce: (message: string) => void; rectAt: (offset: number) => DOMRect | null; membersAt?: MembersAt; textOf: TextOf }
+
+export function addCompletion(area: HTMLTextAreaElement, language: Language, { replace, announce, rectAt, membersAt, textOf }: Tools) {
   // In the top layer, so that no pane clips it. Focus stays in the textarea; the
   // active option is conveyed with aria-activedescendant (the ARIA listbox pattern).
-  styleLists()
+  styleLists(area.getRootNode() as Document | ShadowRoot)
   const list = document.createElement('div')
   list.id = `suggestions-${lists++}`
   list.className = 'code-suggestions'
@@ -194,7 +198,7 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, rep
     const before = js.slice(0, start)
     if (typed?.before === before) return
     const mine = (typed = { before, names: [] as string[] })
-    const html = document.querySelector<HTMLTextAreaElement>('.code textarea')!.value
+    const html = textOf('html')
     try {
       mine.names = (await membersAt?.({ js, offset, html })) ?? []
     } catch {
@@ -236,7 +240,7 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, rep
     close()
     replace(area, start, caret, punctuate ? `${word}: ;` : word, start + word.length + (punctuate ? 2 : word.endsWith(')') ? -1 : 0))
     close() // The insertion itself must not open the list again.
-    document.ariaNotify(`${word} inserted`)
+    announce(`${word} inserted`)
   }
 
   /** Lies on the word. The list is anchored to it, and the browser does the rest. */
@@ -251,7 +255,7 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, rep
 
   const update = () => {
     const { selectionStart: caret, selectionEnd, value } = area
-    current = caret === selectionEnd ? suggest(value, caret, language) : null
+    current = caret === selectionEnd ? suggest(value, caret, language, textOf) : null
     const member = !!current && language === 'js' && value[current.start - 1] === '.'
     if (member) void askTypes(value, caret, current!.start)
     if (!current || caret - current.start < (member ? 1 : MIN_PREFIX)) return close()
@@ -327,7 +331,7 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, rep
         const text = result.text.replaceAll(CARET, '')
         replace(area, result.start, caret, text, result.start + (at < 0 ? text.length : at))
         const lines = text.split('\n').length
-        document.ariaNotify(`Expanded to ${lines > 1 ? `${lines} lines` : text.trim()}`)
+        announce(`Expanded to ${lines > 1 ? `${lines} lines` : text.trim()}`)
       }
     } else if (options.length && plain && e.key === 'ArrowDown') activate(active + 1)
     else if (options.length && plain && e.key === 'ArrowUp') activate(active - 1)

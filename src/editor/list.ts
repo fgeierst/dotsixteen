@@ -6,6 +6,7 @@ export const from = (table: Record<string, string>, name: string) => (Object.has
 
 const sheet = new CSSStyleSheet()
 sheet.replaceSync(css)
-export const styleLists = () => {
-  if (!document.adoptedStyleSheets.includes(sheet)) document.adoptedStyleSheets.push(sheet)
+/** `root`: where the lists are, which may be a shadow root. */
+export const styleLists = (root: Document | ShadowRoot = document) => {
+  if (!root.adoptedStyleSheets.includes(sheet)) root.adoptedStyleSheets.push(sheet)
 }

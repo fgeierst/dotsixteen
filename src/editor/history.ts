@@ -64,7 +64,8 @@ export function createHistory() {
     known.set(edit.field, area.value)
     area.dispatchEvent(new InputEvent('input'))
     // Go where the change is, but never pull the focus off a button.
-    if (document.activeElement !== area && [...areas.values()].includes(document.activeElement as HTMLTextAreaElement)) area.focus()
+    const focused = (area.getRootNode() as Document | ShadowRoot).activeElement
+    if (focused !== area && [...areas.values()].includes(focused as HTMLTextAreaElement)) area.focus()
     changed()
     return { field: edit.field, added: edit[add], removed: edit[remove] }
   }
@@ -72,6 +73,8 @@ export function createHistory() {
   const redo = () => move(undone, done, 'ins', 'del')
 
   return {
+    /** The text of an editor of this dot, or nothing. */
+    textOf: (field: string) => areas.get(field)?.value ?? '',
     undo,
     redo,
     /** How many steps there are. */
