@@ -1,0 +1,19 @@
+/* The value whose options are shown. The list looks like the suggestions, see complete.css. */
+.choice {
+  position: absolute;
+  z-index: 1;
+  height: 1lh;
+  border-radius: 0.25rem;
+  background: var(--lamp);
+  color: #111;
+  white-space: pre;
+  pointer-events: none;
+  anchor-name: --choice;
+}
+.code-suggestions.options {
+  position-anchor: --choice;
+  max-height: min(50vh - 1rem, 22rem);
+  outline: none;
+  scrollbar-width: thin;
+  > ::after { display: none; }
+}

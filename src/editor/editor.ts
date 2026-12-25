@@ -13,6 +13,11 @@ const OVERSCAN = 5
 /** Lines kept between the caret and the edges after an edit of ours. A sticky heading fits in. */
 const MARGIN = 3
 
+/** Added to the color of a character that belongs to a value with options, see options.ts. */
+const OPTION = 16
+/** Set after the start: adds the above to `colors`, which has a number for each character of text[from, to), see GROUPS. */
+export const marking: { mark?: (text: string, from: number, to: number, colors: Uint8Array, language: Language) => void } = {}
+
 const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;' }
 const escape = (s: string) => s.replace(/[&<]/g, (c) => ESCAPES[c])
 
@@ -123,6 +128,8 @@ export function createEditor(host: HTMLElement, { scroller = host, language, val
       if (end > from) colors.fill(GROUPS.indexOf(group) + 1, Math.max(0, start - from), end - from)
     }
 
+    marking.mark?.(text, from, to, colors, language)
+
     const next: string[] = []
     for (let i = first; i < last; i++) {
       const end = i + 1 < starts.length ? starts[i + 1] - 1 : text.length
@@ -132,7 +139,7 @@ export function createEditor(host: HTMLElement, { scroller = host, language, val
         let stop = at + 1
         while (stop < end && colors[stop - from] === color) stop++
         const piece = escape(text.slice(at, stop))
-        html += color ? `<b class=${GROUPS[color - 1]}>${piece}</b>` : piece
+        html += color ? `<b class="${GROUPS[color % OPTION - 1] ?? ''}${color < OPTION ? '' : ' option'}">${piece}</b>` : piece
         at = stop
       }
       next.push(html)
@@ -240,8 +247,8 @@ export function createEditor(host: HTMLElement, { scroller = host, language, val
     return null
   }
 
-  // Their names are known now.
-  addEventListener('colors', paint)
+  // There is more to mark now: options, and the names of colors.
+  addEventListener('repaint', paint)
   history.add(area, language, onMove)
   addKeys(area, language)
   area.addEventListener('focus', () => {

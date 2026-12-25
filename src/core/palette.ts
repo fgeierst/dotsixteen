@@ -10,6 +10,7 @@ import css from './palette.css?inline'
 
 export { helpTyping } from './keyboard'
 export { addKnobs } from './knob'
+export { addOptions } from './options'
 
 /** `lower` is what gets searched. */
 type Code = { label: string; text: string; lower: string }

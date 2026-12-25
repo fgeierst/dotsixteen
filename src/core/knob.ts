@@ -5,6 +5,7 @@ import type { Field } from './dot'
 import { COLORS } from './colors'
 import { element, style } from './element'
 import css from './knob.css?inline'
+import { pieceAt, pieceAtCaret } from './pieces'
 
 /** Pixels per step. */
 const [VALUE, NAME, TIME] = [5, 10, 14]
@@ -159,7 +160,6 @@ export function addKnobs({ history, move, learnColors, LABELS }: App) {
   style(css)
   const read = createReadout()
   learnColors(COLORS)
-  dispatchEvent(new Event('colors'))
 
   const time = document.querySelector<HTMLElement>('.bar .knob')!
   const count = () => [history.can('undo'), history.can('undo') + history.can('redo')]
@@ -276,38 +276,25 @@ export function addKnobs({ history, move, learnColors, LABELS }: App) {
     if (keys && document.activeElement !== knob) document.ariaNotify(`${name} ${turned.said}`)
   })
 
-  /** How many characters of its line are before a painted piece. */
-  const columnOf = (piece: Element) => {
-    const range = new Range()
-    range.setStart(piece.parentElement!, 0)
-    range.setEndBefore(piece)
-    return range.toString().length
-  }
-
   // Any other edit moves the text away under it. Capture, because undo sends events that do not bubble.
   sheet.addEventListener('input', () => turning || unplug(), true)
   sheet.addEventListener('mousedown', (e) => {
     if (e.button || patch.contains(e.target as Node)) return
     unplug()
     const area = e.target as HTMLTextAreaElement
-    const lines = area.matches('textarea') && area.parentElement!.querySelector<HTMLElement>('.code-lines')
-    if (!lines) return
-    const at = [...lines.children].findIndex((line) => e.clientY < line.getBoundingClientRect().bottom)
-    const piece = [...(lines.children[at]?.querySelectorAll('.number, .color') ?? [])].find((n) => {
-      return [...n.getClientRects()].some(({ left, right, top, bottom }) => e.clientX > left - 4 && e.clientX < right + 4 && e.clientY > top - 4 && e.clientY < bottom + 4)
-    })
-    const isColor = !!piece?.matches('.color')
+    const found = area.matches('textarea') && pieceAt(area, e, '.number, .color')
+    if (!found) return
+    const { piece, start } = found
+    const isColor = piece.matches('.color')
     // Without its unit. Not `0xff`.
-    const text = isColor ? piece!.textContent : /^([+-]?\d*\.?\d+)([a-z%]*)$/i.exec(piece?.textContent ?? '')?.[1]
+    const text = isColor ? piece.textContent : /^([+-]?\d*\.?\d+)([a-z%]*)$/i.exec(piece.textContent)?.[1]
     if (!text) return
-    const row = at + Number(lines.dataset.first)
-    const before = area.value.split('\n', row).reduce((sum, l) => sum + l.length + 1, 0)
     // A finger wants the knob, and not the keyboard, which would cover it.
     if (matchMedia('(pointer: coarse)').matches) {
       e.preventDefault()
       ;(document.activeElement as HTMLElement).blur()
     }
-    plug(area, before + columnOf(piece!), text, isColor)
+    plug(area, start, text, isColor)
   })
   // Capture: before the editor's own handlers.
   sheet.addEventListener('keydown', (e) => {
@@ -319,10 +306,8 @@ export function addKnobs({ history, move, learnColors, LABELS }: App) {
       const start = area.value.lastIndexOf('\n', caret - 1) + 1
       const [line] = area.value.slice(start).split('\n', 1)
       const found = [...line.matchAll(/(?<![\w#.])\d*\.?\d+/g)].find((m) => start + m.index <= caret && caret <= start + m.index + m[0].length)
-      const lines = area.parentElement!.querySelector<HTMLElement>('.code-lines')!
-      const painted = lines.children[area.value.slice(0, start).split('\n').length - 1 - Number(lines.dataset.first)]
-      const color = [...(painted?.querySelectorAll('.color') ?? [])].find((c) => start + columnOf(c) <= caret && caret <= start + columnOf(c) + c.textContent.length)
-      if (color) plug(area, start + columnOf(color), color.textContent, true)
+      const color = pieceAtCaret(area, '.color')
+      if (color) plug(area, color.start, color.piece.textContent, true)
       else if (found) plug(area, start + found.index, found[0], false)
       else return
     }

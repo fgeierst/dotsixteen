@@ -2,7 +2,7 @@
 // so it must not import code that the app itself uses: that would split the app bundle.
 import expand, { extract } from 'emmet'
 import * as names from 'virtual:names'
-import css from './complete.css?inline'
+import { from, styleLists } from './list'
 import type { replace as Replace, Language } from './keys'
 
 const MAX = 8
@@ -35,9 +35,6 @@ const jsMembers = once(() => {
   const types = [Document, HTMLInputElement, HTMLCanvasElement, CanvasRenderingContext2D, DOMTokenList, CSSStyleDeclaration, KeyboardEvent, PointerEvent, IntersectionObserverEntry, Response, Array, String, Map, Set, Promise, Number, Date]
   return [...new Set(types.flatMap((t) => membersOf(t.prototype)))].sort()
 })
-
-/** From the table. Not `table[name]`: names are typed, and may be `constructor`. */
-const from = (table: Record<string, string>, name: string) => (Object.hasOwn(table, name) ? table[name].split(' ') : [])
 
 /** Only the first few are shown, so what is used most comes first. */
 const COMMON = 'class id style hidden title role tabindex aria-label aria-labelledby aria-describedby aria-hidden aria-expanded aria-controls aria-live aria-current'
@@ -168,13 +165,11 @@ function emmet(value: string, caret: number, language: Language): { start: numbe
 export type MembersAt = (at: { js: string; offset: number; html: string }) => Promise<string[]>
 
 let lists = 0
-const sheet = new CSSStyleSheet()
-sheet.replaceSync(css)
 
 export function addCompletion(area: HTMLTextAreaElement, language: Language, replace: typeof Replace, rectAt: (offset: number) => DOMRect | null, membersAt?: MembersAt) {
   // In the top layer, so that no pane clips it. Focus stays in the textarea; the
   // active option is conveyed with aria-activedescendant (the ARIA listbox pattern).
-  if (!document.adoptedStyleSheets.includes(sheet)) document.adoptedStyleSheets.push(sheet)
+  styleLists()
   const list = document.createElement('div')
   list.id = `suggestions-${lists++}`
   list.className = 'code-suggestions'
