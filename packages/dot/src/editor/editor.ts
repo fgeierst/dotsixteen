@@ -6,7 +6,8 @@ import { announce } from '../announce'
 import type { MembersAt } from './complete'
 import { createHistory, type History } from './history'
 import { addKeys, replace, type Language } from './keys'
-import { createTokenizer, GROUPS } from './tokenize'
+import { GROUPS } from './grammars'
+import { createTokenizer } from './tokenize'
 
 /** Lines rendered beyond each edge, so that scrolling does not outrun rendering. */
 const OVERSCAN = 5

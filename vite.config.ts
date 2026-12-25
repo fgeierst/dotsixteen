@@ -1,7 +1,7 @@
 // Builds the app. For <dot-sixteen> and the page for embedding see vite.embed.config.ts.
 import solid from '@solidjs/vite-plugin'
 import { defineConfig, type Plugin } from 'vite'
-import { licenses, names, noPreload, TARGET, types } from './packages/dot/build/plugins.ts'
+import { licenses, names, noPreload, reducedGrammars, TARGET, types } from './packages/dot/build/plugins.ts'
 
 /** Put the entry JS and CSS into index.html: one request instead of a chain of two. */
 const inlineEntry = (): Plugin => ({
@@ -38,7 +38,7 @@ const inlineEntry = (): Plugin => ({
 
 export default defineConfig({
   root: 'apps/dotsixteen',
-  plugins: [noPreload(), names(), types(), licenses('solid-js', '@solidjs/web', '@solidjs/signals'), solid({ solid: { delegateEvents: false } }), process.env.NO_INLINE ? null : inlineEntry()],
+  plugins: [noPreload(), names(), types(), reducedGrammars(), licenses('solid-js', '@solidjs/web', '@solidjs/signals'), solid({ solid: { delegateEvents: false } }), process.env.NO_INLINE ? null : inlineEntry()],
   build: { outDir: '../../dist', emptyOutDir: true, target: TARGET, modulePreload: { polyfill: false } },
   worker: { format: 'es', plugins: () => [types()] },
 })
