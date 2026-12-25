@@ -141,8 +141,11 @@ export const loadUndo = (id: string) => attempt(() => localStorage.getItem(`undo
 
 const UNITS = [['day', 86_400_000], ['hour', 3_600_000], ['minute', 60_000]] as const
 
+/** As Intl.RelativeTimeFormat says it in English. The first use of that takes as long as all else that opens the dots. */
 export function timeAgo(time: number): string {
   const passed = Date.now() - time
   const [unit, ms] = UNITS.find(([, ms]) => passed >= ms) ?? []
-  return unit ? new Intl.RelativeTimeFormat('en', { numeric: 'auto' }).format(-Math.floor(passed / ms!), unit) : 'just now'
+  if (!unit) return 'just now'
+  const count = Math.floor(passed / ms!)
+  return unit === 'day' && count === 1 ? 'yesterday' : `${count} ${unit}${count > 1 ? 's' : ''} ago`
 }
