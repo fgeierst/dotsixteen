@@ -11,8 +11,8 @@ import { marking } from '../editor/editor'
 import { GROUPS, learnColors } from '../editor/tokenize'
 import type { Layout } from './layout'
 import { pickFile } from './pick'
-import { copyLink, copyMarkdown, saveHtml, type Session } from './session'
-import { currentDot, previewLink } from './store'
+import { copy, copyLink, copyMarkdown, saveHtml, type Session } from './session'
+import { atLink, currentDot, currentSource, previewLink, setSource } from './store'
 import { currentTheme, type Theme } from './theme'
 
 const MAC = /Mac|iP/.test(navigator.platform)
@@ -26,15 +26,17 @@ type Shell = {
   duplicate: () => void
   switchTheme: (theme: Theme) => void
 }
-const shared = { learnColors, marking, GROUPS, FIELDS, LABELS, MAC, copyLink, copyMarkdown, currentDot, currentTheme, decodeDot, dotUrl, pickFile, previewLink, recentDots, replace, run, saveHtml, timeAgo }
-export type App = Shell & typeof shared
+const shared = { atLink, copy, currentSource, setSource, learnColors, marking, GROUPS, FIELDS, LABELS, MAC, copyLink, copyMarkdown, currentDot, currentTheme, decodeDot, dotUrl, pickFile, previewLink, recentDots, replace, run, saveHtml, timeAgo }
+export type App = Shell & typeof shared & { publish: () => void }
 
 const load = () => import('./palette')
 
 export function createCommands(shell: Shell) {
-  const app = { ...shell, ...shared }
+  const app: App = { ...shell, ...shared, publish: () => publish() }
   /** Said, not swallowed: on a tablet nobody can look into the console. */
   const failed = (error: unknown) => shell.session.report(`The menu did not open. ${error}`)
+  /** `note`: what came of signing in, if that is where the page comes from. */
+  const publish = (note?: string) => import('./publish').then((m) => m.openPublish(app, note)).catch(failed)
   /** `byKey`: goes on with the last search. From the logo it starts with the pictures. */
   const openDots = async (byKey = false) => {
     // What is typed before the search has loaded is meant for it, not for the editor.
@@ -64,6 +66,7 @@ export function createCommands(shell: Shell) {
 
   return {
     openDots: () => openDots(),
+    publish,
     /** Copies the link at once. Other ways to share are offered after that. */
     async share() {
       const done = await copyLink(shell.session)

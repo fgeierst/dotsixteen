@@ -19,7 +19,7 @@ const inWords = (code: string, what: string) => {
 
 const PLACES = Object.entries({ ...LABELS, result: 'Result' }) as [Place, string][]
 
-export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
+export function App(props: { dot: Dot; foreign: boolean; notice: string; signedIn?: string }) {
   // The dot is only read once: the editors own the text from here on.
   const { dot, foreign, notice } = props
   const [title, setTitle] = createSignal(dot.title)
@@ -84,6 +84,7 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
     })
     // A dot from someone else is there to be looked at, all others to go on with.
     layout.go(foreign ? 'result' : session.cursor ?? 'html', !foreign)
+    if (props.signedIn !== undefined) void commands.publish(props.signedIn)
   })
 
   return (

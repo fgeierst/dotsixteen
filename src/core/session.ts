@@ -5,7 +5,7 @@ import { createMirror } from './mirror'
 import { isModule, parses } from './module'
 import { createPreview } from './preview'
 import { loadUndo, openDot, rememberDot, saveUndo } from './dots'
-import { currentDot, forkDot, packDot, saveDot } from './store'
+import { currentDot, forkDot, isPublishedLink, packDot, saveDot } from './store'
 
 /** Running the dot's script again resets its state, so wait for a short pause. */
 const RENDER_DELAY = 150
@@ -184,7 +184,10 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
     cursor,
     report,
     live: preview.live,
-    save: () => save(),
+    /** Not needed for a published dot that is as it was opened: its link is good, and shorter. */
+    save: async () => (!edits && isPublishedLink()) || save(),
+    /** Puts the dot into the recent ones, edited or not. */
+    keep: () => save(),
     edit,
     /** Goes on in a copy, and returns its title. The original keeps everything up to here. */
     async duplicate() {
@@ -233,7 +236,7 @@ export type Session = ReturnType<typeof createSession>
 // These return what was done, to be announced. Nothing, if it failed: then the session has reported it.
 
 /** Safari only lets a page copy right when it is clicked. So it gets a promise of what is still being made. */
-const copy = (text: Promise<string>) => navigator.clipboard.write([new ClipboardItem({ 'text/plain': text })])
+export const copy = (text: Promise<string>) => navigator.clipboard.write([new ClipboardItem({ 'text/plain': text })])
 
 export async function copyLink(session: Session): Promise<string | void> {
   let unsaved = false

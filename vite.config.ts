@@ -2,6 +2,7 @@ import { createRequire } from 'node:module'
 import solid from '@solidjs/vite-plugin'
 import { defineConfig, type Plugin } from 'vite'
 import { makeTypes } from './build/types.ts'
+import { SCOPE, SITE } from './src/core/site.ts'
 
 // These are CommonJS, and Node does not see all their exports with `import`.
 const require = createRequire(import.meta.url)
@@ -116,8 +117,28 @@ const types = (): Plugin => ({
   load: (id) => (id === '\0types' ? `/*! From the lib files of TypeScript, (c) Microsoft Corporation, Apache-2.0 */\nexport default ${JSON.stringify(makeTypes())}` : null),
 })
 
+/** Tells the servers of accounts who asks for a login. Its address is the name of the app there. */
+const clientMetadata = (): Plugin => ({
+  name: 'client-metadata',
+  generateBundle() {
+    const metadata = {
+      client_id: `${SITE}/client-metadata.json`,
+      client_name: 'dotfivepen',
+      client_uri: SITE,
+      redirect_uris: [`${SITE}/`],
+      scope: SCOPE,
+      grant_types: ['authorization_code', 'refresh_token'],
+      response_types: ['code'],
+      token_endpoint_auth_method: 'none',
+      application_type: 'web',
+      dpop_bound_access_tokens: true,
+    }
+    this.emitFile({ type: 'asset', fileName: 'client-metadata.json', source: JSON.stringify(metadata, null, 2) })
+  },
+})
+
 export default defineConfig({
-  plugins: [noPreload(), names(), types(), solid(), process.env.NO_INLINE ? null : inlineEntry()],
+  plugins: [clientMetadata(), noPreload(), names(), types(), solid(), process.env.NO_INLINE ? null : inlineEntry()],
   build: { target: ['chrome150', 'firefox150', 'safari26.5'], modulePreload: { polyfill: false } },
   worker: { format: 'es', plugins: () => [types()] },
 })

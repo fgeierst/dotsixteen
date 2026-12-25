@@ -1,0 +1,35 @@
+{
+  "lexicon": 1,
+  "id": "dev.workers.florian-ff8.dotfivepen.dot",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "A small web page made of HTML, CSS and JS.",
+      "key": "tid",
+      "record": {
+        "type": "object",
+        "required": ["title", "files", "createdAt"],
+        "properties": {
+          "title": { "type": "string", "maxGraphemes": 300, "maxLength": 3000 },
+          "files": {
+            "type": "array",
+            "description": "index.html, style.css, script.js and README.md. Empty ones are left out.",
+            "maxLength": 100,
+            "items": { "type": "ref", "ref": "#file" }
+          },
+          "forkedFrom": { "type": "ref", "ref": "com.atproto.repo.strongRef" },
+          "createdAt": { "type": "string", "format": "datetime" },
+          "updatedAt": { "type": "string", "format": "datetime" }
+        }
+      }
+    },
+    "file": {
+      "type": "object",
+      "required": ["name", "contents"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "contents": { "type": "string", "maxLength": 1000000 }
+      }
+    }
+  }
+}

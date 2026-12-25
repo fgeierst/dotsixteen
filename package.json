@@ -17,6 +17,7 @@
     "perf": "npm run build && node bench/perf.mjs dist"
   },
   "dependencies": {
+    "@atcute/oauth-browser-client": "^7.0.3",
     "@solidjs/web": "^2.0.6",
     "acorn": "^8.19.2",
     "emmet": "^2.4.11",
