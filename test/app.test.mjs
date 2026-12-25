@@ -1705,7 +1705,7 @@ describe('app', { concurrency: 6 }, () => {
     await makeDot(page, 'One', '<p>1</p>')
     await openDots(page)
     await dots(page).getByRole('region', { name: 'Dots' }).getByText('Kept only in this browser').waitFor()
-    assert.equal(await dots(page).getByRole('link', { name: 'GitHub' }).getAttribute('href'), 'https://github.com/fgeierst/dotfivepen')
+    assert.equal(await dots(page).getByRole('link', { name: 'GitHub' }).getAttribute('href'), 'https://github.com/fgeierst/dotsixteen')
   })
 
   scenario('a dot can be deleted, and brought back until the dots are closed', async (page) => {

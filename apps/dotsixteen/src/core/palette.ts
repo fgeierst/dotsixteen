@@ -56,7 +56,7 @@ const RECENT = 3
 const COMMON = ['Copy link', 'Format code', 'Save as HTML']
 /** Not among the recent commands: these are always there, next to what they are for. */
 const FIXED = ['New dot', 'Fork', 'Delete this dot']
-const GITHUB = 'https://github.com/fgeierst/dotfivepen'
+const GITHUB = 'https://github.com/fgeierst/dotsixteen'
 
 const ICONS = {
   back: 'M19 12H5M11 18l-6-6 6-6',

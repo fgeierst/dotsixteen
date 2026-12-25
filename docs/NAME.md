@@ -72,6 +72,5 @@ The dot means something too:
 - [ ] Say the name aloud to a few pupils and teachers
 - [ ] Trademark lawyer: similarity search in classes 9, 41 and 42
 - [ ] Register dotsixteen.de, .dev and .app, and the names on GitHub and npm
-- [ ] Rename the GitHub repository and the Cloudflare project, both still `dotfivepen`
 
 Not checked: similar-sounding marks, the trademark registers of the US and the UK, and the German company register.
