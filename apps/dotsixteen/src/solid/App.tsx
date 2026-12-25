@@ -1,4 +1,5 @@
 import { createEffect, createSignal, onSettled } from 'solid-js'
+import type { JSX } from '@solidjs/web'
 import { createEditor } from '@dotsixteen/dot/editor/editor'
 import { createHistory } from '@dotsixteen/dot/editor/history'
 import { run } from '@dotsixteen/dot/background'
@@ -16,6 +17,9 @@ const inWords = (code: string, what: string) => {
   const lines = code.split('\n').length
   return code && `${lines > 1 ? `${lines} lines` : code.length > 60 ? `${code.length} characters` : code.trim() || 'space'} ${what}`
 }
+
+/** For `ref`: children that stay as they are. JSX could change them later, and Solid has 2.5 kB of code for that. */
+const fill = (children: JSX.Element[]) => (el: HTMLElement) => el.append(...(children as Node[]))
 
 const PLACES = Object.entries({ ...LABELS, result: 'Result' }) as [Place, string][]
 
@@ -89,22 +93,20 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
 
   return (
     <>
-      <nav class="skip" aria-label="Skip to">
-        {PLACES.map(([id, name]) => <button type="button" class="key" onClick={() => layout.go(id, true)}>Skip to {name}</button>)}
-      </nav>
+      <nav class="skip" aria-label="Skip to" ref={fill(PLACES.map(([id, name]) => (
+        <button type="button" class="key" onClick={() => layout.go(id, true)} textContent={`Skip to ${name}`} />
+      )))} />
       <p id="hint" hidden>Press Escape, then Tab to leave the editor</p>
       <main class="app" data-view={foreign ? 'result' : 'code'}>
         <h1 class="spoken">dotsixteen</h1>
         <div class="sheet" id="sheet">
-          <div class="code-sheet" ref={sheet}>
-            {FIELDS.map((f) => (
-              <section id={f} aria-labelledby={`${f}-label`}>
-                {/* With a mouse, typing can go on at once. A finger would open the keyboard. */}
-                <h2><button type="button" id={`${f}-label`} title="Show this alone, or all" aria-pressed={shown() === f ? 'true' : 'false'} onClick={(e) => layout.toggle(f, (e as unknown as PointerEvent).pointerType === 'mouse')}>{LABELS[f]}</button></h2>
-                <div ref={(el) => (hosts[f] = el)} />
-              </section>
-            ))}
-          </div>
+          <div class="code-sheet" ref={[(el) => (sheet = el), fill(FIELDS.map((f) => (
+            <section id={f} aria-labelledby={`${f}-label`}>
+              {/* With a mouse, typing can go on at once. A finger would open the keyboard. */}
+              <h2><button type="button" id={`${f}-label`} title="Show this alone, or all" aria-pressed={shown() === f ? 'true' : 'false'} onClick={(e) => layout.toggle(f, (e as unknown as PointerEvent).pointerType === 'mouse')} textContent={LABELS[f]} /></h2>
+              <div ref={(el) => (hosts[f] = el)} />
+            </section>
+          )))]} />
         </div>
         <div role="separator" tabindex="0" aria-label="Resize code and result" title="Drag to resize. A click hides the code, or brings it back." aria-controls="sheet" />
         <section class="preview" id="result" aria-label="Result" ref={preview}>
@@ -131,9 +133,9 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
                 edit('title', e.currentTarget.value)
               }}
             />
-            <p class={status().problem ? 'status problem' : 'status'} hidden={!status().text}>{status().text}</p>
+            <p class={status().problem ? 'status problem' : 'status'} hidden={!status().text} textContent={status().text} />
           </div>
-          <span class="size" title="Length of the link">{status().size}</span>
+          <span class="size" title="Length of the link" textContent={status().size ?? ''} />
         </div>
         <button type="button" class="key dark copy" aria-label="Copy link" title="Copy link" onClick={() => commands.share()}><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d={LINK} /></svg></button>
         {/* keyboard.ts adds the help for on-screen keyboards. */}

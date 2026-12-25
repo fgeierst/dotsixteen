@@ -38,7 +38,7 @@ const inlineEntry = (): Plugin => ({
 
 export default defineConfig({
   root: 'apps/dotsixteen',
-  plugins: [noPreload(), names(), types(), licenses('solid-js', '@solidjs/web', '@solidjs/signals'), solid(), process.env.NO_INLINE ? null : inlineEntry()],
+  plugins: [noPreload(), names(), types(), licenses('solid-js', '@solidjs/web', '@solidjs/signals'), solid({ solid: { delegateEvents: false } }), process.env.NO_INLINE ? null : inlineEntry()],
   build: { outDir: '../../dist', emptyOutDir: true, target: TARGET, modulePreload: { polyfill: false } },
   worker: { format: 'es', plugins: () => [types()] },
 })
