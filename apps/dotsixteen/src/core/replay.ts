@@ -2,7 +2,7 @@
 // It only shows. The steps and the dot stay as they are, so nothing can get lost, and a saved link is never an old one.
 // Turning the knob ends it at the step that it shows, and then that is an undo like any other.
 import type { App } from './commands'
-import type { Field } from '@dotfive/dot/dot'
+import type { Field } from '@dotsixteen/dot/dot'
 import type { Dial } from './knob'
 
 /** Milliseconds: for a letter, for a whole step at most, after a step, and for everything. */

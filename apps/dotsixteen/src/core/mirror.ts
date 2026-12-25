@@ -1,7 +1,7 @@
 // Connects an editor to the preview tabs of its dot, which show only the result.
 // A BroadcastChannel only reaches tabs of this site in this browser. So a preview link holds
 // no code: sent to someone else it shows nothing, and cannot pass off a stranger's page as ours.
-import type { Dot } from '@dotfive/dot/dot'
+import type { Dot } from '@dotsixteen/dot/dot'
 
 export type Message =
   /** From a preview: send me the dot. `from` tells the answer apart from those to other previews. */

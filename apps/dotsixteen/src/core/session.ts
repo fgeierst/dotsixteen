@@ -1,7 +1,7 @@
-import type { History } from '@dotfive/dot/editor/history'
-import { FIELDS, type Field, type Dot } from '@dotfive/dot/dot'
+import type { History } from '@dotsixteen/dot/editor/history'
+import { FIELDS, type Field, type Dot } from '@dotsixteen/dot/dot'
 import { createMirror } from './mirror'
-import { createRunner } from '@dotfive/dot/runner'
+import { createRunner } from '@dotsixteen/dot/runner'
 import { loadUndo, openDot, rememberDot, saveUndo } from './dots'
 import { tint } from './tint'
 import { currentDot, forkDot, packDot, saveDot } from './store'
@@ -158,7 +158,7 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
       if (!/\.html?$/i.test(file.name) && file.type !== 'text/html') return report('Not loaded: this is not an HTML file')
       let next: Dot | undefined
       try {
-        const { fromHtml } = await import('@dotfive/dot/file')
+        const { fromHtml } = await import('@dotsixteen/dot/file')
         if (file.size < MAX_FILE) next = fromHtml(await file.text(), file.name)
       } catch {
         return report('Not loaded: the file could not be read')
@@ -203,7 +203,7 @@ export async function copyLink(session: Session): Promise<string | void> {
 
 export async function copyMarkdown({ dot, report }: Session): Promise<string | void> {
   try {
-    await copy(import('@dotfive/dot/file').then(({ toMarkdown }) => toMarkdown(dot)))
+    await copy(import('@dotsixteen/dot/file').then(({ toMarkdown }) => toMarkdown(dot)))
     return 'Copied as Markdown'
   } catch {
     report('Copy failed')
@@ -212,7 +212,7 @@ export async function copyMarkdown({ dot, report }: Session): Promise<string | v
 
 export async function saveHtml({ dot, report }: Session): Promise<string | void> {
   try {
-    const { toHtml, fileName } = await import('@dotfive/dot/file')
+    const { toHtml, fileName } = await import('@dotsixteen/dot/file')
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([toHtml(dot)], { type: 'text/html' }))
     a.download = fileName(dot.title)

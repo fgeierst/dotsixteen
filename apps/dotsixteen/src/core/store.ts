@@ -1,7 +1,7 @@
 // Where dots live. Today: the URL. A server-backed store can replace these two functions.
-import { run } from '@dotfive/dot/background'
-import { decodeDot, encodeDot } from '@dotfive/dot/codec'
-import type { Dot } from '@dotfive/dot/dot'
+import { run } from '@dotsixteen/dot/background'
+import { decodeDot, encodeDot } from '@dotsixteen/dot/codec'
+import type { Dot } from '@dotsixteen/dot/dot'
 import { dotId, latestLink, recentDots, rememberDot } from './dots'
 import { VIEW } from './mirror'
 

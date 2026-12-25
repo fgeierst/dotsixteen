@@ -2,7 +2,7 @@
 //   main.app          data-view is `code` or `result`
 //   .code-sheet       scrolls one section per language, under headings that stay in view; data-folded leaves only the heading
 //   [role=separator]  moves with the pointer and the keyboard; pulled all the way over the code, or tapped, it leaves the result alone
-import { FIELDS, type Field } from '@dotfive/dot/dot'
+import { FIELDS, type Field } from '@dotsixteen/dot/dot'
 import { transition } from './transition'
 
 export type Place = Field | 'result'

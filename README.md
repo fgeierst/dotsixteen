@@ -1,4 +1,4 @@
-# dotfive
+# dotsixteen
 
 **A research prototype: what could a browser-first code editor look like, built with modern web techniques?**
 
@@ -65,14 +65,14 @@ npm run deploy   # build and upload to Cloudflare
 
 ## Put a dot on another page
 
-`npm run build` also makes `dist/embed`: the `<dot-five>` element, and a page for an `<iframe>`.
+`npm run build` also makes `dist/embed`: the `<dot-sixteen>` element, and a page for an `<iframe>`.
 
 ```html
-<script type="module" src="https://YOUR-HOST/embed/dot-five.js"></script>
-<dot-five label="Card">
+<script type="module" src="https://YOUR-HOST/embed/dot-sixteen.js"></script>
+<dot-sixteen label="Card">
   <pre data-lang="html">&lt;button>Press&lt;/button></pre>
   <pre data-lang="css">button { color: teal }</pre>
-</dot-five>
+</dot-sixteen>
 ```
 
 | | |
@@ -84,7 +84,7 @@ npm run deploy   # build and upload to Cloudflare
 | `change` | The event after each edit |
 | `await el.check('return document.title')` | Runs the body of an async function inside the dot, once that shows the last edit. For feedback, not for grades: a dot can fake the answer |
 
-The page sets its height and its colors: `dot-five { --bg: …; --text: … }`, see `packages/dot/src/dot-five.css`. Without JavaScript the page shows the `<pre>` elements. The host has to send `Access-Control-Allow-Origin` for `/embed`, as `apps/dotfive/public/_headers` does.
+The page sets its height and its colors: `dot-sixteen { --bg: …; --text: … }`, see `packages/dot/src/dot-sixteen.css`. Without JavaScript the page shows the `<pre>` elements. The host has to send `Access-Control-Allow-Origin` for `/embed`, as `apps/dotsixteen/public/_headers` does.
 
 **With a content security policy** the element needs `script-src 'unsafe-inline' https://YOUR-HOST; worker-src blob: https://YOUR-HOST`, because a dot inherits the policy of the page. Where that is not possible, as in many an LMS, use the page. It only needs to be allowed in a frame:
 
@@ -98,33 +98,33 @@ It takes the part after `#` of any dot link.
 
 | Where | What |
 |:--|:--|
-| `packages/dot` | What other pages can use: running a dot, the editor, and `<dot-five>`, which is both. Knows nothing about links in the address bar, saving, or the app |
-| `packages/dot/src/dot-five.ts` | The `<dot-five>` element |
+| `packages/dot` | What other pages can use: running a dot, the editor, and `<dot-sixteen>`, which is both. Knows nothing about links in the address bar, saving, or the app |
+| `packages/dot/src/dot-sixteen.ts` | The `<dot-sixteen>` element |
 | `packages/dot/src/runner.ts` | What an edit does to the result: patch it or run it again, and when |
-| `apps/dotfive` | The app, which uses the package from source |
-| `apps/dotfive/embed` | The page for an `<iframe>` |
+| `apps/dotsixteen` | The app, which uses the package from source |
+| `apps/dotsixteen/embed` | The page for an `<iframe>` |
 | `packages/dot/src/editor` | The code editor: a native `<textarea>` with highlighted lines painted below it |
 | `packages/dot/src/editor/complete.ts` | Suggestions and [Emmet](https://docs.emmet.io) on Tab; loads when an editor is first focused |
 | `packages/dot/src/types` | What an object in the JS has, for the suggestions. Its table of the browser's types is made by `packages/dot/build/types.ts` |
-| `apps/dotfive/src/core/palette.ts` | The dots, the search, and what follows on Copy link; `commands.ts` opens them and hands them what the app can do |
-| `apps/dotfive/src/core/session.ts` | Saving, copies, and moving between dots |
+| `apps/dotsixteen/src/core/palette.ts` | The dots, the search, and what follows on Copy link; `commands.ts` opens them and hands them what the app can do |
+| `apps/dotsixteen/src/core/session.ts` | Saving, copies, and moving between dots |
 | `packages/dot/src/preview.ts` | The sandboxed result: double buffered, with a spare frame |
-| `apps/dotfive/src/core/errors.ts`, `packages/dot/src/fault.ts` | Errors of the dot: showing them, and finding their line |
-| `apps/dotfive/src/core/mirror.ts`, `apps/dotfive/src/core/follow.ts` | The result in a tab of its own: how the editor sends the dot, and the tab that shows it |
-| `apps/dotfive/src/core/tint.ts` | Gives the browser's bars the background of the dot |
+| `apps/dotsixteen/src/core/errors.ts`, `packages/dot/src/fault.ts` | Errors of the dot: showing them, and finding their line |
+| `apps/dotsixteen/src/core/mirror.ts`, `apps/dotsixteen/src/core/follow.ts` | The result in a tab of its own: how the editor sends the dot, and the tab that shows it |
+| `apps/dotsixteen/src/core/tint.ts` | Gives the browser's bars the background of the dot |
 | `packages/dot/src/patch.ts` | Applies HTML edits to the running page |
 | `packages/dot/src/worker.ts` | Off the main thread: packing the link, stopping endless loops, finding out types, and formatting |
-| `packages/dot/src/format.ts`, `apps/dotfive/src/core/formatting.ts` | Format code: the work, in the worker, and the command and key for it |
-| `apps/dotfive/src/core/store.ts` | Loading and saving. **A server would go here** |
+| `packages/dot/src/format.ts`, `apps/dotsixteen/src/core/formatting.ts` | Format code: the work, in the worker, and the command and key for it |
+| `apps/dotsixteen/src/core/store.ts` | Loading and saving. **A server would go here** |
 | `packages/dot/src/file.ts` | Dots as HTML files and as Markdown |
-| `apps/dotfive/src/core/dots.ts` | The recent dots and their undo steps, in `localStorage` |
+| `apps/dotsixteen/src/core/dots.ts` | The recent dots and their undo steps, in `localStorage` |
 | `packages/dot/src/editor/history.ts` | Undo and redo: one stack per dot, across its editors |
-| `apps/dotfive/src/core/layout.ts` | The sheet, the result and the divider |
-| `apps/dotfive/src/core/knob.ts`, `apps/dotfive/src/core/knob.css` | The two knobs, the numbers in dots, and all that moves |
-| `apps/dotfive/src/core/replay.ts` | The play key: types a dot again from its undo steps, see [how](docs/REPLAY.md) |
-| `apps/dotfive/src/core/options.ts` | The lists of options for values in CSS and HTML |
-| `apps/dotfive/src/core/keyboard.ts` | The symbols above an on-screen keyboard |
-| `apps/dotfive/src/solid` | The UI, in Solid |
+| `apps/dotsixteen/src/core/layout.ts` | The sheet, the result and the divider |
+| `apps/dotsixteen/src/core/knob.ts`, `apps/dotsixteen/src/core/knob.css` | The two knobs, the numbers in dots, and all that moves |
+| `apps/dotsixteen/src/core/replay.ts` | The play key: types a dot again from its undo steps, see [how](docs/REPLAY.md) |
+| `apps/dotsixteen/src/core/options.ts` | The lists of options for values in CSS and HTML |
+| `apps/dotsixteen/src/core/keyboard.ts` | The symbols above an on-screen keyboard |
+| `apps/dotsixteen/src/solid` | The UI, in Solid |
 
 ## Fuzz tests
 

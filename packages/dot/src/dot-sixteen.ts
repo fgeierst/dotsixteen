@@ -1,12 +1,12 @@
-// <dot-five>: a dot on any page. What the page puts inside is the dot, and what shows without JavaScript:
-//   <dot-five label="Card"><pre data-lang="html">…</pre><pre data-lang="css">…</pre></dot-five>
-// Or it comes from a link: <dot-five src="https://…/#dot=1…" view="result">
+// <dot-sixteen>: a dot on any page. What the page puts inside is the dot, and what shows without JavaScript:
+//   <dot-sixteen label="Card"><pre data-lang="html">…</pre><pre data-lang="css">…</pre></dot-sixteen>
+// Or it comes from a link: <dot-sixteen src="https://…/#dot=1…" view="result">
 import { announce } from './announce'
 import { run, startWorkerWith } from './background'
 import { ANSWER, check } from './check'
 import { decodeDot } from './codec'
 import { FIELDS, LABELS, type Dot, type Field } from './dot'
-import css from './dot-five.css?inline'
+import css from './dot-sixteen.css?inline'
 import { createEditor } from './editor/editor'
 import editorCss from './editor/editor.css?inline'
 import { createHistory } from './editor/history'
@@ -58,7 +58,7 @@ const element = <K extends keyof HTMLElementTagNameMap>(tag: K, className: strin
   return el
 }
 
-export class DotFive extends HTMLElement {
+export class DotSixteen extends HTMLElement {
   static observedAttributes = ['src', 'label']
   #root = this.attachShadow({ mode: 'open' })
   /** Nothing until it has been read, from inside the element or from the link. */
@@ -201,10 +201,10 @@ export class DotFive extends HTMLElement {
   }
 }
 
-if (!customElements.get('dot-five')) customElements.define('dot-five', DotFive)
+if (!customElements.get('dot-sixteen')) customElements.define('dot-sixteen', DotSixteen)
 
 declare global {
   interface HTMLElementTagNameMap {
-    'dot-five': DotFive
+    'dot-sixteen': DotSixteen
   }
 }

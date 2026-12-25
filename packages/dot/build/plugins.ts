@@ -18,8 +18,8 @@ export const licenses = (...packages: string[]): Plugin => ({
   generateBundle() {
     const names = readFileSync(new URL('../src/editor/LICENSE-vscode-languageservices', import.meta.url), 'utf8')
     const others = ['acorn', 'emmet', 'js-beautify', 'microlighter', ...packages].map((name) => `${name}\n\n${readFileSync(join(MODULES, name, 'LICENSE'), 'utf8')}`)
-    const dotfive = readFileSync(new URL('../../../LICENSE', import.meta.url), 'utf8')
-    this.emitFile({ type: 'asset', fileName: 'licenses.txt', source: [`dotfive\n\n${dotfive}`, ...others, names, 'The types of the browser are made from the lib files of TypeScript, (c) Microsoft Corporation, Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0'].join(`\n${'-'.repeat(72)}\n\n`) })
+    const dotsixteen = readFileSync(new URL('../../../LICENSE', import.meta.url), 'utf8')
+    this.emitFile({ type: 'asset', fileName: 'licenses.txt', source: [`dotsixteen\n\n${dotsixteen}`, ...others, names, 'The types of the browser are made from the lib files of TypeScript, (c) Microsoft Corporation, Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0'].join(`\n${'-'.repeat(72)}\n\n`) })
   },
 })
 

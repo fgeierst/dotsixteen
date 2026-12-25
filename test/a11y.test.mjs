@@ -60,7 +60,7 @@ async function tabTo(page, name, key = 'Tab') {
 
 /** Opens the dots with the logo. */
 const byLogo = async (page) => {
-  await page.getByRole('button', { name: 'dotfive, dots' }).focus()
+  await page.getByRole('button', { name: 'dotsixteen, dots' }).focus()
   await page.keyboard.press('Enter')
   await dots(page).waitFor()
   return whereAmI(page)
@@ -207,7 +207,7 @@ describe('accessibility', { concurrency: 4 }, () => {
   }
 
   describe('by keyboard', () => {
-    const STOPS = ['Skip to HTML', 'Skip to CSS', 'Skip to JS', 'Skip to README.md', 'Skip to Result', 'HTML', 'HTML code', 'CSS', 'CSS code', 'JS', 'JS code', 'README.md', 'README.md code', 'Resize code and result', 'Inside Result', 'dotfive, dots', 'Time', 'Replay', 'Dot title', 'Copy link']
+    const STOPS = ['Skip to HTML', 'Skip to CSS', 'Skip to JS', 'Skip to README.md', 'Skip to Result', 'HTML', 'HTML code', 'CSS', 'CSS code', 'JS', 'JS code', 'README.md', 'README.md code', 'Resize code and result', 'Inside Result', 'dotsixteen, dots', 'Time', 'Replay', 'Dot title', 'Copy link']
 
     // Too narrow for the replay key. The search has it.
     const stops = (mode) => STOPS.filter((name) => name !== 'Replay' || mode !== 'zoomed to 400%')
@@ -326,7 +326,7 @@ describe('accessibility', { concurrency: 4 }, () => {
       await leaveClipboard(page)
       assert.equal(await byLogo(page), 'Search dots and commands')
       await tabTo(page, 'Fork')
-      assert.equal(await keys(page, 'Enter'), 'dotfive, dots')
+      assert.equal(await keys(page, 'Enter'), 'dotsixteen, dots')
       await said(page, 'Forked')
       assert.equal(await lastSpoken(page), 'Forked: this is now Tree 2')
       await tabTo(page, 'Copy link')
@@ -375,20 +375,20 @@ describe('accessibility', { concurrency: 4 }, () => {
       await (await chooser).setFiles(file('photo.png', 'image/png'))
       await page.getByText('Not loaded').waitFor()
       assert.equal(await lastSpoken(page), 'Not loaded: this is not an HTML file')
-      assert.equal(await whereAmI(page), 'dotfive, dots')
+      assert.equal(await whereAmI(page), 'dotsixteen, dots')
       await byLogo(page)
       await tabTo(page, 'Open a file')
       const again = page.waitForEvent('filechooser')
       await page.keyboard.press('Enter')
       await (await again).setFiles(file('mine.html', 'text/html'))
       await reopened(page, 'mine')
-      assert.equal(await page.title(), 'mine · dotfive', 'the title tells what has opened')
+      assert.equal(await page.title(), 'mine · dotsixteen', 'the title tells what has opened')
     })
 
     scenario('go back to an earlier dot', async (page) => {
       await twoDots(page)
       await byLogo(page)
-      assert.equal(await keys(page, 'Escape'), 'dotfive, dots')
+      assert.equal(await keys(page, 'Escape'), 'dotsixteen, dots')
       await byLogo(page)
       assert.equal(await keys(page, 'Tab'), 'New dot')
       assert.match(await keys(page, 'Tab', 'Tab', 'Tab', 'Tab'), /^Second/)
@@ -397,7 +397,7 @@ describe('accessibility', { concurrency: 4 }, () => {
       assert.match(await keys(page, 'Tab'), /^First/)
       await page.keyboard.press('Enter')
       await reopened(page, 'First')
-      assert.equal(await page.title(), 'First · dotfive')
+      assert.equal(await page.title(), 'First · dotsixteen')
     })
 
     scenario('switch the theme', async (page) => {
@@ -675,7 +675,7 @@ describe('accessibility', { concurrency: 4 }, () => {
       const width = () => page.getByRole('region', { name: 'Result', exact: true }).evaluate((e) => e.offsetWidth)
       for (const [name, sign] of [['result', 1], ['code', -1]]) {
         const before = await width()
-        await say(page, 'dotfive, dots')
+        await say(page, 'dotsixteen, dots')
         await dots(page).waitFor()
         await page.keyboard.type('enlarge') // Dictated.
         await say(page, `Enlarge ${name}`, 'option')
@@ -699,11 +699,11 @@ describe('accessibility', { concurrency: 4 }, () => {
     scenario('the dots and what follows on copying', async (page) => {
       await makeDot(page, 'Tree', '<p>1</p>')
       await leaveClipboard(page)
-      await say(page, 'dotfive, dots')
+      await say(page, 'dotsixteen, dots')
       await dots(page).waitFor()
       await say(page, 'Fork')
       await said(page, 'Forked')
-      await say(page, 'dotfive, dots')
+      await say(page, 'dotsixteen, dots')
       await dots(page).waitFor()
       await say(page, 'Back to Tree 2')
       await closed(page)
@@ -711,7 +711,7 @@ describe('accessibility', { concurrency: 4 }, () => {
       await page.getByRole('heading', { name: 'Link copied' }).waitFor()
       await say(page, 'Copy as Markdown')
       await page.getByRole('heading', { name: 'Copied as Markdown' }).waitFor()
-      await say(page, 'dotfive, dots')
+      await say(page, 'dotsixteen, dots')
       await dots(page).waitFor()
       await page.keyboard.type('dark') // Dictated.
       await say(page, 'Dark theme', 'option')

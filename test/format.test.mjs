@@ -19,7 +19,7 @@ const PAGE = `<h1>Hello  <b>big</b><i>world</i></h1>
 const bench = new URL('../bench/types/', import.meta.url)
 const SAMPLES = {
   html: [PAGE],
-  css: [readFileSync(new URL('../apps/dotfive/src/core/knob.css', import.meta.url), 'utf8'), '.a{ &:hover{color:red} @container (width > 30em){ b{ color:red } } }\n@property --x{syntax:"<angle>";inherits:false}'],
+  css: [readFileSync(new URL('../apps/dotsixteen/src/core/knob.css', import.meta.url), 'utf8'), '.a{ &:hover{color:red} @container (width > 30em){ b{ color:red } } }\n@property --x{syntax:"<angle>";inherits:false}'],
   js: readdirSync(bench, { recursive: true }).filter((f) => /[\\/]/.test(f) && f.endsWith('.js')).map((f) => readFileSync(new URL(f, bench), 'utf8')),
 }
 

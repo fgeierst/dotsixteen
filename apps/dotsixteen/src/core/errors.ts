@@ -3,8 +3,8 @@
 import type { App } from './commands'
 import { element, style, text } from './element'
 import css from './errors.css?inline'
-import { find, moved, type Found } from '@dotfive/dot/fault'
-import type { Frame } from '@dotfive/dot/preview'
+import { find, moved, type Found } from '@dotsixteen/dot/fault'
+import type { Frame } from '@dotsixteen/dot/preview'
 
 /** While someone types, things are half-written. Errors wait for a pause as long as this. */
 const QUIET = 500

@@ -22,7 +22,7 @@ describe('app', { concurrency: 6 }, () => {
     await saved(page)
     await page.reload()
     await result(page).getByText('Grüße 👋 </script> ok').waitFor()
-    assert.equal(await page.title(), 'My dot · dotfive')
+    assert.equal(await page.title(), 'My dot · dotsixteen')
     // The other form of the parameter works too.
     await page.goto(page.url().replace('/#', '/?'))
     await result(page).getByText('Grüße 👋 </script> ok').waitFor()
@@ -689,7 +689,7 @@ describe('app', { concurrency: 6 }, () => {
   scenario('says it when a menu cannot open', async (page, context) => {
     await context.route('**/assets/palette*', (route) => route.abort())
     await page.reload()
-    await page.getByRole('button', { name: 'dotfive, dots' }).click()
+    await page.getByRole('button', { name: 'dotsixteen, dots' }).click()
     await page.getByText('The menu did not open').waitFor()
   })
 
@@ -1340,7 +1340,7 @@ describe('app', { concurrency: 6 }, () => {
   })
 
   for (const [device, width, height] of [['a phone', 390, 844], ['a tablet', 820, 1180], ['a tablet on its side', 1180, 820]]) scenario(`on ${device} the dots cover the code, with the search on top`, async (page) => {
-    await page.getByRole('button', { name: 'dotfive, dots' }).tap()
+    await page.getByRole('button', { name: 'dotsixteen, dots' }).tap()
     await dots(page).waitFor()
     await settled(page) // The rows drop in.
     let { sheet, line } = await places(page)
@@ -1451,7 +1451,7 @@ describe('app', { concurrency: 6 }, () => {
     assert.equal((await found(page))[0], 'New dot')
     await accessible(page)
     await page.keyboard.press('ArrowUp')
-    assert.equal(await selected(page), 'dotfive on GitHub', 'wraps around')
+    assert.equal(await selected(page), 'dotsixteen on GitHub', 'wraps around')
     await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.type('fork')
     assert.deepEqual(await found(page), ['Fork', 'Fern fork'], 'the better match first')
@@ -1705,7 +1705,7 @@ describe('app', { concurrency: 6 }, () => {
     await makeDot(page, 'One', '<p>1</p>')
     await openDots(page)
     await dots(page).getByRole('region', { name: 'Dots' }).getByText('Kept only in this browser').waitFor()
-    assert.equal(await dots(page).getByRole('link', { name: 'GitHub' }).getAttribute('href'), 'https://github.com/fgeierst/dotfivepen')
+    assert.equal(await dots(page).getByRole('link', { name: 'GitHub' }).getAttribute('href'), 'https://github.com/fgeierst/dotsixteen')
   })
 
   scenario('a dot can be deleted, and brought back until the dots are closed', async (page) => {
