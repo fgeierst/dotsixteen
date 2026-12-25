@@ -115,7 +115,7 @@ export const dots = (page) => page.getByRole('dialog', { name: 'Dots' })
 export const closed = (page) => dots(page).waitFor({ state: 'hidden' })
 /** By the logo. */
 export const openDots = async (page) => {
-  await page.getByRole('button', { name: 'dotfivepen, dots' }).click()
+  await page.getByRole('button', { name: 'dotfive, dots' }).click()
   await dots(page).waitFor()
   await settled(page)
   return dots(page)

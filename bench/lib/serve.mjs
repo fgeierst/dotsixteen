@@ -22,6 +22,7 @@ export async function serve(root) {
     const file = files.get(path.endsWith('/') ? path + 'index.html' : path)
     if (!file) return res.writeHead(404).end()
     res.writeHead(200, {
+      ...(path.startsWith('/embed/') && { 'access-control-allow-origin': '*' }), // As in _headers.
       'content-type': file.type,
       'content-encoding': 'gzip',
       'content-length': file.body.length,

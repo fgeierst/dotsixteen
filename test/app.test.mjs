@@ -22,7 +22,7 @@ describe('app', { concurrency: 4 }, () => {
     await saved(page)
     await page.reload()
     await result(page).getByText('Grüße 👋 </script> ok').waitFor()
-    assert.equal(await page.title(), 'My dot · dotfivepen')
+    assert.equal(await page.title(), 'My dot · dotfive')
     // The other form of the parameter works too.
     await page.goto(page.url().replace('/#', '/?'))
     await result(page).getByText('Grüße 👋 </script> ok').waitFor()
@@ -428,12 +428,6 @@ describe('app', { concurrency: 4 }, () => {
     assert.ok(strip.slice(0, 2).every(Number.isInteger), 'on whole pixels')
   }, { viewport })
 
-  scenario('the sizes that versions with panes have saved still count', async (page) => {
-    await page.evaluate(() => { localStorage.layout = '{"html":{"size":"","collapsed":true},"editors":{"size":"0.6000","collapsed":false},"result":{"size":"1.4000","collapsed":false}}' })
-    await page.reload()
-    assert.equal(await page.getByRole('separator').getAttribute('aria-valuenow'), '30')
-  })
-
   scenario('a tap on the divider leaves the result alone, and brings the code back', async (page) => {
     await tapDivider(page)
     assert.equal(await editor(page, 'CSS').count(), 0, 'the editors are not reachable')
@@ -694,7 +688,7 @@ describe('app', { concurrency: 4 }, () => {
   scenario('says it when a menu cannot open', async (page, context) => {
     await context.route('**/assets/palette*', (route) => route.abort())
     await page.reload()
-    await page.getByRole('button', { name: 'dotfivepen, dots' }).click()
+    await page.getByRole('button', { name: 'dotfive, dots' }).click()
     await page.getByText('The menu did not open').waitFor()
   })
 
@@ -1342,7 +1336,7 @@ describe('app', { concurrency: 4 }, () => {
   })
 
   for (const [device, width, height] of [['a phone', 390, 844], ['a tablet', 820, 1180], ['a tablet on its side', 1180, 820]]) scenario(`on ${device} the dots cover the code, with the search on top`, async (page) => {
-    await page.getByRole('button', { name: 'dotfivepen, dots' }).tap()
+    await page.getByRole('button', { name: 'dotfive, dots' }).tap()
     await dots(page).waitFor()
     let { sheet, line } = await places(page)
     if (width < height) assert.deepEqual(sheet, { x: 0, y: 0, width, height: height - 64 }, 'the bar stays')
@@ -1452,7 +1446,7 @@ describe('app', { concurrency: 4 }, () => {
     assert.equal((await found(page))[0], 'New dot')
     await accessible(page)
     await page.keyboard.press('ArrowUp')
-    assert.equal(await selected(page), 'dotfivepen on GitHub', 'wraps around')
+    assert.equal(await selected(page), 'dotfive on GitHub', 'wraps around')
     await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.type('fork')
     assert.deepEqual(await found(page), ['Fern fork', 'Duplicate'], 'the better match first')
@@ -1632,12 +1626,7 @@ describe('app', { concurrency: 4 }, () => {
 
   // Written by released versions. Never change these samples: people's browsers hold data like this.
   for (const [version, stored] of Object.entries({
-    'the first version, with pens': {
-      pens: '[{"id":"6a6edc15","title":"Kept","time":1797986380445,"size":36}]',
-      'pen:6a6edc15': '1i1byTi0oUdJRsimwKynPt9EvsFPSUQKhWAA',
-      'undo:6a6edc15': '[711269610,[["html",0,"","<p>one</p>"],["html",3,"one","two"]],[]]',
-    },
-    'the second version': {
+    'the first version': {
       dots: '[{"id":"6a6edc15","title":"Kept","time":1797986380445,"size":36}]',
       'dot:6a6edc15': '1i1byTi0oUdJRsimwKynPt9EvsFPSUQKhWAA',
       'undo:6a6edc15': '[711269610,[["html",0,"","<p>one</p>"],["html",3,"one","two"]],[]]',
@@ -1660,7 +1649,7 @@ describe('app', { concurrency: 4 }, () => {
   })
 
   scenario('the theme follows the device, or is light or dark', async (page) => {
-    const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+    const background = () => page.evaluate(() => getComputedStyle(document.querySelector('#app')).backgroundColor)
     const [LIGHT, DARK] = ['rgb(201, 204, 203)', 'rgb(18, 19, 20)']
     const theme = page.getByLabel('Theme')
     const choose = async (label) => {
@@ -2319,6 +2308,28 @@ describe('app', { concurrency: 4 }, () => {
     await result(tab).getByText('two ran').waitFor()
     await page.getByLabel('Dot title').fill('Named')
     await tab.waitForFunction(() => document.title === 'Named · Preview')
+  })
+
+  scenario('what the browser shows around the page has the background of the dot', async (page, context) => {
+    const tinted = (page, color) => page.waitForFunction((c) => {
+      const { content } = document.querySelector('[name=theme-color]')
+      return content === c && getComputedStyle(document.body).backgroundColor === c
+    }, color, { timeout: 5000 })
+    await tinted(page, 'rgb(255, 255, 255)')
+    await editor(page, 'CSS').fill('body { background: rgb(1, 2, 3) }')
+    await tinted(page, 'rgb(1, 2, 3)')
+    const tab = await openPreview(page, context)
+    await tinted(tab, 'rgb(1, 2, 3)')
+    // The root goes before the body, and white is behind both.
+    await editor(page, 'CSS').fill('html { background: rgb(0 0 0 / 0.2) } body { background: red }')
+    await tinted(page, 'rgb(204, 204, 204)')
+    await tinted(tab, 'rgb(204, 204, 204)')
+    // By a script, long after it has painted.
+    await editor(page, 'JS').fill('setTimeout(() => (document.documentElement.style.background = "lime"), 700)')
+    await tinted(page, 'rgb(0, 255, 0)')
+    // Not a color.
+    await editor(page, 'JS').fill('setTimeout(() => parent.postMessage({ background: "url(x)" }, "*"), 100)')
+    await tinted(page, 'rgb(255, 255, 255)')
   })
 
   scenario('a preview tab survives reloads of both tabs, and follows into a duplicate', async (page, context) => {

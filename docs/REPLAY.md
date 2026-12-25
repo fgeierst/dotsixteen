@@ -101,13 +101,13 @@ The replay never touches the undo stacks or the saved dot. It works on copies, a
 
 | Where | Change |
 |:--|:--|
-| `src/core/replay.ts`, new | The player: computes the texts, keeps the time, and handles play, pause and end. In the chunk that loads a second after the start |
-| `src/editor/history.ts` | `steps()` gives the steps. After `freeze()`, `input` events are not recorded, and `save()` uses the cursor from before. `thaw(n)` ends that at a step |
-| `src/core/session.ts` | Splits the dot in two: the one that is saved and copied, and the one that is shown. A replay only changes the second |
-| `src/core/knob.ts` | Lets the player turn the knob and hold the display. Turning by hand ends the replay |
-| `src/solid/App.tsx`, `src/app.css` | The key |
-| `src/core/palette.ts` | The command "Replay" |
-| `src/core/dots.ts` | The room for steps |
+| `apps/dotfive/src/core/replay.ts`, new | The player: computes the texts, keeps the time, and handles play, pause and end. In the chunk that loads a second after the start |
+| `packages/dot/src/editor/history.ts` | `steps()` gives the steps. After `freeze()`, `input` events are not recorded, and `save()` uses the cursor from before. `thaw(n)` ends that at a step |
+| `packages/dot/src/runner.ts` | Splits the dot in two: the one that is saved and copied, and the one that is shown. A replay only changes the second |
+| `apps/dotfive/src/core/knob.ts` | Lets the player turn the knob and hold the display. Turning by hand ends the replay |
+| `apps/dotfive/src/solid/App.tsx`, `apps/dotfive/src/app.css` | The key |
+| `apps/dotfive/src/core/palette.ts` | The command "Replay" |
+| `apps/dotfive/src/core/dots.ts` | The room for steps |
 
 **Texts.** The player undoes all steps on copies of the three texts to get the start. Then it applies them one by one, a part of a step per frame. It goes by the clock and not by frames, so a slow device skips letters instead of slowing down.
 
@@ -116,7 +116,7 @@ The replay never touches the undo stacks or the saved dot. It works on copies, a
 **Result.** HTML and CSS are patched into the running page, as when typing, but at most every 250 ms. Scripts follow rules of their own:
 
 1. They run at the end of a step, at most every 500 ms, and only if the code parses.
-2. If the JS has `alert`, `fetch` or the like (`EFFECTS` in `session.ts`), it runs only once, at the end. The same goes for scripts in the HTML, but not for handlers such as `onclick`.
+2. If the JS has `alert`, `fetch` or the like (`EFFECTS` in `runner.ts`), it runs only once, at the end. The same goes for scripts in the HTML, but not for handlers such as `onclick`.
 3. Errors are not shown on the way, because most steps are half a thought. If one is left at the end, it shows then.
 
 Preview tabs follow the replay, because they are sent what the result shows. That is useful for presenting.
