@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as fc from 'fast-check'
-import { guardLoops } from '../src/core/loops.ts'
+import { guardLoops } from '../packages/dot/src/loops.ts'
 import { check, mostlyChecked } from './fuzz.mjs'
 
 /** Text that looks like loops, or that breaks naive offsets. */

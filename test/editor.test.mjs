@@ -4,8 +4,8 @@ import { after, before, test } from 'node:test'
 import { chromium } from 'playwright'
 import { serve } from '../bench/lib/serve.mjs'
 import { iterations, seed as firstSeed } from './fuzz.mjs'
-import { COLORS } from '../src/core/colors.ts'
-import { createTokenizer, learnColors, tokenize } from '../src/editor/tokenize.ts'
+import { COLORS } from '../packages/dot/src/colors.ts'
+import { createTokenizer, learnColors, tokenize } from '../packages/dot/src/editor/tokenize.ts'
 
 let browser, page, srv
 before(async () => {

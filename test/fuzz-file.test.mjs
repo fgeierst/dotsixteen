@@ -14,8 +14,8 @@ import { bundle, check } from './fuzz.mjs'
 let browser, page
 before(async () => {
   const { js } = await bundle('Files', `
-    export * from '/src/core/file.ts'
-    export { buildDocument } from '/src/core/preview.ts'`)
+    export * from '/packages/dot/src/file.ts'
+    export { buildDocument } from '/packages/dot/src/preview.ts'`)
   browser = await chromium.launch()
   page = await browser.newPage()
   await page.addScriptTag({ content: js })
