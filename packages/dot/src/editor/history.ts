@@ -2,6 +2,8 @@
 // Chrome that splits into single characters as soon as anything else on the page changes
 // while typing, and the scripted edits that feed it take seconds on a few thousand lines.
 // `joined`: is one step with the edit before it, which may be in another editor.
+import { splice } from './splice'
+
 export type Edit = { field: string; at: number; del: string; ins: string; time: number; open: boolean; joined?: boolean | 1 }
 
 const LIMIT = 10_000
@@ -68,7 +70,7 @@ export function createHistory() {
     edit.open = false
     to.push(edit)
     const area = areas.get(edit.field)!
-    area.setRangeText(edit[add], edit.at, edit.at + edit[remove].length, 'end')
+    splice(area, edit.at, edit.at + edit[remove].length, edit[add])
     known.set(edit.field, area.value)
     area.dispatchEvent(new InputEvent('input'))
     // Go where the change is, but never pull the focus off a button.

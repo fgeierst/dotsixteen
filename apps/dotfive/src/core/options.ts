@@ -54,7 +54,7 @@ function* valuesIn(text: string, from: number, to: number, html: boolean): Gener
   }
 }
 
-export function addOptions({ history, marking, GROUPS }: App) {
+export function addOptions({ splice, history, marking, GROUPS }: App) {
   styleLists()
   style(css)
   const NAME = GROUPS.indexOf('property') + 1
@@ -92,7 +92,7 @@ export function addOptions({ history, marking, GROUPS }: App) {
     const { area, start, text: { length } } = on!
     if (text === on!.text) return
     on!.text = text
-    area.setRangeText(text, start, start + length, 'end')
+    splice(area, start, start + length, text)
     area.dispatchEvent(new InputEvent('input'))
     place()
     select()
