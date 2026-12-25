@@ -4,7 +4,7 @@
 import { run } from '@dotfive/dot/background'
 import { decodeDot } from '@dotfive/dot/codec'
 import { FIELDS, LABELS } from '@dotfive/dot/dot'
-import { dotUrl, recentDots, timeAgo } from './dots'
+import { deleteDot, dotUrl, recentDots, timeAgo } from './dots'
 import type { History } from '@dotfive/dot/editor/history'
 import { replace } from '@dotfive/dot/editor/keys'
 import { marking } from '@dotfive/dot/editor/editor'
@@ -25,10 +25,10 @@ type Shell = {
   layout: Layout
   tell: (message: string) => void
   move: (action: 'undo' | 'redo') => void
-  duplicate: () => void
+  fork: () => void
   switchTheme: (theme: Theme) => void
 }
-const shared = { PLAY, transition, learnColors, marking, GROUPS, FIELDS, LABELS, MAC, copyLink, copyMarkdown, currentDot, currentTheme, decodeDot, dotUrl, pickFile, previewLink, recentDots, replace, run, saveHtml, timeAgo }
+const shared = { PLAY, transition, learnColors, marking, GROUPS, FIELDS, LABELS, MAC, copyLink, copyMarkdown, currentDot, currentTheme, decodeDot, deleteDot, dotUrl, pickFile, previewLink, recentDots, replace, run, saveHtml, timeAgo }
 export type App = Shell & typeof shared
 
 const load = () => import('./palette')

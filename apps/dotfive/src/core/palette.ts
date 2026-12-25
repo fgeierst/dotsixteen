@@ -1,4 +1,4 @@
-// The dots: pictures of the recent ones, and one search through them, their code and all commands, or
+// The dots: the recent ones and the recent commands, and one search through them, their code and all commands, or
 // only commands after a ">". In a modal dialog, so the browser keeps the page behind it as it is, takes
 // Escape and Back, and returns the focus. The search is a combobox: the focus stays in the field.
 // Also what is offered after copying the link, because those are commands too.
@@ -50,6 +50,12 @@ type Group = { name: string; items: Item[] }
 const KEEP_MS = 90_000
 const SNIPPET = 120
 const COUNT_DELAY = 800
+/** How many commands are above the dots, after New dot. */
+const RECENT = 3
+/** Until others have been used. */
+const COMMON = ['Copy link', 'Format code', 'Save as HTML']
+/** Not among the recent commands: these are always there, next to what they are for. */
+const FIXED = ['New dot', 'Fork', 'Delete this dot']
 const GITHUB = 'https://github.com/fgeierst/dotfivepen'
 
 const ICONS = {
@@ -66,6 +72,7 @@ const ICONS = {
   redo: 'm15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',
   play: 'M7 4v16l13-8z',
   pencil: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',
   go: 'M5 12h14M13 6l6 6-6 6',
   lines: 'M4 5h16M9 10h11M9 15h11M4 20h16',
 }
@@ -115,8 +122,33 @@ const dotsOf = ({ recentDots, currentDot, timeAgo, dotUrl, session }: App): Item
     run: () => session.open(id),
   }))
 
+/** Titles, the last used first. */
+const usedCommands = (): string[] => {
+  try {
+    return JSON.parse(localStorage.commands)
+  } catch {
+    return [] // None yet, or storage is blocked.
+  }
+}
+function rememberCommand(title: string) {
+  if (FIXED.includes(title)) return
+  try {
+    // A few more than are shown, because some are not always there, such as Undo.
+    localStorage.commands = JSON.stringify([title, ...usedCommands().filter((t) => t !== title)].slice(0, 2 * RECENT))
+  } catch {}
+}
+/** New dot, and those that were used last. */
+function recentCommands(app: App): Item[] {
+  const all = commandsOf(app)
+  const titles = new Set([...usedCommands(), ...COMMON])
+  const recent = [...titles].flatMap((title) => all.find((c) => c.title === title) ?? [])
+  return [all[0], ...recent.slice(0, RECENT)]
+}
+
+const isKept = ({ currentDot, recentDots }: App) => recentDots().some(({ id }) => id === currentDot())
+
 const commandsOf = (app: App): Item[] => {
-  const { FIELDS, LABELS, MAC, history, session, layout, tell, move, duplicate, pickFile, previewLink, switchTheme } = app
+  const { FIELDS, LABELS, MAC, history, session, layout, tell, move, fork, pickFile, previewLink, switchTheme } = app
   const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!
   const done = (message: string | void) => message && tell(message)
   /** Moves the divider by keys: it knows its limits, and saves. Without dragging: for voice control, and for hands that cannot. */
@@ -132,7 +164,7 @@ const commandsOf = (app: App): Item[] => {
   const theme = (to: Theme) => ({ title: THEMES[to].title, icon: THEMES[to].icon, words: 'theme: switch appearance color mode', run: () => (switchTheme(to), tell(`Theme: ${to}`)) })
   return [
     { title: 'New dot', icon: ICONS.plus, words: 'create', url: () => './', run: () => leave(app) },
-    { title: 'Duplicate', icon: ICONS.copy, words: 'copy fork', run: duplicate },
+    { title: 'Fork', icon: ICONS.copy, words: 'copy duplicate', run: fork },
     { title: 'Open HTML file…', icon: ICONS.open, words: 'load import upload', run: () => pickFile(session.load) },
     { title: 'Copy link', icon: ICONS.link, words: 'share url', run: () => find('.copy').click() },
     { title: 'Open result in a new tab', icon: ICONS.out, words: 'preview', url: previewLink, run: () => open(previewLink(), '_blank', 'noopener') },
@@ -143,6 +175,7 @@ const commandsOf = (app: App): Item[] => {
     ...(canReplay() ? [{ title: 'Replay', icon: ICONS.play, words: 'play session time history', run: playReplay }] : []),
     { title: 'Format code', icon: ICONS.lines, hint: MAC ? '⇧ ⌥ F' : 'Shift Alt F', words: 'tidy beautify prettier indent clean', run: () => formatCode(app, FORMATTED) },
     { title: 'Rename this dot', icon: ICONS.pencil, words: 'title', run: () => find<HTMLInputElement>('.title').select() },
+    ...(isKept(app) ? [{ title: 'Delete this dot', icon: ICONS.trash, words: 'remove trash', run: () => deleteThis(app) }] : []),
     ...FIELDS.map((f) => ({ title: `Go to ${LABELS[f]}`, icon: ICONS.go, words: 'focus', run: () => layout.go(f, true) })),
     { title: 'Go to Result', icon: ICONS.go, words: 'focus', run: () => layout.go('result', true) },
     ...enlarge('code', 'ArrowRight', 'ArrowUp'),
@@ -159,6 +192,14 @@ function leave({ session }: App) {
   const a = element('a', { href: './' })
   a.addEventListener('click', session.leave)
   a.click()
+}
+
+/** Goes on in a new dot. Back returns to this one: its link is still in the history of the tab. */
+async function deleteThis({ session, deleteDot, currentDot }: App) {
+  // So that no save is left that would bring it back.
+  await session.save()
+  deleteDot(currentDot())
+  location.href = './'
 }
 
 /** 0 is best: the title starts with it, then a word does, then it is anywhere, then only in `words`, then only in the code. */
@@ -240,21 +281,28 @@ function createDots() {
 
   const dialog = element('dialog', { id: 'dots', ariaLabel: 'Dots', tabIndex: -1 })
   dialog.setAttribute('closedby', 'any')
-  const input = element('input', { type: 'text', placeholder: 'Search dots', autocomplete: 'off', spellcheck: false, role: 'combobox', ariaLabel: 'Search dots, code and commands', ariaAutoComplete: 'list', ariaExpanded: 'false' })
+  const input = element('input', { id: 'palette-search', type: 'text', autocomplete: 'off', spellcheck: false, role: 'combobox', ariaAutoComplete: 'list', ariaExpanded: 'false' })
   input.setAttribute('aria-controls', 'palette-list')
   input.setAttribute('aria-describedby', 'palette-hint')
+  const label = element('label', { htmlFor: input.id }, 'Search dots and commands')
+  const keys = element('kbd')
   const list = element('div', { id: 'palette-list', role: 'listbox', ariaLabel: 'Results', tabIndex: -1 }) // Else Tab stops there, because it scrolls.
   const empty = element('p', { className: 'empty', role: 'status' })
   const hint = element('p', { id: 'palette-hint', hidden: true })
-  const tiles = element('ul')
-  const note = element('p')
-  const browse = element('div', { className: 'browse' }, tiles, note, createEnd(() => app, () => close()))
+  const section = (name: string, ...note: HTMLElement[]) => {
+    const rows = element('ul')
+    return { rows, el: element('section', { className: name.toLowerCase(), ariaLabel: name }, element('div', { className: 'heading' }, element('h2', {}, name), ...note), rows) }
+  }
+  const commands = section('Commands')
+  const recent = section('Dots', element('span', {}, 'Kept only in this browser'))
+  const none = element('p', {}, 'Dots you edit show up here.')
+  const browse = element('div', { className: 'browse' }, commands.el, recent.el, none, createEnd(() => app, () => close()))
   const exit = element('button', { type: 'button', className: 'back' }, icon(ICONS.back))
   const close = () => dialog.close()
   exit.addEventListener('click', close)
   // The search is first, so that Tab goes from there to what it is for. On touch screens it is shown at the bottom.
   // The bar, which has the other heading, is hidden.
-  dialog.append(element('h1', {}, 'Dots'), element('search', {}, exit, input), list, empty, hint, browse)
+  dialog.append(element('h1', {}, 'Dots'), element('search', {}, label, exit, element('div', { className: 'field' }, input, keys)), list, empty, hint, browse)
   document.querySelector('main')!.before(dialog)
 
   // Pictures are drawn when they come into view, one after the other.
@@ -309,6 +357,7 @@ function createDots() {
     remember()
     // Closing first gives the focus back, so that a command can move it.
     close()
+    if (item.icon) rememberCommand(item.title)
     if (url) open(url, '_blank', 'noopener')
     else void item.run()
   }
@@ -376,11 +425,11 @@ function createDots() {
     activate(Math.max(0, items.findIndex((item) => keyOf(item) === key)))
   }
 
-  /** New dot, this dot, and the others. */
+  /** The recent commands, this dot, and the others. They look like the results of the search. */
   const showTiles = () => {
-    const { session, currentDot, recentDots, dotUrl, timeAgo, duplicate, FIELDS } = app
-    const tile = (pic: HTMLElement, title: string, run: () => unknown, url: () => string | undefined, ...rest: HTMLElement[]) => {
-      const button = element('button', { type: 'button', className: 'tile' }, pic, element('span', {}, title), ...rest)
+    const { session, currentDot, recentDots, deleteDot, dotUrl, timeAgo, fork, FIELDS } = app
+    const tile = (pic: Element, title: string, run: () => unknown, url: () => string | undefined, ...rest: HTMLElement[]) => {
+      const button = element('button', { type: 'button', className: 'tile' }, pic, element('span', { className: 'text' }, highlight(title, [])), ...rest)
       button.addEventListener('click', (e) => {
         const to = (e.ctrlKey || e.metaKey) && url()
         if (to) return open(to, '_blank', 'noopener')
@@ -389,28 +438,60 @@ function createDots() {
       })
       return button
     }
-    const plus = element('span', { className: 'picture plus', ariaHidden: 'true' }, icon(ICONS.plus))
-    const rows = [element('li', {}, tile(plus, 'New dot', () => leave(app), () => './'))]
+    commands.rows.replaceChildren(...recentCommands(app).map(({ title, icon: path, hint, url, run }) => {
+      const used = () => (rememberCommand(title), run())
+      return element('li', {}, tile(icon(path!), title, used, () => url?.(), ...(hint ? [element('span', { className: 'hint' }, hint)] : [])))
+    }))
+    const remover = (title: string, run: () => void) => {
+      const button = element('button', { type: 'button', ariaLabel: `Delete ${title}` }, 'Delete')
+      button.addEventListener('click', run)
+      return button
+    }
+    const actions = (...buttons: HTMLElement[]) => element('div', { className: 'actions' }, ...buttons)
+    /** Without a question before it. Until the dots are closed, its row can bring it back. */
+    const removable = (id: string, title: string, button: HTMLElement) => {
+      const row = element('li', {}, button, actions(remover(title, () => {
+        const restore = deleteDot(id)
+        if (!restore) return
+        const undo = element('button', { type: 'button', className: 'restore', ariaLabel: `Undo deleting ${title}` }, 'Undo')
+        const gone = element('li', { className: 'deleted' }, element('span', {}, `Deleted ${title}`), undo)
+        undo.addEventListener('click', () => {
+          if (!restore()) return void (gone.firstChild!.textContent = `No room to bring back ${title}`)
+          gone.replaceWith(row)
+          button.focus()
+        })
+        row.replaceWith(gone)
+        undo.focus()
+      })))
+      return row
+    }
+    const rows: HTMLElement[] = []
     const dots = recentDots()
     const here = dots.find(({ id }) => id === currentDot())
     if (here || FIELDS.some((f) => session.dot[f].trim())) {
-      const current = tile(picture(() => codeOf(app, session.dot)), session.dot.title || 'Untitled', () => {}, () => undefined)
+      const current = tile(picture(() => codeOf(app, session.dot)), session.dot.title || 'Untitled', () => {}, () => undefined, element('span', { className: 'hint' }, 'Open now'))
       current.ariaCurrent = 'page'
-      const copy = element('button', { type: 'button', className: 'duplicate', title: 'Continue in a copy' }, 'Duplicate')
+      const copy = element('button', { type: 'button', title: 'Continue in a copy' }, 'Fork')
       copy.addEventListener('click', () => {
         close()
-        duplicate()
+        fork()
       })
-      rows.push(element('li', {}, current, copy))
+      const remove = remover(session.dot.title || 'Untitled', () => {
+        close()
+        void deleteThis(app)
+      })
+      remove.title = 'Delete, and start a new dot'
+      rows.push(element('li', {}, current, actions(copy, ...(here ? [remove] : []))))
     }
     for (const { id, title, time } of dots) {
       if (id === currentDot()) continue
-      const when = element('time', { dateTime: new Date(time).toISOString() }, timeAgo(time))
-      rows.push(element('li', {}, tile(picture(() => unpack(app, id)), title || 'Untitled', () => session.open(id), () => dotUrl(id), when)))
+      const when = element('time', { className: 'hint', dateTime: new Date(time).toISOString() }, timeAgo(time))
+      rows.push(removable(id, title || 'Untitled', tile(picture(() => unpack(app, id)), title || 'Untitled', () => session.open(id), () => dotUrl(id), when)))
     }
-    tiles.replaceChildren(...rows)
-    note.textContent = dots.length ? 'Kept only in this browser.' : 'Dots you edit show up here. They are kept only in this browser.'
+    recent.rows.replaceChildren(...rows)
+    none.hidden = !!dots.length
     browse.querySelector('select')!.value = app.currentTheme()
+    keys.textContent = app.MAC ? '⌘ K' : 'Ctrl K'
     hint.textContent = `${app.MAC ? 'Command' : 'Control'} Enter opens a dot in a new tab`
     exit.ariaLabel = `Back to ${session.dot.title || 'Untitled'}`
   }
@@ -425,7 +506,7 @@ function createDots() {
     // Pictures take memory, and dots change.
     known.clear()
     list.replaceChildren()
-    tiles.replaceChildren()
+    recent.rows.replaceChildren()
   })
   // A click in the list keeps the focus in the field.
   list.addEventListener('mousedown', (e) => e.preventDefault())

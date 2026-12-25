@@ -52,6 +52,7 @@ const action = fc.oneof(
   { weight: 1, arbitrary: fc.record({ do: fc.constant('new dots'), count: fc.nat(60) }) },
   { weight: 3, arbitrary: fc.record({ do: fc.constant('undo steps'), which, size: upTo(MAX_UNDO) }) },
   { weight: 1, arbitrary: fc.record({ do: fc.constant('open link'), which }) },
+  { weight: 2, arbitrary: fc.record({ do: fc.constant('delete'), which, back: fc.boolean() }) },
   { weight: 1, arbitrary: fc.record({ do: fc.constant('other data'), size: fc.nat(500) }) },
   { weight: 1, arbitrary: fc.record({ do: fc.constant('block'), blocked: fc.boolean() }) },
   { weight: 1, arbitrary: fc.record({ do: fc.constant('reload') }) },
@@ -142,6 +143,11 @@ test('fuzz: recent dots match a simple list', async (t) => {
           if (dropped(others, (size) => storage.used() + size + (at.undo === undo ? 0 : a.size) > QUOTA || kept + others.reduce((sum, d) => sum + (dots.loadUndo(d.id)?.length ?? 0), 0) + size > UNDO_SPACE)) emptied++
           if (at.undo === undo && undo !== before) assert.ok(all() <= UNDO_SPACE, `steps take ${all()} of ${had}`)
         }
+      } else if (a.do === 'delete') {
+        const restore = dots.deleteDot(at?.id ?? 'unknown')
+        assert.equal(!!restore, !!at && !storage.blocked)
+        if (restore && !a.back) model = model.filter((d) => d !== at)
+        else if (restore) assert.ok(restore(), 'there is room for what was there')
       } else if (a.do === 'open link') {
         history.state = null
         const id = dots.dotId(at?.link ?? 'unknown')

@@ -48,9 +48,9 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
     // Names the language, because the change may be in another one, or behind the result.
     tell(`${action === 'undo' ? 'Undone' : 'Redone'} in ${LABELS[step.field as Field]}: ${[inWords(step.removed, 'removed'), inWords(step.added, 'added')].filter(Boolean).join(', ')}`)
   }
-  const duplicate = async () => {
-    const name = await session.duplicate()
-    if (name) tell(`Duplicated: this is now ${setTitle(name)}`)
+  const fork = async () => {
+    const name = await session.fork()
+    if (name) tell(`Forked: this is now ${setTitle(name)}`)
   }
   const switchTheme = (to: Theme) => transition('theme', () => applyTheme(to))
 
@@ -74,7 +74,7 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
         membersAt: (at) => run('membersAt', at),
       })
     session = createSession(dot, foreign, preview, history, setStatus)
-    commands = createCommands({ history, session, layout, tell, move, duplicate, switchTheme })
+    commands = createCommands({ history, session, layout, tell, move, fork, switchTheme })
     setBlank(isBlank())
     if (notice) session.report(notice, notice, 'high') // Over the title of the page.
     acceptDrops((file) => {

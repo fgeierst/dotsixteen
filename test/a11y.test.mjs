@@ -106,7 +106,16 @@ const VIEWS = {
   'the dots': async (page) => {
     await twoDots(page)
     await openDots(page)
-    await dots(page).locator('iframe').nth(1).waitFor()
+    // Pictures are drawn when they come into view.
+    for (const title of ['First', 'Second']) {
+      await tile(page, title).scrollIntoViewIfNeeded()
+      await tile(page, title).locator('iframe').waitFor()
+    }
+  },
+  'a deleted dot': async (page) => {
+    await twoDots(page)
+    await openDots(page)
+    await dots(page).getByRole('button', { name: 'Delete First' }).click()
   },
   'the end of the dots': async (page) => { await openDots(page); await page.getByLabel('Theme').focus() },
   'the search, with commands': (page) => search(page, '>'),
@@ -283,14 +292,14 @@ describe('accessibility', { concurrency: 4 }, () => {
       assert.equal(await lastSpoken(page), 'Expanded to 4 lines')
     })
 
-    scenario('duplicate, save and copy', async (page) => {
+    scenario('fork, save and copy', async (page) => {
       await makeDot(page, 'Tree', '<p>1</p>')
       await leaveClipboard(page)
-      assert.equal(await byLogo(page), 'Search dots, code and commands')
-      await tabTo(page, 'Duplicate')
+      assert.equal(await byLogo(page), 'Search dots and commands')
+      await tabTo(page, 'Fork')
       assert.equal(await keys(page, 'Enter'), 'dotfive, dots')
-      await said(page, 'Duplicated')
-      assert.equal(await lastSpoken(page), 'Duplicated: this is now Tree (copy)')
+      await said(page, 'Forked')
+      assert.equal(await lastSpoken(page), 'Forked: this is now Tree 2')
       await tabTo(page, 'Copy link')
       await page.keyboard.press('Enter')
       await page.getByRole('heading', { name: 'Link copied' }).waitFor()
@@ -299,7 +308,7 @@ describe('accessibility', { concurrency: 4 }, () => {
       assert.equal(await keys(page, 'Enter'), 'Copy link')
       await download
       await said(page, 'Saved as')
-      assert.equal(await lastSpoken(page), 'Saved as Tree (copy).html')
+      assert.equal(await lastSpoken(page), 'Saved as Tree 2.html')
       await page.keyboard.press('Enter')
       await page.getByRole('heading', { name: 'Link copied' }).waitFor()
       assert.equal(await keys(page, 'Tab', 'Tab', 'Tab'), 'Copy as Markdown')
@@ -353,8 +362,9 @@ describe('accessibility', { concurrency: 4 }, () => {
       assert.equal(await keys(page, 'Escape'), 'dotfive, dots')
       await byLogo(page)
       assert.equal(await keys(page, 'Tab'), 'New dot')
-      assert.match(await keys(page, 'Tab'), /^Second/)
-      assert.equal(await keys(page, 'Tab'), 'Duplicate')
+      assert.match(await keys(page, 'Tab', 'Tab', 'Tab', 'Tab'), /^Second/)
+      assert.equal(await keys(page, 'Tab'), 'Fork')
+      assert.equal(await keys(page, 'Tab'), 'Delete Second')
       assert.match(await keys(page, 'Tab'), /^First/)
       await page.keyboard.press('Enter')
       await reopened(page, 'First')
@@ -415,7 +425,7 @@ describe('accessibility', { concurrency: 4 }, () => {
       await leaveClipboard(page)
       const back = async (from) => {
         await search(page)
-        assert.equal(await whereAmI(page), 'Search dots, code and commands')
+        assert.equal(await whereAmI(page), 'Search dots and commands')
         assert.equal(await keys(page, 'Escape'), from)
       }
       await editor(page, 'CSS').focus()
@@ -662,11 +672,11 @@ describe('accessibility', { concurrency: 4 }, () => {
       await leaveClipboard(page)
       await say(page, 'dotfive, dots')
       await dots(page).waitFor()
-      await say(page, 'Duplicate')
-      await said(page, 'Duplicated')
+      await say(page, 'Fork')
+      await said(page, 'Forked')
       await say(page, 'dotfive, dots')
       await dots(page).waitFor()
-      await say(page, 'Back to Tree (copy)')
+      await say(page, 'Back to Tree 2')
       await closed(page)
       await say(page, 'Copy link')
       await page.getByRole('heading', { name: 'Link copied' }).waitFor()
@@ -712,7 +722,7 @@ describe('accessibility', { concurrency: 4 }, () => {
       assert.deepEqual(await cut(), [])
       await openDots(page)
       // What makes it easier to touch reaches beyond it, on purpose.
-      await page.addStyleTag({ content: '.duplicate::after { display: none }' })
+      await page.addStyleTag({ content: '.actions button::after { display: none }' })
       assert.deepEqual(await cut(), [])
     }, { viewport: { width: 640, height: 512 } })
   })

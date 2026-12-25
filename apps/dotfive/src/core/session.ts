@@ -13,6 +13,10 @@ const MAX_FILE = 10_000_000
 
 const TOO_LARGE = 'Not saved: this dot is too large for a link'
 
+/** Counts up the last number in it, however long, and keeps its zeros in front. Without one, this is the second. */
+const nextTitle = (title: string) =>
+  /\d/.test(title) ? title.replace(/\d+(?=\D*$)/, (n) => String(BigInt(n) + 1n).padStart(n.length, '0')) : `${title.trimEnd() || 'Untitled'} 2`
+
 /** Beyond this, some chat apps and mail clients cut links off. */
 const LONG_LINK = 8000
 
@@ -135,13 +139,13 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
     replayed: runner.replayed,
     endReplay: runner.endReplay,
     /** Goes on in a copy, and returns its title. The original keeps everything up to here. */
-    async duplicate() {
+    async fork() {
       if (!(await saveAll()) || reloading) return
       saveUndo(currentDot(), steps.save())
       if (!forkDot()) return
       mirror.move(currentDot())
       foreign = false
-      edit('title', dot.title.replace(/(?: \(copy(?: (\d+))?\))?$/, (copy, n) => (copy ? ` (copy ${Number(n ?? 1) + 1})` : ' (copy)')))
+      edit('title', nextTitle(dot.title))
       await save()
       return dot.title
     },
