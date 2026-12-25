@@ -12,7 +12,15 @@ const loadTypes = () => (types ??= import('../types').then((m) => m.createTypes(
 /** The members of what stands before the dot at `offset`. None if its type is not known. */
 const membersAt = async ({ js, offset, html }: { js: string; offset: number; html: string }) => (await loadTypes()).names(js, offset, { html }).sort()
 
-const jobs = { encodeDot, guardLoops, parsesModule, membersAt }
+// 24 kB, so not before something is formatted.
+let formatter: Promise<typeof import('./format')> | undefined
+const format = async (code: Partial<Record<'html' | 'css' | 'js', string>>) =>
+  (await (formatter ??= import('./format').catch((error) => {
+    formatter = undefined
+    throw error
+  }))).format(code)
+
+const jobs = { encodeDot, guardLoops, parsesModule, membersAt, format }
 export type Jobs = typeof jobs
 
 addEventListener('message', async ({ data: { id, job, input } }) => {

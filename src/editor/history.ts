@@ -1,7 +1,8 @@
 // Undo and redo, one stack for all editors of a dot. Not the browser's own, because in
 // Chrome that splits into single characters as soon as anything else on the page changes
 // while typing, and the scripted edits that feed it take seconds on a few thousand lines.
-type Edit = { field: string; at: number; del: string; ins: string; time: number; open: boolean }
+// `joined`: is one step with the edit before it, which may be in another editor.
+type Edit = { field: string; at: number; del: string; ins: string; time: number; open: boolean; joined?: boolean | 1 }
 
 const LIMIT = 1000
 const PAUSE = 1000
@@ -35,10 +36,10 @@ const checksum = (all: string[]) => {
 const newest = (edits: Edit[]) => {
   let size = 0
   const from = edits.findLastIndex((e) => (size += e.del.length + e.ins.length) > SAVED_SIZE)
-  return edits.slice(from + 1).map((e) => [e.field, e.at, e.del, e.ins])
+  return edits.slice(from + 1).map((e) => [e.field, e.at, e.del, e.ins, ...(e.joined ? [1] : [])])
 }
-const parse = (saved: [string, number, string, string][]): Edit[] =>
-  saved.map(([field, at, del, ins]) => ({ field, at, del, ins, time: 0, open: false }))
+const parse = (saved: [string, number, string, string, 1?][]): Edit[] =>
+  saved.map(([field, at, del, ins, joined]) => ({ field, at, del, ins, time: 0, open: false, joined }))
 
 export function createHistory() {
   const areas = new Map<string, HTMLTextAreaElement>()
@@ -51,9 +52,10 @@ export function createHistory() {
   const changed = () => listeners.forEach((l) => l())
   /** While a knob turns: the text before that, and the step it has made so far. */
   let held: { text: string; edit?: Edit } | undefined
+  let joined = false
 
   /** Returns what changed, and in which field. */
-  const move = (from: Edit[], to: Edit[], add: 'del' | 'ins', remove: 'del' | 'ins') => {
+  const move = (from: Edit[], to: Edit[], add: 'del' | 'ins', remove: 'del' | 'ins'): { field: string; added: string; removed: string } | undefined => {
     held = undefined
     const edit = from.pop()
     if (!edit) return
@@ -65,6 +67,7 @@ export function createHistory() {
     area.dispatchEvent(new InputEvent('input'))
     // Go where the change is, but never pull the focus off a button.
     if (document.activeElement !== area && [...areas.values()].includes(document.activeElement as HTMLTextAreaElement)) area.focus()
+    if ((add === 'del' ? edit : from.at(-1))?.joined) move(from, to, add, remove)
     changed()
     return { field: edit.field, added: edit[add], removed: edit[remove] }
   }
@@ -75,9 +78,11 @@ export function createHistory() {
     undo,
     redo,
     /** How many steps there are. */
-    can: (action: 'undo' | 'redo') => (action === 'undo' ? done : undone).length,
+    can: (action: 'undo' | 'redo') => (action === 'undo' ? done : undone).filter((e) => !e.joined).length,
     /** All edits from here on are one step, until this is called without an editor. */
     hold: (area?: HTMLTextAreaElement) => (held = area && { text: area.value }),
+    /** Edits from here on belong to the step before them, also in other editors, until this is called with `false`. */
+    join: (on: boolean) => (joined = on),
     /** Calls this now, and when `can` may have changed. */
     watch(listener: () => void) {
       listeners.push(listener)
@@ -102,7 +107,7 @@ export function createHistory() {
         const del = before.slice(start, before.length - end)
         const ins = text.slice(start, text.length - end)
         // A paste stays a step of its own; only single key presses join up.
-        const edit = { field, at: start, del, ins, time: Date.now(), open: del.length + ins.length === 1 }
+        const edit = { field, at: start, del, ins, time: Date.now(), open: del.length + ins.length === 1, joined }
         if (held) held.edit = text === before ? undefined : edit
         if (held ? held.edit : !merge(done.at(-1), edit)) done.push(edit)
         if (done.length > LIMIT) done.shift()

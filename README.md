@@ -24,7 +24,7 @@ The whole app is one 33 kB page (gzipped). On a CPU slowed down 4x and simulated
 | A spare iframe, ready before it is needed | JS edits show in about 55 ms, down from 166 |
 | `<iframe sandbox>` as a picture | The recent dots show what they look like, without storing or making images. Their scripts do not run |
 | `BroadcastChannel` | The full-page result in another tab follows edits, without a server |
-| `import()` when needed | Suggestions and Emmet (37 kB), types for the JS (63 kB), the dots and their search (9 kB), and loading and saving files (2 kB) stay out of the startup |
+| `import()` when needed | Suggestions and Emmet (37 kB), types for the JS (63 kB), formatting (24 kB), the dots and their search (9 kB), and loading and saving files (2 kB) stay out of the startup |
 | View transitions | The result slides over the code, and a new theme opens like an eye, in a few lines and never while typing |
 | Scroll-driven animations | The line below a heading shows how far that language is read. No scroll listener |
 | `@starting-style`, `linear()`, `sibling-index()` | All that springs, drops in or folds away is CSS. It loads a second after the start, and nothing moves for people who prefer that |
@@ -42,6 +42,7 @@ The whole app is one 33 kB page (gzipped). On a CPU slowed down 4x and simulated
 | WebAssembly | Brotli in WASM, fflate, lz-string, native deflate | Native: Brotli's links are 6 to 15% shorter, but it costs a 563 kB download |
 | Better suggestions | A table of names, the HTML and CSS language servers | The table, made from the servers' own data: 9 kB instead of 274 |
 | Types in JS | TypeScript 6 and 7, `@tsrs/wasm`, Tern, our own | Our own, with TypeScript's types packed into a table: 63 kB instead of 13.6 MB, and it nearly always lists the same, see [the research](docs/LANGUAGE-SERVERS.md#types-in-js) |
+| Formatting code | js-beautify, Prettier, oxfmt in WASM | js-beautify: 24 kB instead of 225 or 1,418, and it also takes half-typed code, see [why](docs/PERFORMANCE.md#formatting-js-beautify) |
 | Web worker | On and off the main thread | Worker: 1 to 3 ms blocked instead of 8 to 65 |
 | A custom interface font | Excalifont as a file, inlined, none | None: it delayed first paint by 30 to 40 ms |
 | Updating the result | New iframe, spare iframe, `innerHTML`, patching in place | Patching for HTML and CSS, a spare iframe for JS: 3 to 10 times faster, see [how](docs/PERFORMANCE.md#from-key-press-to-result) |
@@ -74,7 +75,8 @@ npm run deploy   # build and upload to Cloudflare
 | `src/core/preview.ts` | The sandboxed result: double buffered, with a spare frame |
 | `src/core/mirror.ts`, `src/core/follow.ts` | The result in a tab of its own: how the editor sends the dot, and the tab that shows it |
 | `src/core/patch.ts` | Applies HTML edits to the running page |
-| `src/core/worker.ts` | Off the main thread: packing the link, stopping endless loops, and finding out types |
+| `src/core/worker.ts` | Off the main thread: packing the link, stopping endless loops, finding out types, and formatting |
+| `src/core/format.ts`, `src/core/formatting.ts` | Format code: the work, in the worker, and the command and key for it |
 | `src/core/store.ts` | Loading and saving. **A server would go here** |
 | `src/core/file.ts` | Dots as HTML files and as Markdown |
 | `src/core/dots.ts` | The recent dots and their undo steps, in `localStorage` |
@@ -95,6 +97,7 @@ npm run deploy   # build and upload to Cloudflare
 | `test/fuzz-session.test.mjs` | In any order of edits, slow saves, duplicates, Back and reloads, the link, the recent dots and the preview tabs end up with what was typed. Runs in a simulated browser, `test/browser-sim.mjs` |
 | `test/fuzz-dots.test.mjs` | The recent dots match a simple list, also when storage is full or refuses to write |
 | `test/fuzz-file.test.mjs` | Loading an HTML file loses no text; saving a dot and loading it again keeps its meaning |
+| `test/fuzz-format.test.mjs` | Formatting any piece of code changes only whitespace, and the cursor stays at its character |
 | `test/fuzz-loops.test.mjs` | Code with the loop guard behaves the same, and the guard runs once per round |
 | `test/fuzz-types.test.mjs` | At every dot, in whatever half-written code, the question for its type gets an answer, and soon |
 
@@ -132,6 +135,7 @@ A failure prints the smallest case it found and the command that replays it (`SE
 - **Values with options**, such as `flex` in `display: flex` or `email` in `type="email"`, have a thinner line. A click, or Alt ↑ or ↓ at the cursor, lists the options; the arrow keys try them out in the result, and Escape takes that back. Only where the value is that one word: not in shorthands such as `border: 1px solid`.
 - **The result** reaches the edges of the window. Shown alone, it has the page to itself.
 - **A link** from someone else opens on its result. What you change is your own copy. Your own dots open on the code, with the cursor where you left it.
+- **Format code**, in the search, tidies up HTML, CSS and JS, as one step to undo. Shift Alt F does it for the editor with the cursor. Only indentation, spaces and line breaks change; quotes, semicolons and long lines stay as you wrote them. In HTML, a line break between two elements can show as a gap if CSS puts them side by side.
 - **Copy link** copies at once, and then offers other ways to share: another app, the result in a new tab, an HTML file, or Markdown.
 - **readme.md** is for notes about the dot, in Markdown. It is saved in the link and in files, there as a comment in the head, but it is not part of the page, and it is not rendered. Copy as Markdown puts it above the code.
 - **Saving** is silent. The display only speaks up when there is something to know, such as a link that is too long.
@@ -157,7 +161,7 @@ The divider moves with the arrow keys, Home and End. The dots are a modal dialog
 | When | Because |
 |:--|:--|
 | An action has a result that is not where the focus is: copied, saved, duplicated, resized by a command | Others see it in the page |
-| A key changed the text: a suggestion, Emmet, commenting, a closing tag, undo (with what changed) | Screen readers only read out what is typed |
+| A key changed the text: a suggestion, Emmet, commenting, a closing tag, formatting, undo (with what changed) | Screen readers only read out what is typed |
 | A key did nothing, or Tab changed its meaning | Silence sounds like a broken key, or a trap |
 | Something went wrong: a loop was stopped, a dot is too large to save | Once, not after every pause in typing, and again when it is over |
 | The search has settled: how many results | The list gets shorter without a word |

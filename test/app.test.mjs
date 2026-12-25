@@ -1254,6 +1254,8 @@ describe('app', { concurrency: 4 }, () => {
     assert.equal(await editor(page, 'HTML').inputValue(), '')
     await run(page, 'redo')
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>1</p>')
+    await run(page, 'tidy')
+    await said(page, 'Already formatted')
     await run(page, 'go to result')
     assert.equal(await focused(), 'Result')
     assert.equal(await editor(page, 'CSS').count(), 0)
