@@ -171,7 +171,7 @@ export function openPublish(app: App, note = '') {
 
   const showLogin = () => {
     const field = element('input', { id: 'publish-handle', name: 'handle', autocomplete: 'username', autocapitalize: 'none', spellcheck: false, required: true, placeholder: 'you.bsky.social' })
-    const form = element('form', {}, element('label', { htmlFor: field.id }, 'Your handle'), field, element('button', { className: 'key' }, 'Sign in'))
+    const form = element('form', {}, element('label', { htmlFor: field.id }, 'Your handle'), field, element('button', { className: 'key ink' }, 'Sign in'))
     form.addEventListener('submit', (e) => {
       e.preventDefault()
       const handle = field.value
@@ -199,7 +199,7 @@ export function openPublish(app: App, note = '') {
       const done = await copied
       show()
       say(`${source ? 'Updated' : 'Published'}. ${done ? 'The link is copied.' : 'Copy the link from here.'}`)
-    }), 'key')
+    }), 'key ink')
     const links: HTMLElement[] = []
     if (source) {
       const link = element('input', { readOnly: true, value: app.atLink(linkOf(source.uri)), ariaLabel: 'Link to the published dot' })

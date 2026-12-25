@@ -38,7 +38,7 @@ export async function formatCode({ history, LABELS, replace, run, session, tell 
     }
     tell(changed.length ? `Formatted ${changed.map(({ language }) => LABELS[language]).join(', ')}` : 'Already formatted')
   } catch (error) {
-    session.report(`Not formatted. ${error}`)
+    session.report(`Not formatted: ${error}`)
   } finally {
     history.join(false)
     busy = false

@@ -120,7 +120,7 @@ export function createEditor(host: HTMLElement, { scroller = host, language, val
     wrapped = !!long.size
     // Its height is set, not measured, so that a key press never lays out what is around it.
     // Not by a custom property: all of the text would inherit it, and be laid out again.
-    if (rows.at(-1) !== tall) root.style.height = `calc(${(tall = rows.at(-1)!)} * 1lh + 1.375rem)`
+    if (rows.at(-1) !== tall) root.style.height = `calc(${(tall = rows.at(-1)!)} * 1lh + 1.5rem)`
   }
 
   const paint = () => {

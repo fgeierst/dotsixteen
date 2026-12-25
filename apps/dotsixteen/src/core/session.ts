@@ -187,6 +187,6 @@ export async function copyLink(session: Session): Promise<string | void> {
     }))
     return location.href.length > LONG_LINK ? 'Link copied. It is long: some apps may cut it off' : 'Link copied'
   } catch {
-    if (!unsaved) session.report('Copy failed. Copy the address bar instead.')
+    if (!unsaved) session.report('Not copied: copy the address bar instead')
   }
 }

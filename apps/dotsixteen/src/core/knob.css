@@ -1,12 +1,28 @@
 /* The value knob, the display in dots, and all that moves. Added by knob.ts, a second after the start: nothing here
    may change where things are. Only what is in Baseline, so without fallbacks. Motion follows a hand, or is over soon. */
 :root {
-  --html-lamp: #7ea2ff;
-  --css-lamp: #ffb81c;
-  --js-lamp: #ff7a48;
-  --md-lamp: #4fc98a;
   /* Overshoots a little, like something with a weight. */
   --spring: linear(0, 0.29 11%, 0.8 25%, 1.05 36%, 1.09 44%, 1.04 58%, 0.99 74%, 1);
+}
+
+/* The ring goes around the part that turns, or that is there to be grabbed. That one is over the code and the result:
+   its halo keeps it apart from any dot. */
+.knob:focus-visible { outline: none; &::before { outline: 2px solid var(--text); outline-offset: 2px; } }
+[data-view='code'] [role='separator']:focus-visible {
+  outline: none;
+  z-index: 2;
+  &::after { background: var(--text); color: var(--text); }
+  &::before { content: ''; position: absolute; inset: 0; margin: auto; width: 2.75rem; height: 0.75rem; border-radius: 1rem; background: var(--case); outline: 2px solid var(--text); box-shadow: 0 0 0 4px var(--bg); }
+  [data-wide] &::before { inset: 0 -0.5rem; width: 0.75rem; height: 2.75rem; }
+  &:active::before { display: none; }
+}
+[data-view='result'] [role='separator']:focus-visible { outline-offset: 2px; box-shadow: 0 0 0 2px var(--bg), 0 0 0 6px var(--bg); }
+
+/* While a file is dragged over the page. The result would keep the drop to itself. */
+[data-dropping] {
+  main { outline: 2px dashed var(--text); outline-offset: -4px; }
+  main > * { opacity: 0.5; }
+  iframe { pointer-events: none; }
 }
 
 /* A number that is on the knob, and the line behind it, where the cable starts. */
@@ -17,23 +33,23 @@
   pointer-events: none;
   white-space: pre;
   anchor-name: --value;
-  b { display: inline-block; height: 1lh; border-radius: 0.25rem; background: var(--lamp); color: #111; font-weight: inherit; }
+  b { display: inline-block; height: 1lh; border-radius: 0.25rem; background: var(--lamp); color: var(--panel); font-weight: inherit; }
 }
 /* Scrolls with the code, because both are in the sheet. */
 .patch {
   position: absolute;
   z-index: 1;
   position-anchor: --value;
-  top: calc(anchor(center) - 1.75rem);
-  left: min(anchor(right) + 0.5rem, 100% - 4.5rem);
+  top: calc(anchor(center) - 1.5rem);
+  left: min(anchor(right) + 0.5rem, 100% - 4rem);
   right: 1rem;
   display: flex;
   justify-content: end;
   align-items: center;
   pointer-events: none;
   /* The cable. */
-  &::before { content: ''; flex: 1; height: 0.25rem; background: radial-gradient(circle, var(--lamp) 0.125rem, #0000 0.14rem) right / 0.625rem 100%; }
-  .knob { flex: none; width: 3.5rem; height: 3.5rem; pointer-events: auto; &::before { width: 100%; height: 100%; background: radial-gradient(circle at 50% 18%, #111 7%, #0000 9%) var(--lamp); } }
+  &::before { content: ''; flex: 1; height: 0.25rem; background: radial-gradient(circle, var(--lamp) 0.125rem, #0000 0.14rem) right / 0.75rem 100%; }
+  .knob { flex: none; pointer-events: auto; place-content: center; &::before { width: 3rem; height: 3rem; background: radial-gradient(circle at 50% 18%, var(--panel) 8%, #0000 10%) var(--lamp); } }
 }
 #html + .patch { --lamp: var(--html-lamp); }
 #css + .patch { --lamp: var(--css-lamp); }
@@ -42,13 +58,20 @@
 /* For a color: a smaller knob in a ring of dots, which stands still. It shows what turning does, and not the color: that is in the result. */
 .patch[data-ring] .knob {
   position: relative;
-  &::before { width: 68%; height: 68%; rotate: var(--at); }
-  &::after { content: ''; position: absolute; inset: 0; margin: auto; width: 0.3125rem; height: 0.3125rem; border-radius: 50%; box-shadow: var(--ring); }
+  &::before { width: 1.75rem; height: 1.75rem; rotate: var(--at); }
+  &::after { content: ''; position: absolute; inset: 0; margin: auto; width: 0.25rem; height: 0.25rem; border-radius: 50%; box-shadow: var(--ring); }
 }
 /* In the first row it reaches over the heading, which would cover it. */
 .patch[data-top] { z-index: 3; }
 [data-folded] + .patch { display: none; }
 .knob:active { cursor: grabbing; }
+
+@media (hover: hover) {
+  .key:not([aria-disabled='true']):hover { background: color-mix(in srgb, var(--key), var(--text) 8%); }
+  .ink.key:hover { background: color-mix(in srgb, var(--text), var(--bg) 16%); }
+  /* The seam around it in the color of the sheet, because the button itself reaches the edges. */
+  .code-sheet h2 button:hover { background: var(--on); box-shadow: inset 0 0 0 0.25rem var(--bg); &:active { background: linear-gradient(var(--on), var(--on)) var(--on); } }
+}
 
 .readout {
   position: absolute;
@@ -67,7 +90,7 @@
   svg { flex: none; height: 1.5rem; stroke: var(--lamp, currentColor); stroke-width: 0.9; }
 }
 
-@media (max-width: 40rem) { .readout { gap: 0.5rem; padding: 0 0.625rem; svg { height: 1.125rem; } } }
+@media (max-width: 40rem) { .readout { gap: 0.5rem; svg { height: 1rem; } } }
 
 @media (prefers-reduced-motion: no-preference) {
   .key, .knob::before, .code-sheet button::before { transition: 0.3s var(--spring); transition-property: translate, box-shadow, rotate, scale, background-color, border-color; }
@@ -79,12 +102,12 @@
   @keyframes hop { 40% { translate: 0 -1.5px; } }
 
   /* The cable runs to the knob, and the knob pops up at its end. */
-  .patch::before { transition: clip-path 0.25s ease-out; clip-path: inset(0); @starting-style { clip-path: inset(0 100% 0 0); } }
-  .patch .knob { transition: scale 0.4s 0.1s var(--spring); @starting-style { scale: 0; } }
+  .patch::before { transition: clip-path 0.2s ease-out; clip-path: inset(0); @starting-style { clip-path: inset(0 100% 0 0); } }
+  .patch .knob { transition: scale 0.3s 0.1s var(--spring); @starting-style { scale: 0; } }
 
   /* A language folds away. It comes back at once, because the cursor goes there. */
-  [data-folded] > div { transition: grid-template-rows 0.22s ease-out, visibility 0.22s; }
-  section:not([data-folded]) > div { transition: opacity 0.22s ease-out; }
+  [data-folded] > div { transition: grid-template-rows 0.2s ease-out, visibility 0.2s; }
+  section:not([data-folded]) > div { transition: opacity 0.2s ease-out; }
   [data-folded] > div { opacity: 0; }
 
   /* How far a language is read: a line below its heading, driven by the scrolling alone. */
@@ -109,25 +132,25 @@
   [role='separator']::after { transition: scale 0.3s var(--spring); }
   [data-view='code'] [role='separator']:is(:hover, :active)::after { scale: 1.35; }
   /* With the result alone its key hops once towards it: something is there to be pulled. */
-  [data-view='result'] [role='separator'] { animation: peek 0.7s 0.3s var(--spring); }
+  [data-view='result'] [role='separator'] { animation: peek 0.5s 0.3s var(--spring); }
   @keyframes peek { 40% { translate: 0 -0.3rem; } }
   [data-wide] [data-view='result'] [role='separator'] { animation-name: peek-aside; }
   @keyframes peek-aside { 40% { translate: 0.3rem; } }
 
   /* The link is drawn again when it has been copied. */
-  .copy[aria-label='Copied'] path { stroke-dasharray: 1; animation: draw 0.6s ease-out; }
+  .copy[aria-label='Copied'] path { stroke-dasharray: 1; animation: draw 0.5s ease-out; }
   @keyframes draw { from { stroke-dashoffset: 1; } }
 
   /* Themes open like an eye, from where they are chosen. */
   html:active-view-transition-type(theme)::view-transition-old(root) { animation: none; }
-  html:active-view-transition-type(theme)::view-transition-new(root) { animation: iris 0.45s ease-in-out; }
+  html:active-view-transition-type(theme)::view-transition-new(root) { animation: iris 0.5s ease-out; }
   @keyframes iris { from { clip-path: circle(0 at 0 100%); } to { clip-path: circle(150% at 0 100%); } }
 }
 
 /* The result slides over the code: no fading, so it covers and uncovers what is in it. */
 ::view-transition { pointer-events: none; }
 ::view-transition-old(*), ::view-transition-new(*) { mix-blend-mode: normal; }
-::view-transition-group(*) { animation-duration: 0.22s; animation-timing-function: ease-out; }
+::view-transition-group(*) { animation-duration: 0.2s; animation-timing-function: ease-out; }
 html:active-view-transition-type(panes) .app .preview { view-transition-name: result; }
 ::view-transition-group(result) { overflow: clip; }
 ::view-transition-old(result), ::view-transition-new(result) { animation: none; inset: 0; width: 100%; height: 100%; object-fit: none; object-position: 0 0; }
@@ -136,5 +159,5 @@ html:active-view-transition-type(panes) .app .preview { view-transition-name: re
 html:active-view-transition-type(replay) .code-sheet { view-transition-name: code; }
 ::view-transition-group(code) { overflow: clip; }
 ::view-transition-old(code) { animation: none; }
-::view-transition-new(code) { animation: rewind 0.35s ease-in-out; }
+::view-transition-new(code) { animation: rewind 0.3s ease-out; }
 @keyframes rewind { from { clip-path: inset(100% 0 0); } }

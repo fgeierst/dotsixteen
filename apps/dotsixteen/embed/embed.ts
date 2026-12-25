@@ -2,11 +2,14 @@
 // The bar is always there: it tells whose page this is, and that the dot in it could be from anyone.
 import css from './embed.css?inline'
 import '@dotsixteen/dot/dot-sixteen'
+import tokens from '@dotsixteen/dot/tokens.css?inline'
 import { decodeDot, encodeDot } from '@dotsixteen/dot/codec'
 
-const sheet = new CSSStyleSheet()
-sheet.replaceSync(css)
-document.adoptedStyleSheets.push(sheet)
+for (const text of [tokens, css]) {
+  const sheet = new CSSStyleSheet()
+  sheet.replaceSync(text)
+  document.adoptedStyleSheets.push(sheet)
+}
 
 async function show() {
   const link = new URLSearchParams(location.hash.slice(1)).get('dot') ?? ''

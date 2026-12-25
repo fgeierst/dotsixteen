@@ -1,7 +1,7 @@
 .code, .code * { box-sizing: border-box; }
 .code {
-  --pad: 1.25rem;
-  --gutter: calc(max(2, var(--digits, 1)) * 1ch + 1.25rem + var(--pad));
+  --pad: 1rem;
+  --gutter: calc(max(2, var(--digits, 1)) * 1ch + 2 * var(--pad));
   position: relative;
   /* As high as its lines, which editor.ts counts. Long ones go on in the next row. */
   contain: strict;
@@ -37,7 +37,7 @@
   tab-size: inherit;
 }
 .code textarea::placeholder { color: var(--muted); opacity: 1; }
-.code textarea::selection { background: light-dark(#0969da33, #388bfd66); color: transparent; }
+.code textarea::selection { background: color-mix(in srgb, var(--lamp) 25%, #0000); color: transparent; }
 
 .code-lines, .code-ruler, .code-gutter {
   position: absolute;

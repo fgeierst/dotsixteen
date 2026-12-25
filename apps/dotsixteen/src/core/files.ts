@@ -36,7 +36,7 @@ export async function copyMarkdown({ dot, report }: Session): Promise<string | v
     await navigator.clipboard.write([new ClipboardItem({ 'text/plain': toMarkdown(dot) })])
     return 'Copied as Markdown'
   } catch {
-    report('Copy failed')
+    report('Not copied: the browser did not allow it')
   }
 }
 
@@ -49,6 +49,6 @@ export function saveHtml({ dot, report }: Session): string | void {
     setTimeout(() => URL.revokeObjectURL(a.href), 60_000)
     return `Saved as ${a.download}`
   } catch {
-    report('Saving the file failed')
+    report('Not saved: the file could not be written')
   }
 }

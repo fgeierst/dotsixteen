@@ -1,0 +1,31 @@
+/* The colors, for the app, <dot-sixteen> and the page for embedding. No other stylesheet writes one out.
+   Lengths are rem on one scale: 0.25, 0.5, 0.75, 1 and 1.5 of space, 3 for all that is pressed, 2 in dense lists,
+   0.25 and 0.5 for corners. Text is 0.75, 0.875 or 1. */
+:root, :host {
+  /* The housing, and the seams between its plates. */
+  --case: light-dark(#c9cccb, #121314);
+  --bg: light-dark(#e6e8e7, #1e2021);
+  --key: light-dark(#f3f4f3, #2f3233);
+  /* The side of a key, below it. */
+  --edge: light-dark(#a3a8a6, #000);
+  /* The display, what lies on top for a moment, and the text on a lamp. Black in both themes. */
+  --panel: #0b0c0c;
+  --text: light-dark(#141616, #f0f2f1);
+  --muted: light-dark(#4a504e, #a9afad);
+  --line: light-dark(#a3a8a6, #4b5250);
+  /* What is pointed at. */
+  --on: light-dark(#00000014, #ffffff24);
+  /* The dot of the logo, and nothing else. */
+  --dot: #ff5a1f;
+  --error: light-dark(#b8001f, #ff8070);
+  /* Each language as text, and as a light. */
+  --html: light-dark(#1b4fd6, #93b3ff);
+  --css: light-dark(#7d5200, #ffc94a);
+  --js: light-dark(#94207a, #f79ad2);
+  --html-lamp: #7ea2ff;
+  --css-lamp: #ffb81c;
+  --js-lamp: #f77fbe;
+  --md-lamp: #4fc98a;
+  @media (prefers-contrast: more) { --muted: var(--text); --line: var(--text); }
+  @media (forced-colors: active) { --text: CanvasText; --muted: CanvasText; --error: CanvasText; }
+}

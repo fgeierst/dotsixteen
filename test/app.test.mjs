@@ -268,7 +268,7 @@ describe('app', { concurrency: 6 }, () => {
     assert.match(await js.evaluate((a) => a.value.slice(a.selectionStart)), /^fillRect\(1/)
     assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'JS code')
     const [mark, text] = [await marked(page).boundingBox(), await all.boundingBox()]
-    assert.ok(mark.y > 44 && mark.y + mark.height < 720, 'in view')
+    assert.ok(mark.y > 48 && mark.y + mark.height < 720, 'in view')
     assert.ok(text.y >= mark.y + mark.height - 6 && text.y < mark.y + 60, 'below the line')
     await page.keyboard.press('Escape')
     await all.waitFor({ state: 'hidden' })
@@ -527,12 +527,12 @@ describe('app', { concurrency: 6 }, () => {
     assert.deepEqual(await at(), ['html,css,js,md', ''], 'all, to begin with')
     await press(page, 'CSS')
     assert.deepEqual(await at(), ['css', 'CSS'])
-    assert.ok(Math.abs(await top('CSS') - 44) < 2, 'right below the heading of the one before it')
+    assert.ok(Math.abs(await top('CSS') - 48) < 2, 'right below the heading of the one before it')
     assert.ok((await box(page, 'JS')).height < 60, 'the others are only headings')
     assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'CSS code', 'typing can go on')
     await press(page, 'JS')
     assert.deepEqual(await at(), ['js', 'JS'], 'another one takes its place')
-    assert.ok(Math.abs(await top('JS') - 96) < 2)
+    assert.ok(Math.abs(await top('JS') - 104) < 2)
     await press(page, 'JS')
     assert.deepEqual(await at(), ['html,css,js,md', ''], 'all again')
     await press(page, 'HTML')
@@ -707,7 +707,7 @@ describe('app', { concurrency: 6 }, () => {
     await context.route('**/assets/palette*', (route) => route.abort())
     await page.reload()
     await page.getByRole('button', { name: 'dotsixteen, dots' }).click()
-    await page.getByText('The menu did not open').waitFor()
+    await page.getByText('Not opened').waitFor()
   })
 
   scenario('copies in the very moment of the click, as Safari wants it', async (page) => {

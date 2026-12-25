@@ -1,3 +1,4 @@
+import '@dotsixteen/dot/tokens.css'
 import '@dotsixteen/dot/editor/editor.css'
 import './app.css'
 import './core/notify'
