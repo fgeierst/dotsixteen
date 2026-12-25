@@ -62,8 +62,6 @@ export function createEditor(host: HTMLElement, { scroller = host, language, val
   /** The row that each line starts in, and how many there are. A long line has several. */
   let rows: number[] = [0]
   let tall = 0
-  /** Whether there were lines that may not fit in one. */
-  let wrapped = false
   /** How many characters surely fit in a row. Until it is known, all. */
   let columns = Infinity
   let ruled = ''
@@ -112,12 +110,8 @@ export function createEditor(host: HTMLElement, { scroller = host, language, val
     }
     // Forgets the lines that are gone.
     known = new Map([...long.values()].filter((line) => known.has(line)).map((line) => [line, known.get(line)!]))
-    // Most key presses change no row.
-    if (long.size || wrapped || rows.length !== starts.length + 1) {
-      rows = [0]
-      for (let i = 0; i < starts.length; i++) rows.push(rows[i] + (long.has(i) ? known.get(long.get(i)!) ?? 1 : 1))
-    }
-    wrapped = !!long.size
+    rows = [0]
+    for (let i = 0; i < starts.length; i++) rows.push(rows[i] + (long.has(i) ? known.get(long.get(i)!) ?? 1 : 1))
     // Its height is set, not measured, so that a key press never lays out what is around it.
     // Not by a custom property: all of the text would inherit it, and be laid out again.
     if (rows.at(-1) !== tall) root.style.height = `calc(${(tall = rows.at(-1)!)} * 1lh + 1.5rem)`
