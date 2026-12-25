@@ -134,7 +134,12 @@ export function createLayout(onShow: (place?: Place) => void) {
   }
   const isHidden = (field: Field) => !!only && field !== only
   const enter = (to: Place, focus: boolean) => {
-    if (to !== 'result') code.scrollTop = only || to === 'html' ? 0 : $(`#${to}`).offsetTop
+    if (to !== 'result') {
+      const { offsetTop, offsetHeight } = $(`#${to}`)
+      // What fits in view from the top stays there: a short way to scroll would only cut off the first line.
+      // The rest is what the browser keeps free below the focus, see scroll-padding.
+      code.scrollTop = only || offsetTop + offsetHeight + 24 <= code.clientHeight ? 0 : offsetTop
+    }
     // The others may still be folding: the browser would scroll to where it is now.
     if (focus) $(`#${to} :is(textarea, iframe:not([inert]))`).focus({ preventScroll: !!only })
   }

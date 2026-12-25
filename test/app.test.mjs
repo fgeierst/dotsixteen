@@ -428,6 +428,23 @@ describe('app', { concurrency: 6 }, () => {
     assert.ok(strip.slice(0, 2).every(Number.isInteger), 'on whole pixels')
   }, { viewport })
 
+  scenario('showing all languages again does not cut off the first one', async (page) => {
+    await editor(page, 'HTML').fill('1\n2\n3\n4\n5')
+    const sheet = page.locator('.code-sheet')
+    assert.ok(await sheet.evaluate((e) => e.scrollHeight > e.clientHeight), 'it can scroll a little')
+    for (const name of ['HTML', 'CSS', 'JS', 'README.md']) {
+      await press(page, name)
+      await press(page, name)
+      assert.equal(await sheet.evaluate((e) => e.scrollTop), 0, name)
+    }
+    // Out of view, it is still scrolled to.
+    await editor(page, 'HTML').fill('line\n'.repeat(60))
+    await press(page, 'CSS')
+    await press(page, 'CSS')
+    const [top, heading] = await sheet.evaluate((e) => [e.getBoundingClientRect().top, document.querySelector('#css h2').getBoundingClientRect().top])
+    assert.ok(heading >= top && heading < 720, 'in view')
+  }, { viewport: { width: 1440, height: 900 } })
+
   scenario('a tap on the divider leaves the result alone, and brings the code back', async (page) => {
     await tapDivider(page)
     assert.equal(await editor(page, 'CSS').count(), 0, 'the editors are not reachable')
