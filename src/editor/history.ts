@@ -1,7 +1,8 @@
 // Undo and redo, one stack for all editors of a dot. Not the browser's own, because in
 // Chrome that splits into single characters as soon as anything else on the page changes
 // while typing, and the scripted edits that feed it take seconds on a few thousand lines.
-export type Edit = { field: string; at: number; del: string; ins: string; time: number; open: boolean }
+// `joined`: is one step with the edit before it, which may be in another editor.
+export type Edit = { field: string; at: number; del: string; ins: string; time: number; open: boolean; joined?: boolean | 1 }
 
 const LIMIT = 10_000
 const PAUSE = 1000
@@ -35,10 +36,10 @@ const checksum = (all: string[]) => {
 const newest = (edits: Edit[]) => {
   let size = 0
   const from = edits.findLastIndex((e) => (size += STEP_SIZE + e.del.length + e.ins.length) > SAVED_SIZE)
-  return edits.slice(from + 1).map((e) => [e.field, e.at, e.del, e.ins])
+  return edits.slice(from + 1).map((e) => [e.field, e.at, e.del, e.ins, ...(e.joined ? [1] : [])])
 }
-const parse = (saved: [string, number, string, string][]): Edit[] =>
-  saved.map(([field, at, del, ins]) => ({ field, at, del, ins, time: 0, open: false }))
+const parse = (saved: [string, number, string, string, 1?][]): Edit[] =>
+  saved.map(([field, at, del, ins, joined]) => ({ field, at, del, ins, time: 0, open: false, joined }))
 
 export function createHistory() {
   const areas = new Map<string, HTMLTextAreaElement>()
@@ -56,8 +57,10 @@ export function createHistory() {
   /** While a replay shows other texts: how to end it, and where the cursors were. */
   let replay: { leave: () => void; carets: Map<string, [number, number]> } | undefined
 
+  let joined = false
+
   /** Returns what changed, and in which field. */
-  const move = (from: Edit[], to: Edit[], add: 'del' | 'ins', remove: 'del' | 'ins') => {
+  const move = (from: Edit[], to: Edit[], add: 'del' | 'ins', remove: 'del' | 'ins'): { field: string; added: string; removed: string } | undefined => {
     replay?.leave()
     held = undefined
     const edit = from.pop()
@@ -70,6 +73,7 @@ export function createHistory() {
     area.dispatchEvent(new InputEvent('input'))
     // Go where the change is, but never pull the focus off a button.
     if (document.activeElement !== area && [...areas.values()].includes(document.activeElement as HTMLTextAreaElement)) area.focus()
+    if ((add === 'del' ? edit : from.at(-1))?.joined) move(from, to, add, remove)
     changed()
     return { field: edit.field, added: edit[add], removed: edit[remove] }
   }
@@ -80,7 +84,7 @@ export function createHistory() {
     undo,
     redo,
     /** How many steps there are. */
-    can: (action: 'undo' | 'redo') => (action === 'undo' ? done : undone).length,
+    can: (action: 'undo' | 'redo') => (action === 'undo' ? done : undone).filter((e) => !e.joined).length,
     /**
      * All edits from here on are one step, until this is called without an editor. `of`: what is changed. If it is the
      * same again after a short pause, and nothing else has happened, the step goes on.
@@ -91,6 +95,8 @@ export function createHistory() {
       const again = of && before?.of === of && before.edit && before.edit === done.at(-1) && Date.now() - released!.time < PAUSE
       held = area && (again ? before : { text: area.value, of })
     },
+    /** Edits from here on belong to the step before them, also in other editors, until this is called with `false`. */
+    join: (on: boolean) => (joined = on),
     /** The steps up to now, those that redo would do, the next one first, and the texts. To look at only. */
     steps: () => ({ done: [...done], undone: undone.toReversed(), texts: Object.fromEntries(known) }),
     /** From here on the editors show a replay, and nothing in them is a step. `leave` has to call thaw(), and comes before an undo. */
@@ -101,7 +107,7 @@ export function createHistory() {
     },
     /** Ends a replay where it is, if there is one. */
     settle: () => replay?.leave(),
-    /** After a replay: goes to the state after so many steps. */
+    /** After a replay: goes to the state after so many edits. The next one must not be joined. */
     thaw(steps: number) {
       const { carets } = replay!
       replay = undefined
@@ -149,7 +155,7 @@ export function createHistory() {
         const del = before.slice(start, before.length - end)
         const ins = text.slice(start, text.length - end)
         // A paste stays a step of its own; only single key presses join up.
-        const edit = { field, at: start, del, ins, time: Date.now(), open: del.length + ins.length === 1 }
+        const edit = { field, at: start, del, ins, time: Date.now(), open: del.length + ins.length === 1, joined }
         if (held) held.edit = text === before ? undefined : edit
         if (held ? held.edit : !merge(done.at(-1), edit)) done.push(edit)
         if (done.length > LIMIT) done.shift()

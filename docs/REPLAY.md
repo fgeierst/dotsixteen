@@ -52,7 +52,7 @@ The code scrolls along, and a folded language opens when something changes in it
 | Between steps | 250 ms |
 | The whole replay | At most about 60 s. Longer ones are sped up evenly, and beyond twice the speed, words appear at once |
 
-A session of 59 short steps takes about 25 s. A paste appears at once, and a turn of the value knob is one step, also in several goes with less than a second between them, because that is how undo stores them.
+A session of 59 short steps takes about 25 s. A paste appears at once, and a turn of the value knob is one step, also in several goes with less than a second between them, because that is how undo stores them. So is formatting, also of several languages.
 
 These are first guesses, to be tuned by eye. A session of 10,000 steps goes by at 170 a second: that shows how a dot grew, but not each step. The real rhythm is not available: undo stores no times, and it would mostly show people thinking.
 

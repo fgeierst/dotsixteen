@@ -853,6 +853,30 @@ describe('app', { concurrency: 4 }, () => {
       assert.deepEqual((await spoken(page)).filter((s) => /^JS|errors/.test(s)), [], 'the same error is no news')
     })
 
+    scenario('what is one step to undo is one step here', async (page) => {
+      await typed(page, { HTML: '<b>one</b><i>two</i> ', CSS: 'b{color:red}i{color:blue}' })
+      await run(page, 'format')
+      await said(page, 'Formatted HTML, CSS')
+      const [end, steps] = [await code(page), await at(page)]
+      const all = Number(steps.split(' ')[0])
+      await page.evaluate(() => {
+        window.half = 0
+        const [html, css] = ['html', 'css'].map((f) => document.querySelector(`#${f} textarea`))
+        const check = () => { if (window.formatted && (html.value === window.formatted[0]) !== (css.value === window.formatted[1])) window.half++ }
+        ;(function frame() { check(); requestAnimationFrame(frame) })()
+      })
+      await play(page).click()
+      await said(page, `Replaying ${all} steps`)
+      await midway(page, 'css', 'b{')
+      await page.evaluate((end) => (window.formatted = end), end)
+      await over(page)
+      assert.deepEqual([await code(page), await at(page), await page.evaluate(() => window.half)], [end, steps, 0])
+      await time(page).focus()
+      await page.keyboard.press('ArrowLeft')
+      assert.deepEqual((await code(page)).slice(0, 2), ['<b>one</b><i>two</i> ', 'b{color:red}i{color:blue}'])
+      assert.equal(await at(page), `${all - 1} of ${all} steps`)
+    })
+
     scenario('from the search, also in a narrow window, and the dots end it', async (page) => {
       const end = await typed(page, { CSS: 'p { } b { } i { } u { }' })
       assert.equal(await play(page).isVisible(), false)
@@ -1518,6 +1542,8 @@ describe('app', { concurrency: 4 }, () => {
     assert.equal(await editor(page, 'HTML').inputValue(), '')
     await run(page, 'redo')
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>1</p>')
+    await run(page, 'tidy')
+    await said(page, 'Already formatted')
     await run(page, 'go to result')
     assert.equal(await focused(), 'Result')
     assert.equal(await editor(page, 'CSS').count(), 0)
