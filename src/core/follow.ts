@@ -54,7 +54,7 @@ export function follow(host: HTMLElement, id: string, tools: { openChannel: type
     ask()
   }
 
-  document.title = 'Preview · dotfivepen'
+  document.title = 'Preview · dotfive'
   const timer = setTimeout(() => {
     host.innerHTML = NO_EDITOR
     document.ariaNotify('This preview needs its editor')

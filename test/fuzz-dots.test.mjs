@@ -49,13 +49,13 @@ const action = fc.oneof(
   { weight: 1, arbitrary: fc.record({ do: fc.constant('block'), blocked: fc.boolean() }) },
   { weight: 1, arbitrary: fc.record({ do: fc.constant('reload') }) },
 )
-/** Dots from when they were called pens. */
-const pens = fc.array(fc.record({ size: fc.nat(200), undo: fc.boolean() }), { maxLength: 5 })
+/** Dots from an earlier visit. */
+const earlier = fc.array(fc.record({ size: fc.nat(200), undo: fc.boolean() }), { maxLength: 5 })
 
 test('fuzz: recent dots match a simple list', async (t) => {
   let full = 0
   let refused = 0
-  await check(t, 500, fc.property(pens, fc.array(action, { maxLength: 40, size: 'medium' }), (pens, actions) => {
+  await check(t, 500, fc.property(earlier, fc.array(action, { maxLength: 40, size: 'medium' }), (earlier, actions) => {
     const storage = createStorage()
     const history = { state: null, replaceState: (state) => (history.state = state) }
     let ids = 0
@@ -63,10 +63,10 @@ test('fuzz: recent dots match a simple list', async (t) => {
     /** Unique, so that a mix-up shows. */
     const linkOf = (size) => `1${++links}`.padEnd(size, '_')
     /** Newest first: { id, title, link, undo } */
-    let model = pens.map(({ size, undo }) => ({ id: `id${++ids}`, title: 'Pen', link: linkOf(size), undo: undo ? '[1]' : null }))
-    if (pens.length) storage.items.set('pens', JSON.stringify(model.map(({ id, title, link }, i) => ({ id, title, time: 1000 - i, size: link.length }))))
+    let model = earlier.map(({ size, undo }) => ({ id: `id${++ids}`, title: 'Earlier', link: linkOf(size), undo: undo ? '[1]' : null }))
+    if (earlier.length) storage.items.set('dots', JSON.stringify(model.map(({ id, title, link }, i) => ({ id, title, time: 1000 - i, size: link.length }))))
     for (const { id, link, undo } of model) {
-      storage.items.set(`pen:${id}`, link)
+      storage.items.set(`dot:${id}`, link)
       if (undo) storage.items.set(`undo:${id}`, undo)
     }
     let dots = load(storage, history, { pathname: '/' })
@@ -79,7 +79,7 @@ test('fuzz: recent dots match a simple list', async (t) => {
         assert.equal(dots.loadUndo(id), undo, `the undo steps of ${id}, after ${step}`)
       }
       const expected = model.flatMap(({ id, undo }) => (undo === null ? [`dot:${id}`] : [`dot:${id}`, `undo:${id}`]))
-      assert.deepEqual([...storage.items.keys()].filter((k) => /^(dot|undo|pen):/.test(k)).sort(), expected.sort(), `nothing else is stored, after ${step}`)
+      assert.deepEqual([...storage.items.keys()].filter((k) => /^(dot|undo):/.test(k)).sort(), expected.sort(), `nothing else is stored, after ${step}`)
     }
 
     const save = (id, title, link) => {

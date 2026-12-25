@@ -135,7 +135,7 @@ const commandsOf = (app: App): Item[] => {
     theme('system'),
     theme('light'),
     theme('dark'),
-    { title: 'dotfivepen on GitHub', icon: ICONS.out, words: 'source about', run: () => open(GITHUB, '_blank', 'noopener') },
+    { title: 'dotfive on GitHub', icon: ICONS.out, words: 'source about', run: () => open(GITHUB, '_blank', 'noopener') },
   ]
 }
 

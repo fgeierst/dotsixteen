@@ -55,7 +55,7 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
   const switchTheme = (to: Theme) => transition('theme', () => applyTheme(to))
 
   createEffect(title, (t) => {
-    document.title = `${t || 'Untitled'} · dotfivepen`
+    document.title = `${t || 'Untitled'} · dotfive`
   })
 
   onSettled(() => {
@@ -93,7 +93,7 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
       </nav>
       <p id="hint" hidden>Press Escape, then Tab to leave the editor</p>
       <main class="app" data-view={foreign ? 'result' : 'code'}>
-        <h1 class="spoken">dotfivepen</h1>
+        <h1 class="spoken">dotfive</h1>
         <div class="sheet" id="sheet">
           <div class="code-sheet" ref={sheet}>
             {FIELDS.map((f) => (
@@ -111,7 +111,7 @@ export function App(props: { dot: Dot; foreign: boolean; notice: string }) {
         </section>
       </main>
       <header class="bar">
-        <button type="button" class="key logo" aria-label="dotfivepen, dots" title="Dots and search (Ctrl or ⌘ K)" onClick={() => commands.openDots()}>
+        <button type="button" class="key logo" aria-label="dotfive, dots" title="Dots and search (Ctrl or ⌘ K)" onClick={() => commands.openDots()}>
           <svg viewBox="0 0 5 5" aria-hidden="true"><path d={FIVE} /><path class="hot" d="M.5 4.5h0" /></svg>
         </button>
         {/* knob.ts makes it turn. */}

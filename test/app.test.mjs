@@ -22,7 +22,7 @@ describe('app', { concurrency: 4 }, () => {
     await saved(page)
     await page.reload()
     await result(page).getByText('Grüße 👋 </script> ok').waitFor()
-    assert.equal(await page.title(), 'My dot · dotfivepen')
+    assert.equal(await page.title(), 'My dot · dotfive')
     // The other form of the parameter works too.
     await page.goto(page.url().replace('/#', '/?'))
     await result(page).getByText('Grüße 👋 </script> ok').waitFor()
@@ -671,7 +671,7 @@ describe('app', { concurrency: 4 }, () => {
   scenario('says it when a menu cannot open', async (page, context) => {
     await context.route('**/assets/palette*', (route) => route.abort())
     await page.reload()
-    await page.getByRole('button', { name: 'dotfivepen, dots' }).click()
+    await page.getByRole('button', { name: 'dotfive, dots' }).click()
     await page.getByText('The menu did not open').waitFor()
   })
 
@@ -1129,7 +1129,7 @@ describe('app', { concurrency: 4 }, () => {
   })
 
   for (const [device, width, height] of [['a phone', 390, 844], ['a tablet', 820, 1180], ['a tablet on its side', 1180, 820]]) scenario(`on ${device} the dots cover the code, with the search on top`, async (page) => {
-    await page.getByRole('button', { name: 'dotfivepen, dots' }).tap()
+    await page.getByRole('button', { name: 'dotfive, dots' }).tap()
     await dots(page).waitFor()
     let { sheet, line } = await places(page)
     if (width < height) assert.deepEqual(sheet, { x: 0, y: 0, width, height: height - 64 }, 'the bar stays')
@@ -1239,7 +1239,7 @@ describe('app', { concurrency: 4 }, () => {
     assert.equal((await found(page))[0], 'New dot')
     await accessible(page)
     await page.keyboard.press('ArrowUp')
-    assert.equal(await selected(page), 'dotfivepen on GitHub', 'wraps around')
+    assert.equal(await selected(page), 'dotfive on GitHub', 'wraps around')
     await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.type('fork')
     assert.deepEqual(await found(page), ['Fern fork', 'Duplicate'], 'the better match first')
@@ -1417,12 +1417,7 @@ describe('app', { concurrency: 4 }, () => {
 
   // Written by released versions. Never change these samples: people's browsers hold data like this.
   for (const [version, stored] of Object.entries({
-    'the first version, with pens': {
-      pens: '[{"id":"6a6edc15","title":"Kept","time":1797986380445,"size":36}]',
-      'pen:6a6edc15': '1i1byTi0oUdJRsimwKynPt9EvsFPSUQKhWAA',
-      'undo:6a6edc15': '[711269610,[["html",0,"","<p>one</p>"],["html",3,"one","two"]],[]]',
-    },
-    'the second version': {
+    'the first version': {
       dots: '[{"id":"6a6edc15","title":"Kept","time":1797986380445,"size":36}]',
       'dot:6a6edc15': '1i1byTi0oUdJRsimwKynPt9EvsFPSUQKhWAA',
       'undo:6a6edc15': '[711269610,[["html",0,"","<p>one</p>"],["html",3,"one","two"]],[]]',

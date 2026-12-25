@@ -1,4 +1,4 @@
-# dotfivepen
+# dotfive
 
 **A research prototype: what could a browser-first code editor look like, built with modern web techniques?**
 
