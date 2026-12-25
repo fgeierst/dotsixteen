@@ -25,7 +25,7 @@ type Context = { rule: Rule; grammar: Grammar }
 type Offsets = [number, number]
 type Match = { indices: (Offsets | undefined)[]; 0?: string }
 
-export const GROUPS = ['string', 'comment', 'keyword', 'number', 'function', 'tag', 'property', 'constant'] as const
+export const GROUPS = ['string', 'comment', 'keyword', 'number', 'function', 'tag', 'property', 'constant', 'color'] as const
 export type Group = (typeof GROUPS)[number]
 export type Token = [start: number, end: number, group: Group]
 
@@ -44,6 +44,7 @@ const SCOPES: [RegExp, Group][] = [
   [/^comment/, 'comment'],
   [/^string(?!\.unquoted\.raw)|^punctuation\.definition\.string/, 'string'],
   [/^constant\.numeric/, 'number'],
+  [/^constant\.other\.color/, 'color'],
   [/^(constant|support\.class)/, 'constant'],
   [/^(keyword|storage)/, 'keyword'],
   [/^entity\.name\.(tag|selector)/, 'tag'],
@@ -61,7 +62,7 @@ const NO_MATCH: Match = { indices: [[Infinity, Infinity]] }
 const NO_RULES: Rule[] = []
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-const expanded = new WeakMap<Rule[], Map<Grammar, Context[]>>()
+let expanded = new WeakMap<Rule[], Map<Grammar, Context[]>>()
 /** Resolves includes into a flat list of rules, once per rule list. */
 function expand(rules: Rule[], grammar: Grammar, base: Grammar): Context[] {
   let perBase = expanded.get(rules)
@@ -85,6 +86,12 @@ function resolve(rules: Rule[], grammar: Grammar, base: Grammar, active: Set<str
     const list = own.match || own.begin ? [own] : (entry.patterns ?? [])
     return resolve(list, target, base, new Set(active).add(key))
   })
+}
+
+/** The CSS grammar knows colors only as `#abc`. Their names, separated by spaces, come after the start. */
+export function learnColors(names: string) {
+  cssRules.values.patterns!.push({ match: `(?<![\\w-])(?:${names.replaceAll(' ', '|')})(?![\\w(-])`, name: 'constant.other.color' })
+  expanded = new WeakMap()
 }
 
 /** How far a pattern may look ahead or behind. Closer to an edit, an old result is not trusted. */
@@ -156,6 +163,8 @@ export function tokenize(text: string, language: string, limit = text.length, re
           match = m
           at = m.indices[0]![0]
         }
+        // No other can match earlier, and of two in one place the first one wins.
+        if (at === cursor) break
       }
       const close = closing && exec(closing.pattern, cursor, end)
       if (close) {

@@ -6,6 +6,8 @@ import { FIELDS, LABELS } from './dot'
 import { dotUrl, recentDots, timeAgo } from './dots'
 import type { History } from '../editor/history'
 import { replace } from '../editor/keys'
+import { marking } from '../editor/editor'
+import { GROUPS, learnColors } from '../editor/tokenize'
 import type { Layout } from './layout'
 import { pickFile } from './pick'
 import { copyLink, copyMarkdown, saveHtml, type Session } from './session'
@@ -23,7 +25,7 @@ type Shell = {
   duplicate: () => void
   switchTheme: (theme: Theme) => void
 }
-const shared = { FIELDS, LABELS, MAC, copyLink, copyMarkdown, currentDot, currentTheme, decodeDot, dotUrl, pickFile, previewLink, recentDots, replace, saveHtml, timeAgo }
+const shared = { learnColors, marking, GROUPS, FIELDS, LABELS, MAC, copyLink, copyMarkdown, currentDot, currentTheme, decodeDot, dotUrl, pickFile, previewLink, recentDots, replace, saveHtml, timeAgo }
 export type App = Shell & typeof shared
 
 const load = () => import('./palette')
@@ -57,7 +59,7 @@ export function createCommands(shell: Shell) {
     void openDots(true)
   })
   // Ahead of time, so that they open at once. The knobs and the help for on-screen keyboards come with them.
-  setTimeout(() => load().then((m) => (m.addKnobs(app), m.helpTyping(app))).catch(() => {}), 1000)
+  setTimeout(() => load().then((m) => (m.addKnobs(app), m.addOptions(app), m.helpTyping(app), dispatchEvent(new Event('repaint')))).catch(() => {}), 1000)
 
   return {
     openDots: () => openDots(),

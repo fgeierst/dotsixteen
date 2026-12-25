@@ -3,21 +3,21 @@
   --pad: 1.25rem;
   --gutter: calc(max(2, var(--digits, 1)) * 1ch + 1.25rem + var(--pad));
   position: relative;
-  /* As high as its lines, with room for a scrollbar below them: only long lines scroll in here. */
+  /* As high as its lines, which editor.ts counts. Long ones go on in the next row. */
   contain: strict;
-  height: calc(var(--lines, 1) * 1lh + 1.375rem);
-  overflow: auto hidden;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line) transparent;
+  height: calc(var(--rows, 1) * 1lh + 1.375rem);
+  overflow: hidden;
   font: inherit;
   line-height: 1.5rem;
   min-height: 0;
   tab-size: 2;
   font-variant-ligatures: none;
-  scroll-padding: 0 1.25rem 0 calc(var(--gutter) + 1ch);
 }
-.code textarea, .code-lines {
-  white-space: pre;
+.code textarea, .code-lines, .code-ruler {
+  width: 100%;
+  /* The same in both, so that the text is under the caret. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   padding: 0 var(--pad) 0 var(--gutter);
 }
 .code textarea {
@@ -25,7 +25,6 @@
   field-sizing: content;
   position: relative;
   display: block;
-  min-width: 100%;
   margin: 0;
   border: 0;
   outline: none;
@@ -41,7 +40,7 @@
 .code textarea::placeholder { color: var(--muted); opacity: 1; }
 .code textarea::selection { background: light-dark(#0969da33, #388bfd66); color: transparent; }
 
-.code-lines, .code-gutter {
+.code-lines, .code-ruler, .code-gutter {
   position: absolute;
   left: 0;
   pointer-events: none;
@@ -55,16 +54,21 @@
   color: var(--muted);
 }
 
+/* Where editor.ts counts the rows of long lines. */
+.code-ruler { visibility: hidden; > div { min-height: 1lh; } }
+
 /* Syntax colors, all at least 4.5:1 on --bg. */
 .code-lines {
-  > div { height: 1lh; }
+  > div { min-height: 1lh; }
   b { font-weight: inherit; }
   .comment { color: var(--muted); }
-  :is(.keyword, .constant) { color: var(--js); }
+  :is(.keyword, .constant, .color) { color: var(--js); }
   :is(.string, .tag) { color: var(--html); }
   .property { color: var(--css); }
   /* Something to hold on to: a click puts it on the knob. */
-  .number { box-shadow: inset 0 -2px var(--line); }
+  :is(.number, .color) { box-shadow: inset 0 -2px var(--line); }
+  /* A thinner one: a click shows what else there is. */
+  .option { box-shadow: inset 0 -1px var(--line); }
 }
 
 /* High contrast mode paints the textarea's own text, in the user's colors. */

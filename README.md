@@ -81,6 +81,7 @@ npm run deploy   # build and upload to Cloudflare
 | `src/editor/history.ts` | Undo and redo: one stack per dot, across its editors |
 | `src/core/layout.ts` | The sheet, the result and the divider |
 | `src/core/knob.ts`, `src/core/knob.css` | The two knobs, the numbers in dots, and all that moves |
+| `src/core/options.ts` | The lists of options for values in CSS and HTML |
 | `src/core/keyboard.ts` | The symbols above an on-screen keyboard |
 | `src/solid` | The UI, in Solid |
 
@@ -123,14 +124,16 @@ A failure prints the smallest case it found and the command that replays it (`SE
 ## How it works
 
 - **The code** is one sheet that scrolls from HTML to CSS to JS. A click on a heading folds the other two away, and a second one brings them back. Pull the divider all the way over the code, or tap it, and the result has the page to itself; pull or tap it again and the code is back. With the keyboard, Enter on the divider does the same.
+- **Long lines** go on in the next row, so the code never scrolls sideways.
 - **The time knob** is undo and redo: turn it left or right, or use the arrow keys. A click undoes one step.
-- **Numbers** in the code are underlined. Click one, and it is on a knob at the end of its line: drag that to the right or up, with Shift ten times as fast. Alt ↑ and ↓ do the same for the number at the cursor. A whole turn is one step to undo.
+- **Numbers and colors** in the code are underlined. Click one, and it is on a knob at the end of its line: drag that to the right or up, with Shift ten times as fast. Alt ↑ and ↓ do the same for the one at the cursor. In CSS, a color like `#abc` goes around the color wheel, or gets lighter and darker if it is gray. Its knob has a ring of dots with the colors to come. One like `pink` becomes the next named color, in the order of the wheel. A whole turn is one step to undo.
+- **Values with options**, such as `flex` in `display: flex` or `email` in `type="email"`, have a thinner line. A click, or Alt ↑ or ↓ at the cursor, lists the options; the arrow keys try them out in the result, and Escape takes that back. Only where the value is that one word: not in shorthands such as `border: 1px solid`.
 - **The result** reaches the edges of the window. Shown alone, it has the page to itself.
 - **A link** from someone else opens on its result. What you change is your own copy. Your own dots open on the code, with the cursor where you left it.
 - **Copy link** copies at once, and then offers other ways to share: another app, the result in a new tab, an HTML file, or Markdown.
 - **readme.md** is for notes about the dot, in Markdown. It is saved in the link and in files, there as a comment in the head, but it is not part of the page, and it is not rendered. Copy as Markdown puts it above the code.
 - **Saving** is silent. The display only speaks up when there is something to know, such as a link that is too long.
-- **On a touch screen** the time knob and the symbols that the language needs are above the on-screen keyboard. On a phone, suggestions take the place of the symbols. A tap on a number opens its knob and not the keyboard.
+- **On a touch screen** the time knob and the symbols that the language needs are above the on-screen keyboard. On a phone, suggestions take the place of the symbols. A tap on a number or a color opens its knob and not the keyboard. The keyboard does not change how code and result are arranged.
 
 ## Dots and search
 

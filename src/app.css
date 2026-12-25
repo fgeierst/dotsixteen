@@ -19,7 +19,8 @@
   --html: light-dark(#1b4fd6, #93b3ff);
   --css: light-dark(#7d5200, #ffc94a);
   --js: light-dark(#a8330a, #ff8f63);
-  --wide-min: 20rem;
+  /* Room for the name in the bar. */
+  --wide-min: 24rem;
 }
 #html { --lamp: #7ea2ff; }
 #css { --lamp: #ffb81c; }
@@ -124,10 +125,11 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   &::after { content: ''; position: absolute; inset: 0; margin: auto; width: 0.25rem; height: 0.25rem; border-radius: 50%; background: var(--muted); color: var(--muted); box-shadow: -0.75rem 0, -0.375rem 0, 0.375rem 0, 0.75rem 0; @media (forced-colors: active) { width: 1.75rem; border-radius: 0; background: CanvasText; } }
 }
 
-@media (min-width: 40rem) and (min-aspect-ratio: 1) {
-  #app { display: grid; grid-template: auto minmax(0, 1fr) / max(var(--wide-min), var(--wide)) 0.5rem minmax(0, 1fr); }
-  /* Pulled over the code, the result covers it, and nothing in there moves. */
-  #app[data-pulled] { grid-template-columns: var(--wide) 0.5rem minmax(0, 1fr); }
+/* `data-wide` is set by layout.ts: a media query would take the page above an on-screen keyboard for a wide window. */
+#app[data-wide] { display: grid; grid-template: auto minmax(0, 1fr) / max(var(--wide-min), var(--wide)) 0.5rem minmax(0, 1fr); }
+/* Pulled over the code, the result covers it, and nothing in there moves. */
+#app[data-wide][data-pulled] { grid-template-columns: var(--wide) 0.5rem minmax(0, 1fr); }
+:where([data-wide]) {
   .sheet, .bar { min-width: var(--wide-min); }
   .preview, [role='separator'] { z-index: 1; }
   .app { grid-area: 1 / 1 / -1 / -1; display: grid; grid-template: subgrid / subgrid; }
@@ -151,7 +153,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
     background: var(--case);
     &:has(.status[hidden]), .logo, .knob, .copy { display: none; }
   }
-  @media (min-width: 40rem) and (min-aspect-ratio: 1) {
+  :where([data-wide]) & {
     grid-template: minmax(0, 1fr) / 1.5rem minmax(0, 1fr);
     [role='separator'] { grid-area: 1 / 1; }
     .preview { grid-area: 1 / 2; }
@@ -248,8 +250,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .status, .size { color: var(--muted); font-size: 0.75rem; }
 .status { padding-bottom: 0.25rem; &.problem { color: var(--problem); } }
 
-@media (max-width: 40rem) { .size { display: none; } }
-@container (max-width: 12rem) { .size { display: none; } }
+/* The name goes first. */
+@container (max-width: 14rem) { .size { display: none; } }
 
 /* While a file is dragged over the page. The result would keep the drop to itself. */
 [data-dropping] {

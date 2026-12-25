@@ -102,7 +102,7 @@ async function runCase(FIELDS, start, actions) {
       checkedText[i] = seen
       equal(texts[i], area.value, 'the app must hear of every edit')
       const lines = [...area.parentElement.querySelectorAll('.code-lines > div')]
-      const first = parseInt(area.parentElement.querySelector('.code-lines').style.top)
+      const first = Number(area.parentElement.querySelector('.code-lines').dataset.first)
       equal(lines.map((l) => l.textContent).join('\n'), area.value.split('\n').slice(first, first + lines.length).join('\n'), 'the lines shown must be those of the text')
       fresh.replaceChildren()
       const other = createEditor(fresh, { language: FIELDS[i], value: area.value, label: '', onInput() {} }).parentElement

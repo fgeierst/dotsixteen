@@ -37,7 +37,7 @@ const KEYS = [
 ]
 const HIDE = 'M6 9l6 6 6-6'
 
-export function helpTyping({ replace }: App) {
+export function helpTyping({ replace, layout }: App) {
   style(css)
   const app = document.querySelector<HTMLElement>('#app')!
   const code = document.querySelector('.code-sheet')!
@@ -65,18 +65,15 @@ export function helpTyping({ replace }: App) {
   document.querySelector('header')!.append(keys)
 
   // The browser makes the page shorter (`interactive-widget` in index.html), but does not say why.
-  let [width, full, open] = [innerWidth, innerHeight, false]
+  // The layout has kept count from the start: a keyboard may have opened before this was loaded.
   const update = () => {
-    // Turned around: the keyboard stays as it was, and there is a new height to compare with.
-    if (innerWidth !== width) [width, full] = [innerWidth, innerHeight + (open ? MIN_HEIGHT + 1 : 0)]
-    full = Math.max(full, innerHeight)
-    // With a mouse, somebody has only made the window smaller.
-    open = full - innerHeight > MIN_HEIGHT && matchMedia('(pointer: coarse)').matches
+    const open = layout.covered() > MIN_HEIGHT
     app.toggleAttribute('data-keyboard', open && !document.querySelector('dialog[open]'))
     const area = document.activeElement!
     app.toggleAttribute('data-typing', open && code.contains(area) && area.matches('textarea'))
     keys.dataset.for = area.closest('section')?.id ?? ''
   }
   addEventListener('resize', update)
+  update()
   for (const type of ['focusin', 'focusout']) addEventListener(type, () => setTimeout(update))
 }

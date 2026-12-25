@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe } from 'node:test'
-import { accessible, catchCopies, closed, completing, createScenarios, dots, editor, keyboard, leaveClipboard, makeDot, newDot, openDots, press, tapDivider, reopened, result, run, said, saved, search, settled, time, tile, write } from './harness.mjs'
+import { accessible, catchCopies, closed, completing, createScenarios, dots, editor, keyboard, leaveClipboard, makeDot, newDot, openDots, press, tapDivider, reopened, result, run, said, saved, search, settled, spoken, time, tile, write } from './harness.mjs'
 
 describe('app', { concurrency: 4 }, () => {
   const { scenario, srv, stranger: newStranger } = createScenarios()
@@ -118,8 +118,8 @@ describe('app', { concurrency: 4 }, () => {
   scenario('a dot that does not fit in a link says so', async (page) => {
     const before = page.url()
     await editor(page, 'CSS').evaluate((a) => {
-      // Random, so that it does not compress.
-      const noise = Array.from({ length: 40 }, () => crypto.getRandomValues(new Uint8Array(30_000)).toBase64()).join('')
+      // Random, so that it does not compress. In lines, because axe takes minutes for one that wraps 30,000 times.
+      const noise = Array.from({ length: 40 }, () => crypto.getRandomValues(new Uint8Array(30_000)).toBase64()).join('').replace(/.{80}/g, '$&\n')
       a.setRangeText(`/*${noise}*/`, 0, a.value.length)
       a.dispatchEvent(new InputEvent('input'))
     })
@@ -464,6 +464,29 @@ describe('app', { concurrency: 4 }, () => {
     await turn(820, 1100, false) // Only a toolbar.
   }, { viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true })
 
+  scenario('a keyboard does not put the result beside the code', async (page) => {
+    const above = () => page.evaluate(() => document.querySelector('#result').getBoundingClientRect().bottom <= document.querySelector('.sheet').getBoundingClientRect().top)
+    await editor(page, 'JS').focus()
+    // At once: the help for keyboards is not loaded yet.
+    await page.setViewportSize({ width: 695, height: 640 })
+    await page.locator('.keys').waitFor()
+    assert.ok(await above())
+    await page.setViewportSize({ width: 927, height: 390 })
+    await page.waitForFunction(() => document.querySelector('[data-wide]'))
+    await page.setViewportSize({ width: 695, height: 640 })
+    await page.waitForFunction(() => !document.querySelector('[data-wide]'))
+    assert.ok(await above(), 'turned there and back')
+    await page.setViewportSize({ width: 695, height: 927 })
+    await page.locator('.keys').waitFor({ state: 'hidden' })
+    assert.ok(await above())
+  }, { viewport: { width: 695, height: 927 }, hasTouch: true, isMobile: true })
+
+  for (const [width, height] of [[390, 844], [700, 600], [1024, 768], [1280, 720]]) scenario(`at ${width} by ${height} the name has room`, async (page) => {
+    await page.getByLabel('Dot title').fill('Brave otter')
+    await saved(page)
+    assert.ok(await page.locator('.title').evaluate((e) => e.scrollWidth <= e.clientWidth))
+  }, { viewport: { width, height } })
+
   scenario('a smaller window is no keyboard', async (page) => {
     await editor(page, 'HTML').focus()
     await page.locator('.keys').waitFor({ state: 'attached' })
@@ -621,6 +644,202 @@ describe('app', { concurrency: 4 }, () => {
     await css.click({ position: { x: 60, y: 10 } })
     assert.equal(await knob.isVisible(), false)
   })
+
+  scenario('long lines wrap, with the colors under the caret and the numbers beside them', async (page) => {
+    const css = editor(page, 'CSS')
+    const long = `p { ${'margin: 1px; '.repeat(20)}top: 42px }`
+    await css.fill(`${long}\n${'x'.repeat(200)}\n\n\ta 你好 ${'wörter und mehr '.repeat(12)}\nlast { top: 7px }`)
+    const check = () => page.waitForFunction(() => {
+      const area = document.querySelector('#css textarea')
+      const [lines, gutter, root] = ['.code-lines', '.code-gutter', '.code'].map((s) => document.querySelector(`#css ${s}`))
+      return root.scrollWidth <= root.clientWidth && Math.abs(lines.offsetHeight - area.offsetHeight) < 1 && Math.abs(gutter.offsetHeight - area.offsetHeight) < 1 && root.offsetHeight >= area.offsetHeight && area.offsetHeight > 250
+    })
+    await check()
+    await page.setViewportSize({ width: 1000, height: 800 })
+    await check()
+    // Hardly too long for one row.
+    for (let n = 25; n < 60; n++) {
+      await css.fill(`${'ab '.repeat(n / 3)}${'c'.repeat(n % 3)}\n`.repeat(12))
+      await check()
+    }
+    await css.fill(`${long}\nlast { top: 7px }`)
+    await time(page).and(page.locator('[aria-valuetext]')).waitFor()
+    const { x, y, width, height } = await painted(page, 'css', '42px')
+    await page.mouse.click(x + width / 2, y + height / 2)
+    await settled(page)
+    const mark = await page.locator('.value b').boundingBox()
+    assert.ok(Math.abs(mark.x - x) < 1.5 && Math.abs(mark.y + mark.height / 2 - y - height / 2) < 2, 'the mark is in the right row')
+    assert.equal(await page.locator('.patch .knob').getAttribute('aria-valuenow'), '42')
+  })
+
+  scenario('a knob in the first row is not cut off by the heading', async (page) => {
+    await editor(page, 'CSS').fill('p { margin: 10px }')
+    await time(page).and(page.locator('[aria-valuetext]')).waitFor()
+    const { x, y, width, height } = await painted(page, 'css', '10px')
+    await page.mouse.click(x + width / 2, y + height / 2)
+    await settled(page)
+    assert.ok(await page.locator('.patch .knob').evaluate((e) => {
+      const { x, y, width, height } = e.getBoundingClientRect()
+      return [2, height - 2].every((d) => document.elementFromPoint(x + width / 2, y + d) === e)
+    }))
+  })
+
+  scenario('a color goes on the knob too, and keeps its text when turned back', async (page) => {
+    const css = editor(page, 'CSS')
+    await css.fill('h1 { background: #ffc0cb }\np { color: #808080; fill: #f008 }')
+    await time(page).and(page.locator('[aria-valuetext]')).waitFor()
+    const click = async (text) => {
+      const { x, y, width, height } = await page.locator('#css .code-lines .color', { hasText: text }).boundingBox()
+      await page.mouse.click(x + width / 2, y + height / 2)
+    }
+    const knob = page.locator('.patch .knob')
+    await click('#ffc0cb')
+    assert.equal(await knob.getAttribute('aria-label'), 'background, on the knob')
+    assert.equal(await knob.getAttribute('aria-valuetext'), 'hue 350')
+    await knob.focus()
+    await page.keyboard.press('PageUp')
+    assert.match(await css.inputValue(), /background: #ffd5c0 }/)
+    await accessible(page, 'with a color on the knob')
+    const turned = () => page.locator('.patch').evaluate((e) => Math.round(parseFloat(e.style.getPropertyValue('--at'))))
+    assert.equal(await turned(), 380, 'on, not back')
+    assert.equal(await page.locator('.readout[data-on]').count(), 0, 'the result shows it')
+    assert.equal(await knob.evaluate((e) => getComputedStyle(e, '::after').boxShadow.match(/rem|px 0px 0px/g).length), 12)
+    await page.keyboard.press('PageDown')
+    assert.match(await css.inputValue(), /background: #ffc0cb }/)
+    await click('#808080')
+    await knob.focus()
+    await page.keyboard.press('PageUp')
+    assert.match(await css.inputValue(), /color: #9a9a9a;/, 'a gray gets lighter')
+    assert.equal(await turned(), 31, 'between black on the left and white on the right')
+    // In the editor, by key.
+    await css.evaluate((a) => (a.focus(), a.setSelectionRange(a.value.indexOf('f008'), a.value.indexOf('f008'))))
+    await page.keyboard.press('Alt+ArrowUp')
+    assert.match(await css.inputValue(), /fill: #ff0d0088 }/, 'the alpha stays')
+    assert.equal((await spoken(page)).at(-1), 'fill hue 3')
+    await page.keyboard.press('ControlOrMeta+z')
+    assert.match(await css.inputValue(), /fill: #f008 }/)
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('.readout')).visibility === 'hidden')
+  })
+
+  scenario('a named color goes through the names, and around', async (page) => {
+    const css = editor(page, 'CSS')
+    await css.fill('h1 { background: grey }')
+    await saved(page)
+    await time(page).and(page.locator('[aria-valuetext]')).waitFor()
+    // The names load later, and then get their line without an edit.
+    await page.reload()
+    await page.locator('#css .code-lines .color', { hasText: 'grey' }).waitFor()
+    const { x, y, width, height } = await page.locator('#css .code-lines .color').boundingBox()
+    await page.mouse.click(x + width / 2, y + height / 2)
+    const knob = page.locator('.patch .knob')
+    assert.equal(await knob.getAttribute('aria-valuetext'), 'grey')
+    assert.equal(await page.locator('.patch[data-ring]').count(), 0, 'the simple knob')
+    await knob.focus()
+    const count = 1 + Number(await knob.getAttribute('aria-valuemax'))
+    const seen = []
+    for (let i = 0; i < count; i++) {
+      await page.keyboard.press('ArrowUp')
+      seen.push((await css.inputValue()).slice(17, -2))
+    }
+    assert.equal(seen.at(-1), 'grey', 'around, and back at its own spelling')
+    assert.equal(new Set(seen).size, count)
+    assert.equal(count, 139, 'each color once')
+    assert.deepEqual(seen.slice(0, 2), ['darkgray', 'silver'])
+    await page.keyboard.press('ArrowDown')
+    assert.match(await css.inputValue(), /background: dimgr[ae]y }/)
+    await page.waitForFunction(() => document.querySelector('.readout span').textContent.startsWith('dimgr'))
+    await settled(page)
+    const at = await knob.boundingBox()
+    await page.mouse.move(at.x + 28, at.y + 28)
+    await page.mouse.down()
+    await page.mouse.move(at.x + 28, at.y + 17, { steps: 3 })
+    await page.mouse.up()
+    assert.match(await css.inputValue(), /background: grey }/, 'one step for ten pixels')
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('.readout')).visibility === 'hidden')
+  })
+
+  const optioned = (page) => page.locator('.code-lines .option').evaluateAll((all) => all.map((e) => e.textContent).join())
+  const options = (page, name) => page.getByRole('listbox', { name: `Options for ${name}` })
+
+  scenario('values with options are underlined, in CSS and HTML', async (page) => {
+    await page.locator('.keys').waitFor({ state: 'attached' }) // Loads with the options.
+    await editor(page, 'HTML').fill('<!-- <input type="email"> -->\n<input type="email" id="text">\n<p style="display: flex">display: grid; type="url"</p>\n<style>b { position: sticky }</style>')
+    await editor(page, 'CSS').fill('a:hover, b {\n  overflow: hidden;\n  border: 1px solid;\n  font-family: serif;\n  color: red;\n  text-align: center !important;\n  /* display: flex; */\n  display: flexy;\n  --x: auto;\n}')
+    await editor(page, 'JS').fill('const display = "display: flex;"')
+    assert.equal(await optioned(page), 'email,flex,sticky,hidden,center')
+  })
+
+  scenario('a click on a value lists its options, and the result follows', async (page) => {
+    const css = editor(page, 'CSS')
+    await css.fill('p {\n  overflow: hidden;\n  top: 1px;\n}')
+    await editor(page, 'HTML').fill('<p>x</p>')
+    await result(page).getByText('x').waitFor()
+    const word = page.locator('#css .option')
+    const list = options(page, 'overflow')
+    const selected = () => list.getByRole('option', { selected: true }).textContent()
+    const click = async () => {
+      const { x, y, width, height } = await word.boundingBox()
+      await page.mouse.click(x + width / 2, y + height / 2)
+      await list.waitFor()
+      await settled(page)
+    }
+    await word.waitFor()
+    await click()
+    assert.deepEqual(await list.getByRole('option').allTextContents(), ['auto', 'hidden', 'scroll', 'visible'])
+    assert.equal(await selected(), 'hidden')
+    const [mark, box, at] = await Promise.all([page.locator('.choice').boundingBox(), list.boundingBox(), word.boundingBox()])
+    assert.ok(Math.abs(mark.x - at.x) < 1.5 && Math.abs(mark.width - at.width) < 1.5, 'the mark is on the word')
+    assert.ok(box.y >= at.y + at.height - 2 && box.y < at.y + 40, 'the list is below it')
+    await accessible(page, 'with the options open')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('v')
+    assert.match(await css.inputValue(), /overflow: visible;/, 'at once')
+    await page.waitForFunction(() => document.querySelector('.choice').textContent === 'visible')
+    await page.keyboard.press('ArrowDown')
+    assert.equal(await selected(), 'auto', 'around')
+    await result(page).locator('p').evaluate(async (p) => { while (getComputedStyle(p).overflow !== 'auto') await new Promise(requestAnimationFrame) })
+    await page.keyboard.press('Enter')
+    await list.waitFor({ state: 'hidden' })
+    await said(page, 'overflow auto')
+    assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'CSS code', 'typing can go on')
+    await page.keyboard.press('ControlOrMeta+z')
+    assert.match(await css.inputValue(), /overflow: hidden;/, 'one step')
+    await click()
+    await list.getByRole('option', { name: 'scroll' }).click()
+    assert.match(await css.inputValue(), /overflow: scroll;/)
+    await list.waitFor({ state: 'hidden' })
+    // By key alone. Escape takes it back.
+    await css.evaluate((a) => a.setSelectionRange(a.value.indexOf('scroll') + 2, a.value.indexOf('scroll') + 2))
+    await page.keyboard.press('Alt+ArrowDown')
+    await list.waitFor()
+    await page.keyboard.press('ArrowUp')
+    assert.match(await css.inputValue(), /overflow: hidden;/)
+    await page.keyboard.press('Escape')
+    await list.waitFor({ state: 'hidden' })
+    assert.match(await css.inputValue(), /overflow: scroll;/)
+    // A click elsewhere closes it, and keeps what was chosen.
+    await click()
+    await page.keyboard.press('Home')
+    await page.mouse.click(1000, 500)
+    await list.waitFor({ state: 'hidden' })
+    assert.match(await css.inputValue(), /overflow: auto;/)
+    assert.equal(await page.locator('.choice').count(), 0)
+  })
+
+  scenario('with a finger, the options open and the keyboard stays closed', async (page) => {
+    await editor(page, 'HTML').fill('<input type="email">')
+    const word = page.locator('#html .option')
+    await word.waitFor()
+    const { x, y, width, height } = await word.boundingBox()
+    await page.touchscreen.tap(x + width / 2, y + height / 2)
+    const list = options(page, 'type')
+    await list.waitFor()
+    assert.equal(await page.evaluate(() => document.activeElement.role), 'listbox')
+    await list.getByRole('option', { name: 'date', exact: true }).tap()
+    assert.equal(await editor(page, 'HTML').inputValue(), '<input type="date">')
+    await list.waitFor({ state: 'hidden' })
+    assert.equal(await page.evaluate(() => document.activeElement.tagName), 'BODY')
+  }, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
   scenario('with a finger, a number goes on the knob and the keyboard stays closed', async (page) => {
     await editor(page, 'CSS').fill('p { margin: 10px }')
