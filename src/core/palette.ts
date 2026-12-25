@@ -108,7 +108,7 @@ const commandsOf = (app: App): Item[] => {
   /** Moves the divider by keys: it knows its limits, and saves. Without dragging: for voice control, and for hands that cannot. */
   const enlarge = (name: string, wide: string, tall: string) => {
     const divider = find('[role=separator]')
-    if (!divider.checkVisibility()) return []
+    if (!divider.checkVisibility() || find('main').dataset.view === 'result') return []
     const key = divider.ariaOrientation === 'vertical' ? wide : tall
     return [{ title: `Enlarge ${name}`, icon: ICONS.size, words: 'resize bigger wider taller grow', run: () => {
       for (let i = 0; i < 2; i++) divider.dispatchEvent(new KeyboardEvent('keydown', { key }))
