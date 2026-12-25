@@ -1,0 +1,185 @@
+// <dot-five> on the pages of others, and the page for an <iframe>: what the app never meets, because its page is its own.
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { createRequire } from 'node:module'
+import { after, before, test } from 'node:test'
+import { deflateRawSync } from 'node:zlib'
+import { chromium } from 'playwright'
+import { serve } from '../bench/lib/serve.mjs'
+
+const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
+const link = (...dot) => `#dot=1${deflateRawSync(JSON.stringify(dot)).toString('base64url')}`
+
+const CARD = `<dot-five label="Card">
+<pre data-lang="html">&lt;button>Press&lt;/button>&lt;p>0&lt;/p></pre>
+<pre data-lang="css">
+button { color: rgb(1, 2, 3) }</pre>
+<pre data-lang="js">document.querySelector('button').onclick = () => document.querySelector('p').textContent++</pre></dot-five>`
+
+let browser, ours, theirs, pages
+before(async () => {
+  browser = await chromium.launch()
+  ours = await serve('dist')
+  const server = createServer((req, res) => {
+    const { body, csp } = pages[req.url] ?? {}
+    if (!body) return res.writeHead(404).end()
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', ...(csp && { 'content-security-policy': csp }) })
+      .end(`<!doctype html><html lang="de"><head><title>Theirs</title><script type="module" src="${ours.url}/embed/dot-five.js"></script></head><body><main><h1>Theirs</h1>${body}</main></body></html>`)
+  })
+  await new Promise((done) => server.listen(0, '127.0.0.1', done))
+  theirs = { url: `http://127.0.0.1:${server.address().port}`, close: () => { server.closeAllConnections(); server.close() } }
+  pages = {
+    '/two': { body: `${CARD}<dot-five label="Other" src="${ours.url}/${link('T', '<p id=other>Other</p>', '', '')}" view="result"></dot-five>` },
+    '/bad': { body: `<dot-five src="${ours.url}/#dot=1nonsense">Look at <a href="/two">two</a></dot-five>` },
+    '/no-eval': { body: CARD, csp: `script-src 'unsafe-inline' ${ours.url}; worker-src blob: ${ours.url}` },
+    '/no-worker': { body: CARD, csp: `script-src 'unsafe-inline' ${ours.url}; worker-src 'none'` },
+    '/strict': { body: CARD, csp: `script-src ${ours.url}; style-src 'self'; worker-src 'none'` },
+    '/frame': { body: `<iframe title="A dot" width="900" height="500" src="${ours.url}/embed/${link('Framed', '<p>In a frame</p>', '', '')}"></iframe>`, csp: `script-src 'none'; frame-src ${ours.url}` },
+  }
+})
+after(async () => {
+  await browser.close()
+  ours.close()
+  theirs.close()
+})
+
+const scenario = (name, path, fn) => test(name, { timeout: 30_000 }, async () => {
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  const errors = []
+  page.on('pageerror', (e) => { if (!/srcdoc|dot\.js/.test(e.stack)) errors.push(e.message) })
+  try {
+    await page.goto(theirs.url + path)
+    await fn(page, context)
+    assert.deepEqual(errors, [])
+  } finally {
+    await context.close()
+  }
+})
+const code = (page, name) => page.getByRole('textbox', { name: `${name} code` })
+const result = (page, name = 'Card') => page.locator(`dot-five[label="${name}"]`).frameLocator('iframe:not([inert])')
+const check = (page, js) => page.evaluate((js) => document.querySelector('dot-five').check(js), js)
+const replace = async (page, name, text) => {
+  await code(page, name).fill(text)
+}
+const accessible = async (page) => {
+  await page.evaluate(axe)
+  const found = await page.evaluate(async () => (await window.axe.run({ exclude: ['iframe'] }, { iframes: false, rules: { 'target-size': { enabled: true } } })).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html + n.failureSummary).join('\n')}`))
+  assert.deepEqual(found, [])
+}
+
+scenario('two dots on a page of another origin', '/two', async (page) => {
+  await result(page).getByRole('button').click()
+  await result(page).getByText('1', { exact: true }).waitFor()
+  await result(page, 'Other').getByText('Other').waitFor()
+  assert.equal(await result(page).locator('html').getAttribute('lang'), 'de')
+  await accessible(page)
+
+  // An edit is patched in, so what the script has done stays.
+  await page.evaluate(() => { window.changes = 0; document.addEventListener('change', (e) => { if (e.target.localName === 'dot-five') window.changes++ }) })
+  await replace(page, 'CSS', 'button { color: rgb(4, 5, 6) }')
+  assert.equal(await check(page, `return getComputedStyle(document.querySelector('button')).color`), 'rgb(4, 5, 6)')
+  assert.equal(await check(page, `return document.querySelector('p').textContent`), '1')
+  assert.equal(await page.evaluate(() => window.changes), 1)
+  assert.deepEqual(await page.evaluate(() => document.querySelector('dot-five').dot.css), 'button { color: rgb(4, 5, 6) }')
+  assert.equal(await page.evaluate(() => document.querySelector('[label=Other]').dot.html), '<p id=other>Other</p>')
+
+  // Undo works across its editors, and stays in its dot.
+  await code(page, 'CSS').press('ControlOrMeta+z')
+  assert.equal(await code(page, 'CSS').inputValue(), 'button { color: rgb(1, 2, 3) }')
+})
+
+scenario('a check sees the last edit, and tells what went wrong', '/two', async (page) => {
+  await replace(page, 'JS', `document.querySelector('p').textContent = 'run'; for (let i = 0; i < 3; i++);`)
+  assert.equal(await check(page, `return document.querySelector('p').textContent`), 'run')
+  assert.deepEqual(await check(page, `await 0; return { list: [1, 2] }`), { list: [1, 2] })
+  await assert.rejects(check(page, `throw new TypeError('no button')`), /no button/)
+  await assert.rejects(check(page, 'this is no code'), /Error/)
+  await assert.rejects(check(page, 'return () => {}'), /Error/)
+  assert.equal(await check(page, 'return 1'), 1)
+})
+
+scenario('errors, suggestions and the way out by keyboard', '/two', async (page) => {
+  await replace(page, 'JS', '\nmissing()')
+  await page.getByText('JS line 2: missing is not defined').waitFor()
+  await accessible(page)
+  await replace(page, 'JS', '')
+  await page.getByText('missing is not defined').waitFor({ state: 'hidden' })
+
+  // Words of this dot, and types from the worker.
+  await page.waitForTimeout(1200)
+  await code(page, 'JS').pressSequentially('document.querySel')
+  await page.getByRole('option', { name: 'querySelector', exact: true }).waitFor()
+  await page.keyboard.press('Tab')
+  assert.equal(await code(page, 'JS').inputValue(), 'document.querySelector')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Tab')
+  assert.notEqual(await page.evaluate(() => document.activeElement.shadowRoot?.activeElement?.localName), 'textarea')
+})
+
+scenario('removed, put back and moved', '/two', async (page) => {
+  await replace(page, 'HTML', '<p>kept</p>')
+  await page.evaluate(() => { window.el = document.querySelector('dot-five'); window.pending = window.el.check('await new Promise(() => {})').catch((e) => e.message); })
+  await page.waitForTimeout(300)
+  await page.evaluate(() => window.el.remove())
+  assert.match(await page.evaluate(() => window.pending), /removed/)
+  await assert.rejects(page.evaluate(() => window.el.check('return 1')), /not running/)
+  await page.waitForTimeout(1200) // Nothing that was due may still come.
+  assert.equal(await page.evaluate(() => window.el.shadowRoot.childElementCount), 0)
+  await page.evaluate(() => document.querySelector('main').append(window.el))
+  await result(page).getByText('kept').waitFor()
+  await page.evaluate(() => { window.el.dot = { html: '<p>new</p>' } })
+  await result(page).getByText('new').waitFor()
+  // Moved as a whole, it goes on.
+  await page.evaluate(() => window.el.check('self.mark = 1'))
+  await page.evaluate(() => document.querySelector('main').moveBefore(window.el, document.querySelector('h1')))
+  assert.equal(await page.evaluate(() => window.el.check('return self.mark')), 1)
+})
+
+scenario('a link that holds no dot leaves the content of the page', '/bad', async (page) => {
+  await page.getByText('This link holds no dot').waitFor()
+  assert.ok(await page.getByRole('link', { name: 'two' }).isVisible())
+})
+
+scenario('without eval, the worker parses', '/no-eval', async (page) => {
+  await replace(page, 'JS', `document.querySelector('p').textContent = await 'module'`)
+  assert.equal(await check(page, `return document.querySelector('p').textContent`), 'module')
+  await replace(page, 'JS', `document.querySelector('p').textContent = 'script'; while (true);`)
+  await page.getByText('Stopped a loop that ran too long').waitFor()
+  // Half-typed: the last good result stays for a while.
+  assert.equal(await check(page, `return document.querySelector('p').textContent`), 'script')
+})
+
+scenario('without eval and the worker, dots still run', '/no-worker', async (page) => {
+  await replace(page, 'JS', `document.querySelector('p').textContent = await 'module'`)
+  assert.equal(await check(page, `return document.querySelector('p').textContent`), 'module')
+  await replace(page, 'JS', `document.querySelector('p').textContent = 'script'`)
+  assert.equal(await check(page, `return document.querySelector('p').textContent`), 'script')
+})
+
+scenario('where no scripts may run, it says so, and the code still shows', '/strict', async (page) => {
+  await page.getByText('This page does not let dots run').waitFor()
+  await replace(page, 'HTML', '<b>typed</b>')
+  assert.equal(await page.evaluate(() => document.querySelector('dot-five')?.shadowRoot.querySelector('.html .code-lines').textContent), '<b>typed</b>')
+  assert.notEqual(await page.evaluate(() => getComputedStyle(document.querySelector('dot-five').shadowRoot.querySelector('.tag')).color), 'rgba(0, 0, 0, 0)')
+})
+
+scenario('in a frame, on a page that allows no scripts at all', '/frame', async (page, context) => {
+  const frame = page.frameLocator('iframe[title="A dot"]')
+  await frame.frameLocator('iframe:not([inert])').getByText('In a frame').waitFor()
+  await frame.getByRole('textbox', { name: 'HTML code' }).fill('<p>Edited</p>')
+  await frame.frameLocator('iframe:not([inert])').getByText('Edited').waitFor()
+  const open = frame.getByRole('link', { name: 'Open in dotfive' })
+  const first = link('Framed', '<p>In a frame</p>', '', '')
+  for (let i = 0; i < 50 && (await open.getAttribute('href')).endsWith(first); i++) await page.waitForTimeout(20)
+  const [tab] = await Promise.all([context.waitForEvent('page'), open.click()])
+  await tab.locator('#html textarea').waitFor({ state: 'attached' }) // From a link: the result shows first.
+  assert.equal(await tab.locator('#html textarea').inputValue(), '<p>Edited</p>')
+  assert.equal(new URL(tab.url()).pathname, '/')
+
+  // Opened by itself, it is the editor.
+  await page.goto(`${ours.url}/embed/${first}`)
+  await page.waitForURL((url) => url.pathname === '/')
+  await page.locator('#html textarea').waitFor({ state: 'attached' })
+})

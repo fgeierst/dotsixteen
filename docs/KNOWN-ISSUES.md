@@ -23,7 +23,7 @@ try {
 
 `<a href="#there">` works, unless a script calls `stopPropagation()` on the click without `preventDefault()`. Then the app opens inside the result.
 
-**Why:** relative addresses in a dot are those of the app. The dot catches such clicks on `window` (`src/core/preview.ts`), and a stopped one does not get there.
+**Why:** relative addresses in a dot are those of the app. The dot catches such clicks on `window` (`packages/dot/src/preview.ts`), and a stopped one does not get there.
 
 ## A stylesheet linked in the HTML wins over the CSS
 

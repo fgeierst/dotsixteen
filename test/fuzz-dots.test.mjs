@@ -15,7 +15,7 @@ const LIMIT = 50
 
 let load
 before(async () => {
-  const { js } = await bundle('Dots', `export * from '/src/core/dots.ts'`)
+  const { js } = await bundle('Dots', `export * from '/apps/dotfive/src/core/dots.ts'`)
   load = new Function('localStorage', 'history', 'location', `${js};return Dots`)
 })
 

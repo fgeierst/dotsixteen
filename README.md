@@ -62,29 +62,65 @@ npm run deploy   # build and upload to Cloudflare
 
 `dist/` works on any static host at the root of a domain.
 
+## Put a dot on another page
+
+`npm run build` also makes `dist/embed`: the `<dot-five>` element, and a page for an `<iframe>`.
+
+```html
+<script type="module" src="https://YOUR-HOST/embed/dot-five.js"></script>
+<dot-five label="Card">
+  <pre data-lang="html">&lt;button>Press&lt;/button></pre>
+  <pre data-lang="css">button { color: teal }</pre>
+</dot-five>
+```
+
+| | |
+|:--|:--|
+| `src` | A link to a dot, in place of the `<pre>` elements |
+| `view` | `split` (as without it), `code` or `result` |
+| `label` | What screen readers call it. Give each dot on a page its own |
+| `el.dot` | Its title and code. Set it to start with something else |
+| `change` | The event after each edit |
+| `await el.check('return document.title')` | Runs the body of an async function inside the dot, once that shows the last edit. For feedback, not for grades: a dot can fake the answer |
+
+Without JavaScript the page shows the `<pre>` elements. The host has to send `Access-Control-Allow-Origin` for `/embed`, as `apps/dotfive/public/_headers` does.
+
+**With a content security policy** the element needs `script-src 'unsafe-inline' https://YOUR-HOST; worker-src blob: https://YOUR-HOST`, because a dot inherits the policy of the page. Where that is not possible, as in many an LMS, use the page. It only needs to be allowed in a frame:
+
+```html
+<iframe title="Card" src="https://YOUR-HOST/embed/?view=split#dot=1…" width="100%" height="500"></iframe>
+```
+
+It takes the part after `#` of any dot link.
+
 ## Where things are
 
 | Where | What |
 |:--|:--|
-| `src/editor` | The code editor: a native `<textarea>` with highlighted lines painted below it |
-| `src/editor/complete.ts` | Suggestions and [Emmet](https://docs.emmet.io) on Tab; loads when an editor is first focused |
-| `src/types` | What an object in the JS has, for the suggestions. Its table of the browser's types is made by `build/types.ts` |
-| `src/core/palette.ts` | The dots, the search, and what follows on Copy link; `commands.ts` opens them and hands them what the app can do |
-| `src/core/session.ts` | What happens after an edit: render, save |
-| `src/core/preview.ts` | The sandboxed result: double buffered, with a spare frame |
-| `src/core/errors.ts`, `src/core/fault.ts` | Errors of the dot: showing them, and finding their line |
-| `src/core/mirror.ts`, `src/core/follow.ts` | The result in a tab of its own: how the editor sends the dot, and the tab that shows it |
-| `src/core/patch.ts` | Applies HTML edits to the running page |
-| `src/core/worker.ts` | Off the main thread: packing the link, stopping endless loops, and finding out types |
-| `src/core/store.ts` | Loading and saving. **A server would go here** |
-| `src/core/file.ts` | Dots as HTML files and as Markdown |
-| `src/core/dots.ts` | The recent dots and their undo steps, in `localStorage` |
-| `src/editor/history.ts` | Undo and redo: one stack per dot, across its editors |
-| `src/core/layout.ts` | The sheet, the result and the divider |
-| `src/core/knob.ts`, `src/core/knob.css` | The two knobs, the numbers in dots, and all that moves |
-| `src/core/options.ts` | The lists of options for values in CSS and HTML |
-| `src/core/keyboard.ts` | The symbols above an on-screen keyboard |
-| `src/solid` | The UI, in Solid |
+| `packages/dot` | What other pages can use: running a dot, the editor, and `<dot-five>`, which is both. Knows nothing about links in the address bar, saving, or the app |
+| `packages/dot/src/dot-five.ts` | The `<dot-five>` element |
+| `packages/dot/src/runner.ts` | What an edit does to the result: patch it or run it again, and when |
+| `apps/dotfive` | The app, which uses the package from source |
+| `apps/dotfive/embed` | The page for an `<iframe>` |
+| `packages/dot/src/editor` | The code editor: a native `<textarea>` with highlighted lines painted below it |
+| `packages/dot/src/editor/complete.ts` | Suggestions and [Emmet](https://docs.emmet.io) on Tab; loads when an editor is first focused |
+| `packages/dot/src/types` | What an object in the JS has, for the suggestions. Its table of the browser's types is made by `packages/dot/build/types.ts` |
+| `apps/dotfive/src/core/palette.ts` | The dots, the search, and what follows on Copy link; `commands.ts` opens them and hands them what the app can do |
+| `apps/dotfive/src/core/session.ts` | Saving, copies, and moving between dots |
+| `packages/dot/src/preview.ts` | The sandboxed result: double buffered, with a spare frame |
+| `apps/dotfive/src/core/errors.ts`, `packages/dot/src/fault.ts` | Errors of the dot: showing them, and finding their line |
+| `apps/dotfive/src/core/mirror.ts`, `apps/dotfive/src/core/follow.ts` | The result in a tab of its own: how the editor sends the dot, and the tab that shows it |
+| `packages/dot/src/patch.ts` | Applies HTML edits to the running page |
+| `packages/dot/src/worker.ts` | Off the main thread: packing the link, stopping endless loops, and finding out types |
+| `apps/dotfive/src/core/store.ts` | Loading and saving. **A server would go here** |
+| `packages/dot/src/file.ts` | Dots as HTML files and as Markdown |
+| `apps/dotfive/src/core/dots.ts` | The recent dots and their undo steps, in `localStorage` |
+| `packages/dot/src/editor/history.ts` | Undo and redo: one stack per dot, across its editors |
+| `apps/dotfive/src/core/layout.ts` | The sheet, the result and the divider |
+| `apps/dotfive/src/core/knob.ts`, `apps/dotfive/src/core/knob.css` | The two knobs, the numbers in dots, and all that moves |
+| `apps/dotfive/src/core/options.ts` | The lists of options for values in CSS and HTML |
+| `apps/dotfive/src/core/keyboard.ts` | The symbols above an on-screen keyboard |
+| `apps/dotfive/src/solid` | The UI, in Solid |
 
 ## Fuzz tests
 
@@ -172,3 +208,7 @@ It stays silent about indenting, about autosave, about every update of the resul
 
 `npm test` checks all this. Every test of the app ends with a check by axe; `test/a11y.test.mjs` opens every view in seven modes, and walks through the keyboard flows, where after each key the focus must be visible, marked and named.
 It checks what screen readers and voice control are given, not what they make of it: **it has not been tested with real ones yet.**
+
+## License
+
+[MIT](LICENSE). The code of others that goes into the build is listed in `dist/licenses.txt`.

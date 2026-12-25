@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { parse } from 'acorn'
-import { makeTypes } from '../build/types.ts'
-import { engine } from '../src/types/engine.ts'
+import { makeTypes } from '../packages/dot/build/types.ts'
+import { engine } from '../packages/dot/src/types/engine.ts'
 
 const { names } = engine(makeTypes(), parse)
 const at = (code, html) => names(code.replace('|', ''), code.indexOf('|'), { html })

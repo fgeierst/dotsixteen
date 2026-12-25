@@ -8,20 +8,13 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && vite build -c vite.embed.config.ts",
     "deploy": "npm run build && npx wrangler@4 deploy",
     "preview": "vite preview",
     "check": "node node_modules/typescript/bin/tsc --noEmit",
     "test": "npm run build && node --test test/*.test.mjs",
     "fuzz": "node --test test/fuzz-*.test.mjs",
     "perf": "npm run build && node bench/perf.mjs dist"
-  },
-  "dependencies": {
-    "@solidjs/web": "^2.0.6",
-    "acorn": "^8.19.2",
-    "emmet": "^2.4.11",
-    "microlighter": "^2.2.0",
-    "solid-js": "^2.0.6"
   },
   "devDependencies": {
     "@solidjs/vite-plugin": "^3.0.1",
@@ -34,5 +27,10 @@
     "vite": "^8.4.5",
     "vscode-css-languageservice": "^6.3.10",
     "vscode-html-languageservice": "^5.6.2"
-  }
+  },
+  "license": "MIT",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ]
 }

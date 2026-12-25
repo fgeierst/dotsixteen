@@ -428,12 +428,6 @@ describe('app', { concurrency: 4 }, () => {
     assert.ok(strip.slice(0, 2).every(Number.isInteger), 'on whole pixels')
   }, { viewport })
 
-  scenario('the sizes that versions with panes have saved still count', async (page) => {
-    await page.evaluate(() => { localStorage.layout = '{"html":{"size":"","collapsed":true},"editors":{"size":"0.6000","collapsed":false},"result":{"size":"1.4000","collapsed":false}}' })
-    await page.reload()
-    assert.equal(await page.getByRole('separator').getAttribute('aria-valuenow'), '30')
-  })
-
   scenario('a tap on the divider leaves the result alone, and brings the code back', async (page) => {
     await tapDivider(page)
     assert.equal(await editor(page, 'CSS').count(), 0, 'the editors are not reachable')

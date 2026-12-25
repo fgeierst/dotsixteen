@@ -13,7 +13,7 @@ Modeled on Zed's [`tooling/perf`](https://github.com/zed-industries/zed/tree/mai
 | Runs repeat until they pass a noise floor | Many rounds, a warm-up, and a 95% interval; a change inside it is "noise" |
 | `perf-compare` of two runs | Two builds in one run, interleaved, so machine drift cancels out |
 | Regressions "shouldn't be accepted without good reason" | CI fails if a critical metric is 5% worse (important: 10%) and clear of the noise |
-| `warn_if_gt` around slow code | A console warning for any real interaction over 100 ms (`src/core/perf.ts`) |
+| `warn_if_gt` around slow code | A console warning for any real interaction over 100 ms (`packages/dot/src/perf.ts`) |
 
 CI also checks absolute budgets. Comparing a build with itself reports "noise" on every row, as it should.
 
@@ -46,7 +46,7 @@ Three editors on a page (`cd bench/editors && npm install && npm run bench`). Ma
 | | Transfer (gz) | Ready | 1 KB | 10 KB | 50 KB |
 |:--|--:|--:|--:|--:|--:|
 | `<textarea>`, the floor | 1.7 kB | 234 ms | 10 ms | 19 ms | 38 ms |
-| **`src/editor`** | **8.8 kB** | **290 ms** | **17 ms** | **20 ms** | **31 ms** |
+| **`packages/dot/src/editor`** | **8.8 kB** | **290 ms** | **17 ms** | **20 ms** | **31 ms** |
 | MicroLighter on `contenteditable` | 10 kB | 245 ms | 32 ms | 184 ms | 1046 ms |
 | CodeJar + Prism | 12 kB | 314 ms | 37 ms | 227 ms | 1008 ms |
 | prism-code-editor | 13 kB | 340 ms | 18 ms | 62 ms | 257 ms |
@@ -71,7 +71,7 @@ The table predates that last change and completion.
 
 About 37 kB (gz), mostly Emmet, in a chunk that loads when an editor is first focused, so startup pays under 1 kB.
 CSS properties and the members of JS objects come from the browser itself (`CSS.supports`, the prototypes of DOM classes), and other names from the words in the dot.
-No browser API lists the rest: attributes and their values, CSS values, pseudo-classes and at-rules. For those the build makes a table of 9 kB (`vite.config.ts`), and the browser drops the CSS names that it does not know.
+No browser API lists the rest: attributes and their values, CSS values, pseudo-classes and at-rules. For those the build makes a table of 9 kB (`packages/dot/build/plugins.ts`), and the browser drops the CSS names that it does not know.
 
 | | With | Without | |
 |:--|--:|--:|:--|
@@ -109,11 +109,11 @@ They would add descriptions and checking for errors. The research behind this, w
 
 ## Types in JS: our own
 
-After a dot, the JS editor lists what the object has. TypeScript can do that too, but its smallest official download is 1.1 MB. Ours knows only what suggestions need: `src/types/engine.ts` follows values through the code, and the build packs TypeScript's own descriptions of the browser from 3 MB into a table.
+After a dot, the JS editor lists what the object has. TypeScript can do that too, but its smallest official download is 1.1 MB. Ours knows only what suggestions need: `packages/dot/src/types/engine.ts` follows values through the code, and the build packs TypeScript's own descriptions of the browser from 3 MB into a table.
 
 | | Download (gz) | Memory | Knows the type, of 132 that TypeScript 7 knows | Per suggestion |
 |:--|--:|--:|--:|--:|
-| **`src/types`, in the worker** | **63 kB** | **17 MB** | **132** | **0.6 ms** |
+| **`packages/dot/src/types`, in the worker** | **63 kB** | **17 MB** | **132** | **0.6 ms** |
 | TypeScript 6 | 1,113 kB | 99 MB | | 10 ms |
 | TypeScript 7, WebAssembly | 13,630 kB | 158 MB | 132 | 19 ms |
 

@@ -15,9 +15,9 @@ const FIELDS = ['html', 'css', 'js']
 let browser, page
 before(async () => {
   const { js, css } = await bundle('Fuzz', `
-    import '/src/editor/editor.css'
-    export { createEditor } from '/src/editor/editor.ts'
-    export { createHistory } from '/src/editor/history.ts'`)
+    import '/packages/dot/src/editor/editor.css'
+    export { createEditor } from '/packages/dot/src/editor/editor.ts'
+    export { createHistory } from '/packages/dot/src/editor/history.ts'`)
   browser = await chromium.launch()
   page = await browser.newPage()
   await page.setContent('<div class="host"></div><div class="host"></div><div class="host"></div><div id="fresh"></div>')

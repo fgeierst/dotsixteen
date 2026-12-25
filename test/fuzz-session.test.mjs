@@ -28,15 +28,15 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 let script
 before(async () => {
   const { js } = await bundle('App', `
-    export { createSession, copyLink } from '/src/core/session.ts'
-    export { currentDot, loadDot, previewLink } from '/src/core/store.ts'
-    export { recentDots } from '/src/core/dots.ts'
-    export { createHistory } from '/src/editor/history.ts'
-    export { openChannel, VIEW } from '/src/core/mirror.ts'
-    export { follow } from '/src/core/follow.ts'`, [{
+    export { createSession, copyLink } from '/apps/dotfive/src/core/session.ts'
+    export { currentDot, loadDot, previewLink } from '/apps/dotfive/src/core/store.ts'
+    export { recentDots } from '/apps/dotfive/src/core/dots.ts'
+    export { createHistory } from '/packages/dot/src/editor/history.ts'
+    export { openChannel, VIEW } from '/apps/dotfive/src/core/mirror.ts'
+    export { follow } from '/apps/dotfive/src/core/follow.ts'`, [{
     name: 'simulated',
     enforce: 'pre',
-    resolveId: (id) => (/^\.\/(codec|preview)$/.test(id) ? `\0sim-${id.slice(2)}` : null),
+    resolveId: (id) => (/^(\.|@dotfive\/dot)\/(codec|preview)$/.test(id) ? `\0sim-${id.split("/").at(-1)}` : null),
     load: (id) => ({
       '\0sim-codec': 'export const encodeDot = (dot) => encodeHere(dot); export const decodeDot = async (text) => decodeLink(text)',
       '\0sim-preview': 'export const createPreview = (...args) => previewIn(...args)',

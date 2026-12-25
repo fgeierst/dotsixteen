@@ -44,7 +44,7 @@ A Tangled snippet could be an export, as the one HTML file that `toHtml` makes. 
 - **Publishing** uses OAuth in the browser, with one static metadata file. The scope `repo:<our.domain>.dot` covers dots only: in `@atproto/oauth-scopes` it allows them and refuses Bluesky posts.
 - **It is a command, not autosave.** Autosave runs 300 ms after an edit, and every write is public.
 - **Size:** `@atcute/oauth-browser-client` with `@atcute/client` is 7.5 kB gzipped, and `@atcute/identity-resolver` up to 8.3 kB more. `@atproto/oauth-client-browser` is 57 kB. Loaded when first used, so the startup hardly grows.
-- **In the code:** loading goes in `src/core/store.ts`, publishing in a chunk of its own.
+- **In the code:** loading goes in `apps/dotfive/src/core/store.ts`, publishing in a chunk of its own.
 
 ## Limits
 
