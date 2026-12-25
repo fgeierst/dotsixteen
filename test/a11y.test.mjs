@@ -106,7 +106,16 @@ const VIEWS = {
   'the dots': async (page) => {
     await twoDots(page)
     await openDots(page)
-    await dots(page).locator('iframe').nth(1).waitFor()
+    // Pictures are drawn when they come into view.
+    for (const title of ['First', 'Second']) {
+      await tile(page, title).scrollIntoViewIfNeeded()
+      await tile(page, title).locator('iframe').waitFor()
+    }
+  },
+  'a deleted dot': async (page) => {
+    await twoDots(page)
+    await openDots(page)
+    await dots(page).getByRole('button', { name: 'Delete First' }).click()
   },
   'the end of the dots': async (page) => { await openDots(page); await page.getByLabel('Theme').focus() },
   'the search, with commands': (page) => search(page, '>'),
@@ -353,7 +362,8 @@ describe('accessibility', { concurrency: 4 }, () => {
       assert.equal(await keys(page, 'Escape'), 'dotfivepen, dots')
       await byLogo(page)
       assert.equal(await keys(page, 'Tab'), 'New dot')
-      assert.match(await keys(page, 'Tab'), /^Second/)
+      assert.match(await keys(page, 'Tab', 'Tab', 'Tab', 'Tab'), /^Second/)
+      assert.equal(await keys(page, 'Tab'), 'Delete Second')
       assert.equal(await keys(page, 'Tab'), 'Duplicate')
       assert.match(await keys(page, 'Tab'), /^First/)
       await page.keyboard.press('Enter')

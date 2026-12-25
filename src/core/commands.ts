@@ -4,7 +4,7 @@
 import { run } from './background'
 import { decodeDot } from './codec'
 import { FIELDS, LABELS } from './dot'
-import { dotUrl, recentDots, timeAgo } from './dots'
+import { deleteDot, dotUrl, recentDots, timeAgo } from './dots'
 import type { History } from '../editor/history'
 import { replace } from '../editor/keys'
 import { marking } from '../editor/editor'
@@ -28,7 +28,7 @@ type Shell = {
   duplicate: () => void
   switchTheme: (theme: Theme) => void
 }
-const shared = { PLAY, transition, learnColors, marking, GROUPS, FIELDS, LABELS, MAC, copyLink, copyMarkdown, currentDot, currentTheme, decodeDot, dotUrl, pickFile, previewLink, recentDots, replace, run, saveHtml, timeAgo }
+const shared = { PLAY, transition, learnColors, marking, GROUPS, FIELDS, LABELS, MAC, copyLink, copyMarkdown, currentDot, currentTheme, decodeDot, deleteDot, dotUrl, pickFile, previewLink, recentDots, replace, run, saveHtml, timeAgo }
 export type App = Shell & typeof shared
 
 const load = () => import('./palette')

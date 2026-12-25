@@ -98,6 +98,31 @@ export function rememberDot(id: string, title: string, link: string) {
   })
 }
 
+/** Returns what puts it back where it was, with its undo steps. That returns whether it could. Nothing, if there was none to delete. */
+export const deleteDot = (id: string): (() => boolean) | undefined =>
+  attempt(() => {
+    const dots = recentDots()
+    const at = dots.findIndex((p) => p.id === id)
+    const link = linkOf(id)
+    const steps = loadUndo(id)
+    if (at < 0 || !link) return
+    localStorage.setItem(INDEX, JSON.stringify(dots.toSpliced(at, 1)))
+    forget(dots[at])
+    return () => attempt(() => {
+      // Edited in another tab since then: that is newer.
+      if (linkOf(id)) return true
+      try {
+        localStorage.setItem(`dot:${id}`, link)
+        localStorage.setItem(INDEX, JSON.stringify(recentDots().toSpliced(at, 0, dots[at])))
+      } catch (error) {
+        forget(dots[at])
+        throw error
+      }
+      if (steps !== null) saveUndo(id, steps)
+      return true
+    }) ?? false
+  })
+
 export function dotUrl(id: string, link = linkOf(id)) {
   return link ? `${location.pathname}#dot=${link}` : undefined
 }

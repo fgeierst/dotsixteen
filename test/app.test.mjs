@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe } from 'node:test'
-import { accessible, catchCopies, closed, completing, createScenarios, dots, editor, keyboard, leaveClipboard, makeDot, newDot, openDots, press, tapDivider, reopened, result, run, said, saved, search, settled, spoken, time, tile, write } from './harness.mjs'
+import { accessible, catchCopies, closed, completing, createScenarios, dots, editor, keyboard, leaveClipboard, makeDot, newDot, openDots, press, remove, tapDivider, reopened, result, run, said, saved, search, settled, spoken, time, tile, write } from './harness.mjs'
 
 describe('app', { concurrency: 4 }, () => {
   const { scenario, srv, stranger: newStranger } = createScenarios()
@@ -1207,8 +1207,8 @@ describe('app', { concurrency: 4 }, () => {
     assert.equal(await page.getByRole('group', { name: 'Typing help' }).count(), 0)
   }, { viewport: { width: 390, height: 844 } })
 
-  /** The dots in the list, without "New dot". */
-  const titles = async (page) => (await dots(page).locator('.tile .text').allInnerTexts()).slice(1)
+  /** The dots in the list, without the commands. */
+  const titles = async (page) => dots(page).locator('.dots .tile .text').allInnerTexts()
   const duplicate = async (page, title) => {
     await (await openDots(page)).getByRole('button', { name: 'Duplicate' }).click()
     await page.waitForFunction((t) => document.querySelector('.title').value === t, title)
@@ -1327,8 +1327,8 @@ describe('app', { concurrency: 4 }, () => {
     else assert.ok(sheet.y === 64 && sheet.height === height - 64 && sheet.x === 0)
     assert.ok(line.y - sheet.y < 10)
     assert.equal(await page.evaluate(() => document.activeElement.id), 'dots', 'the keyboard stays closed')
-    const [row, rows] = [await tile(page, 'New dot').boundingBox(), await dots(page).locator('ul').boundingBox()]
-    assert.deepEqual([row.x, row.width, row.height], [rows.x, rows.width, 56], 'rows, as in the search')
+    const [row, rows] = [await tile(page, 'New dot').boundingBox(), await dots(page).locator('ul').first().boundingBox()]
+    assert.deepEqual([row.x, row.width, row.height], [rows.x, rows.width, 48], 'rows, as in the search')
     await page.getByRole('combobox', { name: 'Search dots' }).tap()
     await keyboard(page, 340)
     ;({ sheet, line } = await places(page))
@@ -1596,7 +1596,7 @@ describe('app', { concurrency: 4 }, () => {
         const area = document.querySelector('#html textarea')
         area.value = text
         area.dispatchEvent(new InputEvent('input'))
-        setTimeout(() => document.querySelector('#dots li:last-child .tile').click(), wait)
+        setTimeout(() => document.querySelector('#dots .dots li:last-child .tile').click(), wait)
       }, [text, wait])
       await page.waitForFunction((t) => (document.querySelector('#html textarea')?.value ?? t) !== t, text)
       const kept = await page.evaluate(() => Promise.all(Object.keys(localStorage).filter((k) => k.startsWith('dot:')).map(async (k) => {
@@ -1677,11 +1677,78 @@ describe('app', { concurrency: 4 }, () => {
     assert.equal(await dots(page).locator('li').first().evaluate((e) => getComputedStyle(e).animationName), 'none')
   })
 
-  scenario('below the dots it says where they are kept, and where this comes from', async (page) => {
+  scenario('says where the dots are kept, and where this comes from', async (page) => {
     await makeDot(page, 'One', '<p>1</p>')
     await openDots(page)
-    await dots(page).getByText('Kept only in this browser.').waitFor()
+    await dots(page).getByRole('region', { name: 'Dots' }).getByText('Kept only in this browser').waitFor()
     assert.equal(await dots(page).getByRole('link', { name: 'GitHub' }).getAttribute('href'), 'https://github.com/fgeierst/dotfivepen')
+  })
+
+  scenario('a dot can be deleted, and brought back until the dots are closed', async (page) => {
+    await makeDot(page, 'First', '<p>1</p>')
+    await editor(page, 'HTML').fill('<p>1b</p>')
+    await saved(page)
+    await newDot(page)
+    await makeDot(page, 'Second', '<p>2</p>')
+    await newDot(page)
+    await makeDot(page, 'Third', '<p>3</p>')
+    const stored = () => page.evaluate(() => Object.keys(localStorage).filter((k) => /^(dot|undo):/.test(k)).length)
+    const before = await stored()
+    await openDots(page)
+    await remove(page, 'Second').click()
+    assert.deepEqual(await titles(page), ['Third', 'First'])
+    assert.ok(await stored() < before)
+    await accessible(page)
+    await page.keyboard.press('Enter') // The focus is on Undo.
+    assert.deepEqual(await titles(page), ['Third', 'Second', 'First'])
+    assert.equal(await stored(), before)
+    await remove(page, 'Second').click()
+    await page.keyboard.press('Escape')
+    await openDots(page)
+    assert.deepEqual(await titles(page), ['Third', 'First'])
+    await remove(page, 'First').click()
+    await dots(page).getByRole('button', { name: 'Undo deleting First' }).click()
+    await tile(page, 'First').click()
+    await reopened(page, 'First')
+    await undo(page)
+    assert.equal(await editor(page, 'HTML').inputValue(), '<p>1</p>', 'with its undo steps')
+  })
+
+  for (const by of ['its row', 'the search']) scenario(`deleting the dot that is open, by ${by}, leads to a new one, and Back returns`, async (page) => {
+    await makeDot(page, 'Other', '<p>1</p>')
+    await newDot(page)
+    await makeDot(page, 'Gone', '<p>2</p>')
+    await editor(page, 'HTML').fill('<p>2b</p>') // Not saved yet: that must not bring it back.
+    if (by === 'its row') {
+      await openDots(page)
+      await remove(page, 'Gone').click()
+    } else {
+      await search(page, '>delete')
+      await page.keyboard.press('Enter')
+    }
+    await page.waitForFunction(() => !location.hash && document.querySelector('.title')?.value !== 'Gone')
+    await openDots(page)
+    assert.deepEqual(await titles(page), ['Other'])
+    await page.keyboard.press('Escape')
+    await page.goBack()
+    await reopened(page, 'Gone')
+    await result(page).getByText('2b').waitFor()
+  })
+
+  scenario('the commands used last are above the dots', async (page) => {
+    const commands = () => dots(page).locator('.commands .tile .text').allInnerTexts()
+    await openDots(page)
+    assert.deepEqual(await commands(), ['New dot', 'Copy link', 'Format code', 'Save as HTML'], 'common ones at first')
+    await page.keyboard.press('Escape')
+    await run(page, 'dark')
+    await run(page, 'go to css')
+    await openDots(page)
+    assert.deepEqual(await commands(), ['New dot', 'Go to CSS', 'Dark theme', 'Copy link'])
+    await tile(page, 'Dark theme').click()
+    await said(page, 'Theme: dark')
+    await page.reload()
+    await openDots(page)
+    assert.deepEqual(await commands(), ['New dot', 'Dark theme', 'Go to CSS', 'Copy link'])
   })
 
   scenario('a duplicate is a copy of its own, with the undo steps so far', async (page) => {

@@ -134,6 +134,7 @@ export const run = async (page, query) => {
   await settled(page)
 }
 export const tile = (page, title) => dots(page).locator('.tile', { hasText: title })
+export const remove = (page, title) => dots(page).getByRole('button', { name: `Delete ${title}`, exact: true })
 export const newDot = async (page) => {
   await openDots(page)
   await tile(page, 'New dot').click()
