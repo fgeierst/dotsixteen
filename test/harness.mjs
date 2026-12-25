@@ -86,7 +86,7 @@ export function createScenarios() {
     })
     const page = await context.newPage()
     const errors = []
-    page.on('pageerror', (e) => { if (!/srcdoc|dot\.js|^SyntaxError: .*$/.test(e.stack)) errors.push(e.message) }) // errors of the dot are fine
+    page.on('pageerror', (e) => { if (e.name !== 'SyntaxError' && !/srcdoc|dot\.js/.test(e.stack)) errors.push(e.message) }) // errors of the dot are fine
     try {
       await page.goto(srv.url + path)
       await result(page).locator('body').waitFor({ state: 'attached' }) // Empty, so not visible.

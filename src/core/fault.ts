@@ -34,7 +34,7 @@ export function wording(message: string) {
 export type Found = { field: Field; short: string; full: string; line?: { start: number; column: number } }
 
 /** Which language it is in, and where. `error` comes from the dot, so it may be anything. */
-export function find({ error, js, dot, page }: Pick<Frame, 'error' | 'js' | 'dot' | 'page'>): Found {
+export function find({ error, js, dot, page }: Pick<Frame, 'error' | 'js' | 'dot'> & { page?: string }): Found {
   const [message, stack] = [error![0], error![1]].map((part) => String(part))
   const words = wording(message)
   const lines = js.split('\n')

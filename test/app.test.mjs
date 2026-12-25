@@ -50,6 +50,25 @@ describe('app', { concurrency: 4 }, () => {
     assert.equal(await result(page).locator('details').evaluate((d) => d.open), true, 'nothing to run, so no reload')
   })
 
+  scenario('links and forms that point into the dot stay in it', async (page) => {
+    await editor(page, 'HTML').fill(`<a href="#there">Go</a> <a href="">Nowhere</a> <form action="#"><button>Send</button></form>
+<form><button>Plain</button></form> <dialog open><form method="dialog"><button>Close</button></form></dialog>
+<div style="height: 3000px"></div><h2 id="there">There</h2>`)
+    const dot = result(page)
+    const scrolled = () => dot.locator('body').evaluate(() => scrollY)
+    await dot.getByText('Go').click()
+    await dot.locator('h2:target').waitFor()
+    assert.ok(await scrolled() > 1000)
+    await dot.getByText('Nowhere').click()
+    assert.equal(await scrolled(), 0)
+    await dot.getByRole('button', { name: 'Send' }).click()
+    await dot.getByRole('button', { name: 'Plain' }).click()
+    await dot.getByRole('button', { name: 'Close' }).click()
+    await dot.locator('dialog:not([open])').waitFor({ state: 'attached' })
+    await page.waitForTimeout(300)
+    assert.equal(await dot.locator('h2').innerText(), 'There', 'still the dot')
+  })
+
   scenario('an HTML edit leaves alone what the script made, then runs it again', async (page) => {
     const html = editor(page, 'HTML')
     await html.fill('<h1>One</h1><div id="app"></div>')
@@ -89,6 +108,29 @@ describe('app', { concurrency: 4 }, () => {
     await js.fill('document.body.append(')
     await page.waitForTimeout(900)
     assert.equal(await result(page).locator('body').innerText(), '', 'but not for long')
+  })
+
+  scenario('JS with imports or a top-level await runs as a module', async (page) => {
+    const js = editor(page, 'JS')
+    const text = result(page).locator('body')
+    const lib = 'data:text/javascript,export default 41'
+    await js.fill(`import n from '${lib}'\nexport const m = n + 1\nlet s = 0; for (const x of [m]) s += x\ndocument.body.append('sum ' + s)`)
+    await result(page).getByText('sum 42').waitFor()
+    await js.fill(`import n from '${lib}'\ndocument.body.append('half'`)
+    await page.waitForTimeout(350)
+    assert.equal(await text.innerText(), 'sum 42', 'half-typed, so the last result stays for a moment')
+    await js.fill(`const { default: n } = await import('${lib}')\ndocument.body.append('awaited ' + n)`)
+    await result(page).getByText('awaited 41').waitFor()
+    await js.fill(`import n from '${lib}'\nwhile (n) {}`)
+    await page.getByText('Stopped a loop').waitFor()
+    await js.fill(`// import and await are only words here\nvar own = 'classic'; document.body.append(window.own)`)
+    await result(page).getByText('classic').waitFor()
+  })
+
+  scenario('a dot may copy to the clipboard', async (page) => {
+    // Only asks: tests share the clipboard of the system. Permissions would say "granted" even where the iframe blocks it.
+    await editor(page, 'JS').fill(`document.body.append('may copy: ' + document.featurePolicy.allowsFeature('clipboard-write'))`)
+    await result(page).getByText('may copy: true').waitFor({ timeout: 5000 })
   })
 
   scenario('opening another dot link in the same tab loads it', async (page) => {

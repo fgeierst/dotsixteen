@@ -20,7 +20,7 @@ export function showErrors({ session, layout, LABELS, tell }: App) {
   const words = element('span', { className: 'message' })
   const place = element('span', {}, element('span', { className: 'spoken' }, 'Line '), number, element('span', { className: 'spoken' }, ': '))
   const button = element('button', { type: 'button', className: 'error' }, place, words)
-  const more = element('div', { className: 'error-text', popover: 'auto' })
+  const more = element('div', { className: 'error-text', popover: 'auto', tabIndex: 0 })
 
   let shown: (Found & { frame: Frame }) | undefined
   let error: Frame['error']

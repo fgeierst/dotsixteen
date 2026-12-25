@@ -65,7 +65,8 @@ const byLogo = async (page) => {
   await dots(page).waitFor()
   return whereAmI(page)
 }
-const lastSpoken = async (page) => (await spoken(page)).at(-1)
+/** Errors in the code are said when they come, and most code here is only words. */
+const lastSpoken = async (page) => (await spoken(page)).findLast((s) => !/^JS line|^No more errors/.test(s))
 const quiet = (page) => page.evaluate(() => { window.spoken.length = window.urgent.length = 0 })
 const isWithin = (page, locator) => locator.evaluate((e) => {
   const { left, top, right, bottom } = e.getBoundingClientRect()
@@ -467,8 +468,8 @@ describe('accessibility', { concurrency: 4 }, () => {
       await shown.waitFor()
       assert.equal(await loops(), 1)
       await editor(page, 'HTML').fill('<p>words</p>')
-      await shown.waitFor({ state: 'detached' })
-      await shown.waitFor()
+      await page.waitForTimeout(2500) // It has run again, for a second.
+      assert.ok(await shown.isVisible())
       assert.equal(await loops(), 1, 'still shown, but no news')
       await editor(page, 'JS').fill('while (1) {}')
       await shown.waitFor({ state: 'detached' })
