@@ -1,4 +1,4 @@
-/* The page can set the height, the font size, and the variables below. All else stays as it is, whatever the page does. */
+/* The page can set the height, and the variables below. All else stays as it is, whatever the page does. */
 :host {
   display: block;
   height: 24rem;

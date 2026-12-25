@@ -83,7 +83,7 @@ npm run deploy   # build and upload to Cloudflare
 | `change` | The event after each edit |
 | `await el.check('return document.title')` | Runs the body of an async function inside the dot, once that shows the last edit. For feedback, not for grades: a dot can fake the answer |
 
-The page sets its height, its font size, and its colors: `dot-five { --bg: …; --text: … }`, see `packages/dot/src/dot-five.css`. Without JavaScript the page shows the `<pre>` elements. The host has to send `Access-Control-Allow-Origin` for `/embed`, as `apps/dotfive/public/_headers` does.
+The page sets its height and its colors: `dot-five { --bg: …; --text: … }`, see `packages/dot/src/dot-five.css`. Without JavaScript the page shows the `<pre>` elements. The host has to send `Access-Control-Allow-Origin` for `/embed`, as `apps/dotfive/public/_headers` does.
 
 **With a content security policy** the element needs `script-src 'unsafe-inline' https://YOUR-HOST; worker-src blob: https://YOUR-HOST`, because a dot inherits the policy of the page. Where that is not possible, as in many an LMS, use the page. It only needs to be allowed in a frame:
 
