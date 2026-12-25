@@ -1,5 +1,5 @@
-/* Added by publish.ts when it is first needed. */
-#publish {
+/* Added by account.ts when it is first needed. */
+#account {
   width: min(26rem, 100vw - 1rem);
   max-height: calc(100dvh - 1rem);
   padding: 1rem;
@@ -26,7 +26,6 @@
   }
   .key { width: 100%; }
   .plain { min-height: 3rem; text-decoration: underline; text-underline-offset: 0.1875rem; &:hover { text-decoration-thickness: 2px; } &:active { color: var(--muted); } &:focus-visible { outline-offset: 0; border-radius: 0.25rem; } }
-  .others { display: flex; gap: 1.5rem; }
   .news:empty { display: none; }
   .news.problem { color: var(--error); }
 }

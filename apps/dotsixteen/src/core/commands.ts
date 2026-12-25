@@ -4,7 +4,7 @@
 import { run } from '@dotsixteen/dot/background'
 import { decodeDot } from '@dotsixteen/dot/codec'
 import { FIELDS, LABELS } from '@dotsixteen/dot/dot'
-import { deleteDot, dotUrl, recentDots } from './dots'
+import { deleteDot, dotUrl, isSignedIn, loadSource, recentDots, savedAccount, saveSource } from './dots'
 import { acceptDrops } from './drops'
 import type { History } from '@dotsixteen/dot/editor/history'
 import { replace } from '@dotsixteen/dot/editor/keys'
@@ -14,8 +14,8 @@ import { GROUPS } from '@dotsixteen/dot/editor/grammars'
 import { learnColors } from '@dotsixteen/dot/editor/tokenize'
 import { PLAY } from './ui'
 import type { Layout } from './layout'
-import { copy, copyLink, type Session } from './session'
-import { atLink, currentDot, currentSource, previewLink, setSource } from './store'
+import { copiedLink, copyLink, type Session } from './session'
+import { atLink, currentDot, packDot, previewLink } from './store'
 import { tintAsApp } from './tint'
 import { transition } from './transition'
 
@@ -29,17 +29,22 @@ type Shell = {
   move: (action: 'undo' | 'redo') => void
   fork: () => void
 }
-const shared = { splice, PLAY, transition, tintAsApp, atLink, copy, currentSource, setSource, learnColors, marking, GROUPS, FIELDS, LABELS, MAC, copyLink, currentDot, decodeDot, deleteDot, dotUrl, previewLink, recentDots, replace, run }
-export type App = Shell & typeof shared & { publish: () => void }
+const shared = { splice, PLAY, transition, tintAsApp, atLink, isSignedIn, loadSource, packDot, savedAccount, saveSource, copiedLink: () => copiedLink, learnColors, marking, GROUPS, FIELDS, LABELS, MAC, copyLink, currentDot, decodeDot, deleteDot, dotUrl, previewLink, recentDots, replace, run }
+export type App = Shell & typeof shared & {
+  /** Opens the login, or the account. */
+  account: (note?: string) => void
+  /** What there is to say about the account. The event `sync` tells when it changes, and `synced` when the dots may have. */
+  syncing: string
+}
 
 const load = () => import('./palette')
+const loadAccount = () => import('./account')
 
 export function createCommands(shell: Shell) {
-  const app: App = { ...shell, ...shared, publish: () => publish() }
+  const app: App = { ...shell, ...shared, syncing: '', account: (note) => void loadAccount().then((m) => m.openAccount(app, note)).catch(failed) }
   /** Said, not swallowed: on a tablet nobody can look into the console. */
   const failed = (error: unknown) => shell.session.report(`Not opened: ${error}`)
-  /** `note`: what came of signing in, if that is where the page comes from. */
-  const publish = (note?: string) => import('./publish').then((m) => m.openPublish(app, note)).catch(failed)
+  const sync = () => loadAccount().then((m) => m.start(app)).catch(() => {}) // Offline. The next page tries again.
   /** `byKey`: goes on with the last search. From the logo it starts with the pictures. */
   const openDots = async (byKey = false) => {
     // What is typed before the search has loaded is meant for it, not for the editor.
@@ -65,7 +70,10 @@ export function createCommands(shell: Shell) {
     void openDots(true)
   })
   // Ahead of time, so that they open at once. The knobs, the replay, formatting, the errors and the help for on-screen keyboards come with them.
-  setTimeout(() => load().then((m) => m.addExtras(app)).catch(() => {}), 1000)
+  setTimeout(() => {
+    load().then((m) => m.addExtras(app)).catch(() => {})
+    if (isSignedIn()) void sync()
+  }, 1000)
 
   acceptDrops((file) => {
     // The bar says it if the file cannot be used.
@@ -75,10 +83,15 @@ export function createCommands(shell: Shell) {
 
   return {
     openDots: () => openDots(),
-    publish,
+    /** After signing in elsewhere. `problem` is empty if that went well: then the dots of the account come in. */
+    arrive(problem: string) {
+      if (problem) return app.account(problem)
+      void sync()
+      void openDots()
+    },
     /** Copies the link at once. Other ways to share are offered after that. */
     async share() {
-      const done = await copyLink(shell.session)
+      const done = await copyLink(shell.session, isSignedIn() ? () => loadAccount().then((m) => m.linkTo(app)).catch(() => undefined) : undefined)
       if (!done) return
       shell.tell(done)
       await load().then((m) => m.offerMore(app, done)).catch(failed)

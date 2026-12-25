@@ -2,7 +2,7 @@
 /* Over the code, and in a tall window over the result too. */
 #dots {
   position: fixed;
-  /* The bar stays in sight, but a click on it leads back. */
+  /* The bar stays in sight, but a click on it closes the dots. */
   inset: 0 0 4rem;
   width: 100%;
   max-width: none;
@@ -14,6 +14,8 @@
   background: var(--bg);
   color: inherit;
   outline: none;
+  /* For the key to close, which is out on the bar. */
+  overflow: visible;
   container-type: inline-size;
   overscroll-behavior: contain;
   &[open] { display: flex; flex-direction: column; }
@@ -34,6 +36,15 @@
   .field { display: flex; align-items: center; gap: 0.75rem; padding: 0 calc(0.5rem - 1px); border: 1px solid var(--muted); border-radius: 0.5rem; &:has(input:focus) { outline: 2px solid var(--text); outline-offset: 2px; } }
   input { flex: 1; min-width: 0; height: calc(3rem - 2px); font-size: 1rem; outline: none; }
   kbd { flex: none; color: var(--muted); font: inherit; }
+}
+/* In place of the logo, which cannot be pressed while the dialog is open. Where there is no logo in sight, it stays
+   beside the search. */
+@media (min-height: 26.01rem) {
+  #dots:not(:has(~ main[data-view='result'])) {
+    search { grid-template-columns: minmax(0, 1fr); label { grid-column: 1; } }
+    .close { position: absolute; left: 0.5rem; bottom: -3.5rem; padding: 0; }
+    :where([data-wide]) & .close { top: -3.5rem; bottom: auto; }
+  }
 }
 /* A row: one of several. Its ring stays inside, because these clip. */
 .browse, #palette-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--muted) transparent; }
@@ -95,6 +106,8 @@
   label { display: flex; align-items: center; gap: 0.5rem; }
   select { border: 0; background: none; font: inherit; cursor: pointer; @media (any-pointer: coarse) { font-size: max(1rem, 16px); } }
   option { background: var(--panel); }
+  .login { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sync:empty { display: none; }
 }
 
 #palette-list:not([hidden]) { display: flex; flex-direction: column; padding-bottom: 0.5rem; scroll-padding: 0.5rem; > * { flex: none; } }
