@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { describe } from 'node:test'
 import { accessible, catchCopies, closed, completing, createScenarios, dots, editor, keyboard, leaveClipboard, makeDot, newDot, openDots, press, tapDivider, reopened, result, run, said, saved, search, settled, spoken, time, tile, write } from './harness.mjs'
 
-describe('app', { concurrency: 4 }, () => {
+describe('app', { concurrency: 6 }, () => {
   const { scenario, srv, stranger: newStranger } = createScenarios()
 
   /** As if nobody had opened this dot in this browser yet. */
@@ -565,6 +565,7 @@ describe('app', { concurrency: 4 }, () => {
     await page.getByRole('button', { name: 'Copy link' }).click()
     await page.getByRole('region', { name: 'Link copied' }).waitFor()
     await editor(page, 'CSS').focus()
+    await completing(editor(page, 'CSS'))
     await page.keyboard.type('a { col')
     await page.getByRole('option').first().waitFor()
     assert.deepEqual(errors, [])
@@ -865,7 +866,7 @@ describe('app', { concurrency: 4 }, () => {
     await page.mouse.click(1000, 500)
     await list.waitFor({ state: 'hidden' })
     assert.match(await css.inputValue(), /overflow: auto;/)
-    assert.equal(await page.locator('.choice').count(), 0)
+    await page.locator('.choice').waitFor({ state: 'detached' }) // Goes a moment after the list.
   })
 
   scenario('with a finger, the options open and the keyboard stays closed', async (page) => {
@@ -2071,7 +2072,6 @@ describe('app', { concurrency: 4 }, () => {
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scrolling')
       await makeDot(page, 'One', '<p>1</p>')
       await openDots(page)
-      await accessible(page)
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scrolling')
     }, { colorScheme, viewport: { width, height: 700 } })
   }

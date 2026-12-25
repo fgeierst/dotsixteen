@@ -24,6 +24,33 @@ Whole run:  SEED=${result.seed} ITERATIONS=${iterations(usual)} node --test ${fi
   await fc.assert(property, { seed, path: path.join(':'), numRuns: iterations(usual), noDefaultPlugins: true, plugins: [() => ({ onAllRunsComplete: report })] })
 }
 
+/**
+ * For cases that run in a page: runs them there in groups, as asking for each takes longer than running it.
+ * `run(input)` is a function for the page. Gives a function that has the answer for any input: known already,
+ * or asked for now, as when a failure is made smaller.
+ */
+export async function ahead(page, usual, arbitrary, run) {
+  const one = (input) => page.evaluate(run, input)
+  if (path.length) return one
+  const inputs = (await fc.sample(fc.property(arbitrary, () => true), { seed, numRuns: iterations(usual), noDefaultPlugins: true })).map(([input]) => input)
+  const answers = new Map()
+  for (let i = 0; i < inputs.length; i += 50) {
+    const group = inputs.slice(i, i + 50)
+    const results = await page.evaluate(([source, group]) => {
+      const run = eval(`(${source})`)
+      return group.map((input) => {
+        try {
+          return { value: run(input) }
+        } catch {
+          return {} // Fails again, by itself, when it is its turn.
+        }
+      })
+    }, [run.toString(), group])
+    results.forEach((result, k) => 'value' in result && answers.set(JSON.stringify(group[k]), result.value))
+  }
+  return (input) => answers.get(JSON.stringify(input)) ?? one(input)
+}
+
 /** So that skipping cases cannot quietly hollow out a test. Too few cases say nothing. */
 export function mostlyChecked(checked, skipped, share) {
   if (path.length || checked + skipped < 100) return

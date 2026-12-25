@@ -21,17 +21,20 @@ test('patching gives the same page as parsing anew', async () => {
       const parts = Array.from({ length: 3 + random(25) }, () => PIECES[random(PIECES.length)])
       let html = parts.join('')
       const live = parse(html)
+      let old = parse(html)
       for (let i = 0; i < 6; i++) {
         const at = random(html.length + 1)
         const next = html.slice(0, at) + [PIECES[random(PIECES.length)], 'x', ''][random(3)] + html.slice(at + random(8))
         try {
-          patch(live, parse(html), parse(next))
+          patch(live, old, parse(next))
         } catch (e) {
           return { seed, error: String(e), html, next }
         }
-        if (!live.isEqualNode(parse(next))) // Ignores the order of attributes, as HTML does.
-          return { seed, html, next, live: looks(live), fresh: looks(parse(next)) }
+        const fresh = parse(next)
+        if (!live.isEqualNode(fresh)) // Ignores the order of attributes, as HTML does.
+          return { seed, html, next, live: looks(live), fresh: looks(fresh) }
         html = next
+        old = fresh
       }
     }
   }, [patch.toString(), first, cases])

@@ -130,27 +130,55 @@ const VIEWS = {
   },
 }
 
-const MODES = {
+/** Only CSS sees these, so a page that is switched to one looks the same as a page that was opened in it. */
+const COLORS = {
   light: { colorScheme: 'light' },
   dark: { colorScheme: 'dark' },
   'high contrast, dark': { forcedColors: 'active', colorScheme: 'dark' },
   'high contrast, light': { forcedColors: 'active', colorScheme: 'light' },
   'more contrast': { contrast: 'more' },
+}
+/** The layout also depends on the size at the start. */
+const SIZES = {
   // What a window of 1280 by 1024 has left.
   'zoomed to 200%': { viewport: { width: 640, height: 512 } },
   'zoomed to 400%': { viewport: { width: 320, height: 256 } },
 }
+const MODES = { ...COLORS, ...SIZES }
 
-describe('accessibility', { concurrency: 4 }, () => {
+describe('accessibility', { concurrency: 6 }, () => {
   const { scenario } = createScenarios()
 
-  for (const [mode, options] of Object.entries(MODES)) for (const [view, open] of Object.entries(VIEWS)) scenario(`${view} (${mode})`, async (page) => {
-    await open(page)
-    await accessible(page)
+  const show = async (page, view) => {
+    await VIEWS[view](page)
+    await page.locator('.keys').waitFor({ state: 'attached' }) // What loads after a second is checked too.
+  }
+  const fits = async (page) => {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scrolling')
     const dialog = page.locator('dialog[open]')
     if (await dialog.count()) assert.ok(await isWithin(page, dialog), 'the dialog fits')
-  }, options)
+  }
+  for (const view of Object.keys(VIEWS)) {
+    // One page for all colors: opening it takes longer than the checks.
+    scenario(`${view} (${Object.keys(COLORS).join('; ')})`, async (page) => {
+      await show(page, view)
+      const failed = []
+      for (const [mode, media] of Object.entries(COLORS)) try {
+        await page.emulateMedia({ colorScheme: 'light', forcedColors: 'none', contrast: 'no-preference', ...media })
+        await accessible(page, mode)
+        await fits(page)
+      } catch (error) {
+        failed.push(`${mode}: ${error.message}`)
+      }
+      assert.equal(failed.join('\n\n'), '')
+    }, { checked: true })
+
+    for (const [mode, options] of Object.entries(SIZES)) scenario(`${view} (${mode})`, async (page) => {
+      await show(page, view)
+      await settled(page)
+      await fits(page)
+    }, options)
+  }
 
   describe('by keyboard', () => {
     const STOPS = ['Skip to HTML', 'Skip to CSS', 'Skip to JS', 'Skip to README.md', 'Skip to Result', 'HTML', 'HTML code', 'CSS', 'CSS code', 'JS', 'JS code', 'README.md', 'README.md code', 'Resize code and result', 'Inside Result', 'dotfivepen, dots', 'Time', 'Dot title', 'Copy link']

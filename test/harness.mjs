@@ -44,11 +44,12 @@ export const settled = (page) => page.evaluate(async () => {
 /** Fails on any violation in what the page shows now. The dot itself is the author's responsibility. */
 export async function accessible(page, view = 'at the end') {
   await settled(page)
-  await page.evaluate(`window.axe || (() => { ${axe} })()`)
+  // Half a megabyte, so only where it is not there yet. The braces keep it from being sent back.
+  if (!await page.evaluate(() => Boolean(window.axe))) await page.evaluate(`{ ${axe} }`)
   const violations = await page.evaluate(async () => {
     // Off by default: the first because it is experimental, the second because it is new in WCAG 2.2.
     const rules = { 'label-content-name-mismatch': { enabled: true }, 'target-size': { enabled: true } }
-    const { violations } = await window.axe.run({ exclude: ['iframe'] }, { iframes: false, rules })
+    const { violations } = await window.axe.run({ exclude: ['iframe'] }, { iframes: false, rules, resultTypes: ['violations'] })
     // Lets a list scroll that a combobox controls, but does not see that a textarea with aria-activedescendant does the same.
     const field = document.activeElement
     const list = field?.hasAttribute('aria-activedescendant') && field.getAttribute('aria-controls')
@@ -62,19 +63,28 @@ export async function accessible(page, view = 'at the end') {
   assert.deepEqual(violations, [], `axe, ${view}`)
 }
 
-/** Call inside describe(). Returns `scenario`, which opens a page, runs the test, and fails on any uncaught error in it. */
+/**
+ * A page lives for a second or two here, too short for optimizing its code to pay off: this takes a tenth less CPU.
+ * The first flag is Playwright's own, which these would replace.
+ */
+export const launch = () => chromium.launch({ args: ['--js-flags=--no-enable-lazy-source-positions,--max-optimized-bytecode-size=0,--single-threaded-gc'] })
+
+/**
+ * Call inside describe(). Returns `scenario`, which opens a page, runs the test, and fails on any uncaught error in it.
+ * `checked`: the test runs axe itself, on all it shows.
+ */
 export function createScenarios() {
   let browser
   const srv = {}
   before(async () => {
-    browser = await chromium.launch()
+    browser = await launch()
     Object.assign(srv, await serve('dist'))
   })
   after(async () => {
     await browser.close()
     srv.close()
   })
-  const scenario = (name, fn, { path = '/', ...options } = {}) => test(name, { timeout: 30_000 }, async () => {
+  const scenario = (name, fn, { path = '/', checked = false, ...options } = {}) => test(name, { timeout: 30_000 }, async () => {
     const context = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'], ...options })
     await context.addInitScript(() => {
       window.spoken = []
@@ -91,7 +101,7 @@ export function createScenarios() {
       await page.goto(srv.url + path)
       await result(page).locator('body').waitFor({ state: 'attached' }) // Empty, so not visible.
       await fn(page, context)
-      for (const open of context.pages()) if (open.url().startsWith(srv.url)) await accessible(open)
+      if (!checked) for (const open of context.pages()) if (open.url().startsWith(srv.url)) await accessible(open)
       assert.deepEqual(errors, [])
     } finally {
       await context.close()
