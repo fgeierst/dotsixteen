@@ -2,28 +2,30 @@
 #account {
   width: min(26rem, 100vw - 1rem);
   max-height: calc(100dvh - 1rem);
-  padding: 1.25rem;
+  padding: 1rem;
   overflow-y: auto;
   border: 1px solid var(--line);
-  border-radius: 0.4375rem;
+  border-radius: 0.5rem;
   background: var(--bg);
   color: inherit;
   text-wrap: pretty;
   &::backdrop { background: #0008; }
-  h1 { margin: 0; font-size: 1.125rem; }
+  h1 { margin: 0; font-size: 1rem; }
   p { margin: 0.75rem 0; overflow-wrap: anywhere; }
-  label { display: block; margin-top: 1rem; font-weight: 500; }
+  label { display: block; margin-top: 1rem; }
   input {
     width: 100%;
-    height: 2.75rem;
-    margin: 0.25rem 0 0.75rem;
-    border-bottom: 2px solid var(--text);
-    @media (any-pointer: coarse) { font-size: max(1rem, 16px); }
+    height: 3rem;
+    margin: 0.25rem 0 1rem;
+    padding: 0 0.75rem;
+    border: 1px solid var(--muted);
+    border-radius: 0.5rem;
+    font-size: 1rem;
+    &:focus { outline: 2px solid var(--text); outline-offset: 2px; }
     &::placeholder { color: var(--muted); opacity: 1; }
   }
-  .key { width: 100%; height: 3rem; padding: 0 1rem; }
-  .plain { min-height: 2.75rem; text-decoration: underline; text-underline-offset: 0.1875rem; }
-  .others { display: flex; gap: 1.5rem; }
+  .key { width: 100%; }
+  .plain { min-height: 3rem; text-decoration: underline; text-underline-offset: 0.1875rem; &:hover { text-decoration-thickness: 2px; } &:active { color: var(--muted); } &:focus-visible { outline-offset: 0; border-radius: 0.25rem; } }
   .news:empty { display: none; }
-  .news.problem { font-weight: 700; }
+  .news.problem { color: var(--error); }
 }

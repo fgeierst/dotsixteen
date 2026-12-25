@@ -11,6 +11,63 @@
   </head>
   <body>
     <div id="app"></div>
+    <!-- What main.ts puts into the page, unless this is a preview tab. -->
+    <template>
+      <nav class="skip" aria-label="Skip to">
+        <button type="button" class="key" data-to="html">Skip to HTML</button>
+        <button type="button" class="key" data-to="css">Skip to CSS</button>
+        <button type="button" class="key" data-to="js">Skip to JS</button>
+        <button type="button" class="key" data-to="md">Skip to README.md</button>
+        <button type="button" class="key" data-to="result">Skip to Result</button>
+      </nav>
+      <p id="hint" hidden>Press Escape, then Tab to leave the editor</p>
+      <main class="app" data-view="code">
+        <h1 class="spoken">dotsixteen</h1>
+        <div class="sheet" id="sheet">
+          <div class="code-sheet">
+            <section id="html" aria-labelledby="html-label">
+              <h2><button type="button" id="html-label" title="Show this alone, or all" aria-pressed="false">HTML</button></h2>
+              <div></div>
+            </section>
+            <section id="css" aria-labelledby="css-label">
+              <h2><button type="button" id="css-label" title="Show this alone, or all" aria-pressed="false">CSS</button></h2>
+              <div></div>
+            </section>
+            <section id="js" aria-labelledby="js-label">
+              <h2><button type="button" id="js-label" title="Show this alone, or all" aria-pressed="false">JS</button></h2>
+              <div></div>
+            </section>
+            <section id="md" aria-labelledby="md-label">
+              <h2><button type="button" id="md-label" title="Show this alone, or all" aria-pressed="false">README.md</button></h2>
+              <div></div>
+            </section>
+          </div>
+        </div>
+        <div role="separator" tabindex="0" aria-label="Resize code and result" title="Drag to resize. A click hides the code, or brings it back." aria-controls="sheet"></div>
+        <section class="preview" id="result" aria-label="Result">
+          <p class="blank" hidden>Your page shows up here</p>
+        </section>
+      </main>
+      <header class="bar">
+        <button type="button" class="key logo" aria-label="dotsixteen, dots" title="Dots and search (Ctrl or ⌘ K)">
+          <!-- A 16 of dots, five high. The dot before it has another color. -->
+          <svg viewBox="0 0 8 5" aria-hidden="true"><path d="M3.5.5h0M2.5 1.5h0M3.5 1.5h0M3.5 2.5h0M3.5 3.5h0M3.5 4.5h0M6.5.5h0M7.5.5h0M5.5 1.5h0M5.5 2.5h0M6.5 2.5h0M5.5 3.5h0M7.5 3.5h0M6.5 4.5h0" /><path class="hot" d="M.5 4.5h0" /></svg>
+        </button>
+        <!-- knob.ts makes it turn. -->
+        <div class="knob" role="slider" tabindex="0" aria-label="Time" aria-valuenow="0" title="Turn left to undo, right to redo. A click undoes.">time</div>
+        <!-- replay.ts makes it play. -->
+        <button type="button" class="key play" aria-label="Replay" aria-disabled="true"><svg viewBox="0 0 12 15" aria-hidden="true"><path d="M1 .5v14l11-7z" /></svg></button>
+        <div class="screen">
+          <div class="about">
+            <input class="title" aria-label="Dot title" autocomplete="off" />
+            <p class="status" hidden></p>
+          </div>
+          <span class="size" title="Length of the link"></span>
+        </div>
+        <button type="button" class="key ink copy" aria-label="Copy link" title="Copy link"><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" /></svg></button>
+        <!-- keyboard.ts adds the help for on-screen keyboards. -->
+      </header>
+    </template>
     <noscript>dotsixteen needs JavaScript.</noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>

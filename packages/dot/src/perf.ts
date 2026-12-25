@@ -8,13 +8,3 @@ export const afterPaint = (fn: () => void) =>
     port1.onmessage = fn
     port2.postMessage(0)
   })
-
-const SLOW_INTERACTION_MS = 100
-
-/** Warn about real slow interactions, in production too (Zed's `warn_if_gt`). */
-export const watchSlowInteractions = () =>
-  new PerformanceObserver((list) => {
-    for (const e of list.getEntries() as PerformanceEventTiming[]) {
-      if (e.interactionId) console.warn(`[perf] ${e.name} took ${e.duration}ms to paint (budget ${SLOW_INTERACTION_MS}ms)`)
-    }
-  }).observe({ type: 'event', durationThreshold: SLOW_INTERACTION_MS })

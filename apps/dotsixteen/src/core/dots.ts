@@ -181,11 +181,3 @@ export const saveSource = (id: string, source: Source | undefined) =>
     else if (localStorage.getItem(`dot:${id}`)) localStorage.setItem(`at:${id}`, JSON.stringify(source))
   })
 export const loadSource = (id: string) => read<Source>(`at:${id}`)
-
-const UNITS = [['day', 86_400_000], ['hour', 3_600_000], ['minute', 60_000]] as const
-
-export function timeAgo(time: number): string {
-  const passed = Date.now() - time
-  const [unit, ms] = UNITS.find(([, ms]) => passed >= ms) ?? []
-  return unit ? new Intl.RelativeTimeFormat('en', { numeric: 'auto' }).format(-Math.floor(passed / ms!), unit) : 'just now'
-}

@@ -4,17 +4,18 @@
 import { run } from '@dotsixteen/dot/background'
 import { decodeDot } from '@dotsixteen/dot/codec'
 import { FIELDS, LABELS } from '@dotsixteen/dot/dot'
-import { deleteDot, dotUrl, isSignedIn, loadSource, recentDots, savedAccount, saveSource, timeAgo } from './dots'
+import { deleteDot, dotUrl, isSignedIn, loadSource, recentDots, savedAccount, saveSource } from './dots'
+import { acceptDrops } from './drops'
 import type { History } from '@dotsixteen/dot/editor/history'
 import { replace } from '@dotsixteen/dot/editor/keys'
 import { marking } from '@dotsixteen/dot/editor/editor'
-import { GROUPS, learnColors } from '@dotsixteen/dot/editor/tokenize'
+import { GROUPS } from '@dotsixteen/dot/editor/grammars'
+import { learnColors } from '@dotsixteen/dot/editor/tokenize'
 import { PLAY } from './ui'
 import type { Layout } from './layout'
-import { pickFile } from './pick'
-import { copiedLink, copyLink, copyMarkdown, saveHtml, type Session } from './session'
+import { copiedLink, copyLink, type Session } from './session'
 import { atLink, currentDot, packDot, previewLink } from './store'
-import { currentTheme, type Theme } from './theme'
+import { tintAsApp } from './tint'
 import { transition } from './transition'
 
 const MAC = /Mac|iP/.test(navigator.platform)
@@ -26,9 +27,8 @@ type Shell = {
   tell: (message: string) => void
   move: (action: 'undo' | 'redo') => void
   fork: () => void
-  switchTheme: (theme: Theme) => void
 }
-const shared = { PLAY, transition, atLink, isSignedIn, loadSource, packDot, savedAccount, saveSource, copiedLink: () => copiedLink, learnColors, marking, GROUPS, FIELDS, LABELS, MAC, copyLink, copyMarkdown, currentDot, currentTheme, decodeDot, deleteDot, dotUrl, pickFile, previewLink, recentDots, replace, run, saveHtml, timeAgo }
+const shared = { PLAY, transition, tintAsApp, atLink, isSignedIn, loadSource, packDot, savedAccount, saveSource, copiedLink: () => copiedLink, learnColors, marking, GROUPS, FIELDS, LABELS, MAC, copyLink, currentDot, decodeDot, deleteDot, dotUrl, previewLink, recentDots, replace, run }
 export type App = Shell & typeof shared & {
   /** Opens the login, or the account. */
   account: (note?: string) => void
@@ -42,7 +42,7 @@ const loadAccount = () => import('./account')
 export function createCommands(shell: Shell) {
   const app: App = { ...shell, ...shared, syncing: '', account: (note) => void loadAccount().then((m) => m.openAccount(app, note)).catch(failed) }
   /** Said, not swallowed: on a tablet nobody can look into the console. */
-  const failed = (error: unknown) => shell.session.report(`The menu did not open. ${error}`)
+  const failed = (error: unknown) => shell.session.report(`Not opened: ${error}`)
   const sync = () => loadAccount().then((m) => m.start(app)).catch(() => {}) // Offline. The next page tries again.
   /** `byKey`: goes on with the last search. From the logo it starts with the pictures. */
   const openDots = async (byKey = false) => {
@@ -73,6 +73,12 @@ export function createCommands(shell: Shell) {
     load().then((m) => m.addExtras(app)).catch(() => {})
     if (isSignedIn()) void sync()
   }, 1000)
+
+  acceptDrops((file) => {
+    // The bar says it if the file cannot be used.
+    document.querySelector<HTMLDialogElement>('dialog[open]')?.close()
+    load().then((m) => m.openDropped(app, file)).catch(() => shell.session.report('Not loaded: the file could not be read'))
+  })
 
   return {
     openDots: () => openDots(),

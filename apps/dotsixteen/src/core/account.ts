@@ -162,25 +162,24 @@ function again({ currentDot, dotUrl, session }: App) {
 }
 
 let started = false
-/** Syncs now, and from here on. */
+/** Syncs now, and from here on. Once: after a login this is asked for at once, and again a second after the start. */
 export function start(app: App) {
-  if (!started) {
-    started = true
-    const isOn = () => !!app.isSignedIn()
-    addEventListener('dots', () => {
-      if (!isOn()) return
-      clearTimeout(timer)
-      timer = window.setTimeout(sync, PAUSE, app, false)
-    })
-    addEventListener('visibilitychange', () => {
-      if (!isOn()) return
-      // If it does not get through, the next page does it.
-      if (document.hidden) timer && void sync(app, false)
-      else if (Date.now() - looked > LOOK_AGAIN) void sync(app, true)
-    })
-    addEventListener('online', () => isOn() && void sync(app, true))
-    addEventListener('storage', ({ key, newValue }) => key === 'taken' && newValue?.startsWith(`${app.currentDot()} `) && again(app))
-  }
+  if (started) return
+  started = true
+  const isOn = () => !!app.isSignedIn()
+  addEventListener('dots', () => {
+    if (!isOn()) return
+    clearTimeout(timer)
+    timer = window.setTimeout(sync, PAUSE, app, false)
+  })
+  addEventListener('visibilitychange', () => {
+    if (!isOn()) return
+    // If it does not get through, the next page does it.
+    if (document.hidden) timer && void sync(app, false)
+    else if (Date.now() - looked > LOOK_AGAIN) void sync(app, true)
+  })
+  addEventListener('online', () => isOn() && void sync(app, true))
+  addEventListener('storage', ({ key, newValue }) => key === 'taken' && newValue?.startsWith(`${app.currentDot()} `) && again(app))
   const before = localStorage.getItem('account-before')
   if (before && before !== app.savedAccount()?.did) dropDots(app, before)
   localStorage.removeItem('account-before')
@@ -268,7 +267,7 @@ export function openAccount(app: App, note = '') {
   const showLogin = () => {
     title.textContent = 'Log in with AT Protocol'
     const field = element('input', { id: 'account-handle', name: 'handle', autocomplete: 'username', autocapitalize: 'none', spellcheck: false, required: true, placeholder: 'you.bsky.social', value: app.savedAccount()?.handle ?? '' })
-    const form = element('form', {}, element('label', { htmlFor: field.id }, 'Your handle'), field, element('button', { className: 'key' }, 'Log in'))
+    const form = element('form', {}, element('label', { htmlFor: field.id }, 'Your handle'), field, element('button', { className: 'key ink' }, 'Log in'))
     form.addEventListener('submit', (e) => {
       e.preventDefault()
       void during('Looking for your account…', async () => {
@@ -295,7 +294,7 @@ export function openAccount(app: App, note = '') {
         if (!problem) return
         show()
         say(problem, true)
-      }), 'key'),
+      }), 'key ink'),
     )
   }
 

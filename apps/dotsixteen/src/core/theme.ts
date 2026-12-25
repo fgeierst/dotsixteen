@@ -1,5 +1,3 @@
-import { tintAsApp } from './tint'
-
 export const THEMES = ['system', 'light', 'dark'] as const
 export type Theme = (typeof THEMES)[number]
 
@@ -10,7 +8,6 @@ export const currentTheme = () => (root.colorScheme || 'system') as Theme
 
 export function applyTheme(theme: Theme): Theme {
   root.colorScheme = theme === 'system' ? '' : theme
-  tintAsApp()
   try {
     if (theme === 'system') localStorage.removeItem('theme')
     else localStorage.setItem('theme', theme)

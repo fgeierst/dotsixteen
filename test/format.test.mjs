@@ -114,7 +114,7 @@ describe('format code', () => {
     await context.route('**/format-*.js', (route) => route.abort())
     await editor(page, 'JS').fill('let a=1')
     await run(page, 'format')
-    await page.getByText('Not formatted.').first().waitFor()
+    await page.getByText('Not formatted:').first().waitFor()
     assert.equal(await editor(page, 'JS').inputValue(), 'let a=1')
   })
 

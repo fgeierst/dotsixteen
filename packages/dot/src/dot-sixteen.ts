@@ -14,6 +14,7 @@ import { find } from './fault'
 import { parsing } from './parsing'
 import type { Frame } from './preview'
 import { createRunner, type Runner } from './runner'
+import tokens from './tokens.css?inline'
 import workerUrl from './worker.ts?worker&url'
 
 startWorkerWith(() => {
@@ -26,7 +27,7 @@ startWorkerWith(() => {
   return worker
 })
 
-const sheets = [editorCss, css].map((text) => {
+const sheets = [tokens, editorCss, css].map((text) => {
   const sheet = new CSSStyleSheet()
   sheet.replaceSync(text)
   return sheet

@@ -5,7 +5,7 @@
   height: 1lh;
   border-radius: 0.25rem;
   background: var(--lamp);
-  color: #111;
+  color: var(--panel);
   white-space: pre;
   pointer-events: none;
   anchor-name: --choice;
@@ -14,6 +14,5 @@
   position-anchor: --choice;
   max-height: min(50vh - 1rem, 22rem);
   outline: none;
-  scrollbar-width: thin;
   > ::after { display: none; }
 }

@@ -151,6 +151,9 @@ describe('the account', { concurrency: 4 }, () => {
     assert.equal(asked.length, 0, 'nothing is sent before')
     await press(page, 'Close')
     await signIn(page, '@fern.example'.slice(1))
+    await openDots(page)
+    await dots(page).getByText('Public, in your account').waitFor()
+    await page.keyboard.press('Escape')
     assert.equal(asked[0].scope, `atproto repo:${COLLECTION}`)
     assert.doesNotMatch(page.url(), /code=/)
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>2</p>', 'back at the same dot')
@@ -158,11 +161,13 @@ describe('the account', { concurrency: 4 }, () => {
 
     const [before] = titled(records, 'Second')
     const count = writes.length
+    const start = Date.now()
     for (const text of ['<p>3</p>', '<p>4</p>', '<p>5</p>']) {
       await editor(page, 'HTML').fill(text)
       await saved(page)
     }
     await until(() => htmlOf(titled(records, 'Second')[0]) === '<p>5</p>', 'the edit')
+    assert.ok(Date.now() - start > 4500, 'after a pause')
     assert.equal(writes.length, count + 1, 'one write for several saves')
     const [after] = titled(records, 'Second')
     assert.equal(after.uri, before.uri)

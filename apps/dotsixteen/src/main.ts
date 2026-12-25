@@ -1,8 +1,9 @@
+import '@dotsixteen/dot/tokens.css'
 import '@dotsixteen/dot/editor/editor.css'
 import './app.css'
 import './core/notify'
-import { mount } from './solid'
-import { afterPaint, mark, watchSlowInteractions } from '@dotsixteen/dot/perf'
+import { mount } from './app'
+import { afterPaint, mark } from '@dotsixteen/dot/perf'
 import type { Dot } from '@dotsixteen/dot/dot'
 import { openChannel, VIEW } from './core/mirror'
 import { randomName } from './core/name'
@@ -43,5 +44,4 @@ async function edit() {
     tintAsApp()
   })
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', tintAsApp)
-  watchSlowInteractions()
 }

@@ -7,7 +7,7 @@ This one asks how far the platform itself gets us today, and measures every step
 It is a small HTML/CSS/JS playground: one sheet with the code and a README, the live result, and one thin line of controls. In a wide window the two are side by side, in a tall one the result is on top.
 A "dot" is stored in its own link, so there is no server and no account. Those who want can keep their dots in an account of their own on AT Protocol, the one they have with Bluesky for example.
 
-The whole app is one 37 kB page (gzipped). On a CPU slowed down 4x and simulated 4G it paints in about 0.3 s, and typing costs about 27 ms per key.
+The whole app is one 23 kB page (gzipped). On a CPU slowed down 4x and simulated 4G it paints in about 0.3 s, and typing costs about 27 ms per key.
 
 ## The building blocks that make it fast
 
@@ -24,7 +24,7 @@ The whole app is one 37 kB page (gzipped). On a CPU slowed down 4x and simulated
 | A spare iframe, ready before it is needed | JS edits show in about 55 ms, down from 166 |
 | `<iframe sandbox>` as a picture | The recent dots show what they look like, without storing or making images. Their scripts do not run |
 | `BroadcastChannel` | The full-page result in another tab follows edits, without a server |
-| `import()` when needed | Suggestions and Emmet (37 kB), types for the JS (63 kB), formatting (24 kB), the dots and their search (9 kB), loading and saving files (2 kB), and the account (13 kB) stay out of the startup |
+| `import()` when needed | Suggestions and Emmet (37 kB), types for the JS (63 kB), formatting (24 kB), the dots and their search, with loading and saving files (23 kB), and the account (13 kB) stay out of the startup |
 | View transitions | The result slides over the code, and a new theme opens like an eye, in a few lines and never while typing |
 | Scroll-driven animations | The line below a heading shows how far that language is read. No scroll listener |
 | `@starting-style`, `linear()`, `sibling-index()` | All that springs, drops in or folds away is CSS. It loads a second after the start, and nothing moves for people who prefer that |
@@ -35,7 +35,7 @@ The whole app is one 37 kB page (gzipped). On a CPU slowed down 4x and simulated
 
 | Question | Compared | Outcome |
 |:--|:--|:--|
-| UI framework | Solid, Svelte | Solid: 14% fewer bytes, otherwise the same speed. The Svelte version is gone, see [why](docs/PERFORMANCE.md#solid-or-svelte-solid-for-its-size) |
+| UI framework | None, Solid, Svelte | None: 9 kB less than Solid, and an earlier first paint, see [why](docs/PERFORMANCE.md#ui-framework-none) |
 | Editor | Plain `<textarea>`, MicroLighter, CodeJar, prism-code-editor, CodeMirror 6, Ace, Monaco | Our own, on MicroLighter's tokenizer: 9 kB against 161 kB for CodeMirror and 710 kB for Monaco, and faster per key |
 | Painting colors | CSS custom highlights, spans | Spans: 14 ms per key instead of 24 |
 | Undo | The browser's own, ours | Ours: scripted native edits took 3.5 s on 2,000 lines |
@@ -84,7 +84,7 @@ npm run deploy   # build and upload to Cloudflare
 | `change` | The event after each edit |
 | `await el.check('return document.title')` | Runs the body of an async function inside the dot, once that shows the last edit. For feedback, not for grades: a dot can fake the answer |
 
-The page sets its height and its colors: `dot-sixteen { --bg: …; --text: … }`, see `packages/dot/src/dot-sixteen.css`. Without JavaScript the page shows the `<pre>` elements. The host has to send `Access-Control-Allow-Origin` for `/embed`, as `apps/dotsixteen/public/_headers` does.
+The page sets its height and its colors: `dot-sixteen { --bg: …; --text: … }`, see `packages/dot/src/tokens.css`. Without JavaScript the page shows the `<pre>` elements. The host has to send `Access-Control-Allow-Origin` for `/embed`, as `apps/dotsixteen/public/_headers` does.
 
 **With a content security policy** the element needs `script-src 'unsafe-inline' https://YOUR-HOST; worker-src blob: https://YOUR-HOST`, because a dot inherits the policy of the page. Where that is not possible, as in many an LMS, use the page. It only needs to be allowed in a frame:
 
@@ -125,7 +125,7 @@ It takes the part after `#` of any dot link.
 | `apps/dotsixteen/src/core/replay.ts` | The play key: types a dot again from its undo steps, see [how](docs/REPLAY.md) |
 | `apps/dotsixteen/src/core/options.ts` | The lists of options for values in CSS and HTML |
 | `apps/dotsixteen/src/core/keyboard.ts` | The symbols above an on-screen keyboard |
-| `apps/dotsixteen/src/solid` | The UI, in Solid |
+| `apps/dotsixteen/index.html`, `apps/dotsixteen/src/app.ts` | The page around the editors and the result: its markup, and what connects it |
 
 ## Fuzz tests
 

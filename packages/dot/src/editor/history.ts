@@ -1,7 +1,9 @@
 // Undo and redo, one stack for all editors of a dot. Not the browser's own, because in
 // Chrome that splits into single characters as soon as anything else on the page changes
 // while typing, and the scripted edits that feed it take seconds on a few thousand lines.
-// `joined`: is one step with the edit before it, which may be in another editor.
+import { most } from './most'
+
+/** `joined`: is one step with the edit before it, which may be in another editor. */
 export type Edit = { field: string; at: number; del: string; ins: string; time: number; open: boolean; joined?: boolean | 1 }
 
 const LIMIT = 10_000
@@ -150,10 +152,8 @@ export function createHistory() {
         const before = held?.text ?? known.get(field)!
         if (held?.edit) done.pop()
         const shortest = Math.min(text.length, before.length)
-        let start = 0
-        while (start < shortest && text[start] === before[start]) start++
-        let end = 0
-        while (end < shortest - start && text.at(-1 - end) === before.at(-1 - end)) end++
+        const start = most(shortest, (n) => text.slice(0, n) === before.slice(0, n))
+        const end = most(shortest - start, (n) => text.slice(text.length - n) === before.slice(before.length - n))
         const del = before.slice(start, before.length - end)
         const ins = text.slice(start, text.length - end)
         // A paste stays a step of its own; only single key presses join up.
