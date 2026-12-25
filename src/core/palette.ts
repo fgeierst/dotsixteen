@@ -8,6 +8,7 @@ import type { Dot } from './dot'
 import { element, icon, style, text } from './element'
 import css from './palette.css?inline'
 
+export { showErrors } from './errors'
 export { helpTyping } from './keyboard'
 export { addKnobs } from './knob'
 export { addOptions } from './options'

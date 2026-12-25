@@ -128,6 +128,11 @@ const VIEWS = {
     await editor(page, 'JS').fill('while (true) {}')
     await page.getByText('Stopped a loop').waitFor()
   },
+  'all of an error': async (page) => {
+    await editor(page, 'JS').fill('new Range().setStart(1)')
+    await page.locator('h2 .error').click()
+    await page.locator('.error-text').waitFor()
+  },
 }
 
 const MODES = {
@@ -456,7 +461,7 @@ describe('accessibility', { concurrency: 4 }, () => {
     })
 
     scenario('a stopped loop: again when the script changes, not with every other edit', async (page) => {
-      const loops = async () => (await spoken(page)).filter((m) => m === 'Stopped a loop that ran too long').length
+      const loops = async () => (await spoken(page)).filter((m) => m === 'JS line 1: Stopped a loop that ran too long').length
       const shown = page.getByText('Stopped a loop')
       await editor(page, 'JS').fill('while (true) {}')
       await shown.waitFor()

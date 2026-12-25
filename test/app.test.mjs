@@ -132,12 +132,110 @@ describe('app', { concurrency: 4 }, () => {
     await result(page).getByText('SecurityError null').waitFor()
   })
 
+  const fault = (page) => page.locator('h2 .error')
+  const marked = (page) => page.locator('.code-gutter b')
+
   scenario('an endless loop is stopped, reported, and can be fixed', async (page) => {
     await editor(page, 'JS').fill('document.body.append("before"); while (true) {}')
-    await page.getByText('Stopped a loop').waitFor()
-    assert.ok((await page.evaluate(() => window.spoken)).includes('Stopped a loop that ran too long'))
+    await page.locator('#js h2').getByText('Stopped a loop').waitFor()
+    await said(page, 'JS line 1: Stopped a loop that ran too long')
     await editor(page, 'JS').fill('let s = 0; for (const n of [1, 2]) for (let i = 0; i < 100; i++) s += n; document.body.append("sum " + s)')
     await result(page).getByText('sum 300').waitFor()
+    await fault(page).waitFor({ state: 'detached' })
+  })
+
+  scenario('an endless loop is reported even if the dot catches all errors', async (page) => {
+    await editor(page, 'JS').fill('let a\ntry { while (true) {} } catch {}')
+    await fault(page).getByText('Stopped a loop').waitFor()
+    assert.equal(await marked(page).textContent(), '2')
+  })
+
+  scenario('an error is in the heading and at its line, and goes when it is fixed', async (page) => {
+    const js = editor(page, 'JS')
+    await js.fill('const a = 1\n\nnope()')
+    await fault(page).waitFor()
+    assert.equal(await page.locator('#js h2 .error').textContent(), 'Line 3: nope is not defined')
+    assert.equal(await marked(page).textContent(), '3')
+    await said(page, 'JS line 3: nope is not defined')
+    // It moves with the code.
+    await js.evaluate((a) => a.setSelectionRange(0, 0))
+    await page.keyboard.press('Enter')
+    assert.equal(await marked(page).textContent(), '4')
+    // At once, and not after the next run.
+    await js.evaluate((a) => a.setSelectionRange(a.value.length, a.value.length))
+    await page.keyboard.press('Backspace')
+    assert.equal(await fault(page).count(), 0)
+    assert.equal(await marked(page).count(), 0)
+    await js.fill('const nope = 1\nnope')
+    await said(page, 'No more errors')
+    assert.equal((await page.evaluate(() => window.spoken.filter((s) => s.includes('nope')))).length, 1, 'said once')
+  })
+
+  scenario('an error waits for a pause in typing', async (page) => {
+    const js = await write(page, 'JS', '|', '')
+    await page.evaluate(() => {
+      window.typedAt = 0
+      window.shownAfter = []
+      document.addEventListener('input', () => (window.typedAt = performance.now()), true)
+      new MutationObserver(() => document.querySelector('h2 .error') && window.shownAfter.push(performance.now() - window.typedAt)).observe(document.querySelector('#js h2'), { childList: true })
+    })
+    await js.pressSequentially('docu.x', { delay: 120 })
+    await fault(page).getByText('docu is not defined').waitFor()
+    assert.ok((await page.evaluate(() => Math.min(...window.shownAfter))) > 450)
+  })
+
+  scenario('finds the line of errors of every kind, in pages that load and that are written', async (page) => {
+    const js = editor(page, 'JS')
+    await editor(page, 'HTML').fill('<p>\n</p>')
+    await editor(page, 'CSS').fill('p {\n}')
+    for (const [code, line, message] of [
+      ['const a = {\n  x: 1\n  y: 2 }', '3', "Unexpected identifier 'y'"],
+      ['\nPromise.reject(new Error("later"))', '2', 'later'],
+      ['\nfor (const a of [1]) a.b.c()', '2', "Cannot read properties of undefined (reading 'c')"],
+      ['\n\nJSON.parse("{")', '3', /JSON/],
+    ]) {
+      await js.fill(code)
+      const text = fault(page).locator('.message').getByText(message)
+      await text.waitFor()
+      assert.equal(await marked(page).textContent(), line, code)
+      await saved(page)
+      await page.reload()
+      await text.waitFor()
+      assert.equal(await marked(page).textContent(), line, `${code}, loaded`)
+    }
+  })
+
+  scenario('an error in a script of the HTML is in that heading', async (page) => {
+    await editor(page, 'HTML').fill('<script>\nzip()</script>')
+    await page.locator('#html .error').getByText('zip is not defined').waitFor()
+    assert.equal(await marked(page).count(), 0)
+  })
+
+  scenario('a click on an error goes to its line and shows all of it', async (page) => {
+    const js = editor(page, 'JS')
+    await js.fill(`${'// x\n'.repeat(90)}const c = document.createElement('canvas').getContext('2d')\nc.fillRect(1, 2, 3)${'\n// y'.repeat(60)}`)
+    await fault(page).waitFor()
+    await page.locator('.code-sheet').evaluate((e) => (e.scrollTop = 0))
+    // Also where another language is shown alone.
+    await press(page, 'CSS')
+    await fault(page).click()
+    await settled(page)
+    const all = page.locator('.error-text')
+    await all.waitFor()
+    assert.equal(await all.textContent(), "TypeError: Failed to execute 'fillRect' on 'CanvasRenderingContext2D': 4 arguments required, but only 3 present.")
+    assert.match(await js.evaluate((a) => a.value.slice(a.selectionStart)), /^fillRect\(1/)
+    assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'JS code')
+    const [mark, text] = [await marked(page).boundingBox(), await all.boundingBox()]
+    assert.ok(mark.y > 44 && mark.y + mark.height < 720, 'in view')
+    assert.ok(text.y >= mark.y + mark.height - 6 && text.y < mark.y + 60, 'below the line')
+    await page.keyboard.press('Escape')
+    await all.waitFor({ state: 'hidden' })
+  })
+
+  scenario('a message of the dot is only text', async (page) => {
+    await editor(page, 'JS').fill('parent.postMessage({ error: ["<img src=x onerror=alert(1)>", { a: 1 }] }, "*"); parent.postMessage(null, "*")')
+    await fault(page).getByText('<img src=x').waitFor()
+    assert.equal(await page.locator('h2 img').count(), 0)
   })
 
   scenario('a dot that focuses itself does not steal focus from the editor', async (page) => {
