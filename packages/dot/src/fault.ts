@@ -1,14 +1,13 @@
 // Reads an error of the dot: which language it is in, which line, and what it says. For errors.ts, which shows it.
 import type { Field } from './dot'
+import { CALL } from './guard.ts'
 import type { Frame } from './preview'
 
-/** What the loop guard puts in, see loops.ts. After it, a `}`. */
-const GUARD = '{__loop();'
 /** From a column in a line that runs to the one in the line as it was written. */
 export function columnOf(runs: string, written: string, column: number) {
   let at = 0
   for (let i = 0; i < Math.min(column, runs.length); ) {
-    if (runs.startsWith(GUARD, i)) i += GUARD.length
+    if (runs.startsWith(CALL, i)) i += CALL.length
     else if (runs[i++] === written[at]) at++
   }
   return at

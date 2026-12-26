@@ -1,5 +1,7 @@
 import type { Dot, Field } from '@dotsixteen/dot/dot'
 
+export const MAC = /Mac|iP/.test(navigator.platform)
+
 /** What an empty editor says. */
 export const PLACEHOLDERS: Record<Field, string> = { html: 'Start typing', css: 'Give it a look', js: 'Make it move', md: 'Say what it is' }
 

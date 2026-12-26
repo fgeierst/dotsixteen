@@ -1,15 +1,15 @@
 // Signing in to an account on AT Protocol, the one people have with Bluesky for example, and keeping the dots
-// there: when to sync, and what to say about it. How is in sync.ts. Loaded when someone is signed in, or wants
-// to. What it needs of the app is passed in: importing it would split the app bundle.
+// there: when to sync, and what to say about it. How is in sync.ts. Loaded when someone is signed in, or wants to.
 import { configureOAuth, createAuthorizationUrl, deleteStoredSession, finalizeAuthorization, getStoredSession, listStoredSessions, OAuthUserAgent, signOut, TokenRefreshError } from '@atcute/oauth-browser-client'
 import { AtError, linkOf, resolve, type Account } from './at'
 import type { App } from './commands'
-import type { Account as Saved } from './dots'
+import { dotUrl, isSignedIn, loadSource, recentDots, savedAccount, type Account as Saved } from './dots'
 import { closeOutside, element, style, text } from './element'
 import css from './account.css?inline'
 import { shareAll, sharesAll } from './sharing'
 import { SCOPE, SITE } from './site'
 import { Changed, createSync, dropDots } from './sync'
+import { atLink, currentDot } from './store'
 
 /** The dot to come back to after signing in. */
 const PENDING = 'signing-in'
@@ -97,8 +97,8 @@ async function call(agent: OAuthUserAgent, method: string, input: object): Promi
 }
 
 /** Its dots stay here, for the next login. */
-const markOut = (app: App) => {
-  const saved = app.savedAccount()
+const markOut = () => {
+  const saved = savedAccount()
   if (saved) localStorage.setItem('account', JSON.stringify({ ...saved, out: true }))
 }
 
@@ -150,7 +150,7 @@ async function sync(app: App, look: boolean): Promise<string> {
       problem = 'A dot is being edited somewhere else. Trying again soon.'
       timer = window.setTimeout(sync, PAUSE, app, true)
     } else problem = explain(error)
-    if (!agentOf()) markOut(app)
+    if (!agentOf()) markOut()
   }
   // Once, and not after every pause in typing.
   if (!problem) {
@@ -166,7 +166,7 @@ async function sync(app: App, look: boolean): Promise<string> {
 }
 
 /** This page's dot is a newer one now. */
-function again({ currentDot, dotUrl, session }: App) {
+function again({ session }: App) {
   const url = dotUrl(currentDot())
   if (!url || session.unsaved()) return
   history.replaceState({ id: currentDot() }, '', url)
@@ -188,33 +188,32 @@ let started = false
 export function start(app: App) {
   if (started) return
   started = true
-  const isOn = () => !!app.isSignedIn()
   addEventListener('dots', () => {
-    if (!isOn()) return
+    if (!isSignedIn()) return
     clearTimeout(timer)
     timer = window.setTimeout(sync, PAUSE, app, false)
   })
   addEventListener('visibilitychange', () => {
-    if (!isOn()) return
+    if (!isSignedIn()) return
     // If it does not get through, the next page does it.
     if (document.hidden) timer && void sync(app, false)
     else if (Date.now() - looked > LOOK_AGAIN) void sync(app, true)
   })
-  addEventListener('online', () => isOn() && void sync(app, true))
-  addEventListener('storage', ({ key, newValue }) => key === 'taken' && newValue?.startsWith(`${app.currentDot()} `) && again(app))
+  addEventListener('online', () => isSignedIn() && void sync(app, true))
+  addEventListener('storage', ({ key, newValue }) => key === 'taken' && newValue?.startsWith(`${currentDot()} `) && again(app))
   const before = localStorage.getItem('account-before')
-  if (before && before !== app.savedAccount()?.did) dropDots(app, before)
+  if (before && before !== savedAccount()?.did) dropDots(before)
   localStorage.removeItem('account-before')
   return sync(app, true)
 }
 
 /** A short link to the dot of this page, once the account has it as it is now. */
 export async function linkTo(app: App): Promise<string | undefined> {
-  const uri = await alone(() => open(app).push(app.currentDot()))
-  return uri && app.atLink(linkOf(uri))
+  const uri = await alone(() => open(app).push(currentDot()))
+  return uri && atLink(linkOf(uri))
 }
 
-async function signIn({ session, currentDot }: App, handle: string, share: boolean) {
+async function signIn({ session }: App, handle: string, share: boolean) {
   if (!LOCAL && location.origin !== SITE) throw new Problem(`Logging in only works at ${SITE}`)
   const identifier = handle.trim().replace(/^@/, '')
   if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(identifier)) throw new Problem('Enter your whole handle, such as you.bsky.social.')
@@ -233,10 +232,10 @@ async function signIn({ session, currentDot }: App, handle: string, share: boole
 }
 
 async function leave(app: App) {
-  const saved = app.savedAccount()
+  const saved = savedAccount()
   const problem = await sync(app, false)
   await alone(async () => {
-    if (saved) dropDots(app, saved.did)
+    if (saved) dropDots(saved.did)
     localStorage.removeItem('account')
     shareAll(false, false)
   })
@@ -300,9 +299,9 @@ export function openAccount(app: App, note = '') {
 
   const showLogin = () => {
     title.textContent = 'Log in with AT Protocol'
-    const field = element('input', { id: 'account-handle', name: 'handle', autocomplete: 'username', autocapitalize: 'none', spellcheck: false, required: true, placeholder: 'you.bsky.social', value: app.savedAccount()?.handle ?? '' })
+    const field = element('input', { id: 'account-handle', name: 'handle', autocomplete: 'username', autocapitalize: 'none', spellcheck: false, required: true, placeholder: 'you.bsky.social', value: savedAccount()?.handle ?? '' })
     // After a login that has ended it is as it was.
-    const { box, el: choice } = createChoice(!!app.savedAccount() && sharesAll())
+    const { box, el: choice } = createChoice(!!savedAccount() && sharesAll())
     const form = element('form', {}, element('label', { htmlFor: field.id }, 'Your handle'), field, choice, element('button', { className: 'key ink' }, 'Log in'))
     form.addEventListener('submit', (e) => {
       e.preventDefault()
@@ -311,7 +310,7 @@ export function openAccount(app: App, note = '') {
         say('Going to the server of your account…')
       }).then(() => status.classList.contains('problem') && field.focus())
     })
-    const count = app.recentDots().filter(({ id }) => app.loadSource(id)?.time === undefined).length
+    const count = recentDots().filter(({ id }) => loadSource(id)?.time === undefined).length
     body.replaceChildren(
       element('p', {}, 'Keeps your dots in your own account, such as the one you have with Bluesky. You find them there on every device.'),
       element('p', {}, element('strong', {}, 'All your dots become public'), text(`${count ? `, also ${count === 1 ? 'the one' : `the ${count}`} in this browser` : ''}. Every edit does too, a few seconds later. Others may keep copies, even after you delete a dot.`)),
@@ -328,7 +327,7 @@ export function openAccount(app: App, note = '') {
     })
     title.textContent = 'Your account'
     body.replaceChildren(
-      element('p', {}, text('Logged in as '), element('strong', {}, `@${app.savedAccount()!.handle}`)),
+      element('p', {}, text('Logged in as '), element('strong', {}, `@${savedAccount()!.handle}`)),
       element('p', {}, 'Your dots are in this account, and everyone can read them. Deleting a dot here deletes it there.'),
       choice,
       element('p', {}, 'Logging out takes them out of this browser. They stay in the account.'),
@@ -344,7 +343,7 @@ export function openAccount(app: App, note = '') {
   const show = () => {
     // What was pressed goes away with the rest.
     const inside = body.contains(document.activeElement)
-    if (app.isSignedIn()) showAccount()
+    if (isSignedIn()) showAccount()
     else showLogin()
     if (inside) body.querySelector<HTMLElement>('input, .key')!.focus()
   }

@@ -3,7 +3,7 @@
 // Escape and Back, and returns the focus. The search is a combobox: the focus stays in the field.
 // Also what is offered after copying the link, because those are commands too.
 import type { App } from './commands'
-import type { Dot } from '@dotsixteen/dot/dot'
+import { FIELDS, LABELS, type Dot } from '@dotsixteen/dot/dot'
 import { closeOutside, element, icon, style, text } from './element'
 import { showErrors } from './errors'
 import { copyMarkdown, openFile, openInCodePen, pickFile, saveHtml } from './files'
@@ -19,13 +19,20 @@ import { isShared, share } from './sharing'
 import { applyTheme, currentTheme, type Theme } from './theme'
 import { watchSlowInteractions } from '@dotsixteen/dot/slow'
 import { version } from '../../../../package.json'
+import { deleteDot, dotUrl, isSignedIn, loadSource, recentDots, savedAccount } from './dots'
+import { copiedLink, copyLink } from './session'
+import { currentDot, linkedSteps, previewLink } from './store'
+import { tintAsApp } from './tint'
+import { transition } from './transition'
+import { MAC, locOf } from './ui'
+import { decodeDot } from '@dotsixteen/dot/codec'
 
 /** All that the editors can do without at the start. */
 export function addExtras(app: App) {
   addReplay(app, addKnobs(app))
   addOptions(app)
   addFormatting(app, endReplay)
-  helpTyping(app)
+  helpTyping()
   followCursor()
   showErrors(app)
   watchSlowInteractions()
@@ -98,19 +105,19 @@ const THEMES: Record<Theme, { title: string; option: string; icon: string }> = {
   dark: { title: 'Dark theme', option: 'Dark', icon: 'M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.500 10.500' },
 }
 
-const codeOf = ({ FIELDS, LABELS }: App, dot: Dot): Code[] => FIELDS.map((f) => ({ label: LABELS[f], text: dot[f], lower: dot[f].toLowerCase() }))
+const codeOf = (dot: Dot): Code[] => FIELDS.map((f) => ({ label: LABELS[f], text: dot[f], lower: dot[f].toLowerCase() }))
 
 /** The code of the recent dots, by id. Unpacked when it is first needed, and again when a dot has changed. */
 const unpacked = new Map<string, { url: string; code: Code[] }>()
 
-const isStale = ({ dotUrl }: App, id: string) => unpacked.get(id)?.url !== dotUrl(id)
+const isStale = (id: string) => unpacked.get(id)?.url !== dotUrl(id)
 
-async function unpack(app: App, id: string): Promise<Code[]> {
-  const url = app.dotUrl(id)
+async function unpack(id: string): Promise<Code[]> {
+  const url = dotUrl(id)
   const known = unpacked.get(id)
   if (!url || known?.url === url) return known?.code ?? []
-  const dot = await app.decodeDot(url.slice(url.indexOf('=') + 1)).catch(() => null) // Damaged: only its title is found.
-  const code = dot ? codeOf(app, dot) : []
+  const dot = await decodeDot(url.slice(url.indexOf('=') + 1)).catch(() => null) // Damaged: only its title is found.
+  const code = dot ? codeOf(dot) : []
   unpacked.set(id, { url, code })
   return code
 }
@@ -139,7 +146,7 @@ function timeAgo(time: number): string {
   return unit === 'day' && count === 1 ? 'yesterday' : `${count} ${unit}${count > 1 ? 's' : ''} ago`
 }
 
-const dotsOf = ({ recentDots, currentDot, dotUrl, session }: App): Item[] =>
+const dotsOf = ({ session }: App): Item[] =>
   recentDots().map(({ id, title, time }) => ({
     key: id,
     title: title || 'Untitled',
@@ -200,10 +207,10 @@ function recentCommands(app: App): Item[] {
   return [all[0], ...lookUp(), ...recent.slice(0, RECENT)]
 }
 
-const isKept = ({ currentDot, recentDots }: App) => recentDots().some(({ id }) => id === currentDot())
+const isKept = () => recentDots().some(({ id }) => id === currentDot())
 
 const commandsOf = (app: App): Item[] => {
-  const { FIELDS, LABELS, MAC, history, session, layout, tell, move, previewLink } = app
+  const { history, session, layout, tell, move } = app
   const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!
   const done = (message: string | void) => message && tell(message)
   /** Moves the divider by keys: it knows its limits, and saves. Without dragging: for voice control, and for hands that cannot. */
@@ -216,7 +223,7 @@ const commandsOf = (app: App): Item[] => {
       tell(`${name} enlarged`)
     } }]
   }
-  const theme = (to: Theme) => ({ title: THEMES[to].title, icon: THEMES[to].icon, words: 'theme: switch appearance color mode', run: () => (switchTheme(app, to), tell(`Theme: ${to}`)) })
+  const theme = (to: Theme) => ({ title: THEMES[to].title, icon: THEMES[to].icon, words: 'theme: switch appearance color mode', run: () => (switchTheme(to), tell(`Theme: ${to}`)) })
   return [
     { title: 'New dot', icon: ICONS.plus, words: 'create', url: () => './', run: () => leave(app) },
     ...lookUp(),
@@ -230,12 +237,12 @@ const commandsOf = (app: App): Item[] => {
     ...(history.can('undo') ? [{ title: 'Undo', icon: ICONS.undo, hint: MAC ? '⌘ Z' : 'Ctrl Z', run: () => move('undo') }] : []),
     ...(history.can('redo') ? [{ title: 'Redo', icon: ICONS.redo, hint: MAC ? '⇧ ⌘ Z' : 'Shift Ctrl Z', run: () => move('redo') }] : []),
     ...(canReplay() ? [{ title: 'Replay', icon: ICONS.play, words: 'play session time history', run: playReplay }] : []),
-    ...(hasReplay(app) ? [isShared(app.currentDot())
+    ...(hasReplay(app) ? [isShared(currentDot())
       ? { title: 'Stop sharing replay', icon: ICONS.undo, words: 'undo steps history deleted text private privacy off disable link account atproto', run: () => setSharing(app, false) }
       : { title: 'Share replay', icon: ICONS.undo, words: 'undo steps history on enable link account atproto', run: () => setSharing(app, true) }] : []),
     { title: 'Format code', icon: ICONS.lines, hint: MAC ? '⌘ S' : 'Ctrl S', words: 'tidy beautify prettier indent clean', run: () => formatCode(app) },
     { title: 'Rename this dot', icon: ICONS.pencil, words: 'title', run: () => find<HTMLInputElement>('.title').select() },
-    ...(isKept(app) ? [{ title: 'Delete this dot', icon: ICONS.trash, words: 'remove trash', run: () => deleteThis(app) }] : []),
+    ...(isKept() ? [{ title: 'Delete this dot', icon: ICONS.trash, words: 'remove trash', run: () => deleteThis(app) }] : []),
     ...FIELDS.map((f) => ({ title: `Go to ${LABELS[f]}`, icon: ICONS.go, words: 'focus', run: () => layout.go(f, true) })),
     { title: 'Go to Result', icon: ICONS.go, words: 'focus', run: () => layout.go('result', true) },
     ...enlarge('code', 'ArrowRight', 'ArrowUp'),
@@ -243,7 +250,7 @@ const commandsOf = (app: App): Item[] => {
     theme('system'),
     theme('light'),
     theme('dark'),
-    { title: app.isSignedIn() ? 'Your account' : LOGIN, icon: ICONS.account, words: 'atproto bluesky sign in sign out logout sync publish account', run: () => app.account() },
+    { title: isSignedIn() ? 'Your account' : LOGIN, icon: ICONS.account, words: 'atproto bluesky sign in sign out logout sync publish account', run: () => app.account() },
     { title: 'dotsixteen on GitHub', icon: ICONS.out, words: 'source about', run: () => open(GITHUB, '_blank', 'noopener') },
   ]
 }
@@ -259,15 +266,15 @@ async function fork({ history, session, showTitle, tell }: App) {
 }
 
 /** Whether this dot has steps of one's own to share, or its record has some. */
-const hasReplay = ({ currentDot, history, loadSource }: App) => !!history.can('undo') || !!loadSource(currentDot())?.replay
+const hasReplay = ({ history }: App) => !!history.can('undo') || !!loadSource(currentDot())?.replay
 
 function setSharing(app: App, on: boolean) {
-  if (!share(app.currentDot(), on)) return app.session.report('Not changed: the browser does not allow storage'), false
+  if (!share(currentDot(), on)) return app.session.report('Not changed: the browser does not allow storage'), false
   app.tell(on ? 'This dot is shared with its replay' : 'This dot is shared without its replay')
   return true
 }
 /** What sharing the replay means. The same whether it is on or off. */
-const meaning = ({ history, isSignedIn }: App) => {
+const meaning = ({ history }: App) => {
   const count = history.can('undo')
   const steps = count ? `your ${count} ${count === 1 ? 'step' : 'steps'}` : 'how you made it'
   return isSignedIn()
@@ -275,7 +282,7 @@ const meaning = ({ history, isSignedIn }: App) => {
     : `Whoever has the link can then watch ${steps}.`
 }
 
-const switchTheme = ({ transition, tintAsApp }: App, to: Theme) => transition('theme', () => {
+const switchTheme = (to: Theme) => transition('theme', () => {
   applyTheme(to)
   tintAsApp()
 })
@@ -286,7 +293,7 @@ async function leave({ session }: App) {
 }
 
 /** Goes on in a new dot. Back returns to this one: its link is still in the history of the tab. */
-async function deleteThis({ session, deleteDot, currentDot }: App) {
+async function deleteThis({ session }: App) {
   // So that no save is left that would bring it back.
   await session.save()
   deleteDot(currentDot())
@@ -409,7 +416,7 @@ function createDots() {
         if (!found.length || !target.isConnected) return
         target.append(draw(found))
         const [html, css, js] = found.map((c) => c.text)
-        target.parentElement!.querySelector('.loc')!.textContent = app.locOf({ html, css, js })
+        target.parentElement!.querySelector('.loc')!.textContent = locOf({ html, css, js })
       })
     }
   }, { scrollMargin: '100px' } as IntersectionObserverInit)
@@ -473,9 +480,9 @@ function createDots() {
   /** Then shows what the code adds, without moving the selection. */
   const searchCode = async () => {
     unpacking = true
-    const dots = app.recentDots()
+    const dots = recentDots()
     for (const id of unpacked.keys()) if (!dots.some((d) => d.id === id)) unpacked.delete(id)
-    for (const { id } of dots) await unpack(app, id)
+    for (const { id } of dots) await unpack(id)
     unpacking = false
     if (!dialog.open) return
     search(keyOf(items[active]))
@@ -487,8 +494,8 @@ function createDots() {
     let option = known.get(key)
     if (!option) {
       const { key: id, icon: path, hint } = item
-      const here = !!id && id === app.currentDot()
-      option = element('div', { id: `palette-${encodeURIComponent(key)}`, role: 'option' }, path ? icon(path) : picture(() => unpack(app, id!)), element('span', { className: 'text' }))
+      const here = !!id && id === currentDot()
+      option = element('div', { id: `palette-${encodeURIComponent(key)}`, role: 'option' }, path ? icon(path) : picture(() => unpack(id!)), element('span', { className: 'text' }))
       if (here) option.ariaCurrent = 'page'
       if (hint) option.append(path ? element('span', { className: 'hint' }, hint) : facts(hint))
       known.set(key, option)
@@ -498,7 +505,7 @@ function createDots() {
 
   /** Selects the item with this key, or else the first. */
   const search = (key = '') => {
-    if (!unpacking && /^\s*[^\s>]/.test(input.value) && app.recentDots().some(({ id }) => isStale(app, id))) void searchCode()
+    if (!unpacking && /^\s*[^\s>]/.test(input.value) && recentDots().some(({ id }) => isStale(id))) void searchCode()
     const { groups, terms } = find(app, input.value)
     items = groups.flatMap((g) => g.items)
     options = items.map(optionOf)
@@ -525,7 +532,7 @@ function createDots() {
 
   /** The recent commands, this dot, and the others. They look like the results of the search. */
   const showTiles = () => {
-    const { session, currentDot, recentDots, deleteDot, dotUrl, FIELDS } = app
+    const { session } = app
     const tile = (pic: Element, title: string, run: () => unknown, url: () => string | undefined, ...rest: HTMLElement[]) => {
       const button = element('button', { type: 'button', className: 'tile' }, pic, element('span', { className: 'text' }, highlight(title, [])), ...rest)
       button.addEventListener('click', (e) => {
@@ -567,7 +574,7 @@ function createDots() {
     const dots = recentDots()
     const here = dots.find(({ id }) => id === currentDot())
     if (here || FIELDS.some((f) => session.dot[f].trim())) {
-      const current = tile(picture(() => codeOf(app, session.dot)), session.dot.title || 'Untitled', () => {}, () => undefined, facts('Open now'))
+      const current = tile(picture(() => codeOf(session.dot)), session.dot.title || 'Untitled', () => {}, () => undefined, facts('Open now'))
       current.ariaCurrent = 'page'
       const copy = element('button', { type: 'button', title: 'Continue in a copy' }, 'Fork')
       copy.addEventListener('click', () => {
@@ -584,16 +591,16 @@ function createDots() {
     for (const { id, title, time } of dots) {
       if (id === currentDot()) continue
       const when = element('time', { dateTime: new Date(time).toISOString() }, timeAgo(time))
-      rows.push(removable(id, title || 'Untitled', tile(picture(() => unpack(app, id)), title || 'Untitled', () => session.open(id), () => dotUrl(id), facts(when))))
+      rows.push(removable(id, title || 'Untitled', tile(picture(() => unpack(id)), title || 'Untitled', () => session.open(id), () => dotUrl(id), facts(when))))
     }
     recent.rows.replaceChildren(...rows)
     none.hidden = !!dots.length
     browse.querySelector('select')!.value = currentTheme()
-    where.textContent = app.isSignedIn() ? 'Public, in your account' : 'Kept only in this browser'
-    browse.querySelector('.login')!.textContent = app.isSignedIn() ? nameOf(app) : LOGIN
+    where.textContent = isSignedIn() ? 'Public, in your account' : 'Kept only in this browser'
+    browse.querySelector('.login')!.textContent = isSignedIn() ? nameOf() : LOGIN
     browse.querySelector('.sync')!.textContent = app.syncing
-    keys.textContent = app.MAC ? '⌘ K' : 'Ctrl K'
-    hint.textContent = `${app.MAC ? 'Command' : 'Control'} Enter opens a dot in a new tab`
+    keys.textContent = MAC ? '⌘ K' : 'Ctrl K'
+    hint.textContent = `${MAC ? 'Command' : 'Control'} Enter opens a dot in a new tab`
   }
 
   addEventListener('sync', () => (browse.querySelector('.sync')!.textContent = app?.syncing ?? ''))
@@ -644,7 +651,7 @@ function createDots() {
   }
 }
 
-const nameOf = (app: App) => `@${app.savedAccount()!.handle}`
+const nameOf = () => `@${savedAccount()!.handle}`
 
 /** Below the pictures, for what is seldom needed. The theme is only here and in the search. */
 function createEnd(app: () => App, close: () => void) {
@@ -659,12 +666,12 @@ function createEnd(app: () => App, close: () => void) {
     close()
     app().account()
   })
-  return element('div', { className: 'end' }, file, createThemeSelect(app), element('a', { href: GITHUB }, 'GitHub'), element('span', { className: 'version' }, `v${version.replace(/\.0$/, '')}`), login, element('span', { className: 'sync', role: 'status' }))
+  return element('div', { className: 'end' }, file, createThemeSelect(), element('a', { href: GITHUB }, 'GitHub'), element('span', { className: 'version' }, `v${version.replace(/\.0$/, '')}`), login, element('span', { className: 'sync', role: 'status' }))
 }
 
-function createThemeSelect(app: () => App) {
+function createThemeSelect() {
   const select = element('select', {}, ...Object.entries(THEMES).map(([value, { option }]) => element('option', { value }, option)))
-  select.addEventListener('change', () => switchTheme(app(), select.value as Theme))
+  select.addEventListener('change', () => switchTheme(select.value as Theme))
   return element('label', {}, 'Theme', select)
 }
 
@@ -682,12 +689,12 @@ function dress() {
 
 /** The short link, or one with the steps. Nothing, if the address is the best there is. */
 export const betterLink = async (app: App) =>
-  (app.isSignedIn() && (await app.loadAccount().then((m) => m.linkTo(app)).catch(() => undefined))) || replayLink(app)
+  (isSignedIn() && (await import('./account').then((m) => m.linkTo(app)).catch(() => undefined))) || replayLink(app)
 
 /** After copying: says so, and offers other ways to share. */
 export function offerMore(app: App, done: string) {
-  const { session, tell, previewLink } = app
-  const link = done.startsWith('Link') ? app.copiedLink() : ''
+  const { session, tell } = app
+  const link = done.startsWith('Link') ? copiedLink() : ''
   // One of them was to copy something else. The focus stays where it is.
   if (!link && more?.open) {
     more.ariaLabel = more.querySelector('h2')!.textContent = done
@@ -725,7 +732,7 @@ export function offerMore(app: App, done: string) {
       if (saved) tell(saved)
     }),
     row(ICONS.copy, 'Copy as Markdown', () => markdown(app)),
-    ...(app.isSignedIn() ? [] : [row(ICONS.account, 'Log in, for short links', () => {
+    ...(isSignedIn() ? [] : [row(ICONS.account, 'Log in, for short links', () => {
       close()
       app.account()
     })]),
@@ -738,8 +745,8 @@ export function offerMore(app: App, done: string) {
     const isLonger = !qr && qrCode(link.split('&steps=')[0])
     notes.replaceChildren(...[
       `Whoever opens it sees the result first${link.includes('#at=') ? ', always as you have it now' : ''}. What they change is their own copy.`,
-      app.linkedSteps() && !hasReplay(app) && 'They can also replay it.',
-      !qr && `This link is too long for a QR code${isLonger ? ' with the replay' : ''}.${isLonger || app.isSignedIn() ? '' : ' Log in for a short one, which fits.'}`,
+      linkedSteps() && !hasReplay(app) && 'They can also replay it.',
+      !qr && `This link is too long for a QR code${isLonger ? ' with the replay' : ''}.${isLonger || isSignedIn() ? '' : ' Log in for a short one, which fits.'}`,
     ].filter((note) => !!note).map((note) => element('p', {}, note as string)))
     dialog.querySelector('.qr')?.remove()
     if (qr) ways.before(qr)
@@ -759,13 +766,13 @@ export function offerMore(app: App, done: string) {
 
 /** Whether the replay goes along. Copies the link again, at once: Safari only allows that on the click. */
 function createSwitch(app: App, onCopy: (done: string, link: string) => void) {
-  const box = element('input', { id: 'share-replay', type: 'checkbox', role: 'switch', checked: isShared(app.currentDot()) })
+  const box = element('input', { id: 'share-replay', type: 'checkbox', role: 'switch', checked: isShared(currentDot()) })
   box.setAttribute('aria-describedby', 'share-replay-note')
   box.addEventListener('change', async () => {
     const on = box.checked
     if (!setSharing(app, on)) return void (box.checked = !on)
     let link = ''
-    const done = await app.copyLink(app.session, async () => (link = (await betterLink(app)) || location.href))
+    const done = await copyLink(app.session, async () => (link = (await betterLink(app)) || location.href))
     // Not if it was changed again meanwhile.
     if (box.checked !== on) return
     // Else the old one would be taken for this.

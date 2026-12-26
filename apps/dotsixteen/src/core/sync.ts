@@ -1,12 +1,14 @@
 // Keeps the dots in this browser and those in the account the same. localStorage stays what the app works
 // with, so it starts at once and works offline; the account is what lasts. A dot has the same id in both.
-// What it needs of the app is passed in: importing it would split the app bundle.
 import { findRecord, fromRecord, hasReplay, listRecords, stepsOf, toRecord, uriOf, type DotRecord, type Listed } from './at'
 import type { App } from './commands'
-import type { Entry, Source } from './dots'
+import { dotUrl, loadSource, recentDots, saveSource, type Entry, type Source } from './dots'
 import { isShared, setDone, setShared, waiting } from './sharing'
 import { COLLECTION } from './site'
-import type { Dot } from '@dotsixteen/dot/dot'
+import { FIELDS, type Dot } from '@dotsixteen/dot/dot'
+import { currentDot, packDot } from './store'
+import { run } from '@dotsixteen/dot/background'
+import { decodeDot } from '@dotsixteen/dot/codec'
 
 /** Servers take records of up to 1 MB. */
 const MAX_RECORD = 1_000_000
@@ -60,15 +62,14 @@ function drop(id: string) {
 }
 
 /** Signing out, or into another account: its dots stay there, and leave this browser. Those with edits that are not there yet stay here too. */
-export function dropDots({ recentDots, loadSource }: App, did: string) {
+export function dropDots(did: string) {
   for (const { id, time } of recentDots()) {
     const source = loadSource(id)
     if (source?.cid && !source.fork && source.time === time && !!source.replay === isShared(id) && source.uri.startsWith(uriOf(did, ''))) drop(id)
   }
 }
 
-export function createSync(app: App, { did, pds, call }: Remote) {
-  const { recentDots, loadSource, saveSource, currentDot, session, dotUrl, decodeDot, packDot, history, run, FIELDS } = app
+export function createSync({ session, history }: App, { did, pds, call }: Remote) {
   const same = (a: Dot, b: Dot) => a.title === b.title && FIELDS.every((f) => a[f] === b[f])
 
   /** Its record in this account. */

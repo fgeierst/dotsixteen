@@ -177,8 +177,9 @@ export type Session = ReturnType<typeof createSession>
 /** Safari only lets a page copy right when it is clicked. So it gets a promise of what is still being made. */
 export const copy = (text: Promise<string>) => navigator.clipboard.write([new ClipboardItem({ 'text/plain': text })])
 
+let copied = ''
 /** The link that was copied last. */
-export let copiedLink = ''
+export const copiedLink = () => copied
 
 /** `better` finds a better link, if there is one. Returns what was done, to be announced. Nothing, if it failed: then the session has reported it. */
 export async function copyLink(session: Session, better: () => Promise<string | void>): Promise<string | void> {
@@ -187,9 +188,9 @@ export async function copyLink(session: Session, better: () => Promise<string | 
     await copy(session.save().then(async (saved) => {
       unsaved = !saved
       if (unsaved) throw new Error('Not saved')
-      return (copiedLink = (await better()) || location.href)
+      return (copied = (await better()) || location.href)
     }))
-    return copiedLink.length > LONG_LINK ? 'Link copied. It is long: some apps may cut it off' : 'Link copied'
+    return copied.length > LONG_LINK ? 'Link copied. It is long: some apps may cut it off' : 'Link copied'
   } catch {
     if (!unsaved) session.report('Not copied: copy the address bar instead')
   }

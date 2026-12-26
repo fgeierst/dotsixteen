@@ -1,8 +1,22 @@
 // Builds the app. For <dot-sixteen> and the page for embedding see vite.embed.config.ts.
 import { createHash } from 'node:crypto'
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, type Plugin, type Rolldown } from 'vite'
 import { SCOPE, SITE } from './apps/dotsixteen/src/core/site.ts'
 import { dot, licenses } from './packages/dot/build/plugins.ts'
+
+/**
+ * What loads later may import from the entry like from any file. But in the page the entry has no address, and as a file it
+ * would run twice. So it leaves its exports in a global, and the imports become reads of that. They are copies: export no `let`.
+ */
+function shareEntry(entry: Rolldown.OutputChunk, files: (Rolldown.OutputChunk | Rolldown.OutputAsset)[]) {
+  const name = entry.fileName.split('/').at(-1)!
+  entry.code = entry.code.replace(/export\s*\{([^}]*)\};?\s*$/, (_, names) => `globalThis.entry={${names.replace(/([\w$]+) as ([\w$]+)/g, '$2:$1')}};`)
+  for (const file of files) {
+    if (file.type !== 'chunk' || !file.imports.includes(entry.fileName)) continue
+    file.code = file.code.replace(/import\s*\{([^}]*)\}\s*from\s*"\.\/([^"]+)"/g, (all, names, from) => from === name ? `const{${names.replaceAll(' as ', ':')}}=globalThis.entry` : all)
+    if (file.code.includes(name)) throw new Error(`${file.fileName} still imports the entry, which is in the page`)
+  }
+}
 
 /** Put the entry JS and CSS into index.html: one request instead of a chain of two. */
 const inlineEntry = (): Plugin => ({
@@ -27,6 +41,7 @@ const inlineEntry = (): Plugin => ({
         if (js?.type !== 'chunk') return tag
         if (js.imports.length) throw new Error(`The entry needs ${js.imports}, so it cannot go into the page`)
         delete bundle[file]
+        shareEntry(js, Object.values(bundle))
         // Lazy chunks are named relative to the entry, which now lives in the page.
         const code = js.dynamicImports.reduce((c, f) => c.replaceAll(`./${f.split('/').at(-1)}`, `/${f}`), js.code)
           // Vite fills this in later, but only in chunks that still exist. Ours have nothing to preload.
@@ -80,7 +95,7 @@ export default defineConfig({
   build: {
     outDir: '../../dist',
     emptyOutDir: true,
-    modulePreload: { polyfill: false },
+    modulePreload: false,
     rolldownOptions: {
       input: { index: 'apps/dotsixteen/index.html', sw: 'apps/dotsixteen/src/sw.ts' },
       // A service worker has a fixed address, at the top: it only gets to see what is below it.

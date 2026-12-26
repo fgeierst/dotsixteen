@@ -5,13 +5,14 @@ import { element, style, text } from './element'
 import css from './errors.css?inline'
 import { find, moved, type Found } from '@dotsixteen/dot/fault'
 import type { Frame } from '@dotsixteen/dot/preview'
+import { LABELS } from '@dotsixteen/dot/dot'
 
 /** While someone types, things are half-written. Errors wait for a pause as long as this. */
 const QUIET = 500
 /** An error that comes late, as after a fetch, is gone for a moment whenever the script runs again. */
 const GONE = 1000
 
-export function showErrors({ session, layout, LABELS, tell }: App) {
+export function showErrors({ session, layout, tell }: App) {
   style(css)
   const sheet = document.querySelector<HTMLElement>('.code-sheet')!
   const area = sheet.querySelector<HTMLTextAreaElement>('#js textarea')!

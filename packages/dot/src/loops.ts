@@ -1,5 +1,5 @@
 import { parse, type Node } from 'acorn'
-import { GUARD } from './guard.ts'
+import { CALL } from './guard.ts'
 
 const tryParse = (code: string, sourceType: 'script' | 'module' = 'script'): Node | undefined => {
   try {
@@ -20,7 +20,7 @@ export function guardLoops(code: string): string {
     const value = todo.pop()
     if (!value || typeof value !== 'object') continue
     const { type, body } = value as Node & { body: Node }
-    if (/^(While|DoWhile|For|ForIn|ForOf)Statement$/.test(type)) inserts.push([body.start, `{${GUARD}();`], [body.end, '}'])
+    if (/^(While|DoWhile|For|ForIn|ForOf)Statement$/.test(type)) inserts.push([body.start, CALL], [body.end, '}'])
     for (const child of Object.values(value)) todo.push(child)
   }
   let out = ''

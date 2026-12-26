@@ -1,8 +1,8 @@
 // Help for an on-screen keyboard: a layout for less room, and the keys that it lacks. Loads with the dots, a second
 // after the start, because most people have no such keyboard.
-import type { App } from './commands'
 import { element, icon, style } from './element'
 import css from './keyboard.css?inline'
+import { replace } from '@dotsixteen/dot/editor/keys'
 
 /** The symbols, by language. The last ones stay when suggestions cover the others. */
 const KEYS = { html: '/=".><', css: '{}:;#-', js: '{}(=;.', md: '#-*`[(' }
@@ -12,7 +12,7 @@ const NAMES: Record<string, string> = {
 }
 const HIDE = 'M6 9l6 6 6-6'
 
-export function helpTyping({ replace }: App) {
+export function helpTyping() {
   style(css)
   const app = document.querySelector<HTMLElement>('#app')!
   const code = document.querySelector('.code-sheet')!

@@ -1,5 +1,5 @@
 // Reads published dots from AT Protocol: whose server has it, and what is in it. No login, no library.
-// Loaded when a link needs it. It must not import from the entry, which is inlined in the page.
+// Loaded when a link needs it.
 import type { Dot, Field } from '@dotsixteen/dot/dot'
 import type { Source } from './dots'
 import { COLLECTION } from './site'

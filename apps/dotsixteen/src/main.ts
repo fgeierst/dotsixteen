@@ -5,18 +5,18 @@ import './core/notify'
 import { mount } from './app'
 import { afterPaint, mark } from '@dotsixteen/dot/perf'
 import type { Dot } from '@dotsixteen/dot/dot'
-import { openChannel, VIEW } from './core/mirror'
+import { VIEW } from './core/mirror'
 import { randomName } from './core/name'
-import { createPreview } from '@dotsixteen/dot/preview'
 import { isKnown, isPublishedLink, loadDot, resumeDot } from './core/store'
-import { tintAsApp, tintAsDot } from './core/tint'
+import { tintAsApp } from './core/tint'
 
 const app = document.getElementById('app')!
 const params = new URLSearchParams(location.hash.slice(1))
 const view = params.get(VIEW)
 
-if (view) (await import('./core/follow')).follow(app, view, { openChannel, createPreview: (host, onStale) => createPreview(host, onStale, { onBackground: tintAsDot }), param: VIEW })
-else await edit()
+// Not awaited here: what loads later imports from this file, so it would wait for this, and this for it.
+if (view) void import('./core/follow').then((m) => m.follow(app, view))
+else void edit()
 
 async function edit() {
   let dot: Dot | null = null

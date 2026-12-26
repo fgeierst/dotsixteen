@@ -1,7 +1,8 @@
 // The preview tab: only the result, live, for as long as an editor in this browser has the dot open.
-// Loaded on demand. It must not import from the entry, which is inlined in the page, so that hands over what is needed.
-import type { Message, openChannel } from './mirror'
-import type { createPreview } from '@dotsixteen/dot/preview'
+// Loaded on demand.
+import { openChannel, VIEW, type Message } from './mirror'
+import { tintAsDot } from './tint'
+import { createPreview } from '@dotsixteen/dot/preview'
 import css from './follow.css?inline'
 
 /** How long an editor gets to answer. A later answer still works. */
@@ -11,7 +12,7 @@ const NO_EDITOR = `<style>${css}</style><main class="no-editor"><h1>This preview
 <p>It shows a dot while that is open in another tab of this browser. To share a dot, use “Copy link” in the editor.</p>
 <a class="key ink" href="./">New dot</a></main>`
 
-export function follow(host: HTMLElement, id: string, tools: { openChannel: typeof openChannel; createPreview: typeof createPreview; param: string }) {
+export function follow(host: HTMLElement, id: string) {
   let channel: BroadcastChannel
   let preview: ReturnType<typeof createPreview> | undefined
   /** The question that is still open. */
@@ -33,12 +34,12 @@ export function follow(host: HTMLElement, id: string, tools: { openChannel: type
         clearTimeout(timer)
         if (host.childElementCount) document.ariaNotify(`Now showing ${data.render.title || 'Untitled'}`)
         host.innerHTML = '<main class="preview"></main>'
-        preview = tools.createPreview(host.firstElementChild as HTMLElement, ask)
+        preview = createPreview(host.firstElementChild as HTMLElement, ask, { onBackground: tintAsDot })
       }
       preview.render(data.render)
     } else if ('moved' in data) {
       channel.close()
-      history.replaceState(null, '', `#${tools.param}=${data.moved}`)
+      history.replaceState(null, '', `#${VIEW}=${data.moved}`)
       connect(data.moved)
     } else if (!preview) return
     else if ('title' in data) setTitle(data.title)
@@ -49,7 +50,7 @@ export function follow(host: HTMLElement, id: string, tools: { openChannel: type
     }
   }
   const connect = (id: string) => {
-    channel = tools.openChannel(id)
+    channel = openChannel(id)
     channel.onmessage = onMessage
     ask()
   }

@@ -28,7 +28,6 @@ const TARGET = ['chrome150', 'firefox150', 'safari26.5']
 
 /**
  * Vite wraps every import() to preload what it needs. Ours need nothing, so leave the helper out.
- * Only the entry may use import(): with a second user the helper becomes a file of its own, and the entry no longer fits in the page.
  */
 const noPreload = (): Plugin => ({
   name: 'no-preload',

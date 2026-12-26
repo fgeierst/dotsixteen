@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import * as fc from 'fast-check'
 import { format } from '../packages/dot/src/format.ts'
-import { follow } from '../apps/dotsixteen/src/core/formatting.ts'
+import { follow } from '../apps/dotsixteen/src/core/caret.ts'
 import { check, mostlyChecked } from './fuzz.mjs'
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
