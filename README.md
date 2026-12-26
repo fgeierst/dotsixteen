@@ -120,6 +120,7 @@ It takes the part after `#` of any dot link.
 | `packages/dot/src/file.ts` | Dots as HTML files and as Markdown |
 | `apps/dotsixteen/src/core/dots.ts` | The recent dots and their undo steps, in `localStorage` |
 | `packages/dot/src/editor/history.ts` | Undo and redo: one stack per dot, across its editors |
+| `packages/dot/src/steps.ts` | Packs undo steps small enough for a link, see [how](docs/STEPS.md). Not used by the app yet |
 | `apps/dotsixteen/src/core/layout.ts` | The sheet, the result and the divider |
 | `apps/dotsixteen/src/core/knob.ts`, `apps/dotsixteen/src/core/knob.css` | The two knobs, the numbers in dots, and all that moves |
 | `apps/dotsixteen/src/core/replay.ts` | The play key: types a dot again from its undo steps, see [how](docs/REPLAY.md) |
@@ -140,6 +141,7 @@ It takes the part after `#` of any dot link.
 | `test/fuzz-format.test.mjs` | Formatting any piece of code changes only whitespace, and the cursor stays at its character |
 | `test/fuzz-loops.test.mjs` | Code with the loop guard behaves the same, and the guard runs once per round |
 | `test/fuzz-types.test.mjs` | At every dot, in whatever half-written code, the question for its type gets an answer, and soon |
+| `test/fuzz-steps.test.mjs` | Packed undo steps come back the same; those that were cut off or belong to another text are refused |
 
 Search longer, with other cases, for example before a release:
 

@@ -149,6 +149,6 @@ They are used for the two jumps, where all of the code changes at once: it is wi
 
 ## Open questions
 
-1. **Should a replay be shareable?** It is probably what people will ask for next, but the steps would make links longer, and they show what the author deleted. Suggestion: wait until replays are used.
+1. **Should a replay be shareable?** It is probably what people will ask for next, but the steps would make links longer, and they show what the author deleted. Suggestion: wait until replays are used. The length is no longer in the way, see [STEPS.md](STEPS.md).
 2. **Should undo store times from now on?** They cannot be added later for old sessions. Suggestion: no, as long as an even speed looks good.
 3. **Is 60 s the right limit?** Only trying it will tell. Dragging the knob already is the way to skip ahead.
