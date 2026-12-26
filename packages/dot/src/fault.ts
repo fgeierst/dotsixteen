@@ -2,16 +2,13 @@
 import type { Field } from './dot'
 import type { Frame } from './preview'
 
-/** What the loop guard puts in, see loops.ts. After it, a `}`. */
-const GUARD = '{__loop();'
+/** What the loop guard puts in, see loops.ts. */
+const GUARDS = /__loop\(\),|if\(__loop\(\)\);else /g
 /** From a column in a line that runs to the one in the line as it was written. */
 export function columnOf(runs: string, written: string, column: number) {
-  let at = 0
-  for (let i = 0; i < Math.min(column, runs.length); ) {
-    if (runs.startsWith(GUARD, i)) i += GUARD.length
-    else if (runs[i++] === written[at]) at++
-  }
-  return at
+  let at = column
+  for (const { index, 0: guard } of runs.matchAll(GUARDS)) if (index < column) at -= Math.min(guard.length, column - index)
+  return Math.min(at, written.length)
 }
 
 /** Where a line of the old text begins in the new one. Nothing if that line was edited. */

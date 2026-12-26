@@ -122,6 +122,14 @@ scenario('errors, suggestions and the way out by keyboard', '/two', async (page)
   assert.notEqual(await page.evaluate(() => document.activeElement.shadowRoot?.activeElement?.localName), 'textarea')
 })
 
+scenario('running a dot needs no worker', '/two', async (page) => {
+  // Not typed: the suggestions in the JS editor do need one.
+  await page.evaluate(() => { document.querySelector('dot-sixteen').dot = { html: '<p>', js: `let n = 0; for (const x of [1, 2]) while (n < 5) n += x; document.querySelector('p').textContent = 'sum ' + n` } })
+  assert.equal(await check(page, `return document.querySelector('p').textContent`), 'sum 5')
+  await page.waitForTimeout(700)
+  assert.equal(page.workers().length, 0)
+})
+
 scenario('removed, put back and moved', '/two', async (page) => {
   await replace(page, 'HTML', '<p>kept</p>')
   await page.evaluate(() => { window.el = document.querySelector('dot-sixteen'); window.pending = window.el.check('await new Promise(() => {})').catch((e) => e.message); })
@@ -146,20 +154,40 @@ scenario('a link that holds no dot leaves the content of the page', '/bad', asyn
   assert.ok(await page.getByRole('link', { name: 'two' }).isVisible())
 })
 
-scenario('without eval, the worker parses', '/no-eval', async (page) => {
+scenario('without eval, dots run the same', '/no-eval', async (page) => {
   await replace(page, 'JS', `document.querySelector('p').textContent = await 'module'`)
   assert.equal(await check(page, `return document.querySelector('p').textContent`), 'module')
   await replace(page, 'JS', `document.querySelector('p').textContent = 'script'; while (true);`)
   await page.getByText('Stopped a loop that ran too long').waitFor()
-  // Half-typed: the last good result stays for a while.
   assert.equal(await check(page, `return document.querySelector('p').textContent`), 'script')
+  // Half-typed: the last good result stays for a while.
+  await check(page, 'self.mark = 1')
+  const stays = () => page.evaluate(async () => {
+    const el = document.querySelector('dot-sixteen')
+    const live = () => el.shadowRoot.querySelector('iframe:not([inert])')
+    const was = live()
+    const began = performance.now()
+    while (live() === was) await new Promise(requestAnimationFrame)
+    return performance.now() - began
+  })
+  for (const broken of ['let a = {', 'import a from "a"; let b = {', 'await 1; let c = {']) {
+    const [time] = await Promise.all([stays(), replace(page, 'JS', broken)])
+    assert.ok(time > 500, `${broken} after ${time} ms`)
+  }
+  // Only parsed, and not run, outside of the dot.
+  for (const [i, js] of ['}; LEAK; {', 'await 1; LEAK', 'import "data:text/javascript,LEAK"; LEAK'].entries()) {
+    await replace(page, 'JS', `${js.replaceAll('LEAK', 'try { parent.leak = 1 } catch {}')} // ${i}`)
+    await check(page, 'return 1')
+  }
+  assert.equal(await page.evaluate(() => window.leak), undefined)
 })
 
-scenario('without eval and the worker, dots still run', '/no-worker', async (page) => {
+scenario('without eval and the worker, dots still run, and loops are stopped', '/no-worker', async (page) => {
   await replace(page, 'JS', `document.querySelector('p').textContent = await 'module'`)
   assert.equal(await check(page, `return document.querySelector('p').textContent`), 'module')
-  await replace(page, 'JS', `document.querySelector('p').textContent = 'script'`)
+  await replace(page, 'JS', `document.querySelector('p').textContent = 'script'; while (true);`)
   assert.equal(await check(page, `return document.querySelector('p').textContent`), 'script')
+  await page.getByText('Stopped a loop that ran too long').waitFor()
 })
 
 scenario('where no scripts may run, it says so, and the code still shows', '/strict', async (page) => {

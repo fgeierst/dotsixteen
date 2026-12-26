@@ -11,7 +11,6 @@ import { createEditor } from './editor/editor'
 import editorCss from './editor/editor.css?inline'
 import { createHistory } from './editor/history'
 import { find } from './fault'
-import { parsing } from './parsing'
 import type { Frame } from './preview'
 import { createRunner, type Runner } from './runner'
 import tokens from './tokens.css?inline'
@@ -196,7 +195,6 @@ export class DotSixteen extends HTMLElement {
       onRender: () => showError(),
       onError: showError,
       before: ANSWER,
-      parsing: parsing(),
       signal,
     })
   }
