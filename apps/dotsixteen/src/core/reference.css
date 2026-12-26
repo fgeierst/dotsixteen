@@ -1,0 +1,105 @@
+/* Added by reference.ts when a page of MDN is first opened. */
+#mdn {
+  --mark: var(--on);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--case);
+  z-index: 3;
+  > header { flex: none; display: flex; gap: 0.5rem; padding: 0.5rem; .key { padding: 0; } }
+  .name {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 0 0.75rem;
+    border-radius: 0.5rem;
+    background: var(--panel);
+    color: var(--text);
+    color-scheme: dark;
+    > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    h2 { font-size: 1rem; line-height: 1.5rem; font-weight: 400; }
+    p { color: var(--muted); font-size: 0.75rem; line-height: 1rem; }
+  }
+}
+#mdn .page {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--muted) transparent;
+  padding: 1rem 1rem 3rem;
+  background: var(--bg);
+  overflow-wrap: anywhere;
+  &:focus-visible { outline-offset: -2px; }
+  /* Without weight, so that the space between two blocks wins. */
+  :where(p, ul, ol, dl, figure, pre, h3, h4, h5, h6) { margin: 0; }
+  :is(h3, h4, h5, h6) { font: inherit; font-weight: 700; }
+  > * + * { margin-top: 1rem; }
+  > :first-child { margin-top: 0; }
+  h3 { margin-top: 2rem; }
+  :is(h4, h5, h6) { margin-top: 1.5rem; }
+  :is(ul, ol) { padding-left: 1.5rem; }
+  :is(li, dd, blockquote, .card) > * + *, li + li { margin-top: 0.5rem; }
+  dt { margin-top: 1rem; font-weight: 700; }
+  dd { margin: 0.25rem 0 0; padding-left: 1rem; }
+  blockquote { margin: 0; }
+  a { color: inherit; text-underline-offset: 0.1875rem; &:hover { text-decoration-thickness: 2px; } }
+  /* Marks code in a sentence, not one in a block. */
+  :not(pre) > code { padding: 0 0.25rem; border-radius: 0.25rem; background: var(--mark); }
+  code, kbd { font: inherit; }
+  dt code { font-weight: 700; }
+  img { max-width: 100%; height: auto; background: #fff; }
+  .card { padding: 0.75rem; border: 1px solid var(--line); border-radius: 0.5rem; }
+  .quiet { color: var(--muted); }
+  .small { color: var(--muted); font-size: 0.75rem; line-height: 1rem; }
+  .failed { color: var(--error); }
+  .word { min-height: 3rem; text-decoration: underline; text-underline-offset: 0.1875rem; }
+}
+#mdn pre {
+  line-height: 1.5rem;
+  white-space: pre-wrap;
+  tab-size: 2;
+  b { font-weight: inherit; }
+  .comment { color: var(--muted); }
+  :is(.keyword, .constant, .color) { color: var(--js); }
+  :is(.string, .tag) { color: var(--html); }
+  .property { color: var(--css); }
+}
+#mdn .page > pre, #mdn :is(li, dd) > pre { padding-left: 1rem; border-left: 1px solid var(--line); }
+#mdn .sample { display: block; width: 100%; border: 0; border-radius: 0.5rem; background: #fff; color-scheme: light; }
+/* One of several values to try. */
+#mdn .try {
+  display: block;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  text-align: start;
+  &:focus-visible { outline-offset: -2px; }
+  @media (hover: hover) { &:hover { background: var(--on); } }
+  /* Its own colors would not show on this. */
+  &[aria-pressed='true'] { background: var(--text); color: var(--bg); b { color: inherit; } }
+  @media (forced-colors: active) { &[aria-pressed='true'] { outline: 2px solid Highlight; outline-offset: -2px; } }
+  pre { line-height: inherit; }
+}
+#mdn .table {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--muted) transparent;
+  &:focus-visible { outline-offset: 0; }
+  table { border-collapse: collapse; min-width: 100%; }
+  :is(th, td) { padding: 0.5rem 0.75rem 0.5rem 0; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; }
+  th { font-weight: 400; }
+  thead th { font-weight: 700; vertical-align: bottom; }
+  &.support { :is(th, td) { font-size: 0.75rem; line-height: 1rem; overflow-wrap: normal; } tbody th { min-width: 7rem; } }
+}
+
+/* In the place of the result, so that there are never more than two panes. The code stays where it is. */
+#app[data-reading]:not([data-wide]) .app { position: relative; }
+#app:not([data-wide]) #mdn { position: absolute; inset: 0 0 auto; height: var(--tall); }
+#app[data-wide] #mdn { grid-area: 1 / -2 / -1 / -1; }
+#app[data-reading] .preview { visibility: hidden; }

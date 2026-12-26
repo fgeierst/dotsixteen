@@ -11,7 +11,7 @@ import { replace } from '@dotsixteen/dot/editor/keys'
 import { splice } from '@dotsixteen/dot/editor/splice'
 import { marking } from '@dotsixteen/dot/editor/editor'
 import { GROUPS } from '@dotsixteen/dot/editor/grammars'
-import { learnColors } from '@dotsixteen/dot/editor/tokenize'
+import { learnColors, tokenize } from '@dotsixteen/dot/editor/tokenize'
 import { PLAY } from './ui'
 import type { Layout } from './layout'
 import { copiedLink, copyLink, type Session } from './session'
@@ -29,7 +29,7 @@ type Shell = {
   move: (action: 'undo' | 'redo') => void
   fork: () => void
 }
-const shared = { splice, PLAY, transition, tintAsApp, atLink, isSignedIn, loadSource, packDot, savedAccount, saveSource, copiedLink: () => copiedLink, learnColors, marking, GROUPS, FIELDS, LABELS, MAC, copyLink, currentDot, decodeDot, deleteDot, dotUrl, previewLink, recentDots, replace, run }
+const shared = { loadReference: () => import('./reference'), splice, PLAY, transition, tintAsApp, atLink, isSignedIn, loadSource, packDot, savedAccount, saveSource, copiedLink: () => copiedLink, learnColors, tokenize, marking, GROUPS, FIELDS, LABELS, MAC, copyLink, currentDot, decodeDot, deleteDot, dotUrl, previewLink, recentDots, replace, run }
 export type App = Shell & typeof shared & {
   /** Opens the login, or the account. */
   account: (note?: string) => void

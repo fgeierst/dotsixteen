@@ -349,7 +349,7 @@ describe('accessibility', { concurrency: 4 }, () => {
     scenario('fork, save and copy', async (page) => {
       await makeDot(page, 'Tree', '<p>1</p>')
       await leaveClipboard(page)
-      assert.equal(await byLogo(page), 'Search dots and commands')
+      assert.equal(await byLogo(page), 'Search dots, commands and MDN')
       await tabTo(page, 'Fork')
       assert.equal(await keys(page, 'Enter'), 'dotsixteen, dots')
       await said(page, 'Forked')
@@ -479,7 +479,7 @@ describe('accessibility', { concurrency: 4 }, () => {
       await leaveClipboard(page)
       const back = async (from) => {
         await search(page)
-        assert.equal(await whereAmI(page), 'Search dots and commands')
+        assert.equal(await whereAmI(page), 'Search dots, commands and MDN')
         assert.equal(await keys(page, 'Escape'), from)
       }
       await editor(page, 'CSS').focus()

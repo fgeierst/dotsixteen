@@ -1,6 +1,7 @@
 // Builds the app. For <dot-sixteen> and the page for embedding see vite.embed.config.ts.
 import { createHash } from 'node:crypto'
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, type Plugin, type PreviewServer, type ViteDevServer } from 'vite'
+import { answer } from './apps/dotsixteen/src/server.ts'
 import { SCOPE, SITE } from './apps/dotsixteen/src/core/site.ts'
 import { licenses, names, noPreload, reducedGrammars, TARGET, types } from './packages/dot/build/plugins.ts'
 
@@ -74,9 +75,18 @@ const clientMetadata = (): Plugin => ({
   },
 })
 
+/** Answers /mdn while developing, as Cloudflare does for the site. */
+const mdn = (): Plugin => {
+  const use = ({ middlewares }: Pick<ViteDevServer | PreviewServer, 'middlewares'>) => void middlewares.use('/mdn', async (req, res) => {
+    const response = await answer(new Request(`http://localhost/mdn${req.url}`, { method: req.method }))
+    res.writeHead(response.status, Object.fromEntries(response.headers)).end(await response.text())
+  })
+  return { name: 'mdn', configureServer: use, configurePreviewServer: use }
+}
+
 export default defineConfig({
   root: 'apps/dotsixteen',
-  plugins: [clientMetadata(), noPreload(), names(), types(), reducedGrammars(), licenses('uqr'), process.env.NO_INLINE ? null : inlineEntry(), offlineFiles()],
+  plugins: [mdn(), clientMetadata(), noPreload(), names(), types(), reducedGrammars(), licenses('uqr'), process.env.NO_INLINE ? null : inlineEntry(), offlineFiles()],
   build: {
     outDir: '../../dist',
     emptyOutDir: true,

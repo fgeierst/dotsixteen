@@ -112,6 +112,8 @@
 }
 
 #palette-list:not([hidden]) { display: flex; flex-direction: column; padding-bottom: 0.5rem; scroll-padding: 0.5rem; > * { flex: none; } }
+/* Above the pictures there is only the word at the caret. */
+#palette-list:has(~ .browse:not([hidden])) { flex: none; }
 .heading {
   display: flex;
   flex-wrap: wrap;
