@@ -24,13 +24,79 @@ The whole app is one 23 kB page (gzipped). On a CPU slowed down 4x and simulated
 | A spare iframe, ready before it is needed | JS edits show in about 55 ms, down from 166 |
 | `<iframe sandbox>` as a picture | The recent dots show what they look like, without storing or making images. Their scripts do not run |
 | `BroadcastChannel` | The full-page result in another tab follows edits, without a server |
-| `import()` when needed | Suggestions and Emmet (37 kB), types for the JS (63 kB), formatting (24 kB), the dots and their search, with loading and saving files and the QR code (28 kB), and the account (13 kB) stay out of the startup |
+| `import()` when needed | Suggestions and Emmet (39 kB), types for the JS (63 kB), formatting (24 kB), the dots and their search, with loading and saving files and the QR code (30 kB), and the account (12 kB) stay out of the startup, see [what loads when](#what-loads-when) |
 | A service worker | After one visit the app opens without a connection, and paints in 88 ms instead of 152 with one |
 | View transitions | The result slides over the code, and a new theme opens like an eye, in a few lines and never while typing |
 | Scroll-driven animations | The line below a heading shows how far that language is read. No scroll listener |
 | `@starting-style`, `linear()`, `sibling-index()` | All that springs, drops in or folds away is CSS. It loads a second after the start, and nothing moves for people who prefer that |
 | Anchor positioning | Suggestions stick to their word, the cable to its number and the share menu to its key, while the code scrolls |
 | `<dialog>`, `popover`, subgrid, container queries, `field-sizing`, `ariaNotify`, CSS nesting, `light-dark()` | Things that used to need libraries or a lot of code |
+
+## What loads when
+
+```text
+Gzipped. One █ is 2 kB.
+
+AT THE START
+│
+└─ index.html            22.8 kB  ███████████▍      the only request before the first paint
+   ├─ the editors           ~4.7  typing, keys, undo and redo
+   ├─ highlighting          ~4.2  tokenizer and grammars
+   ├─ the page              ~3.6  layout, divider, bar, commands
+   ├─ saving                ~3.6  the link, the recent dots, the session
+   ├─ CSS                   ~2.8
+   ├─ the result            ~2.5  runner, preview, patching
+   └─ markup, the rest      ~1.4
+
+BY ITSELF, ONCE THE PAGE STANDS
+│
+├─ after 0.5 s
+│  └─ worker             38.7 kB  ███████████████████▍
+│     ├─ acorn             ~36.6  parses JS, to stop endless loops
+│     └─ our own            ~2.1  packs links and undo steps
+│
+├─ after 1 s
+│  ├─ palette            30.0 kB  ███████████████
+│  │  ├─ dots and search    ~7.4
+│  │  ├─ CSS, the rest      ~6.2  also all that moves
+│  │  ├─ knobs              ~4.1  with the names of colors
+│  │  ├─ QR code            ~4.1  uqr
+│  │  ├─ files              ~2.1  HTML and Markdown, in and out
+│  │  ├─ replay             ~1.8
+│  │  ├─ lists of options   ~1.9
+│  │  ├─ errors             ~1.3
+│  │  └─ touch keys, format ~1.2  the command; the formatter is below
+│  ├─ list                9.6 kB  ████▊             names and values of HTML and CSS
+│  └─ sharing             0.6 kB  ▎
+│
+└─ after 1 s, if signed in, or on login
+   ├─ account            11.9 kB  █████▉
+   │  ├─ OAuth              ~6.0  @atcute/oauth-browser-client
+   │  ├─ login and menu     ~3.1
+   │  └─ sync               ~2.2
+   └─ at                  1.6 kB  ▊                 reads records of AT Protocol
+
+WHEN IT IS NEEDED
+│
+├─ an editor has the focus, but not in the first second
+│  └─ complete           29.1 kB  ██████████████▌   needs list, see above
+│     ├─ Emmet             ~25.5
+│     └─ suggestions        ~3.6  and arrow keys from editor to editor
+├─ the JS editor has the focus
+│  └─ types              63.2 kB  ███████████████████████████████▋
+│     ├─ table             ~54.5  the browser's types, from TypeScript
+│     └─ engine             ~8.7  finds out what a value is
+├─ Ctrl/⌘ S
+│  └─ format             24.5 kB  ████████████▎     js-beautify
+├─ a link to a published dot
+│  └─ at                  1.6 kB  ▊                 as above
+└─ the result in a tab of its own
+   └─ follow              0.8 kB  ▍
+```
+
+With a mouse, a new dot starts with the focus in the HTML editor, so there `complete` comes after 1 s too. On the first visit the service worker starts after that second and fetches all of these files for use without a connection, about 230 kB. Later visits take them from there.
+
+Measured in version 0.24.0. The files are exact, what is in them (~) is their share of the minified code.
 
 ## What we tried, and measured against
 
