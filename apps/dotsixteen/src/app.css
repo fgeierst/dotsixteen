@@ -55,7 +55,7 @@ input, button {
 button { cursor: pointer; }
 svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
-/* It goes down when pressed. Its border shows where high contrast drops backgrounds. */
+/* It goes down when pressed, see knob.css. Its border shows where high contrast drops backgrounds. */
 .key {
   display: grid;
   place-items: center;
@@ -68,7 +68,6 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   box-shadow: 0 3px var(--edge);
   color: var(--text);
   text-decoration: none;
-  &:active { translate: 0 2px; box-shadow: 0 1px var(--edge); }
   /* Already down. */
   &[aria-disabled='true'] { translate: 0 3px; box-shadow: none; svg { opacity: 0.35; } }
   svg { width: 1.25rem; }
@@ -238,10 +237,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   height: 3rem;
   font-size: 0.75rem;
   line-height: 1rem;
-  user-select: none;
-  touch-action: none;
-  cursor: grab;
-  &::before { content: ''; width: 1.75rem; height: 1.75rem; border: 1px solid #0000; border-radius: 50%; background: radial-gradient(circle at 50% 18%, var(--text) 9%, #0000 11%) var(--key); rotate: var(--turn, 0deg); }
+  &::before { content: ''; width: 1.75rem; height: 1.75rem; border: 1px solid #0000; border-radius: 50%; background: radial-gradient(circle at 50% 18%, var(--text) 9%, #0000 11%) var(--key); }
 }
 /* Belongs to the knob. Without steps it keeps its place, so that the first edit moves nothing. */
 .play {
