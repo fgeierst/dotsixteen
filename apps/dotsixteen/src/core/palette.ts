@@ -12,8 +12,7 @@ import { helpTyping } from './keyboard'
 import { addKnobs } from './knob'
 import { addOptions } from './options'
 import css from './palette.css?inline'
-import { addReplay, canReplay, endReplay, playReplay } from './replay'
-export { replayLink } from './replay'
+import { addReplay, canReplay, endReplay, playReplay, replayLink, shareHistory, sharesHistory } from './replay'
 import { applyTheme, currentTheme, type Theme } from './theme'
 import { watchSlowInteractions } from '@dotsixteen/dot/slow'
 
@@ -190,6 +189,9 @@ const commandsOf = (app: App): Item[] => {
     ...(history.can('undo') ? [{ title: 'Undo', icon: ICONS.undo, hint: MAC ? '⌘ Z' : 'Ctrl Z', run: () => move('undo') }] : []),
     ...(history.can('redo') ? [{ title: 'Redo', icon: ICONS.redo, hint: MAC ? '⇧ ⌘ Z' : 'Shift Ctrl Z', run: () => move('redo') }] : []),
     ...(canReplay() ? [{ title: 'Replay', icon: ICONS.play, words: 'play session time history', run: playReplay }] : []),
+    sharesHistory()
+      ? { title: 'Stop sharing history', icon: ICONS.undo, words: 'undo steps replay deleted text private privacy off disable link account atproto', run: () => setSharing(app, false) }
+      : { title: 'Share history', icon: ICONS.undo, words: 'undo steps replay on enable link account atproto', run: () => setSharing(app, true) },
     { title: 'Format code', icon: ICONS.lines, hint: MAC ? '⇧ ⌥ F' : 'Shift Alt F', words: 'tidy beautify prettier indent clean', run: () => formatCode(app, FORMATTED) },
     { title: 'Rename this dot', icon: ICONS.pencil, words: 'title', run: () => find<HTMLInputElement>('.title').select() },
     ...(isKept(app) ? [{ title: 'Delete this dot', icon: ICONS.trash, words: 'remove trash', run: () => deleteThis(app) }] : []),
@@ -203,6 +205,12 @@ const commandsOf = (app: App): Item[] => {
     { title: app.isSignedIn() ? 'Your account' : LOGIN, icon: ICONS.account, words: 'atproto bluesky sign in sign out logout sync publish account', run: () => app.account() },
     { title: 'dotsixteen on GitHub', icon: ICONS.out, words: 'source about', run: () => open(GITHUB, '_blank', 'noopener') },
   ]
+}
+
+function setSharing({ savedAccount, session, tell }: App, on: boolean) {
+  if (!shareHistory(on, !!savedAccount())) session.report('Not changed: the browser does not allow storage')
+  else if (on) tell('History is shared again: with links, and in your account from the next edit of a dot')
+  else tell(savedAccount() ? 'History is no longer shared, and is taken out of your account' : 'History is no longer shared')
 }
 
 const switchTheme = ({ transition, tintAsApp }: App, to: Theme) => transition('theme', () => {
@@ -612,13 +620,21 @@ function dress() {
   dressed = true
 }
 
+/** The short link, or one with the steps. Nothing, if the address is the best there is. */
+export const betterLink = async (app: App) =>
+  (app.isSignedIn() && (await app.loadAccount().then((m) => m.linkTo(app)).catch(() => undefined))) || replayLink(app)
+
+/** Whether the link that was copied brings the history. A short one does if its record has it. */
+const bringsHistory = ({ copiedLink, linkedSteps }: App) =>
+  copiedLink().includes('&steps=') || (copiedLink().includes('#at=') && canReplay() && (sharesHistory() || !!linkedSteps()))
+
 /** After copying: says so, and offers other ways to share. */
 export function offerMore(app: App, done: string) {
   const { session, tell, previewLink } = app
   // One of them was to copy something else. The focus stays where it is.
   if (popover?.matches(':popover-open')) {
     popover.ariaLabel = popover.querySelector('h2')!.textContent = done
-    popover.querySelector('p')?.remove()
+    popover.querySelectorAll('p').forEach((p) => p.remove())
     return
   }
   dress()
@@ -634,7 +650,8 @@ export function offerMore(app: App, done: string) {
   const result = element('a', { href: previewLink(), target: '_blank', rel: 'noopener', title: 'Follows your edits while this editor is open' }, icon(ICONS.out), 'Open result in a new tab')
   result.addEventListener('click', close)
   popover = element('section', { className: 'more', popover: 'auto', ariaLabel: done }, heading,
-    ...(done.startsWith('Link') ? [element('p', {}, `Whoever opens it sees the result first${app.copiedLink().includes('#at=') ? ', always as you have it now' : ''}. What they change is their own copy.${app.copiedLink().includes('&steps=') ? ' They can also replay your steps, and see what you deleted.' : ''}`)] : []),
+    ...(done.startsWith('Link') ? [element('p', {}, `Whoever opens it sees the result first${app.copiedLink().includes('#at=') ? ', always as you have it now' : ''}. What they change is their own copy.`)] : []),
+    ...(done.startsWith('Link') && bringsHistory(app) ? [element('p', {}, 'They can also replay the history, and see what was deleted. “Stop sharing history” in the search leaves it out.')] : []),
     ...('share' in navigator ? [row(ICONS.send, 'Send with another app', async () => {
       close()
       await navigator.share({ title: session.dot.title, url: done.startsWith('Link') ? app.copiedLink() : location.href }).catch(() => {}) // Canceled.

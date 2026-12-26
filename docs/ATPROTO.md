@@ -4,6 +4,7 @@ Whoever logs in keeps all dots in an AT Protocol account of their own, the kind 
 Without a login nothing changes: dots are in this browser, and in links that hold the code.
 
 **Records are public.** So logging in makes all dots public, and the login says that before anything is sent. There are no private dots in an account; whoever needs one logs out.
+**So is their history**, with what was deleted, unless [that is turned off](STEPS.md#turning-it-off).
 
 ## How it works
 
@@ -46,11 +47,14 @@ Each write names the version it replaces, so nothing that is newer gets overwrit
     { "name": "script.js", "contents": "…" },
     { "name": "README.md", "contents": "…" }
   ],
+  "steps": "1…",
   "forkedFrom": { "uri": "at://…", "cid": "…" },
   "createdAt": "…",
   "updatedAt": "…"
 }
 ```
+
+`steps` is the history, [packed](STEPS.md), and may be missing, as in older records.
 
 We looked for one to reuse, in December 2026:
 

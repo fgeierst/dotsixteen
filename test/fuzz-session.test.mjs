@@ -255,7 +255,7 @@ async function simulate(actions, stats) {
       const from = dots.get(page.dot).versions.length - 1
       const id = page.dot
       const huge = typed.html.includes(HUGE)
-      void page.scope.App.copyLink(page.session).then((said) => {
+      void page.scope.App.copyLink(page.session, async () => {}).then((said) => {
         if (said !== 'Link copied' || huge || page.dot !== id || tab.page !== page || dots.get(id).shared) return
         // KNOWN LIMIT: Back or another dot during the save, and the address that is copied is the other dot's.
         if (page.wentBack || tab.leaving) return void stats.copiedElsewhere++

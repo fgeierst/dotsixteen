@@ -124,7 +124,7 @@ async function sync(app: App, look: boolean): Promise<string> {
     if (look) tell(app, 'Syncing…')
     await app.session.saveAll()
     const { reload, large } = await alone(async () => {
-      const { pull, pushAll } = open(app)
+      const { pull, pushAll, removeHistory } = open(app)
       let reload = look && await pull()
       const large = await pushAll().catch(async (error) => {
         if (!(error instanceof Changed)) throw error
@@ -132,6 +132,7 @@ async function sync(app: App, look: boolean): Promise<string> {
         reload = await pull() || reload
         return pushAll()
       })
+      await removeHistory()
       return { reload, large }
     })
     if (look) looked = Date.now()
@@ -158,6 +159,16 @@ function again({ currentDot, dotUrl, session }: App) {
   const url = dotUrl(currentDot())
   if (!url || session.unsaved()) return
   history.replaceState({ id: currentDot() }, '', url)
+  // On leaving, the session saves the steps of the text before. These came with the new one.
+  const key = `undo:${currentDot()}`
+  const steps = localStorage.getItem(key)
+  const keep = () => {
+    try {
+      if (steps) localStorage.setItem(key, steps)
+    } catch {} // Full. The dot is there.
+  }
+  addEventListener('pagehide', keep)
+  addEventListener('visibilitychange', keep)
   location.reload()
 }
 
@@ -279,6 +290,7 @@ export function openAccount(app: App, note = '') {
     body.replaceChildren(
       element('p', {}, 'Keeps your dots in your own account, such as the one you have with Bluesky. You find them there on every device.'),
       element('p', {}, element('strong', {}, 'All your dots become public'), text(`${count ? `, also ${count === 1 ? 'the one' : `the ${count}`} in this browser` : ''}. Every edit does too, a few seconds later. Others may keep copies, even after you delete a dot.`)),
+      ...(localStorage.getItem('history') ? [] : [element('p', {}, 'The history of each dot goes along, and shows what you deleted. “Stop sharing history” in the search leaves it out.')]),
       form,
     )
   }

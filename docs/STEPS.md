@@ -63,7 +63,20 @@ Copy link gives `#dot=…&steps=…`, so whoever opens it can replay the dot. Th
 - **If they do not fit**, or are damaged, it is a link without a replay.
 - **They show what was deleted**, such as a password that was pasted by mistake. What follows on Copy link says so.
 
-**Short links** to an account (`#at=…`) have no steps yet. They could go into the record, as an optional text in `lexicons/dot.json`. But dots are synced without anyone pressing Copy link, and records are public, so that would publish what was deleted from every dot.
+## In an account
+
+The record of a dot has the steps too, as `steps` in `lexicons/dot.json`, so short links (`#at=…`) can be replayed the same way. One's own other devices get them back as undo steps.
+
+- **Records are public, and dots are synced without anyone pressing Copy link.** So this publishes what was deleted from every dot. The login says so before anything is sent.
+- **Without steps** a record is as good as before: if they do not fit the text, or would make it larger than 1 MB, they are left out.
+
+## Turning it off
+
+**Stop sharing history**, in the search, keeps the steps out of links and records. It also takes them out of the records that have them. They stay in this browser, for undo and the play key.
+
+- Links that were copied before keep their steps, and others may have kept copies of a record.
+- It is kept in this browser. Another device that still shares puts the steps of a dot back into the account with its next edit there.
+- **Share history** turns it on again. Each dot gets its steps with its next edit.
 
 ## Try it
 

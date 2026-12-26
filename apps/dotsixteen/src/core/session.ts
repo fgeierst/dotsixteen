@@ -189,13 +189,13 @@ export const copy = (text: Promise<string>) => navigator.clipboard.write([new Cl
 export let copiedLink = ''
 
 /** `better` finds a better link, if there is one. Returns what was done, to be announced. Nothing, if it failed: then the session has reported it. */
-export async function copyLink(session: Session, better?: () => Promise<string | undefined>): Promise<string | void> {
+export async function copyLink(session: Session, better: () => Promise<string | void>): Promise<string | void> {
   let unsaved = false
   try {
     await copy(session.save().then(async (saved) => {
       unsaved = !saved
       if (unsaved) throw new Error('Not saved')
-      return (copiedLink = (await better?.()) ?? location.href)
+      return (copiedLink = (await better()) || location.href)
     }))
     return copiedLink.length > LONG_LINK ? 'Link copied. It is long: some apps may cut it off' : 'Link copied'
   } catch {

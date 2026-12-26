@@ -940,7 +940,7 @@ describe('app', { concurrency: 6 }, () => {
       await playable(page)
       await catchCopies(page)
       await page.getByRole('button', { name: 'Copy link' }).click()
-      await page.getByText('see what you deleted').waitFor()
+      await page.getByText('see what was deleted').waitFor()
       const link = await page.evaluate(() => window.copied)
       assert.match(link, /#dot=1[\w-]+&steps=1[\w-]+$/)
       assert.ok(!page.url().includes('steps'), 'only the copied link has them')
@@ -1013,6 +1013,31 @@ describe('app', { concurrency: 6 }, () => {
       await other.waitForTimeout(500)
       assert.equal(await play(other).getAttribute('aria-disabled'), 'true')
     }))
+
+    scenario('the history can be kept out, from the search', async (page) => {
+      await makeDot(page, 'Tree', '<p>1</p>')
+      await playable(page)
+      await catchCopies(page)
+      const copy = page.getByRole('button', { name: 'Copy link' })
+      const hint = page.getByText('see what was deleted')
+      const link = async () => {
+        await copy.click()
+        await page.getByRole('region', { name: 'Link copied' }).waitFor()
+        const [link, hinted] = [await page.evaluate(() => window.copied), await hint.count()]
+        await page.keyboard.press('Escape')
+        return [link.includes('&steps='), hinted]
+      }
+      await run(page, 'stop sharing')
+      await said(page, 'History is no longer shared')
+      assert.deepEqual(await link(), [false, 0])
+      await page.reload()
+      await playable(page)
+      await catchCopies(page)
+      assert.deepEqual(await link(), [false, 0], 'also after a reload')
+      await run(page, 'share history')
+      await said(page, 'History is shared again')
+      assert.deepEqual(await link(), [true, 1])
+    })
 
     scenario('damaged steps do no harm to the dot', (page) => received(page, async (other, link) => {
       await other.goto('about:blank')
@@ -1302,7 +1327,7 @@ describe('app', { concurrency: 6 }, () => {
     await list.getByRole('option', { name: 'date', exact: true }).tap()
     assert.equal(await editor(page, 'HTML').inputValue(), '<input type="date">')
     await list.waitFor({ state: 'hidden' })
-    assert.equal(await page.evaluate(() => document.activeElement.tagName), 'BODY')
+    await page.waitForFunction(() => document.activeElement.tagName === 'BODY') // A moment after the list.
   }, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
   scenario('with a finger, a number goes on the knob and the keyboard stays closed', async (page) => {

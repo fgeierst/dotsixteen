@@ -32,6 +32,8 @@ const shared = { PLAY, transition, tintAsApp, atLink, isSignedIn, linkedSteps, l
 export type App = Shell & typeof shared & {
   /** Opens the login, or the account. */
   account: (note?: string) => void
+  /** For the palette, which cannot import it: that would split the app bundle. */
+  loadAccount: typeof loadAccount
   /** What there is to say about the account. The event `sync` tells when it changes, and `synced` when the dots may have. */
   syncing: string
 }
@@ -40,7 +42,7 @@ const load = () => import('./palette')
 const loadAccount = () => import('./account')
 
 export function createCommands(shell: Shell) {
-  const app: App = { ...shell, ...shared, syncing: '', account: (note) => void loadAccount().then((m) => m.openAccount(app, note)).catch(failed) }
+  const app: App = { ...shell, ...shared, syncing: '', loadAccount, account: (note) => void loadAccount().then((m) => m.openAccount(app, note)).catch(failed) }
   /** Said, not swallowed: on a tablet nobody can look into the console. */
   const failed = (error: unknown) => shell.session.report(`Not opened: ${error}`)
   const sync = () => loadAccount().then((m) => m.start(app)).catch(() => {}) // Offline. The next page tries again.
@@ -90,8 +92,7 @@ export function createCommands(shell: Shell) {
     },
     /** Copies the link at once. Other ways to share are offered after that. */
     async share() {
-      const done = await copyLink(shell.session, async () =>
-        (isSignedIn() && (await loadAccount().then((m) => m.linkTo(app)).catch(() => {}))) || load().then((m) => m.replayLink(app)).catch(() => undefined))
+      const done = await copyLink(shell.session, () => load().then((m) => m.betterLink(app)).catch(() => {}))
       if (!done) return
       shell.tell(done)
       await load().then((m) => m.offerMore(app, done)).catch(failed)

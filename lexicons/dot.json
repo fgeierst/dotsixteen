@@ -17,6 +17,11 @@
             "maxLength": 100,
             "items": { "type": "ref", "ref": "#file" }
           },
+          "steps": {
+            "type": "string",
+            "description": "How the files came about, for a replay: the undo steps that lead to them, packed. See docs/STEPS.md.",
+            "maxLength": 1000000
+          },
           "forkedFrom": { "type": "ref", "ref": "com.atproto.repo.strongRef" },
           "createdAt": { "type": "string", "format": "datetime" },
           "updatedAt": { "type": "string", "format": "datetime" }
