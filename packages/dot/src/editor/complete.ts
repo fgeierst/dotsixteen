@@ -3,7 +3,7 @@
 import abbreviations from 'virtual:abbreviations'
 import * as names from 'virtual:names'
 import { CARET, emmet, extract } from './emmet'
-import { from, styleLists } from './list'
+import { from, styleLists, takesAnyName, valuesOf } from './list'
 export { addArrows } from './arrows'
 export { type } from './type'
 import type { replace as Replace, Language } from './keys'
@@ -43,16 +43,14 @@ const jsMembers = once(() => {
 const COMMON = 'class id style hidden title role tabindex aria-label aria-labelledby aria-describedby aria-hidden aria-expanded aria-controls aria-live aria-current'
 const attributes = once(() => [...COMMON.split(' '), ...names.attributes.split(' '), 'data-', ...Object.getOwnPropertyNames(HTMLElement.prototype).filter((n) => n.startsWith('on'))])
 
-/** Alone, these are no value, but they are part of one. */
-const PARTS = /^(safe|unsafe|span|inset|fill|mandatory|proximity|min-content|max-content)$/
 const isProperty = (name: string) => CSS.supports(name, 'inherit')
 /** What the browser accepts for a property. */
 function* cssValues(property: string): Generator<string> {
-  // Descriptors such as `font-display` cannot be asked for.
-  const ask = isProperty(property) && property !== 'font'
-  for (const value of from(names.propertyValues, property)) if (!ask || value.endsWith(')') || PARTS.test(value) || CSS.supports(property, value)) yield value
-  if (property === 'font') yield* cssValues('font-family')
-  if (property.startsWith('--') || names.colorProperties.split(' ').includes(property)) yield* names.colors.split(' ')
+  yield* valuesOf(property)
+  if (property === 'font') yield* valuesOf('font-family')
+  // In a shadow, the color is only a part.
+  const hasColor = ['red', '0 0 red'].some((color) => CSS.supports(property, color)) && !takesAnyName(property)
+  if (hasColor || property.startsWith('--')) yield* names.colors.split(' ')
   yield* ['inherit', 'initial', 'unset', 'revert', 'var()', 'calc()']
 }
 /** Those with an argument come with parentheses. */

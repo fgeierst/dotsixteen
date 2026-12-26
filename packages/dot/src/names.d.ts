@@ -6,8 +6,10 @@ declare module 'virtual:names' {
   export const attributes: string
   /** By attribute, or by tag and attribute where that differs. */
   export const attributeValues: Record<string, string>
+  /** Values of CSS, of any property. The browser says which of them it takes. */
+  export const words: string
+  /** By property, where the browser cannot say that. */
   export const propertyValues: Record<string, string>
-  export const colorProperties: string
   export const colors: string
   export const atRules: string
   export const pseudoClasses: string
