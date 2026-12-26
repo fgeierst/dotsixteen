@@ -1,7 +1,7 @@
 // Keeps the dots in this browser and those in the account the same. localStorage stays what the app works
 // with, so it starts at once and works offline; the account is what lasts. A dot has the same id in both.
 // What it needs of the app is passed in: importing it would split the app bundle.
-import { AtError, fromRecord, getRecord, hasReplay, listRecords, stepsOf, toRecord, uriOf, type DotRecord, type Listed } from './at'
+import { findRecord, fromRecord, hasReplay, listRecords, stepsOf, toRecord, uriOf, type DotRecord, type Listed } from './at'
 import type { App } from './commands'
 import type { Entry, Source } from './dots'
 import { isShared, setDone, setShared, waiting } from './sharing'
@@ -119,11 +119,8 @@ export function createSync(app: App, { did, pds, call }: Remote) {
     const rkey = mine ? keyOf(mine) : id
     const record = toRecord(dot, new Date(time).toISOString())
     if (mine?.cid) {
-      const old = await getRecord(pds, did, rkey).catch((error) => {
-        if (error instanceof AtError && error.code === 'RecordNotFound') throw new Changed()
-        throw error
-      })
-      if (old.cid !== mine.cid) throw new Changed()
+      const old = await findRecord(pds, did, rkey)
+      if (old?.cid !== mine.cid) throw new Changed()
       const { createdAt, forkedFrom } = old.value as DotRecord
       Object.assign(record, { createdAt }, forkedFrom && { forkedFrom })
     } else if (source?.cid) record.forkedFrom = { uri: source.uri, cid: source.cid }
@@ -145,10 +142,7 @@ export function createSync(app: App, { did, pds, call }: Remote) {
     for (const [uri, time] of Object.entries(goneDots())) {
       if (!uri.startsWith(uriOf(did, ''))) continue
       const rkey = keyOf({ uri })
-      const found = await getRecord(pds, did, rkey).catch((error) => {
-        if (error instanceof AtError && error.code === 'RecordNotFound') return
-        throw error
-      })
+      const found = await findRecord(pds, did, rkey)
       // Brought back in the meantime.
       if (goneDots()[uri] !== time) continue
       if (found && timeOf(found.value) <= time) await call('deleteRecord', { repo: did, collection: COLLECTION, rkey, swapRecord: found.cid })
@@ -195,11 +189,7 @@ export function createSync(app: App, { did, pds, call }: Remote) {
       if (!record) {
         if (!mine?.cid) continue
         // Deleted elsewhere. Asked once more, because the list may have been made before the last save.
-        const there = await getRecord(pds, did, key).then(() => true, (error) => {
-          if (error instanceof AtError && error.code === 'RecordNotFound') return false
-          throw error
-        })
-        if (there || !isStill(entry)) continue
+        if (await findRecord(pds, did, key) || !isStill(entry)) continue
         if (isEdited(entry)) saveSource(entry.id, { ...mine, cid: '', time: 0 })
         else drop(entry.id)
         continue
