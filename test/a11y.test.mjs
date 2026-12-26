@@ -101,7 +101,7 @@ const VIEWS = {
   'what follows on copying the link': async (page) => {
     await leaveClipboard(page)
     await press(page, 'Copy link')
-    await page.getByRole('region', { name: 'Link copied' }).waitFor()
+    await page.getByRole('dialog', { name: 'Link copied' }).waitFor()
   },
   'logging in': async (page) => {
     await run(page, 'log in')
@@ -263,7 +263,7 @@ describe('accessibility', { concurrency: 4 }, () => {
       await tabTo(page, 'Copy link')
       await page.keyboard.press('Enter')
       await page.getByText('Link copied').waitFor()
-      assert.equal(await whereAmI(page), 'Copied')
+      assert.equal(await whereAmI(page), 'Close')
       assert.equal(await lastSpoken(page), 'Link copied')
       const link = await page.evaluate(() => window.copied)
       await page.goto('about:blank')
@@ -373,23 +373,40 @@ describe('accessibility', { concurrency: 4 }, () => {
       assert.equal(await lastSpoken(page), 'Copied as Markdown')
     })
 
-    scenario('what follows on copying closes when Tab leaves it, and does not cover what comes next', async (page) => {
+    scenario('what follows on copying keeps the focus until it closes, and gives it back', async (page) => {
       await leaveClipboard(page)
       const copy = page.locator('.copy')
-      await copy.focus()
-      await page.keyboard.press('Enter')
-      const more = page.getByRole('region', { name: 'Link copied' })
+      const more = page.getByRole('dialog', { name: 'Link copied' })
+      const open = async () => {
+        await copy.focus()
+        await page.keyboard.press('Enter')
+        await more.waitFor()
+        assert.equal(await whereAmI(page), 'Close')
+      }
+      await open()
+      await page.getByLabel('Dot title').evaluate((e) => e.focus())
+      assert.equal(await whereAmI(page), 'Close', 'the page behind cannot be used')
+      assert.equal(await keys(page, 'Tab', 'Shift+Tab'), 'Close')
+      assert.equal(await keys(page, 'Enter'), 'Copy link')
+      await open()
+      assert.equal(await keys(page, 'Escape'), 'Copy link')
+      await open()
+      await page.mouse.click(5, 400)
+      await more.waitFor({ state: 'hidden' })
+      // By mouse, so it is not marked.
+      assert.ok(await copy.evaluate((b) => b === document.activeElement))
+    })
+
+    scenario('what follows on copying shows with the result alone too, where there is no button', async (page) => {
+      await leaveClipboard(page)
+      await tapDivider(page)
+      await run(page, 'copy link')
+      const more = page.getByRole('dialog', { name: 'Link copied' })
       await more.waitFor()
-      assert.equal(await keys(page, 'Tab', 'Shift+Tab'), 'Copied', 'back to its button, it stays')
+      await settled(page)
+      assert.ok(await isWithin(page, more))
       await page.keyboard.press('Escape')
       await more.waitFor({ state: 'hidden' })
-      await copy.focus()
-      await page.keyboard.press('Enter')
-      await more.waitFor()
-      await keys(page, 'Tab')
-      await page.getByLabel('Dot title').focus()
-      await more.waitFor({ state: 'hidden' })
-      assert.equal(await whereAmI(page), 'Dot title')
     })
 
     scenario('load a file', async (page) => {

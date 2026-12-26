@@ -622,7 +622,7 @@ describe('app', { concurrency: 6 }, () => {
       await page.keyboard.press('Escape')
       await closed(page)
       await page.getByRole('button', { name: 'Copy link' }).click()
-      await page.getByRole('region', { name: 'Link copied' }).waitFor()
+      await page.getByRole('dialog', { name: 'Link copied' }).waitFor()
       await page.locator('[aria-live=polite]', { hasText: 'Link copied' }).waitFor({ state: 'attached' })
     }
     assert.deepEqual(errors, [])
@@ -738,7 +738,8 @@ describe('app', { concurrency: 6 }, () => {
     await page.keyboard.press('Escape')
     await closed(page)
     await page.getByRole('button', { name: 'Copy link' }).click()
-    await page.getByRole('region', { name: 'Link copied' }).waitFor()
+    await page.getByRole('dialog', { name: 'Link copied' }).waitFor()
+    await page.keyboard.press('Escape')
     await editor(page, 'CSS').focus()
     await completing(editor(page, 'CSS'))
     await page.keyboard.type('a { col')
@@ -2217,6 +2218,41 @@ describe('app', { concurrency: 6 }, () => {
     assert.deepEqual(await commands(), ['New dot', 'Dark theme', 'Go to CSS', 'Copy link'])
   })
 
+  scenario('the word at the cursor can be looked up on MDN', async (page, context) => {
+    await context.route('https://developer.mozilla.org/**', (route) => route.fulfill({ contentType: 'text/html', body: 'MDN' }))
+    // What follows the cursor is there a second after the start.
+    await page.waitForFunction(() => performance.getEntriesByType('resource').some((r) => r.name.includes('/palette-')))
+    const offered = async (name, code) => {
+      await editor(page, name).fill(code.replace('|', ''))
+      await editor(page, name).evaluate((e, at) => e.setSelectionRange(at, at), code.indexOf('|'))
+      await openDots(page)
+      const [title] = await dots(page).locator('.commands .tile .text', { hasText: 'MDN' }).allInnerTexts()
+      await page.keyboard.press('Escape')
+      await closed(page)
+      return title
+    }
+    assert.equal(await offered('JS', 'el.query|Selector("p")'), 'Look up “querySelector” on MDN')
+    assert.equal(await offered('JS', 'a-b|'), 'Look up “b” on MDN')
+    assert.equal(await offered('HTML', '<dialog| open>'), 'Look up “dialog” on MDN')
+    assert.equal(await offered('CSS', 'p { gap: 12|px }'), undefined)
+    assert.equal(await offered('CSS', 'p { }|'), undefined)
+    assert.equal(await offered('CSS', 'p { row-g|ap: 1px }'), 'Look up “row-gap” on MDN')
+
+    const opens = async (act) => {
+      const [tab] = await Promise.all([context.waitForEvent('page'), act()])
+      await tab.waitForURL('https://developer.mozilla.org/en-US/search?q=row-gap')
+      await tab.close()
+    }
+    await openDots(page)
+    await opens(() => tile(page, 'Look up').click())
+    await opens(async () => {
+      await search(page, 'mdn')
+      await page.keyboard.press('Enter')
+    })
+    await openDots(page)
+    assert.equal(await dots(page).locator('.commands .tile', { hasText: 'MDN' }).count(), 1, 'not among those used last')
+  })
+
   scenario('a fork counts up the last number in the title', async (page) => {
     for (const [title, next] of [['Tree 9', 'Tree 10'], ['Level 3 of 7, hard', 'Level 3 of 8, hard'], ['Take 007', 'Take 008'], ['', 'Untitled 2']]) {
       await makeDot(page, title, `<p>${next}</p>`)
@@ -2783,12 +2819,13 @@ describe('app', { concurrency: 6 }, () => {
     await catchCopies(page)
     await makeDot(page, 'Tree', '<p>1</p>')
     const copy = page.getByRole('button', { name: /^Cop(y link|ied)$/ })
-    const more = page.getByRole('region', { name: 'Link copied' })
+    const more = page.getByRole('dialog', { name: 'Link copied' })
     await copy.press('Enter')
     await more.waitFor()
     assert.equal(await page.evaluate(() => window.copied.split('&steps=')[0]), page.url(), 'the link is copied at once')
     assert.equal(await copy.getAttribute('aria-label'), 'Copied')
-    assert.ok(await copy.evaluate((b) => b === document.activeElement), 'the focus stays')
+    assert.ok(await more.evaluate((e) => e.matches(':modal')))
+    assert.ok(await more.getByRole('button', { name: 'Close' }).evaluate((b) => b === document.activeElement), 'the focus is on what does no harm')
     await accessible(page)
     await page.keyboard.press('Tab')
     assert.ok(await more.getByRole('switch', { name: 'Share replay' }).evaluate((b) => b === document.activeElement), 'the switch comes first')
@@ -2859,6 +2896,7 @@ describe('app', { concurrency: 6 }, () => {
     await page.getByRole('button', { name: 'Copy as Markdown' }).click()
     await page.getByRole('heading', { name: 'Copied as Markdown' }).waitFor()
     assert.equal(await page.locator('.qr').count(), 0)
+    await page.keyboard.press('Escape')
     await page.locator('.copy').press('Enter')
     await page.getByRole('heading', { name: 'Link copied' }).waitFor()
     assert.equal(await page.locator('.qr').count(), 1)
@@ -2867,7 +2905,7 @@ describe('app', { concurrency: 6 }, () => {
   scenario('all ways to share can be reached in the smallest window', async (page) => {
     await leaveClipboard(page)
     await page.locator('.copy').press('Enter')
-    const more = page.getByRole('region', { name: 'Link copied' })
+    const more = page.getByRole('dialog', { name: 'Link copied' })
     await more.waitFor()
     await settled(page)
     for (const name of ['Open result in a new tab', 'Save as HTML', 'Copy as Markdown', 'Log in, for short links']) {

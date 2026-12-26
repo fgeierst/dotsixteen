@@ -85,7 +85,7 @@ const SESSION = [
   { name: 'tap a number', before: (p) => area(p, 'css').evaluate((a) => { a.closest('.code-sheet').scrollTop = a.closest('section').offsetTop }), run: tap('#css .code-lines .number') },
   { name: 'turn its knob', before: (p) => p.locator('.patch .knob').focus(), run: press('ArrowUp') },
   { name: 'type the title', before: (p) => p.locator('.title').focus(), run: keys('abc') },
-  { name: 'copy link', shows: () => !!document.querySelector('.more:popover-open'), run: tap('.copy') },
+  { name: 'copy link', shows: () => !!document.querySelector('.more[open]'), run: tap('.copy') },
   { name: 'one language alone', shows: () => !!document.querySelector('[data-folded]'), before: (p) => p.keyboard.press('Escape'), run: tap('#css-label') },
   { name: 'all languages', run: tap('#css-label') },
   { name: 'result alone', before: leave, shows: () => document.querySelector('main').dataset.view === 'result', run: tap('[role=separator]') },
