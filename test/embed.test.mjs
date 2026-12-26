@@ -35,6 +35,7 @@ before(async () => {
     '/no-eval': { body: CARD, csp: `script-src 'unsafe-inline' ${ours.url}; worker-src blob: ${ours.url}` },
     '/no-worker': { body: CARD, csp: `script-src 'unsafe-inline' ${ours.url}; worker-src 'none'` },
     '/strict': { body: CARD, csp: `script-src ${ours.url}; style-src 'self'; worker-src 'none'` },
+    '/lesson': { body: ['split', 'result', 'result'].map((view, i) => `<p style="height: 400vh">Text</p><dot-sixteen label="Dot ${i}" view="${view}"><pre data-lang="html">&lt;button>Press ${i}&lt;/button></pre></dot-sixteen>`).join('') },
     '/frame': { body: `<iframe title="A dot" width="900" height="500" src="${ours.url}/embed/${link('Framed', '<p>In a frame</p>', '', '')}"></iframe>`, csp: `script-src 'none'; frame-src ${ours.url}` },
   }
 })
@@ -167,6 +168,56 @@ scenario('where no scripts may run, it says so, and the code still shows', '/str
   await replace(page, 'HTML', '<b>typed</b>')
   assert.equal(await page.evaluate(() => document.querySelector('dot-sixteen')?.shadowRoot.querySelector('.html .code-lines').textContent), '<b>typed</b>')
   assert.notEqual(await page.evaluate(() => getComputedStyle(document.querySelector('dot-sixteen').shadowRoot.querySelector('.tag')).color), 'rgba(0, 0, 0, 0)')
+})
+
+const runs = (page) => page.evaluate(() => [...document.querySelectorAll('dot-sixteen')].map((el) => !!el.shadowRoot.querySelector('iframe')))
+
+scenario('a dot runs when it is about to be seen, or asked', '/lesson', async (page) => {
+  await page.getByRole('button', { name: 'Run, Dot 2' }).waitFor()
+  assert.deepEqual(await runs(page), [false, false, false])
+  await accessible(page)
+  // Its code can be read and changed before.
+  await code(page, 'HTML').evaluate((area) => { area.value = '<b>changed</b>'; area.dispatchEvent(new Event('input')) })
+  assert.equal(await check(page, `return document.querySelector('b').textContent`), 'changed')
+  assert.deepEqual(await runs(page), [true, false, false])
+  assert.equal(await page.evaluate(() => scrollY), 0)
+  await page.evaluate(() => document.querySelector('[label="Dot 1"]').scrollIntoView())
+  await result(page, 'Dot 1').getByText('Press 1').waitFor()
+  assert.deepEqual(await runs(page), [true, true, false])
+  assert.equal(await page.getByRole('button', { name: 'Run, Dot 1' }).count(), 0)
+  // Hidden, it waits as well.
+  await page.evaluate(() => { const el = document.querySelector('[label="Dot 2"]'); el.hidden = true; el.scrollIntoView(); document.querySelector('main').prepend(el); scrollTo(0, 0) })
+  await page.waitForTimeout(300)
+  assert.deepEqual(await runs(page), [false, true, true])
+  await page.evaluate(() => { document.querySelector('[label="Dot 2"]').hidden = false })
+  await result(page, 'Dot 2').getByText('Press 2').waitFor()
+})
+
+scenario('the keyboard gets to every dot, however far', '/lesson', async (page) => {
+  await page.getByRole('button', { name: 'Run, Dot 2' }).waitFor()
+  await code(page, 'HTML').focus()
+  await result(page, 'Dot 0').getByText('Press 0').waitFor()
+  for (const i of [0, 1, 2]) {
+    await page.keyboard.press('Escape')
+    // The frame first, and before that what held its place.
+    for (let tabs = 0; tabs < 5 && !(await result(page, `Dot ${i}`).locator('button:focus').count()); tabs++) {
+      await page.keyboard.press('Tab')
+      await page.locator(`dot-sixteen[label="Dot ${i}"] iframe:not([inert])`).waitFor()
+    }
+    assert.equal(await result(page, `Dot ${i}`).locator('button:focus').textContent(), `Press ${i}`)
+    assert.equal(await page.getByRole('button', { name: `Run, Dot ${i}` }).count(), 0)
+  }
+})
+
+scenario('a dot that only shows its result gets editors once the page asks for the code', '/two', async (page) => {
+  const other = page.locator('dot-sixteen[label=Other]')
+  await result(page, 'Other').getByText('Other').waitFor()
+  assert.equal(await other.locator('textarea').count(), 0)
+  await other.evaluate((el) => el.check('self.mark = 1'))
+  await other.evaluate((el) => el.setAttribute('view', 'split'))
+  await other.getByRole('textbox', { name: 'HTML code' }).fill('<p>Edited</p>')
+  await result(page, 'Other').getByText('Edited').waitFor()
+  assert.equal(await other.evaluate((el) => el.check('return self.mark')), 1) // It went on.
 })
 
 scenario('in a frame, on a page that allows no scripts at all', '/frame', async (page, context) => {
