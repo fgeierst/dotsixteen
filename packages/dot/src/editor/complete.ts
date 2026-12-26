@@ -3,6 +3,7 @@
 import expand, { extract } from 'emmet'
 import * as names from 'virtual:names'
 import { from, styleLists } from './list'
+export { addArrows } from './arrows'
 export { type } from './type'
 import type { replace as Replace, Language } from './keys'
 
