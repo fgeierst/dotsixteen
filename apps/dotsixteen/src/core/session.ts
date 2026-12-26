@@ -1,3 +1,4 @@
+import { warmUp } from '@dotsixteen/dot/background'
 import type { AppHistory } from '@dotsixteen/dot/editor/app-history'
 import { FIELDS, type Field, type Dot } from '@dotsixteen/dot/dot'
 import { createMirror } from './mirror'
@@ -105,6 +106,7 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
   })
 
   refresh()
+  setTimeout(warmUp, 500)
   const runner = createRunner(previewHost, dot, { onRender: mirror.render, onUpdate: mirror.update })
 
   /** Returns false if nothing changed. */

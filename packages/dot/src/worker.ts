@@ -1,13 +1,11 @@
 // Work that must not compete with typing. Loaded after startup, so its size does not delay the first paint.
-import { parse } from 'acorn'
 import { encodeDot } from './codec'
-import { guardLoops, parsesModule, parsesScript } from './loops'
 import { packSaved, unpackSaved } from './saved'
 import { decodeSteps, encodeSteps } from './steps'
 
-// 35 kB, so not before the JS editor is used.
+// 71 kB, so not before the JS editor is used.
 let types: Promise<ReturnType<typeof import('./types').createTypes>> | undefined
-const loadTypes = () => (types ??= import('./types').then((m) => m.createTypes(parse)).catch((error) => {
+const loadTypes = () => (types ??= import('./types').then((m) => m.createTypes()).catch((error) => {
   types = undefined // Offline, perhaps. The next word tries again.
   throw error
 }))
@@ -22,10 +20,7 @@ const format = async (code: Partial<Record<'html' | 'css' | 'js', string>>) =>
     throw error
   }))).format(code)
 
-/** As one or the other. */
-const parses = (code: string) => parsesScript(code) || parsesModule(code)
-
-const jobs = { encodeDot, encodeSteps, decodeSteps, packSaved, unpackSaved, guardLoops, parses, parsesModule, parsesScript, membersAt, format }
+const jobs = { encodeDot, encodeSteps, decodeSteps, packSaved, unpackSaved, membersAt, format }
 export type Jobs = typeof jobs
 
 addEventListener('message', async ({ data: { id, job, input } }) => {
