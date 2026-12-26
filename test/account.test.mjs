@@ -337,7 +337,7 @@ describe('the account', { concurrency: 4 }, () => {
     const other = await device(records)
     await signIn(other.page)
     await press(page, 'Copy link')
-    await page.getByText('Everyone can watch your 1 step, and see what you deleted').waitFor()
+    await page.getByText('Everyone can watch your 1 step', { exact: true }).waitFor()
     await page.getByRole('switch').check()
     await until(() => value().steps, 'with')
     await page.waitForFunction(() => window.copied?.includes('#at='))

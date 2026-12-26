@@ -1130,7 +1130,7 @@ describe('app', { concurrency: 6 }, () => {
       }
       assert.equal(await isOn(), false)
       await page.getByRole('button', { name: 'Copy link' }).click()
-      await page.getByText('They can watch your 1 step, and see what you deleted').waitFor()
+      await page.getByText('They can watch your 1 step', { exact: true }).waitFor()
       const code = () => page.getByRole('img', { name: 'QR code' }).innerHTML()
       const before = await code()
       await box.check()

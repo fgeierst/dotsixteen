@@ -233,10 +233,10 @@ function setSharing(app: App, on: boolean) {
   app.tell(on ? `This dot is shared with its replay. ${watchers(app)}` : 'This dot is shared without its replay')
   return true
 }
-/** Who sees what, for one who has to choose. */
+/** Who can watch, for one who has to choose. */
 const watchers = ({ history, isSignedIn }: App) => {
   const count = history.can('undo')
-  return `${isSignedIn() ? 'Everyone' : 'They'} can watch ${count ? `your ${count} ${count === 1 ? 'step' : 'steps'}` : 'how you made it'}, and see what you deleted`
+  return `${isSignedIn() ? 'Everyone' : 'They'} can watch ${count ? `your ${count} ${count === 1 ? 'step' : 'steps'}` : 'how you made it'}`
 }
 
 const switchTheme = ({ transition, tintAsApp }: App, to: Theme) => transition('theme', () => {

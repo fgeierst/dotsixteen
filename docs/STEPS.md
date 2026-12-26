@@ -61,7 +61,7 @@ If [its replay is shared](#sharing-replays), Copy link gives `#dot=…&steps=…
 - **Everyone has their own history.** With the first edit, also of the title, the steps that came with the link are gone, and one's own begin. A fork begins with none, also of one's own dot; Back returns to the original with all of its steps.
 - **Passing it on** unchanged keeps the steps.
 - **If they do not fit**, or are damaged, it is a link without a replay.
-- **They show what was deleted**, such as a password that was pasted by mistake. The switch for it says so.
+- **They show what was deleted**, such as a password that was pasted by mistake.
 
 ## In an account
 
