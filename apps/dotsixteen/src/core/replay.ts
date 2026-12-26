@@ -13,6 +13,8 @@ const PASTE = 60
 const FAST = 2
 /** After a break, as when the browser was busy, it goes on from where it was. */
 const MAX_FRAME = 100
+/** How long the knob takes to get up to speed, and to come to rest. */
+const EASE = 900
 
 const PAUSE = 'M0 1h4v13H0zM8 1h4v13H8z'
 
@@ -74,6 +76,10 @@ export function addReplay({ history, linkedSteps, run: work, session, layout, te
     time: number
     letters: number
     speed: number
+    /** Milliseconds until the end, before it is sped up. */
+    left: number
+    /** EASE, or less in a short replay. */
+    ease: number
     before: { steps: number; scroll: number }
     /** Then it always ends as it was before. */
     borrowed: boolean
@@ -113,11 +119,17 @@ export function addReplay({ history, linkedSteps, run: work, session, layout, te
     return text.slice(0, at) + ins.slice(0, letters) + text.slice(at + del.length)
   }
 
+  const isStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+
   const tick = (now: number) => {
     const r = run!
-    r.time += Math.min(MAX_FRAME, now - r.last) * r.speed
+    const passed = Math.min(MAX_FRAME, now - r.last) * r.speed
+    r.time += passed
+    r.left -= passed
     r.last = now
-    const whole = r.speed > FAST || matchMedia('(prefers-reduced-motion: reduce)').matches
+    const whole = r.speed > FAST || isStill()
+    // So that it comes to rest with the last step.
+    if (r.left <= r.ease * r.speed) dial.drive(0, r.ease)
     /** Where each text has changed. Several steps can fit in a frame. */
     const changed = new Map<string, number>()
     const from = r.at
@@ -134,7 +146,7 @@ export function addReplay({ history, linkedSteps, run: work, session, layout, te
     for (const [field, caret] of changed) show(field, r.texts[field], caret)
     if (r.at !== from) {
       session.replayed()
-      dial.spin(r.numbers[r.at] - r.numbers[from])
+      if (isStill()) dial.spin(r.numbers[r.at] - r.numbers[from])
       dial.show(r.numbers[r.at], r.numbers.at(-1)!)
     }
     const step = r.steps[r.at]
@@ -148,6 +160,10 @@ export function addReplay({ history, linkedSteps, run: work, session, layout, te
   }
 
   const go = () => {
+    const { at, left, numbers, speed } = run!
+    const time = left / speed
+    run!.ease = Math.min(EASE, time / 2)
+    if (!isStill()) dial.drive((numbers.at(-1)! - numbers[at]) / time, run!.ease)
     run!.paused = false
     run!.last = performance.now()
     run!.frame = requestAnimationFrame(tick)
@@ -156,6 +172,7 @@ export function addReplay({ history, linkedSteps, run: work, session, layout, te
   }
   const pause = () => {
     cancelAnimationFrame(run!.frame)
+    dial.drive(0, EASE)
     run!.paused = true
     const [now, all] = [run!.numbers[run!.at], run!.numbers.at(-1)!]
     dial.describe(now, all)
@@ -180,7 +197,7 @@ export function addReplay({ history, linkedSteps, run: work, session, layout, te
     const numbers = [0]
     for (const { joined } of steps) numbers.push(numbers.at(-1)! + (joined ? 0 : 1))
     const all = numbers.at(-1)!
-    run = { steps, numbers, texts, at, time: -REST, letters: 0, speed: Math.max(1, time / TOTAL), before: { steps: own.done.length, scroll }, borrowed: !!guest.length, following: true, frame: 0, paused: false, last: 0 }
+    run = { steps, numbers, texts, at, time: -REST, letters: 0, speed: Math.max(1, time / TOTAL), left: REST + time, ease: EASE, before: { steps: own.done.length, scroll }, borrowed: !!guest.length, following: true, frame: 0, paused: false, last: 0 }
     label('Pause')
     // Out of the editor: that would keep an on-screen keyboard open, and Safari does not do it on a click.
     key.focus({ preventScroll: true })
@@ -201,6 +218,7 @@ export function addReplay({ history, linkedSteps, run: work, session, layout, te
   const stop = (at: number, said = '', scroll = code.scrollTop) => {
     const { before, borrowed, frame, numbers } = run!
     cancelAnimationFrame(frame)
+    dial.drive(0, EASE)
     run = undefined
     session.endReplay()
     history.thaw(borrowed ? before.steps : at)

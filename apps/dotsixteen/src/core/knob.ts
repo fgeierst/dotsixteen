@@ -16,8 +16,15 @@ const FINE_UNIT = /^(r?em|m?s|fr)\b/
 /** Degrees per step around the color wheel. */
 const HUE = 3
 
+/** Degrees for a step. */
+const NOTCH = 24
+/** Turning by itself: degrees per millisecond at most, and how long that can take. A replay is about a minute. */
+const [FASTEST, LONGEST] = [0.3, 3_600_000]
+
 /** What a replay needs of the time knob. */
 export type Dial = {
+  /** Turns it evenly from here on, by so many steps per millisecond. Gets there, or comes to rest with 0, within `ease` milliseconds. */
+  drive: (speed: number, ease: number) => void
   /** Turns it by so many steps, without doing them. */
   spin: (steps: number) => void
   /** Shows a step on the display. It stays there until it is shown for the last time. */
@@ -30,10 +37,56 @@ type Held = { by: number; keys: boolean }
 
 /** Turned by dragging to the right or up, and by the arrow keys. */
 function turnable(el: HTMLElement, pixels: () => number, hold: (on: boolean) => void, turn: (held: Held) => void) {
-  let [last, rest, turns, moved] = [0, 0, 0, false]
+  let [last, rest, angle, moved] = [0, 0, 0, false]
+  /** While it turns by itself: where it is after so many milliseconds, and how fast. */
+  let motor: { animation: Animation; to: number; at: (time: number) => { angle: number; speed: number } } | undefined
+  const place = () => el.style.setProperty('--turn', `${angle}deg`)
+  const now = () => motor?.at(Number(motor.animation.currentTime ?? 0)) ?? { angle, speed: 0 }
+  /** Stops it where it is. */
+  const halt = () => {
+    if (!motor) return
+    angle = now().angle
+    place()
+    motor.animation.cancel()
+    void getComputedStyle(el, '::before').rotate // So that the next turn springs from here, and not from where the motor began.
+    delete el.dataset.driven
+    motor = undefined
+  }
   const spin = (steps: number) => {
-    turns += Math.max(-3, Math.min(3, steps))
-    el.style.setProperty('--turn', `${turns * 24}deg`)
+    halt()
+    angle += Math.max(-3, Math.min(3, steps)) * NOTCH
+    place()
+  }
+  /** An animation of the browser, which goes on evenly while the page is busy with the replay. */
+  const drive = (speed: number, ease: number) => {
+    const to = Math.min(FASTEST, speed * NOTCH)
+    if (to === (motor?.to ?? 0)) return
+    const from = now()
+    const at = (time: number) => {
+      const part = Math.min(1, time / ease)
+      const more = to - from.speed
+      return {
+        // The speed goes along an S, so it neither starts nor ends with a jolt. The angle is the sum of that.
+        speed: from.speed + more * part ** 2 * (3 - 2 * part),
+        angle: from.angle + from.speed * Math.min(time, ease) + more * ease * (part ** 3 - part ** 4 / 2) + to * Math.max(0, time - ease),
+      }
+    }
+    const duration = to ? LONGEST : ease
+    const frames = Array.from({ length: 33 }, (_, i) => (i / 32) * ease)
+    if (to) frames.push(duration)
+    const before = motor?.animation
+    const animation = el.animate(frames.map((time) => ({ offset: time / duration, rotate: `${at(time).angle}deg` })), { duration, pseudoElement: '::before' })
+    motor = { animation, to, at }
+    before?.cancel()
+    el.dataset.driven = ''
+    if (to) return
+    // Below the animation, for when that is over.
+    angle = at(ease).angle
+    place()
+    animation.onfinish = () => {
+      motor = undefined
+      delete el.dataset.driven
+    }
   }
   const by = (steps: number, keys: boolean) => {
     turn({ by: steps, keys })
@@ -66,7 +119,7 @@ function turnable(el: HTMLElement, pixels: () => number, hold: (on: boolean) => 
     by(steps, true)
   })
   el.addEventListener('keyup', () => hold(false))
-  return { by, spin, wasDragged: () => moved }
+  return { by, spin, drive, wasDragged: () => moved }
 }
 
 /** Five dots high, three wide. Each row is an octal digit. */
@@ -335,5 +388,5 @@ export function addKnobs({ history, move, learnColors, LABELS }: App): Dial {
   }, true)
   sheet.addEventListener('keyup', () => history.hold())
 
-  return { spin: travel.spin, show: (now, all, last) => read(last ? 'time' : 'replay', `${now}/${all}`, '', !last), describe: describeTime }
+  return { spin: travel.spin, drive: travel.drive, show: (now, all, last) => read(last ? 'time' : 'replay', `${now}/${all}`, '', !last), describe: describeTime }
 }

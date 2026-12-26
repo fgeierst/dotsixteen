@@ -844,6 +844,65 @@ describe('app', { concurrency: 6 }, () => {
       await saved(page)
     })
 
+    /** The knob from now on: when, and its angle. */
+    const watchKnob = (page) => page.evaluate(() => {
+      const knob = document.querySelector('.bar .knob')
+      window.turns = []
+      const look = () => {
+        window.turns.push([performance.now(), parseFloat(getComputedStyle(knob, '::before').rotate) || 0, 'driven' in knob.dataset])
+        requestAnimationFrame(look)
+      }
+      look()
+    })
+    /** Degrees per millisecond over each 100 ms while it turns by itself, and where it was before and after. */
+    const speeds = async (page) => {
+      await page.waitForFunction(() => window.turns.some((t) => t[2]) && !window.turns.at(-1)[2])
+      await page.waitForTimeout(400) // A spring would show now.
+      const turns = await page.evaluate(() => window.turns)
+      const [first, last] = [turns.findIndex((t) => t[2]), turns.findLastIndex((t) => t[2])]
+      const all = []
+      let from = turns[first]
+      for (const turn of turns.slice(first, last + 1)) if (turn[0] - from[0] >= 100) {
+        all.push((turn[1] - from[1]) / (turn[0] - from[0]))
+        from = turn
+      }
+      return { all, top: Math.max(...all), before: turns[last][1], after: turns.at(-1)[1] }
+    }
+
+    scenario('the knob turns evenly, and starts and stops gently', async (page) => {
+      await typed(page, { HTML: '<b>one two three four five six seven eight</b>' })
+      await watchKnob(page)
+      await play(page).click()
+      await over(page)
+      const { all, top, before, after } = await speeds(page)
+      assert.ok(all.every((v) => v > -0.001), `never back: ${all}`)
+      assert.ok(all[0] < top / 4 && all.at(-1) < top / 4, `gently: ${all}`)
+      const middle = all.slice(10, -11)
+      assert.ok(middle.length > 5 && Math.min(...middle) > top * 0.7, `evenly, also between steps: ${all}`)
+      assert.ok(Math.abs(after - before) < 2, `stays where it came to rest: ${before} ${after}`)
+    })
+
+    scenario('the knob slows down for a pause, and can be turned by hand on the way', async (page) => {
+      await typed(page, { HTML: '<b>one two three four five six seven eight</b>' })
+      await watchKnob(page)
+      await play(page).click()
+      await midway(page, 'html', 'two')
+      await play(page).click()
+      const { all, top, before, after } = await speeds(page)
+      assert.ok(all.at(-1) < top / 3, `gently: ${all}`)
+      assert.ok(Math.abs(after - before) < 2)
+      await play(page).click()
+      await midway(page, 'html', 'four')
+      await time(page).focus()
+      await page.evaluate(() => (window.turns = []))
+      await page.keyboard.press('ArrowLeft')
+      await over(page)
+      await page.waitForTimeout(500)
+      const angles = await page.evaluate(() => window.turns.map((t) => t[1]))
+      assert.ok(Math.max(...angles) - Math.min(...angles) < 50, `a notch from where it is, and no spin: ${angles}`)
+      assert.ok(angles.at(-1) < angles[0], `back: ${angles}`)
+    })
+
     scenario('leaving in the middle of it loses neither the dot nor its steps', async (page) => {
       const end = await typed(page, { HTML: '<b>one two three four five six</b>' })
       const steps = await at(page)
