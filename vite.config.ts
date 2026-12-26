@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto'
 import { defineConfig, type Plugin } from 'vite'
 import { SCOPE, SITE } from './apps/dotsixteen/src/core/site.ts'
+import { slimAcorn } from './packages/dot/build/acorn.ts'
 import { licenses, names, noPreload, reducedGrammars, TARGET, types } from './packages/dot/build/plugins.ts'
 
 /** Put the entry JS and CSS into index.html: one request instead of a chain of two. */
@@ -88,5 +89,5 @@ export default defineConfig({
       output: { entryFileNames: (chunk) => (chunk.name === 'sw' ? 'sw.js' : 'assets/[name]-[hash].js') },
     },
   },
-  worker: { format: 'es', plugins: () => [types()] },
+  worker: { format: 'es', plugins: () => [types(), slimAcorn()] },
 })

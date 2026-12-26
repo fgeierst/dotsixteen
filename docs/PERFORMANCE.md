@@ -192,7 +192,11 @@ Candidates were the dot's link compression (`bench/codec`). Brotli makes links 6
 
 ## Web worker: yes
 
-It packs the link and parses the JS to guard loops. The parser is bigger than the whole app, and loads after startup.
+It packs the link and parses the JS to guard loops. The parser is about as big as all that loads at the start, and loads after startup.
+
+The parser is acorn. The build leaves out its tables of letters and its checker of regular expressions (`packages/dot/build/acorn.ts`), because the browser has both. That makes the worker 26.8 kB (gz) instead of 38.8. If an update of acorn moves those parts, the build stops with an error.
+
+Of the other parsers, meriyah is as large as acorn, and esprima, seafox and cherow are smaller but do not know `a?.b`.
 
 | | Main thread blocked, without worker | With worker |
 |:--|--:|--:|

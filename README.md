@@ -51,8 +51,8 @@ AT THE START
 BY ITSELF, ONCE THE PAGE STANDS
 │
 ├─ after 0.5 s
-│  └─ worker             38.7 kB  ███████████████████▍
-│     ├─ acorn             ~36.6  parses JS, to stop endless loops
+│  └─ worker             26.8 kB  █████████████▍
+│     ├─ acorn             ~24.7  parses JS, to stop endless loops
 │     └─ our own            ~2.1  packs links and undo steps
 │
 ├─ after 1 s
@@ -187,6 +187,7 @@ It takes the part after `#` of any dot link.
 | `packages/dot/src/editor/complete.ts` | Suggestions and [Emmet](https://docs.emmet.io) on Tab; loads when an editor is first focused |
 | `packages/dot/src/editor/arrows.ts` | The arrow keys lead from one editor to the next; loads when an editor is first focused |
 | `packages/dot/src/types` | What an object in the JS has, for the suggestions. Its table of the browser's types is made by `packages/dot/build/types.ts` |
+| `packages/dot/build/acorn.ts` | Cuts out of acorn what the browser can do itself |
 | `apps/dotsixteen/src/core/palette.ts` | The dots, the search, and what follows on Copy link; `commands.ts` opens them and hands them what the app can do |
 | `apps/dotsixteen/src/core/qr.ts` | The link as a QR code, on Copy link |
 | `apps/dotsixteen/src/core/session.ts` | Saving, copies, and moving between dots |
