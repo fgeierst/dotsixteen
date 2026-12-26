@@ -1259,7 +1259,8 @@ describe('app', { concurrency: 6 }, () => {
     await list.getByRole('option', { name: 'date', exact: true }).tap()
     assert.equal(await editor(page, 'HTML').inputValue(), '<input type="date">')
     await list.waitFor({ state: 'hidden' })
-    assert.equal(await page.evaluate(() => document.activeElement.tagName), 'BODY')
+    // The browser tells the app a moment after the list is gone.
+    await page.waitForFunction(() => document.activeElement === document.body, null, { timeout: 2000 })
   }, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
   scenario('with a finger, a number goes on the knob and the keyboard stays closed', async (page) => {
