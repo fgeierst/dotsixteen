@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
 import * as grammars from '../src/editor/grammars.ts'
+import { makeAbbreviations } from './abbreviations.ts'
 import { makeTypes } from './types.ts'
 
 const MODULES = fileURLToPath(new URL('../../../node_modules', import.meta.url))
@@ -99,6 +100,13 @@ export const types = (): Plugin => ({
   name: 'types',
   resolveId: (id) => (id === 'virtual:types' ? '\0types' : null),
   load: (id) => (id === '\0types' ? `/*! From the lib files of TypeScript, (c) Microsoft Corporation, Apache-2.0 */\nexport default ${JSON.stringify(makeTypes())}` : null),
+})
+
+/** The abbreviations of Emmet, as `virtual:abbreviations`. */
+export const abbreviations = (): Plugin => ({
+  name: 'abbreviations',
+  resolveId: (id) => (id === 'virtual:abbreviations' ? '\0abbreviations' : null),
+  load: (id) => (id === '\0abbreviations' ? `export default ${JSON.stringify(makeAbbreviations())}` : null),
 })
 
 /** Runs grammars.ts now, so that the app gets what that makes, and not the grammars that it starts from. */

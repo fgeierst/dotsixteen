@@ -2560,6 +2560,7 @@ describe('app', { concurrency: 6 }, () => {
   for (const [device, options] of [['a desktop', {}], ['a tablet', { viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true }]]) scenario(`on ${device} the suggestions are at the word, wherever it is`, async (page) => {
     await write(page, 'CSS', 'p {\n  |\n}', 'bo')
     await page.getByRole('listbox').waitFor()
+    assert.equal(await after('CSS', 'p {\n  |\n}', 'm10+nonsense5'), 'p {\n  m10+nonsense5  |\n}')
     await settled(page)
     let [at, box] = [await word(page), await list(page)]
     assert.ok(Math.abs(box.x - at.x) < 2 && Math.abs(box.y - at.y - at.height) < 2, 'below it')

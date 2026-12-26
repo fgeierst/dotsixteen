@@ -1,7 +1,8 @@
 // Suggestions while typing, and Emmet on Tab. Loaded when an editor is first focused,
 // so it must not import code that the app itself uses: that would split the app bundle.
-import expand, { extract } from 'emmet'
+import abbreviations from 'virtual:abbreviations'
 import * as names from 'virtual:names'
+import { CARET, emmet, extract } from './emmet'
 import { from, styleLists } from './list'
 export { addArrows } from './arrows'
 export { type } from './type'
@@ -128,37 +129,28 @@ function suggest(value: string, caret: number, language: Language, textOf: TextO
   return { start, words: [dotWords(), jsMembers()] }
 }
 
-/** Marks where the caret goes; not a character anyone types. */
-const CARET = '\u0001'
+const expander = once(() => emmet(abbreviations))
 
 /** The Emmet abbreviation that ends at the caret, expanded. */
-function emmet(value: string, caret: number, language: Language): { start: number; text: string } | null {
-  if (language === 'js') return null
+function expand(value: string, caret: number, language: Language): { start: number; text: string } | null {
+  if (language !== 'html' && language !== 'css') return null
   const lineStart = value.lastIndexOf('\n', caret - 1) + 1
   const line = value.slice(lineStart, caret)
-  const type = language === 'html' ? 'markup' : 'stylesheet'
-  const found = extract(line, line.length, { type })
-  if (!found) return null
-  const { abbreviation } = found
+  const abbreviation = extract(line, language === 'html')
+  if (!abbreviation) return null
+  const start = line.length - abbreviation.length
   if (language === 'html') {
     // Inside a tag, or a plain word in a sentence.
     if (value.lastIndexOf('<', caret - 1) > value.lastIndexOf('>', caret - 1)) return null
     if (!/^!+$|[\w\])}*][.#>*+:[{]|^[.#]\w|[\]})]$/.test(abbreviation) && !TAGS.includes(abbreviation) && abbreviation !== 'btn') return null
   } else {
     const inRule = value.lastIndexOf('{', caret - 1) > value.lastIndexOf('}', caret - 1)
-    if (!inRule || !/(^|[;{])\s*$/.test(line.slice(0, found.start))) return null
+    if (!inRule || !/(^|[;{])\s*$/.test(line.slice(0, start))) return null
   }
   try {
-    const text = expand(abbreviation, {
-      type,
-      options: {
-        'output.indent': '  ',
-        'output.baseIndent': /^\s*/.exec(line)![0],
-        'output.field': (_, placeholder) => placeholder || CARET,
-      },
-    })
-    if (language === 'css' && !CSS.supports(text.split(':')[0], 'inherit')) return null
-    return text === abbreviation ? null : { start: lineStart + found.start, text }
+    const text = expander()[language](abbreviation, /^\s*/.exec(line)![0])
+    if (language === 'css' && !text.split('\n').every((line) => isProperty(line.split(':')[0].trim()))) return null
+    return text === abbreviation ? null : { start: lineStart + start, text }
   } catch {
     return null // Not an abbreviation after all.
   }
@@ -327,7 +319,7 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, { r
       if (options.length) accept(active)
       else {
         const { value, selectionStart: caret } = area
-        const result = emmet(value, caret, language)
+        const result = expand(value, caret, language)
         if (!result) return
         const at = result.text.indexOf(CARET)
         const text = result.text.replaceAll(CARET, '')

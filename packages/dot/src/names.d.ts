@@ -13,6 +13,11 @@ declare module 'virtual:names' {
   export const pseudoClasses: string
   export const pseudoElements: string
 }
+/** Made by the build, see build/abbreviations.ts. */
+declare module 'virtual:abbreviations' {
+  const table: import('./editor/emmet').Abbreviations
+  export default table
+}
 /** What the browser's own types are. Made by the build, see build/types.ts. */
 declare module 'virtual:types' {
   const table: string
