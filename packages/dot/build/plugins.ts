@@ -24,13 +24,13 @@ export const licenses = (...packages: string[]): Plugin => ({
   },
 })
 
-export const TARGET = ['chrome150', 'firefox150', 'safari26.5']
+const TARGET = ['chrome150', 'firefox150', 'safari26.5']
 
 /**
  * Vite wraps every import() to preload what it needs. Ours need nothing, so leave the helper out.
  * Only the entry may use import(): with a second user the helper becomes a file of its own, and the entry no longer fits in the page.
  */
-export const noPreload = (): Plugin => ({
+const noPreload = (): Plugin => ({
   name: 'no-preload',
   enforce: 'pre',
   load: { order: 'pre', handler: (id) => (id === '\0vite/preload-helper.js' ? 'export const __vitePreload = (load) => load()' : null) },
@@ -44,7 +44,7 @@ const OBSOLETE = /^(rb|param|fencedframe|selectedcontent|align|alink|archive|axi
  * From the data of VS Code's language services, without their code and descriptions:
  * 9 kB instead of 274. See docs/PERFORMANCE.md.
  */
-export const names = (): Plugin => ({
+const names = (): Plugin => ({
   name: 'names',
   resolveId: (id) => (id === 'virtual:names' ? '\0names' : null),
   load(id) {
@@ -95,14 +95,20 @@ export const names = (): Plugin => ({
 })
 
 /** What the browser's own types are, as `virtual:types`, for the suggestions in JS. */
-export const types = (): Plugin => ({
+const types = (): Plugin => ({
   name: 'types',
   resolveId: (id) => (id === 'virtual:types' ? '\0types' : null),
   load: (id) => (id === '\0types' ? `/*! From the lib files of TypeScript, (c) Microsoft Corporation, Apache-2.0 */\nexport default ${JSON.stringify(makeTypes())}` : null),
 })
 
 /** Runs grammars.ts now, so that the app gets what that makes, and not the grammars that it starts from. */
-export const reducedGrammars = (): Plugin => ({
+const reducedGrammars = (): Plugin => ({
   name: 'reduced-grammars',
   load: (id) => (id.endsWith('/src/editor/grammars.ts') ? Object.entries(grammars).map(([name, value]) => `export const ${name} = ${JSON.stringify(value)}`).join('\n') : null),
 })
+
+/** All that the code of this package needs, also in its worker. */
+export const dot = (): Plugin[] => [
+  noPreload(), names(), types(), reducedGrammars(),
+  { name: 'dot', config: () => ({ build: { target: TARGET }, worker: { format: 'es', plugins: () => [types()] } }) },
+]

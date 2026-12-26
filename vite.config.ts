@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto'
 import { defineConfig, type Plugin } from 'vite'
 import { SCOPE, SITE } from './apps/dotsixteen/src/core/site.ts'
-import { licenses, names, noPreload, reducedGrammars, TARGET, types } from './packages/dot/build/plugins.ts'
+import { dot, licenses } from './packages/dot/build/plugins.ts'
 
 /** Put the entry JS and CSS into index.html: one request instead of a chain of two. */
 const inlineEntry = (): Plugin => ({
@@ -76,11 +76,10 @@ const clientMetadata = (): Plugin => ({
 
 export default defineConfig({
   root: 'apps/dotsixteen',
-  plugins: [clientMetadata(), noPreload(), names(), types(), reducedGrammars(), licenses('uqr'), process.env.NO_INLINE ? null : inlineEntry(), offlineFiles()],
+  plugins: [clientMetadata(), dot(), licenses('uqr'), process.env.NO_INLINE ? null : inlineEntry(), offlineFiles()],
   build: {
     outDir: '../../dist',
     emptyOutDir: true,
-    target: TARGET,
     modulePreload: { polyfill: false },
     rolldownOptions: {
       input: { index: 'apps/dotsixteen/index.html', sw: 'apps/dotsixteen/src/sw.ts' },
@@ -88,5 +87,4 @@ export default defineConfig({
       output: { entryFileNames: (chunk) => (chunk.name === 'sw' ? 'sw.js' : 'assets/[name]-[hash].js') },
     },
   },
-  worker: { format: 'es', plugins: () => [types()] },
 })
