@@ -4,7 +4,6 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
-import * as grammars from '../src/editor/grammars.ts'
 import { makeTypes } from './types.ts'
 
 const MODULES = fileURLToPath(new URL('../../../node_modules', import.meta.url))
@@ -17,10 +16,10 @@ const htmlData: typeof import('vscode-html-languageservice') = require('vscode-h
 export const licenses = (...packages: string[]): Plugin => ({
   name: 'licenses',
   generateBundle() {
-    const names = readFileSync(new URL('../src/editor/LICENSE-vscode-languageservices', import.meta.url), 'utf8')
-    const others = ['acorn', 'emmet', 'js-beautify', 'microlighter', ...packages].map((name) => `${name}\n\n${readFileSync(join(MODULES, name, 'LICENSE'), 'utf8')}`)
+    const [microlighter, names] = ['microlighter', 'vscode-languageservices'].map((name) => readFileSync(new URL(`../src/editor/LICENSE-${name}`, import.meta.url), 'utf8'))
+    const others = ['acorn', 'emmet', 'js-beautify', ...packages].map((name) => `${name}\n\n${readFileSync(join(MODULES, name, 'LICENSE'), 'utf8')}`)
     const dotsixteen = readFileSync(new URL('../../../LICENSE', import.meta.url), 'utf8')
-    this.emitFile({ type: 'asset', fileName: 'licenses.txt', source: [`dotsixteen\n\n${dotsixteen}`, ...others, names, 'The types of the browser are made from the lib files of TypeScript, (c) Microsoft Corporation, Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0'].join(`\n${'-'.repeat(72)}\n\n`) })
+    this.emitFile({ type: 'asset', fileName: 'licenses.txt', source: [`dotsixteen\n\n${dotsixteen}`, ...others, `microlighter\n\n${microlighter}`, names, 'The types of the browser are made from the lib files of TypeScript, (c) Microsoft Corporation, Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0'].join(`\n${'-'.repeat(72)}\n\n`) })
   },
 })
 
@@ -99,10 +98,4 @@ export const types = (): Plugin => ({
   name: 'types',
   resolveId: (id) => (id === 'virtual:types' ? '\0types' : null),
   load: (id) => (id === '\0types' ? `/*! From the lib files of TypeScript, (c) Microsoft Corporation, Apache-2.0 */\nexport default ${JSON.stringify(makeTypes())}` : null),
-})
-
-/** Runs grammars.ts now, so that the app gets what that makes, and not the grammars that it starts from. */
-export const reducedGrammars = (): Plugin => ({
-  name: 'reduced-grammars',
-  load: (id) => (id.endsWith('/src/editor/grammars.ts') ? Object.entries(grammars).map(([name, value]) => `export const ${name} = ${JSON.stringify(value)}`).join('\n') : null),
 })
