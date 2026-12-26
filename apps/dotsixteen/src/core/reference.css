@@ -33,6 +33,8 @@
   scrollbar-color: var(--muted) transparent;
   padding: 1rem 1rem 3rem;
   background: var(--bg);
+  /* To read, unlike the rest of the app. Code in it looks like in the editors. */
+  font: 1rem/1.5 system-ui, sans-serif;
   overflow-wrap: anywhere;
   &:focus-visible { outline-offset: -2px; }
   /* Without weight, so that the space between two blocks wins. */
@@ -50,8 +52,7 @@
   a { color: inherit; text-underline-offset: 0.1875rem; &:hover { text-decoration-thickness: 2px; } }
   /* Marks code in a sentence, not one in a block. */
   :not(pre) > code { padding: 0 0.25rem; border-radius: 0.25rem; background: var(--mark); }
-  code, kbd { font: inherit; }
-  dt code { font-weight: 700; }
+  :is(code, kbd, samp, pre, .try) { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.875em; }
   img { max-width: 100%; height: auto; background: #fff; }
   .card { padding: 0.75rem; border: 1px solid var(--line); border-radius: 0.5rem; }
   .quiet { color: var(--muted); }
