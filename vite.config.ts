@@ -76,7 +76,7 @@ const clientMetadata = (): Plugin => ({
 
 export default defineConfig({
   root: 'apps/dotsixteen',
-  plugins: [clientMetadata(), noPreload(), names(), types(), reducedGrammars(), licenses(), process.env.NO_INLINE ? null : inlineEntry(), offlineFiles()],
+  plugins: [clientMetadata(), noPreload(), names(), types(), reducedGrammars(), licenses('uqr'), process.env.NO_INLINE ? null : inlineEntry(), offlineFiles()],
   build: {
     outDir: '../../dist',
     emptyOutDir: true,

@@ -186,6 +186,7 @@ describe('the account', { concurrency: 4 }, () => {
     const link = await copied(page)
     assert.match(link, new RegExp(`^${srv.url}/#at=${FERN}/[\\w-]+$`))
     await page.getByText('always as you have it now').waitFor()
+    await page.getByRole('img', { name: 'QR code of the link' }).waitFor()
     await page.keyboard.press('Escape')
     await editor(page, 'HTML').fill('<p>two</p>')
     await until(() => htmlOf([...records.values()][0]) === '<p>two</p>', 'the edit')
