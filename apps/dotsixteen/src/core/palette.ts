@@ -4,7 +4,7 @@
 // Also what is offered after copying the link, because those are commands too.
 import type { App } from './commands'
 import type { Dot } from '@dotsixteen/dot/dot'
-import { element, icon, style, text } from './element'
+import { closeOutside, element, icon, style, text } from './element'
 import { showErrors } from './errors'
 import { copyMarkdown, openFile, openInCodePen, pickFile, saveHtml } from './files'
 import { addFormatting, formatCode } from './formatting'
@@ -354,15 +354,6 @@ function arrange(parent: HTMLElement, children: HTMLElement[]) {
     if (at === child) return
     if (child.isConnected && child.parentElement && 'moveBefore' in parent) (parent as unknown as { moveBefore: typeof parent.insertBefore }).moveBefore(child, at)
     else parent.insertBefore(child, at)
-  })
-}
-
-/** A click outside closes it, also where the browser does not know closedby. The page behind gets no clicks either way. */
-function closeOutside(dialog: HTMLDialogElement) {
-  dialog.setAttribute('closedby', 'any')
-  if (!('closedBy' in HTMLDialogElement.prototype)) dialog.addEventListener('click', ({ target, clientX, clientY }) => {
-    const { left, right, top, bottom } = dialog.getBoundingClientRect()
-    if (target === dialog && (clientX < left || clientX > right || clientY < top || clientY > bottom)) dialog.close()
   })
 }
 

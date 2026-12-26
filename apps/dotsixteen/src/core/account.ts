@@ -5,7 +5,7 @@ import { configureOAuth, createAuthorizationUrl, deleteStoredSession, finalizeAu
 import { AtError, linkOf, resolve, type Account } from './at'
 import type { App } from './commands'
 import type { Account as Saved } from './dots'
-import { element, style, text } from './element'
+import { closeOutside, element, style, text } from './element'
 import css from './account.css?inline'
 import { shareAll, sharesAll } from './sharing'
 import { SCOPE, SITE } from './site'
@@ -256,7 +256,7 @@ export function openAccount(app: App, note = '') {
   if (!dialog) {
     style(css)
     dialog = element('dialog', { id: 'account' })
-    dialog.setAttribute('closedby', 'any')
+    closeOutside(dialog)
     dialog.setAttribute('aria-labelledby', 'account-title')
     document.querySelector('main')!.before(dialog)
   }
@@ -350,9 +350,6 @@ export function openAccount(app: App, note = '') {
   }
 
   box.replaceChildren(title, body, status, button('Close', () => box.close()))
-  if (!('closedBy' in HTMLDialogElement.prototype)) box.onclick = ({ target, offsetX, offsetY }) => {
-    if (target === box && (offsetX < 0 || offsetY < 0 || offsetX > box.offsetWidth || offsetY > box.offsetHeight)) box.close()
-  }
   show()
   if (!box.open) box.showModal()
   body.querySelector<HTMLElement>('input, .key')!.focus()
