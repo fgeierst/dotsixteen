@@ -1849,12 +1849,14 @@ describe('app', { concurrency: 6 }, () => {
       ['Small', button, '', ''],
       ['Far down', `<h1>Title</h1><div style="height: 2000px"></div>${button}`, '', 'document.querySelector("button").addEventListener("click", () => {})'],
       ['Canvas', '<canvas width="600" height="400"></canvas>', '', 'const c = document.querySelector("canvas").getContext("2d")\nlet x = 300\nrequestAnimationFrame(function f() { c.clearRect(0, 0, 600, 400); c.fillRect(x++ % 500, 200, 60, 60); requestAnimationFrame(f) })'],
+      ['Component', '<x-a></x-a>', '', 'customElements.define("x-a", class extends HTMLElement { constructor() { super(); this.attachShadow({ mode: "closed" }).innerHTML = "<b>In here</b>" } })'],
       ['Everything', '<main>All</main>', 'body { margin: 0 } main { height: 100vh; background: teal }', ''],
     ])
     const scale = async (title) => {
       await drawn(page, title)
       return pictureOf(page, title).locator('iframe').evaluate((f) => new DOMMatrix(getComputedStyle(f).transform).a)
     }
+    await drawn(page, 'Component')
     for (const title of ['Small', 'Far down']) {
       assert.ok(await scale(title) > 0.3, `${title}: close up`)
       const button = (await drawn(page, title)).getByRole('button')

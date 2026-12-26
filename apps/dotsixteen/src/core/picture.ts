@@ -130,7 +130,8 @@ function direct(guard: string) {
     const range = document.createRange()
     for (const el of [document.body, ...document.body.querySelectorAll('*')].slice(0, 600)) {
       const hot = heat.get(el) ?? 0
-      const media = el.matches('canvas,svg,img,video,input,button,select,textarea,meter,progress,iframe')
+      // Of an element with a shadow, only the outside can be asked, as the shadow may be closed.
+      const media = el.localName.includes('-') || el.shadowRoot || el.matches('canvas,svg,img,video,input,button,select,textarea,meter,progress,iframe')
       if ((!hot && el.parentElement?.closest('svg')) || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
       const rect = el.getBoundingClientRect()
       if (el instanceof HTMLCanvasElement) {
