@@ -101,6 +101,13 @@ export function createHistory() {
     },
     /** Edits from here on belong to the step before them, also in other editors, until this is called with `false`. */
     join: (on: boolean) => (joined = on),
+    /** Begins again with the texts as they are. */
+    clear() {
+      done = []
+      undone = []
+      held = released = undefined
+      changed()
+    },
     /** The steps up to now, those that redo would do, the next one first, and the texts. To look at only. */
     steps: () => ({ done: [...done], undone: undone.toReversed(), texts: Object.fromEntries(known) }),
     /** From here on the editors show a replay, and nothing in them is a step. `leave` has to call thaw(), and comes before an undo. */

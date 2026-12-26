@@ -13,7 +13,7 @@ export const result = (page) => page.frameLocator('iframe:not([inert])')
 /** Saving is silent, so this looks into the link: it holds what the editors show. */
 export const saved = (page) => page.evaluate(async () => {
   for (;; await new Promise((done) => setTimeout(done, 20))) {
-    const link = location.hash.split('dot=1')[1]
+    const link = location.hash.split('dot=1')[1]?.split('&')[0]
     if (!link) continue
     const bytes = Uint8Array.fromBase64(link, { alphabet: 'base64url' })
     const dot = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).json()

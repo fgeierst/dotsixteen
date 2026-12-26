@@ -1,8 +1,8 @@
 # Packing the steps of a dot
 
-**Status: the packing is built and tested, but nothing uses it yet.** Written in December 2026.
+**Status: built.** Written in December 2026.
 
-A link holds a dot, but not how it came about, so nobody else can [replay](REPLAY.md) it. The steps were too large for that: about 12,000 characters for a session of 1,500 steps, when some apps cut links off after 8,000.
+A link held a dot, but not how it came about, so nobody else could [replay](REPLAY.md) it. The steps were too large for that: about 12,000 characters for a session of 1,500 steps, when some apps cut links off after 8,000.
 `packages/dot/src/steps.ts` packs them into about 1,700.
 
 ```ts
@@ -36,7 +36,7 @@ Unpacking gives the list that `history.steps()` gives. **So playing and turning 
 | A session of 1,500 steps | 0.1 s | 0.1 s |
 | 10,000 steps | 0.6 s | 0.7 s |
 
-That is too long for the main thread, so it belongs in `worker.ts`. One 200,000-character deletion, near the limit, takes about 0.45 s at full speed.
+That is too long for the main thread, so it runs in `worker.ts`. One 200,000-character deletion, near the limit, takes about 0.45 s at full speed.
 
 ## How it works
 
@@ -52,14 +52,18 @@ What is left is mostly what cannot be guessed: which letter was mistyped, and wh
 **Any change to the model is a new format**, even a constant: then old links cannot be read. `VERSION` has to go up, and the old model has to stay for reading. `test/fuzz-steps.test.mjs` holds a sample.
 All browsers must calculate the same. That is why there is no `Math.exp`, which may differ in the last digit; sums and products may not. Tested in Chromium only.
 
-## Where it could go
+## In a link
 
-| | How | |
-|:--|:--|:--|
-| A link | `#dot=…&steps=…` | Versions without this ignore `steps`, and an edit drops it |
-| AT Protocol | An optional `steps` in `lexicons/dot.json`, as text | 1,700 characters are nothing next to the limit of 1 MB |
+Copy link gives `#dot=…&steps=…`, so whoever opens it can replay the dot. There is no other command for it. The address bar has no steps: they would have to be packed again after every edit.
 
-**To decide first:** steps show what the author deleted, such as a password that was pasted by mistake, and records are public. Suggestion: only if asked for, as "Copy link with replay", and not with every Copy link or sync.
+- **The steps come last.** An app that cuts off the link mostly takes the replay, and the dot is still there. Older versions ignore them.
+- **They are only there to be replayed.** The time knob has none of them, and a replay always ends at the last one.
+- **Everyone has their own history.** With the first edit, also of the title, the steps that came with the link are gone, and one's own begin. A fork begins with none, also of one's own dot; Back returns to the original with all of its steps.
+- **Passing it on** unchanged keeps the steps.
+- **If they do not fit**, or are damaged, it is a link without a replay.
+- **They show what was deleted**, such as a password that was pasted by mistake. What follows on Copy link says so.
+
+**Short links** to an account (`#at=…`) have no steps yet. They could go into the record, as an optional text in `lexicons/dot.json`. But dots are synced without anyone pressing Copy link, and records are public, so that would publish what was deleted from every dot.
 
 ## Try it
 

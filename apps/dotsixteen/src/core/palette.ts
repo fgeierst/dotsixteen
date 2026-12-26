@@ -13,6 +13,7 @@ import { addKnobs } from './knob'
 import { addOptions } from './options'
 import css from './palette.css?inline'
 import { addReplay, canReplay, endReplay, playReplay } from './replay'
+export { replayLink } from './replay'
 import { applyTheme, currentTheme, type Theme } from './theme'
 import { watchSlowInteractions } from '@dotsixteen/dot/slow'
 
@@ -633,7 +634,7 @@ export function offerMore(app: App, done: string) {
   const result = element('a', { href: previewLink(), target: '_blank', rel: 'noopener', title: 'Follows your edits while this editor is open' }, icon(ICONS.out), 'Open result in a new tab')
   result.addEventListener('click', close)
   popover = element('section', { className: 'more', popover: 'auto', ariaLabel: done }, heading,
-    ...(done.startsWith('Link') ? [element('p', {}, `Whoever opens it sees the result first${app.copiedLink().includes('#at=') ? ', always as you have it now' : ''}. What they change is their own copy.`)] : []),
+    ...(done.startsWith('Link') ? [element('p', {}, `Whoever opens it sees the result first${app.copiedLink().includes('#at=') ? ', always as you have it now' : ''}. What they change is their own copy.${app.copiedLink().includes('&steps=') ? ' They can also replay your steps, and see what you deleted.' : ''}`)] : []),
     ...('share' in navigator ? [row(ICONS.send, 'Send with another app', async () => {
       close()
       await navigator.share({ title: session.dot.title, url: done.startsWith('Link') ? app.copiedLink() : location.href }).catch(() => {}) // Canceled.

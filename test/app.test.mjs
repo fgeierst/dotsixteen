@@ -719,7 +719,7 @@ describe('app', { concurrency: 6 }, () => {
       document.querySelector('.copy').click()
       return item && (await (await item.getType('text/plain')).text())
     })
-    assert.equal(link, page.url())
+    assert.equal(link.split('&steps=')[0], page.url())
     await page.reload()
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>not saved yet</p>', 'the link has the last edit')
   })
@@ -926,6 +926,103 @@ describe('app', { concurrency: 6 }, () => {
       await closed(page)
       await page.locator('.readout:not([data-on])').waitFor({ state: 'attached' }) // Else it fades while axe looks.
     }, { viewport: { width: 320, height: 600 } })
+  })
+
+  describe('a link brings the steps', () => {
+    const at = (page) => time(page).getAttribute('aria-valuetext')
+    const play = (page) => page.getByRole('button', { name: 'Replay', exact: true })
+    const playable = (page) => page.waitForFunction(() => document.querySelector('.play').ariaDisabled === 'false')
+    /** Makes a dot in which something was deleted, and opens its link as somebody else. */
+    const received = async (page, fn) => {
+      await page.getByLabel('Dot title').fill('Shared')
+      for (const html of ['<p>first</p>', '<p>second</p>', '<p>last</p>']) await editor(page, 'HTML').fill(html)
+      await saved(page)
+      await playable(page)
+      await catchCopies(page)
+      await page.getByRole('button', { name: 'Copy link' }).click()
+      await page.getByText('see what you deleted').waitFor()
+      const link = await page.evaluate(() => window.copied)
+      assert.match(link, /#dot=1[\w-]+&steps=1[\w-]+$/)
+      assert.ok(!page.url().includes('steps'), 'only the copied link has them')
+      const stranger = await newStranger()
+      try {
+        const other = await stranger.newPage()
+        await other.addInitScript(() => { window.spoken = []; Document.prototype.ariaNotify = (message) => window.spoken.push(message) })
+        await other.goto(link)
+        await playable(other)
+        await tapDivider(other) // It opens on the result.
+        await fn(other, link)
+      } finally {
+        await stranger.close()
+      }
+    }
+    const watch = (page) => page.evaluate(() => {
+      window.seen = []
+      document.querySelector('#html textarea').addEventListener('input', (e) => window.seen.push(e.target.value))
+    })
+
+    scenario('plays the steps of someone else, which are not there to undo', (page) => received(page, async (other, link) => {
+      assert.equal(await at(other), '0 of 0 steps')
+      await watch(other)
+      await run(other, 'replay')
+      await said(other, 'Replay finished')
+      const seen = await other.evaluate(() => window.seen)
+      for (const text of ['', '<p>first</p>', '<p>second</p>', '<p>last</p>']) assert.ok(seen.includes(text), `${text} in ${seen}`)
+      assert.deepEqual([await editor(other, 'HTML').inputValue(), await at(other), other.url()], ['<p>last</p>', '0 of 0 steps', link])
+      // Ended by the knob, it goes back to the end too.
+      await run(other, 'replay')
+      await other.waitForFunction(() => document.querySelector('.play').ariaLabel === 'Pause')
+      await time(other).focus()
+      await other.keyboard.press('ArrowLeft')
+      await play(other).waitFor()
+      assert.deepEqual([await editor(other, 'HTML').inputValue(), await at(other)], ['<p>last</p>', '0 of 0 steps'])
+      // Copying the link as it is keeps them, also after a reload.
+      await catchCopies(other)
+      await other.getByRole('button', { name: 'Copy link' }).click()
+      await other.waitForFunction(() => window.copied)
+      assert.equal(await other.evaluate(() => window.copied), link)
+      await other.reload()
+      await playable(other)
+    }))
+
+    scenario('the first edit begins steps of one\'s own', (page) => received(page, async (other) => {
+      await editor(other, 'HTML').fill('<p>mine</p>')
+      assert.equal(await at(other), '1 of 1 steps')
+      await saved(other)
+      assert.ok(!other.url().includes('steps'))
+      await watch(other)
+      await run(other, 'replay')
+      await said(other, 'Replaying 1 step')
+      await said(other, 'Replay finished')
+      const seen = await other.evaluate(() => window.seen)
+      assert.ok(seen.includes('<p>last</p>') && !seen.some((text) => /first|second/.test(text)), String(seen))
+      await other.reload()
+      await other.waitForFunction(() => document.querySelector('.knob').ariaValueText === '1 of 1 steps')
+      await other.keyboard.press('Control+z')
+      assert.equal(await editor(other, 'HTML').inputValue(), '<p>last</p>')
+    }))
+
+    scenario('a fork has none of them', (page) => received(page, async (other) => {
+      await run(other, 'fork')
+      await said(other, 'Forked: this is now Shared 2')
+      await saved(other)
+      assert.ok(!other.url().includes('steps'))
+      assert.equal(await play(other).getAttribute('aria-disabled'), 'true')
+      await other.reload()
+      await other.waitForFunction(() => document.querySelector('.knob')?.ariaValueText === '0 of 0 steps')
+      await other.waitForTimeout(500)
+      assert.equal(await play(other).getAttribute('aria-disabled'), 'true')
+    }))
+
+    scenario('damaged steps do no harm to the dot', (page) => received(page, async (other, link) => {
+      await other.goto('about:blank')
+      await other.goto(link.slice(0, -4))
+      await result(other).getByText('last').waitFor()
+      await tapDivider(other)
+      await other.waitForTimeout(1500)
+      assert.equal(await play(other).getAttribute('aria-disabled'), 'true')
+      assert.equal(await editor(other, 'HTML').inputValue(), '<p>last</p>')
+    }))
   })
 
   /** Where a text is painted in an editor. */
@@ -1842,13 +1939,15 @@ describe('app', { concurrency: 6 }, () => {
     }
   })
 
-  scenario('a fork is a copy of its own, with the undo steps so far', async (page) => {
+  scenario('a fork is a copy of its own, and begins its own steps', async (page) => {
     await makeDot(page, 'Tree', '<p>1</p>')
     await editor(page, 'HTML').fill('<p>2</p>') // Not saved yet when forking.
     await fork(page, 'Tree 2')
+    await page.waitForFunction(() => document.querySelector('.knob').ariaValueText === '0 of 0 steps')
     await undo(page)
-    assert.equal(await editor(page, 'HTML').inputValue(), '<p>1</p>')
+    assert.equal(await editor(page, 'HTML').inputValue(), '<p>2</p>')
     await editor(page, 'HTML').fill('<p>branch</p>')
+    assert.equal(await time(page).getAttribute('aria-valuetext'), '1 of 1 steps')
     await saved(page)
     await fork(page, 'Tree 3')
     await openDots(page)
@@ -2210,7 +2309,7 @@ describe('app', { concurrency: 6 }, () => {
     await page.getByRole('button', { name: 'Copy link' }).click()
     await page.getByText('Link copied').waitFor()
     assert.deepEqual(await page.evaluate(() => window.spoken), ['Link copied'])
-    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), page.url())
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()).then((link) => link.split('&steps=')[0]), page.url())
   })
 
   const htmlFile = (text, name = 'page.html', mimeType = 'text/html') => ({ name, mimeType, buffer: Buffer.from(text) })
@@ -2402,7 +2501,7 @@ describe('app', { concurrency: 6 }, () => {
     const more = page.getByRole('region', { name: 'Link copied' })
     await copy.press('Enter')
     await more.waitFor()
-    assert.equal(await page.evaluate(() => window.copied), page.url(), 'the link is copied at once')
+    assert.equal(await page.evaluate(() => window.copied.split('&steps=')[0]), page.url(), 'the link is copied at once')
     assert.equal(await copy.getAttribute('aria-label'), 'Copied')
     assert.ok(await copy.evaluate((b) => b === document.activeElement), 'the focus stays')
     await accessible(page)

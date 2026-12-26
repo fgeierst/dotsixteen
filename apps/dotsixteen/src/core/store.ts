@@ -12,8 +12,13 @@ const AT = 'at'
 const MAX_LINK = 1_000_000
 
 /** `#dot=` is what we write (never sent to a server, no length limit there); `?dot=` is read too. */
-const linkedDot = () =>
-  new URLSearchParams(location.hash.slice(1)).get(PARAM) ?? new URLSearchParams(location.search).get(PARAM)
+const linked = (name: string) => new URLSearchParams(location.hash.slice(1)).get(name) ?? new URLSearchParams(location.search).get(name)
+const linkedDot = () => linked(PARAM)
+
+/** The steps of the dot, for a replay, see docs/STEPS.md. They stay in the address until the first edit, which a fork makes too. */
+let steps = linked('steps') ?? ''
+export const linkedSteps = () => steps
+export const dropSteps = () => (steps = '')
 
 const publishedDot = () => new URLSearchParams(location.hash.slice(1)).get(AT)
 export const atLink = (link: string) => `${location.origin}/#${AT}=${link}`
@@ -23,7 +28,7 @@ let address = location.href
 
 /** Puts a dot in the address, and when: see latestLink(). */
 function show(link: string) {
-  history.replaceState({ id: currentDot(), time: Date.now() }, '', `${location.pathname}#${PARAM}=${link}`)
+  history.replaceState({ id: currentDot(), time: Date.now() }, '', `${location.pathname}#${PARAM}=${link}${steps && `&steps=${steps}`}`)
   address = location.href
 }
 
@@ -73,7 +78,10 @@ export async function loadDot(): Promise<Dot | null> {
     return found.dot
   }
   if (!text) return null
-  if (text !== linkedDot()) show(text)
+  if (text !== linkedDot()) {
+    dropSteps() // Those of an older version.
+    show(text)
+  }
   return decodeDot(text)
 }
 

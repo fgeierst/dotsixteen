@@ -14,7 +14,7 @@ import { learnColors } from '@dotsixteen/dot/editor/tokenize'
 import { PLAY } from './ui'
 import type { Layout } from './layout'
 import { copiedLink, copyLink, type Session } from './session'
-import { atLink, currentDot, packDot, previewLink } from './store'
+import { atLink, currentDot, linkedSteps, packDot, previewLink } from './store'
 import { tintAsApp } from './tint'
 import { transition } from './transition'
 
@@ -28,7 +28,7 @@ type Shell = {
   move: (action: 'undo' | 'redo') => void
   fork: () => void
 }
-const shared = { PLAY, transition, tintAsApp, atLink, isSignedIn, loadSource, packDot, savedAccount, saveSource, copiedLink: () => copiedLink, learnColors, marking, GROUPS, FIELDS, LABELS, MAC, copyLink, currentDot, decodeDot, deleteDot, dotUrl, previewLink, recentDots, replace, run }
+const shared = { PLAY, transition, tintAsApp, atLink, isSignedIn, linkedSteps, loadSource, packDot, savedAccount, saveSource, copiedLink: () => copiedLink, learnColors, marking, GROUPS, FIELDS, LABELS, MAC, copyLink, currentDot, decodeDot, deleteDot, dotUrl, previewLink, recentDots, replace, run }
 export type App = Shell & typeof shared & {
   /** Opens the login, or the account. */
   account: (note?: string) => void
@@ -90,7 +90,8 @@ export function createCommands(shell: Shell) {
     },
     /** Copies the link at once. Other ways to share are offered after that. */
     async share() {
-      const done = await copyLink(shell.session, isSignedIn() ? () => loadAccount().then((m) => m.linkTo(app)).catch(() => undefined) : undefined)
+      const done = await copyLink(shell.session, async () =>
+        (isSignedIn() && (await loadAccount().then((m) => m.linkTo(app)).catch(() => {}))) || load().then((m) => m.replayLink(app)).catch(() => undefined))
       if (!done) return
       shell.tell(done)
       await load().then((m) => m.offerMore(app, done)).catch(failed)
