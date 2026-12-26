@@ -2462,8 +2462,9 @@ describe('app', { concurrency: 6 }, () => {
     }
     await fillBytes(page, 3000)
     await page.locator('.copy').click()
-    await page.getByText('It is too long for a QR code').waitFor()
+    await page.getByText('This link is too long for a QR code. Log in for a short one, which fits.').waitFor()
     assert.equal(await page.locator('.qr').count(), 0)
+    await page.getByRole('button', { name: 'Log in, for short links' }).waitFor()
   }, options)
 
   scenario('the QR code is only there for the link', async (page) => {

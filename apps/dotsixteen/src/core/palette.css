@@ -167,7 +167,7 @@
     .qr { grid-area: 1 / 2 / 3; align-self: center; margin: 0.5rem; max-width: none; }
   }
   h2 { padding: 0.5rem 0.5rem 0.25rem; }
-  h2 + p { padding: 0 0.5rem 0.25rem; color: var(--muted); text-wrap: pretty; }
+  p { padding: 0 0.5rem 0.25rem; color: var(--muted); text-wrap: pretty; }
   :is(button, a) {
     display: flex;
     align-items: center;

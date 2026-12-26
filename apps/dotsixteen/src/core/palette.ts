@@ -654,7 +654,8 @@ export function offerMore(app: App, done: string) {
   )
   popover = element('section', { className: 'more', popover: 'auto', ariaLabel: done },
     element('div', {}, heading,
-      ...(link ? [element('p', {}, `Whoever opens it sees the result first${link.includes('#at=') ? ', always as you have it now' : ''}. What they change is their own copy.${qr ? '' : ' It is too long for a QR code.'}`)] : []),
+      ...(link ? [element('p', {}, `Whoever opens it sees the result first${link.includes('#at=') ? ', always as you have it now' : ''}. What they change is their own copy.`)] : []),
+      ...(link && !qr ? [element('p', {}, `This link is too long for a QR code.${app.isSignedIn() ? '' : ' Log in for a short one, which fits.'}`)] : []),
     ),
     ...(qr ? [qr] : []),
     ways,

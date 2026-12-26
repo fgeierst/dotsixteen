@@ -30,7 +30,9 @@ export function qrCode(link: string): SVGSVGElement | undefined {
   svg.removeAttribute('aria-hidden')
   svg.setAttribute('role', 'img')
   svg.setAttribute('aria-label', 'QR code of the link')
-  // Whole pixels, so that all squares are as wide.
-  svg.style.width = `${code.size * Math.max(2, Math.min(4, Math.floor(272 / code.size)))}px`
+  // Squares of whole pixels of the screen: scanners fail on small ones that are blurred or not as wide as others.
+  // At most 4 wide, and as many as fit: beside the margins in a narrow window.
+  const room = Math.min(2 * (17 + 4 * MAX_VERSION + 2 * BORDER), innerWidth - 56)
+  svg.style.width = `${code.size * Math.min(4, Math.floor((room * devicePixelRatio) / code.size) / devicePixelRatio)}px`
   return svg
 }
