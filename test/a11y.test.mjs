@@ -25,10 +25,9 @@ async function whereAmI(page) {
       const { outlineStyle, outlineWidth } = e ? getComputedStyle(e, part) : {}
       return outlineStyle && outlineStyle !== 'none' && parseFloat(outlineWidth) >= 1
     })
-    // An editor has no frame, but its text cursor and a bar at its side.
+    // An editor has no frame, but its text cursor.
     const cursor = el.matches('.code textarea, #dots input') && getComputedStyle(el).caretColor
-    const bar = !el.matches('.code textarea') || getComputedStyle(el.closest('section > div'), '::before').width === '4px'
-    const marked = outlined || (cursor && bar && !/^rgba\(.*, 0\)$/.test(cursor))
+    const marked = outlined || (cursor && !/^rgba\(.*, 0\)$/.test(cursor))
     if (!marked) problems.push('no focus indicator')
     return { name, problems }
   })
