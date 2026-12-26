@@ -175,13 +175,17 @@ export function createEditor(host: HTMLElement, { scroller = host, language, val
     if (from < first || to > last) paint()
   }
 
+  /** The row that a character is in. Measured only in a line that has several. */
+  const rowOf = (offset: number) => {
+    const line = starts.findLastIndex((start) => start <= offset)
+    const el = lines.children[line - first]
+    const at = rows[line + 1] - rows[line] > 1 && el && (rectAt(offset) ?? rectAt(offset - 1)) // The end of a line has no character.
+    return rows[line] + (at ? Math.floor((at.top - el.getBoundingClientRect().top) / lineHeight) : 0)
+  }
+
   /** Brings the caret into view. The browser only does that after its own edits. */
   const follow = () => {
-    const caret = area.selectionEnd
-    const line = starts.findLastIndex((start) => start <= caret)
-    const el = lines.children[line - first]
-    const at = rows[line + 1] - rows[line] > 1 && el && rectAt(Math.max(starts[line], caret - 1))
-    const y = top + (rows[line] + (at ? Math.floor((at.top - el.getBoundingClientRect().top) / lineHeight) : 0)) * lineHeight
+    const y = top + rowOf(area.selectionEnd) * lineHeight
     const to = Math.max(0, Math.min(scrollTop, y - MARGIN * lineHeight), y + MARGIN * lineHeight - height)
     if (to !== scrollTop) scroller.scrollTop = to
   }
@@ -250,14 +254,28 @@ export function createEditor(host: HTMLElement, { scroller = host, language, val
   signal?.addEventListener('abort', () => resized.disconnect())
   history.add(area, language, onMove)
   addKeys(area, language)
-  if (!prose) area.addEventListener('focus', () => {
-    // Not before the first second is over: a page may open with the focus in here.
-    setTimeout(async () => {
-      const { addCompletion } = await import('./complete')
-      if (signal?.aborted) return
-      addCompletion(area, language, { replace, announce, rectAt, membersAt, textOf: history.textOf })
-    }, Math.max(0, 1000 - performance.now()))
-  }, { once: true })
+  // Not before the first second is over: a page may open with the focus in here.
+  const later = (load: () => void) => setTimeout(load, Math.max(0, 1000 - performance.now()))
+  // On the scroller: the arrow keys lead to editors that never had the focus.
+  scroller.addEventListener('focusin', () => later(async () => {
+    const { addArrows } = await import('./arrows')
+    addArrows(area, {
+      scroller,
+      rowOf,
+      height: () => rows.at(-1)!,
+      show: () => {
+        follow()
+        scrollTop = scroller.scrollTop
+        reveal()
+      },
+      most,
+    })
+  }), { once: true })
+  if (!prose) area.addEventListener('focus', () => later(async () => {
+    const { addCompletion } = await import('./complete')
+    if (signal?.aborted) return
+    addCompletion(area, language, { replace, announce, rectAt, membersAt, textOf: history.textOf })
+  }), { once: true })
   update()
   return area
 }

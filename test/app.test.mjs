@@ -1039,6 +1039,48 @@ describe('app', { concurrency: 6 }, () => {
     assert.equal(await page.locator('.patch .knob').getAttribute('aria-valuenow'), '42')
   })
 
+  scenario('the arrow keys go from one language to the next, and around', async (page) => {
+    const long = `/* ${'word '.repeat(60)}*/`
+    const code = { HTML: '<p>\n</p>', CSS: `${long}\n${'a {}\n'.repeat(60)}${long}`, JS: 'let a\nlet b', 'README.md': '' }
+    for (const [name, text] of Object.entries(code)) await editor(page, name).fill(text)
+    await page.waitForFunction(() => performance.getEntriesByType('resource').some((r) => /arrows-/.test(r.name) && r.responseEnd)) // Loads on the first focus.
+    const put = (name, at) => editor(page, name).evaluate((a, at) => (a.focus(), a.setSelectionRange(at, at)), at)
+    const press = async (key) => {
+      await page.keyboard.press(key)
+      return page.evaluate(() => [document.activeElement.ariaLabel.replace(' code', ''), document.activeElement.selectionStart])
+    }
+    /** The caret's row is below the heading, and not below the window. */
+    const inView = () => page.evaluate(() => {
+      const [area, sheet] = [document.activeElement, document.querySelector('.code-sheet').getBoundingClientRect()]
+      const { top, bottom } = area.getBoundingClientRect()
+      return area.selectionStart < 9 ? top >= sheet.top + 47 && top < sheet.bottom : bottom <= sheet.bottom && bottom > sheet.top + 47
+    })
+    await put('HTML', 2)
+    assert.deepEqual(await press('ArrowDown'), ['HTML', 6], 'first through its own lines')
+    assert.deepEqual(await press('ArrowDown'), ['CSS', 2], 'in the same column')
+    assert.ok(await inView())
+    assert.equal((await press('ArrowDown'))[0], 'CSS', 'a long line has several rows')
+    assert.ok((await press('ArrowUp'))[1] < 9)
+    assert.deepEqual(await press('ArrowUp'), ['HTML', 6])
+    await put('JS', 3)
+    const [name, at] = await press('ArrowUp')
+    assert.equal(name, 'CSS')
+    assert.ok(at > code.CSS.length - long.length + 9 && at < code.CSS.length, 'the last row of a long line')
+    assert.ok(await inView())
+    assert.deepEqual(await press('ArrowDown'), ['JS', 3])
+    await press('ArrowDown')
+    assert.deepEqual(await press('ArrowDown'), ['README.md', 0])
+    assert.deepEqual(await press('ArrowDown'), ['HTML', 0], 'from the very bottom to the top')
+    assert.ok(await inView())
+    assert.deepEqual(await press('ArrowUp'), ['README.md', 0], 'and back')
+    await put('JS', 8)
+    assert.deepEqual(await press('Shift+ArrowDown'), ['JS', 8], 'a selection stays in its language')
+    await page.getByRole('button', { name: 'JS', exact: true }).click()
+    await settled(page)
+    await put('JS', 8)
+    assert.equal((await press('ArrowDown'))[0], 'JS', 'not into one that is folded away')
+  })
+
   scenario('a knob in the first row is not cut off by the heading', async (page) => {
     await editor(page, 'CSS').fill('p { margin: 10px }')
     await time(page).and(page.locator('[aria-valuetext]')).waitFor()
