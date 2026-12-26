@@ -1,5 +1,6 @@
 // Editing comforts for a plain <textarea>.
 import { announce as say } from '../announce'
+import { splice } from './splice'
 
 export type Language = 'html' | 'css' | 'js' | 'md'
 
@@ -16,7 +17,7 @@ const COMMENTS: Record<Language, [string, string, RegExp, RegExp]> = {
 
 /** Replaces [start, end) and puts the selection at [from, to). */
 export function replace(area: HTMLTextAreaElement, start: number, end: number, text: string, from = start + text.length, to = from) {
-  area.setRangeText(text, start, end)
+  splice(area, start, end, text)
   area.setSelectionRange(from, to)
   area.dispatchEvent(new InputEvent('input'))
 }
