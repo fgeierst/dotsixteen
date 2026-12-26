@@ -12,7 +12,7 @@ import { splice } from '@dotsixteen/dot/editor/splice'
 import { marking } from '@dotsixteen/dot/editor/editor'
 import { GROUPS } from '@dotsixteen/dot/editor/grammars'
 import { learnColors } from '@dotsixteen/dot/editor/tokenize'
-import { PLAY } from './ui'
+import { locOf, PLAY } from './ui'
 import type { Layout } from './layout'
 import { copiedLink, copyLink, type Session } from './session'
 import { atLink, currentDot, linkedSteps, packDot, previewLink } from './store'
@@ -30,7 +30,7 @@ type Shell = {
   /** Puts it into the bar and the window, and returns it. */
   showTitle: (title: string) => string
 }
-const shared = { splice, PLAY, transition, tintAsApp, atLink, isSignedIn, linkedSteps, loadSource, packDot, savedAccount, saveSource, copiedLink: () => copiedLink, learnColors, marking, GROUPS, FIELDS, LABELS, MAC, copyLink, currentDot, decodeDot, deleteDot, dotUrl, previewLink, recentDots, replace, run }
+const shared = { splice, PLAY, locOf, transition, tintAsApp, atLink, isSignedIn, linkedSteps, loadSource, packDot, savedAccount, saveSource, copiedLink: () => copiedLink, learnColors, marking, GROUPS, FIELDS, LABELS, MAC, copyLink, currentDot, decodeDot, deleteDot, dotUrl, previewLink, recentDots, replace, run }
 export type App = Shell & typeof shared & {
   /** Opens the login, or the account. */
   account: (note?: string) => void

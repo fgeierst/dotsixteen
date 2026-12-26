@@ -272,13 +272,13 @@ A failure prints the smallest case it found and the command that replays it (`SE
 - **Log in with AT Protocol**, below the dots, keeps all dots in your own account, such as the one you have with Bluesky. You find them on every device, and Copy link gives a short link that always shows the dot as it is now. **All your dots are public then.** Without it, they stay in your browser as before.
 - **readme.md** is for notes about the dot, in Markdown. It is saved in the link and in files, there as a comment in the head, but it is not part of the page, and it is not rendered. Copy as Markdown puts it above the code.
 - **Without a connection** all works as with one, from the second after the first visit on: the app is kept in the browser, and so are the dots. A new version is fetched in the background and shows the next time the app opens. With an account, edits go there once you are back online.
-- **Saving** is silent. The display only speaks up when there is something to know, such as a link that is too long.
+- **Saving** is silent. The display only speaks up when there is something to know, such as a link that is too long. Beside the title are the lines of code, where there is room.
 - **On a touch screen** the time knob and the symbols that the language needs are above the on-screen keyboard. They show while an editor has the focus. On a phone, suggestions take the place of the symbols. A tap on a number or a color opens its knob and not the keyboard. The keyboard does not change how code and result are arranged.
 
 ## Dots and search
 
 The logo, or Ctrl K (⌘ K on a Mac), opens the dots over the code, and in a tall window over the result too. The page behind them stays as it is, and so does the line with the controls. The arrow, Escape, Ctrl K or a click outside lead back.
-Each dot is a row with its picture, its title and when it was last edited, the same before a search as in its results. The one that is open says so.
+Each dot is a row with its picture, its title, when it was last edited and its lines of code (HTML, CSS and JS, without blank lines), the same before a search as in its results. The one that is open says so.
 Above them are New dot, a link that looks up the word at the cursor on [MDN](https://developer.mozilla.org) in a new tab, and the three commands used last.
 Delete, below its title, deletes a dot, and Undo in its place brings it back, with its undo steps, until the dots are closed. Deleting the dot that is open leads to a new one; Back returns to it, because its link is still in the history of the tab.
 The search goes through the dots, by title and by code, and all commands. Start with `>` for commands only.

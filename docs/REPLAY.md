@@ -21,7 +21,7 @@ The steps were already there: undo keeps them for each dot, across all three edi
 
 | Option | For | Against |
 |:--|:--|:--|
-| **A key next to the knob** | Seen at once, one tap, a real button for keyboard and voice | Takes 36 pixels from the display, so the length of the link is hidden a little sooner |
+| **A key next to the knob** | Seen at once, one tap, a real button for keyboard and voice | Takes 36 pixels from the display, so the lines of code are hidden a little sooner |
 | A click on the knob plays | No new control | A click undoes one step today. On a phone that is the easiest undo there is |
 | A key in the display, while the knob turns | Takes no room | Gone after 0.9 s, and hard to find or reach by keyboard |
 | Give the knob a spin, and it runs on | Fun | Nobody would find it, and it needs another way for keyboards anyway |

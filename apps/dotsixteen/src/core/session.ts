@@ -17,7 +17,7 @@ const nextTitle = (title: string) =>
 const LONG_LINK = 8000
 
 /** What to say about a dot. Nothing, most of the time: a save that works is not news. `saved`: the link has the last edit. */
-export type Status = { text: string; problem?: boolean; saved?: boolean; size?: string }
+export type Status = { text: string; problem?: boolean; saved?: boolean }
 
 /**
  * What happens after an edit: runner.ts shows it, and this saves it. The UI only reports edits and shows what comes back.
@@ -42,7 +42,7 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
     const origin = foreign && (edits ? 'Your copy' : 'From a link')
     // With an account, a short link is what gets copied.
     const length = linkLength > LONG_LINK && !isSignedIn() && `${(linkLength / 1000).toFixed(1)} kB link, some apps may cut it off`
-    onStatus({ text: [origin, length].filter(Boolean).join(' · '), saved, size: linkLength ? `${(linkLength / 1000).toFixed(1)} kB` : '' })
+    onStatus({ text: [origin, length].filter(Boolean).join(' · '), saved })
   }
   /** `spoken` is empty for what is shown again, but no news. */
   const report = (text: string, spoken = text, priority: 'normal' | 'high' = 'normal') => {

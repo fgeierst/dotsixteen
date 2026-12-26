@@ -414,7 +414,10 @@ function createDots() {
       seen.unobserve(target)
       drawing = drawing.then(async () => {
         const found = await code.get(target)!()
-        if (found.length && target.isConnected) target.append(draw(found))
+        if (!found.length || !target.isConnected) return
+        target.append(draw(found))
+        const [html, css, js] = found.map((c) => c.text)
+        target.parentElement!.querySelector('.loc')!.textContent = app.locOf({ html, css, js })
       })
     }
   }, { scrollMargin: '100px' } as IntersectionObserverInit)
@@ -424,6 +427,9 @@ function createDots() {
     seen.observe(el)
     return el
   }
+
+  /** On the right of a dot: when it was edited, and below that its lines of code, once its picture is drawn. */
+  const facts = (when: string | HTMLElement) => element('span', { className: 'hint facts' }, when, element('span', { className: 'loc' }))
 
   const activate = (index: number) => {
     options[active]?.setAttribute('aria-selected', 'false')
@@ -492,7 +498,7 @@ function createDots() {
       const here = !!id && id === app.currentDot()
       option = element('div', { id: `palette-${encodeURIComponent(key)}`, role: 'option' }, path ? icon(path) : picture(() => unpack(app, id!)), element('span', { className: 'text' }))
       if (here) option.ariaCurrent = 'page'
-      if (hint) option.append(element('span', { className: 'hint' }, hint))
+      if (hint) option.append(path ? element('span', { className: 'hint' }, hint) : facts(hint))
       known.set(key, option)
     }
     return option
@@ -569,7 +575,7 @@ function createDots() {
     const dots = recentDots()
     const here = dots.find(({ id }) => id === currentDot())
     if (here || FIELDS.some((f) => session.dot[f].trim())) {
-      const current = tile(picture(() => codeOf(app, session.dot)), session.dot.title || 'Untitled', () => {}, () => undefined, element('span', { className: 'hint' }, 'Open now'))
+      const current = tile(picture(() => codeOf(app, session.dot)), session.dot.title || 'Untitled', () => {}, () => undefined, facts('Open now'))
       current.ariaCurrent = 'page'
       const copy = element('button', { type: 'button', title: 'Continue in a copy' }, 'Fork')
       copy.addEventListener('click', () => {
@@ -585,8 +591,8 @@ function createDots() {
     }
     for (const { id, title, time } of dots) {
       if (id === currentDot()) continue
-      const when = element('time', { className: 'hint', dateTime: new Date(time).toISOString() }, timeAgo(time))
-      rows.push(removable(id, title || 'Untitled', tile(picture(() => unpack(app, id)), title || 'Untitled', () => session.open(id), () => dotUrl(id), when)))
+      const when = element('time', { dateTime: new Date(time).toISOString() }, timeAgo(time))
+      rows.push(removable(id, title || 'Untitled', tile(picture(() => unpack(app, id)), title || 'Untitled', () => session.open(id), () => dotUrl(id), facts(when))))
     }
     recent.rows.replaceChildren(...rows)
     none.hidden = !!dots.length

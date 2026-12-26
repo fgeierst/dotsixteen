@@ -139,6 +139,9 @@
   > svg, .hint, .snippet { color: var(--muted); }
   .text { flex: 1; min-width: 0; }
   .hint { flex: none; }
+  /* As high as the picture. The lines come later, and have their place until then. */
+  .facts { text-align: end; line-height: 1.5rem; }
+  .loc { display: block; min-height: 1rem; color: inherit; font-size: 0.75rem; line-height: 1rem; }
   @media (hover: hover) { &[role='option']:hover { background: var(--on); } }
   &:active { background: linear-gradient(var(--on), var(--on)) var(--on); }
   /* Chosen: Enter takes it. */

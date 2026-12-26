@@ -1862,6 +1862,28 @@ describe('app', { concurrency: 6 }, () => {
     assert.ok(seen, 'the line with the caret is in view')
   })
 
+  scenario('counts the lines of code, in the bar and for each dot', async (page) => {
+    const loc = page.locator('.screen .loc')
+    assert.equal(await loc.textContent(), '', 'nothing for an empty dot')
+    await makeDot(page, 'First', '<p>\n\n  1\n</p>\n')
+    await editor(page, 'CSS').fill('p { color: red }')
+    await editor(page, 'JS').fill('let a\n  \nlet b')
+    await editor(page, 'README.md').fill('Not\ncode')
+    await loc.getByText('6 LOC', { exact: true }).waitFor()
+    await saved(page)
+    await page.reload()
+    await loc.getByText('6 LOC', { exact: true }).waitFor()
+    await newDot(page)
+    await makeDot(page, 'Second', '<p>2</p>')
+    await loc.getByText('1 LOC', { exact: true }).waitFor()
+    await openDots(page)
+    await tile(page, 'First').getByText('6 LOC', { exact: true }).waitFor()
+    await tile(page, 'Second').getByText('1 LOC', { exact: true }).waitFor()
+    await page.keyboard.press('Escape')
+    await search(page, 'First')
+    await dots(page).getByRole('option', { name: 'First' }).getByText('6 LOC', { exact: true }).waitFor()
+  })
+
   scenario('says when a link is long, and nothing when it is not', async (page) => {
     const status = page.locator('.status')
     await editor(page, 'HTML').fill('<p>x</p>')

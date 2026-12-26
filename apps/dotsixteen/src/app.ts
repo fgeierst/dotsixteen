@@ -6,7 +6,7 @@ import { FIELDS, LABELS, type Field, type Dot } from '@dotsixteen/dot/dot'
 import { createCommands } from './core/commands'
 import { createLayout, type Place } from './core/layout'
 import { createSession, type Session, type Status } from './core/session'
-import { PLACEHOLDERS } from './core/ui'
+import { locOf, PLACEHOLDERS } from './core/ui'
 
 /** Long code would take too long to read out. */
 const inWords = (code: string, what: string) => {
@@ -32,15 +32,20 @@ export function mount(host: HTMLElement, dot: Dot, foreign: boolean, notice: str
     return name
   }
   const status = find('.status')
-  const showStatus = ({ text, problem = false, size = '' }: Status) => {
+  const showStatus = ({ text, problem = false }: Status) => {
     write(status, text)
     status.hidden = !text
     status.toggleAttribute('data-problem', problem)
-    write(find('.size'), size)
+    find('.loc').hidden = problem // It needs the room.
   }
-  const showBlank = ({ dot }: Session) => (find('.blank').hidden = FIELDS.some((f) => f !== 'md' && dot[f].trim()))
+  /** What follows from the code: how much it is, and whether there is any. */
+  const measure = () => {
+    const loc = locOf(session.dot)
+    write(find('.loc'), loc)
+    find('.blank').hidden = !!loc
+  }
   const edit = (field: Field | 'title', value: string) => {
-    if (session?.edit(field, value)) showBlank(session)
+    if (session?.edit(field, value)) measure()
   }
   // Only for what was asked for. Autosave stays silent: it would talk over typing.
   const tell = (message: string) => document.ariaNotify(message)
@@ -76,7 +81,7 @@ export function mount(host: HTMLElement, dot: Dot, foreign: boolean, notice: str
     })
   session = createSession(dot, foreign, find('#result'), history, showStatus)
   const commands = createCommands({ history, session, layout, tell, move, showTitle })
-  showBlank(session)
+  measure()
   if (notice) session.report(notice, notice, 'high') // Over the title of the page.
 
   title.addEventListener('input', () => edit('title', showTitle(title.value)))
