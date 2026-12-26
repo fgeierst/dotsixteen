@@ -17,6 +17,30 @@ Modeled on Zed's [`tooling/perf`](https://github.com/zed-industries/zed/tree/mai
 
 `npm run perf` checks absolute budgets. Comparing a build with itself reports "noise" on every row, as it should.
 
+## Interaction to Next Paint
+
+`npm run inp` plays a session in Chromium with real input, 31 steps from typing to a replay, and reads what [INP](https://web.dev/articles/inp) is made of. With `--phone` on a small touch screen, with `--blame` it says what took the time, and with two builds it compares them. Up to 200 ms counts as good.
+
+| December 2026, median of 5 rounds | Before | Now |
+|:--|--:|--:|
+| The slowest interaction in a small dot | 56 ms | 56 ms |
+| Enter, 50 KB dot | 184 ms | **80 ms** |
+| Undo by key, 50 KB dot | 176 ms | **72 ms** |
+| The dots, from the first tap on the logo until they show | 147 ms | **88 ms** |
+| **INP of the session** | **184 ms** | **80 ms** |
+
+INP ends with the next frame, also if that does not show yet what was asked for: it gave the dots 16 ms, because they come after an `import()`. So for such steps the benchmark also measures until it shows.
+
+What we tried, one at a time:
+
+- **Short edits are typed by the browser** (`packages/dot/src/editor/splice.ts`), with `execCommand`. After `setRangeText()` Chrome lays out all of the text again. The result is compared with what it should be, because browsers have their own ideas: Chrome deletes only whole emoji. The fuzz test found that.
+- **The height of an editor is set directly.** It was a custom property, which all of the text inherited, so each new line gave 8,000 nodes a new style.
+- **How old a dot is, without `Intl.RelativeTimeFormat`.** Its first use took about 45 ms. Keeping the formatter did not help, because it is the first one that is slow.
+- **The play key does not move when the first edit makes it available**, and the bar beside the language you type in does without `:has()`. Together they cost 19 style updates and 34 paints in the first 16 key presses.
+- **Not kept: adding the styles of the dots ahead of time.** -5%, but between -14 and +7%, so noise.
+
+What is left is mostly the browser's own work.
+
 ## UI framework: none
 
 Since the end of December 2026 the page around the editors and the result is plain: its markup is a template in `index.html`, and `app.ts` connects it.

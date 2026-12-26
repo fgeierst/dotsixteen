@@ -95,6 +95,8 @@
 @media (prefers-reduced-motion: no-preference) {
   .key, .knob::before, .code-sheet button::before { transition: 0.3s var(--spring); transition-property: translate, box-shadow, rotate, scale, background-color, border-color; }
   .key:active { transition-duration: 0.05s; }
+  /* The first edit makes it available. It does not move then: that would be drawn while someone types. */
+  .play:not(:hover, :focus-visible, :active) { transition-property: background-color; }
   .readout:not([data-on]) { transition: opacity 0.2s, visibility 0.2s; }
 
   /* The dot of the logo hops. */

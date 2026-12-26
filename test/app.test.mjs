@@ -1043,7 +1043,7 @@ describe('app', { concurrency: 6 }, () => {
     const long = `/* ${'word '.repeat(60)}*/`
     const code = { HTML: '<p>\n</p>', CSS: `${long}\n${'a {}\n'.repeat(60)}${long}`, JS: 'let a\nlet b', 'README.md': '' }
     for (const [name, text] of Object.entries(code)) await editor(page, name).fill(text)
-    await page.waitForFunction(() => performance.getEntriesByType('resource').some((r) => /arrows-/.test(r.name) && r.responseEnd)) // Loads on the first focus.
+    await page.waitForFunction(() => performance.getEntriesByType('resource').some((r) => /complete-/.test(r.name) && r.responseEnd)) // Loads on the first focus.
     const put = (name, at) => editor(page, name).evaluate((a, at) => (a.focus(), a.setSelectionRange(at, at)), at)
     const press = async (key) => {
       await page.keyboard.press(key)

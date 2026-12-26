@@ -27,7 +27,7 @@ async function whereAmI(page) {
     })
     // An editor has no frame, but its text cursor and a bar at its side.
     const cursor = el.matches('.code textarea, #dots input') && getComputedStyle(el).caretColor
-    const bar = !el.matches('.code textarea') || getComputedStyle(el.closest('section'), '::before').width === '4px'
+    const bar = !el.matches('.code textarea') || getComputedStyle(el.closest('section > div'), '::before').width === '4px'
     const marked = outlined || (cursor && bar && !/^rgba\(.*, 0\)$/.test(cursor))
     if (!marked) problems.push('no focus indicator')
     return { name, problems }
