@@ -786,7 +786,13 @@ describe('accessibility', { concurrency: 4 }, () => {
     scenario('dividers, keys and selections can be told apart', async (page) => {
       const style = (locator, name) => locator.evaluate((e, name) => getComputedStyle(e)[name], name)
       const [ground] = [await style(page.locator('body'), 'backgroundColor')]
-      assert.deepEqual(await page.getByRole('separator').evaluate((e, ground) => [getComputedStyle(e, '::after').opacity, getComputedStyle(e, '::after').backgroundColor !== ground], ground), ['1', true])
+      assert.notEqual(await style(page.getByRole('separator').locator('path'), 'stroke'), ground, 'the arrow')
+      assert.notEqual(await page.getByRole('separator').evaluate((e) => getComputedStyle(e, '::before').borderTopColor), ground, 'its key has an edge')
+      // The colors come with knob.css.
+      await page.locator('.readout').waitFor({ state: 'attached' })
+      await tapDivider(page)
+      assert.notEqual(await style(page.getByRole('separator').locator('path'), 'stroke'), await style(page.getByRole('separator'), 'backgroundColor'), 'the arrow of Show code')
+      await tapDivider(page)
       await editor(page, 'HTML').focus()
       await keyboard(page, 200)
       assert.notEqual(await style(page.getByRole('button', { name: 'Slash', exact: true }), 'borderStyle'), 'none', 'a key has an edge')

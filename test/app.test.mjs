@@ -419,14 +419,32 @@ describe('app', { concurrency: 6 }, () => {
     await page.waitForFunction(() => document.querySelector('[role=separator]').ariaValueNow === '20')
   })
 
-  for (const viewport of [{ width: 1373, height: 733 }, { width: 393, height: 851 }]) scenario(`the dots of the divider are in its middle, ${viewport.width}px wide`, async (page) => {
-    const [strip, dot] = await page.getByRole('separator').evaluate((e) => {
-      const { x, y, width, height } = e.getBoundingClientRect()
-      const { left, top, width: w, height: h } = getComputedStyle(e, '::after')
-      return [[x, y, width / 2, height / 2], [parseFloat(left) + parseFloat(w) / 2, parseFloat(top) + parseFloat(h) / 2, getComputedStyle(e, '::after').marginTop, getComputedStyle(e, '::after').marginLeft]]
+  for (const [viewport, hides, shows] of [[{ width: 1373, height: 733 }, 'left', 'right'], [{ width: 393, height: 851 }, 'down', 'up']]) scenario(`the arrow on the divider points to where the code goes, ${viewport.width}px wide`, async (page) => {
+    const divider = page.getByRole('separator')
+    /** By where its middle dot is, seen from the first and the last. */
+    const points = () => divider.locator('path').evaluate((path) => {
+      const [first, tip, last] = [[2, 2], [10, 8], [18, 2]].map(([x, y]) => new DOMPoint(x, y).matrixTransform(path.getScreenCTM()))
+      const [x, y] = [tip.x - (first.x + last.x) / 2, tip.y - (first.y + last.y) / 2]
+      return Math.abs(x) > Math.abs(y) ? (x < 0 ? 'left' : 'right') : y < 0 ? 'up' : 'down'
     })
-    assert.deepEqual([dot[0] + parseFloat(dot[3]), dot[1] + parseFloat(dot[2])], [strip[2], strip[3]])
-    assert.ok(strip.slice(0, 2).every(Number.isInteger), 'on whole pixels')
+    assert.equal(await points(), hides)
+    const at = await divider.evaluate((e) => {
+      const [strip, arrow, key] = [e.getBoundingClientRect(), e.querySelector('svg').getBoundingClientRect(), getComputedStyle(e, '::before')]
+      const middle = (from, size) => parseFloat(from) + parseFloat(size) / 2
+      return {
+        arrow: [middle(arrow.x - strip.x, arrow.width), middle(arrow.y - strip.y, arrow.height)],
+        key: [middle(key.left, key.width) + parseFloat(key.marginLeft), middle(key.top, key.height) + parseFloat(key.marginTop)],
+        strip: [strip.x, strip.y],
+        cursor: getComputedStyle(e).cursor,
+      }
+    })
+    assert.deepEqual(at.arrow, at.key, 'in the middle of its key')
+    assert.ok(at.strip.every(Number.isInteger), 'on whole pixels')
+    assert.equal(at.cursor, hides === 'left' ? 'col-resize' : 'row-resize', 'the strip is to be dragged')
+    // Comes with knob.css.
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('[role=separator]'), '::before').cursor === 'pointer')
+    await tapDivider(page)
+    assert.equal(await points(), shows)
   }, { viewport })
 
   scenario('showing all languages again does not cut off the first one', async (page) => {
