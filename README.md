@@ -67,7 +67,7 @@ npm run deploy   # build and upload to Cloudflare
 
 ## Versions
 
-Every merge into `main` raises the minor number, and the dots show it at their end, such as v0.15. There are no patch numbers. Each version is a tag:
+Every merge into `main` raises the minor number, and the dots show it at their end, such as v0.15. There are no patch numbers. Each version is a commit, `Version …`, with a tag:
 
 ```sh
 npm version minor                             # raises the number, commits it and tags the commit
