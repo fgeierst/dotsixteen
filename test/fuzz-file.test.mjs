@@ -38,7 +38,7 @@ function roundTrip(dot) {
     doc.querySelectorAll('meta[charset], meta[name=viewport]').forEach((el) => el.remove())
     for (const node of [...doc.head.childNodes]) if (node.nodeType === 8 && node.data.startsWith(' README.md\n')) node.remove()
     const bridge = doc.head.querySelector('script')
-    if (bridge?.text.includes('const patch=')) bridge.remove()
+    if (bridge?.text.includes('applyPatch(')) bridge.remove()
     const walk = (node) => {
       if (node.nodeType === 3) return /^(PRE|TEXTAREA)$/.test(node.parentNode.nodeName) ? JSON.stringify(node.data) : squeeze(node.data)
       if (node.nodeType !== 1) return node.nodeType === 8 ? `<!--${squeeze(node.data)}-->` : ''
