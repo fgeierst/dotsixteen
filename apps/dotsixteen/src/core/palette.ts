@@ -216,11 +216,9 @@ const switchTheme = ({ transition, tintAsApp }: App, to: Theme) => transition('t
   tintAsApp()
 })
 
-/** To a new dot. A link, because the session saves the last edits before one is followed. */
-function leave({ session }: App) {
-  const a = element('a', { href: './' })
-  a.addEventListener('click', session.leave)
-  a.click()
+/** To a new dot. Saves the last edits first, and stays if they do not fit. */
+async function leave({ session }: App) {
+  if (await session.saveAll()) location.href = './'
 }
 
 /** Goes on in a new dot. Back returns to this one: its link is still in the history of the tab. */
