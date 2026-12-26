@@ -440,7 +440,7 @@ describe('accessibility', { concurrency: 4 }, () => {
       const divider = page.getByRole('separator')
       const says = () => divider.evaluate((e) => [document.querySelector('main').dataset.view, e.ariaValueNow, e.ariaValueText])
       await divider.focus()
-      assert.equal(await keys(page, 'Enter'), 'Show code', 'the focus stays')
+      assert.equal(await keys(page, 'Enter'), 'View source', 'the focus stays')
       assert.deepEqual(await says(), ['result', '0', 'Result alone'])
       assert.deepEqual(await spoken(page), [], 'the divider says it itself')
       await keys(page, 'ArrowLeft')
@@ -787,7 +787,12 @@ describe('accessibility', { concurrency: 4 }, () => {
     scenario('dividers, keys and selections can be told apart', async (page) => {
       const style = (locator, name) => locator.evaluate((e, name) => getComputedStyle(e)[name], name)
       const [ground] = [await style(page.locator('body'), 'backgroundColor')]
-      assert.deepEqual(await page.getByRole('separator').evaluate((e, ground) => [getComputedStyle(e, '::after').opacity, getComputedStyle(e, '::after').backgroundColor !== ground], ground), ['1', true])
+      assert.notEqual(await style(page.getByRole('separator').locator('path'), 'stroke'), ground, 'the arrow')
+      // The colors come with knob.css.
+      await page.locator('.readout').waitFor({ state: 'attached' })
+      await tapDivider(page)
+      assert.notEqual(await style(page.getByRole('separator'), 'color'), await style(page.getByRole('separator'), 'backgroundColor'), 'View source')
+      await tapDivider(page)
       await editor(page, 'HTML').focus()
       await keyboard(page, 200)
       assert.notEqual(await style(page.getByRole('button', { name: 'Slash', exact: true }), 'borderStyle'), 'none', 'a key has an edge')

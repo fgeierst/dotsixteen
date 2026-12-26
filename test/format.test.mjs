@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 import { format } from '../packages/dot/src/format.ts'
-import { createScenarios, editor, result, run, said, saved, spoken } from './harness.mjs'
+import { createScenarios, editor, openDots, result, run, said, saved, spoken } from './harness.mjs'
 
 const PAGE = `<h1>Hello  <b>big</b><i>world</i></h1>
 <ul><li>One<li>Two</ul>
@@ -80,21 +80,25 @@ describe('format code', () => {
     await said(page, 'Already formatted')
   })
 
-  scenario('by key: only this editor, and the cursor stays at its character', async (page) => {
+  scenario('by key, from anywhere, and the cursor stays at its character', async (page) => {
     const [css, js] = [editor(page, 'CSS'), editor(page, 'JS')]
     await css.fill('p{color:red}')
     await js.fill('if(a){\nb(1)\n}')
     await page.waitForTimeout(1200) // The key comes with the search, a second after the start.
     await js.evaluate((a) => a.setSelectionRange(7, 8))
-    await page.keyboard.press('Shift+Alt+F')
-    await said(page, 'Formatted JS')
+    await page.keyboard.press('ControlOrMeta+s')
+    await said(page, 'Formatted CSS, JS')
     assert.equal(await js.inputValue(), 'if (a) {\n  b(1)\n}')
     assert.deepEqual(await caret(js), [11, 12])
-    assert.equal(await css.inputValue(), 'p{color:red}')
-    // Not in the README, where the key types a letter.
-    await editor(page, 'README.md').fill('a  b')
-    await page.keyboard.press('Shift+Alt+F')
-    assert.equal((await spoken(page)).filter((s) => /format/i.test(s)).length, 1)
+    assert.equal(await css.inputValue(), 'p {\n  color: red\n}')
+    await css.fill('p{color:red}')
+    await page.getByLabel('Dot title').focus()
+    await page.keyboard.press('ControlOrMeta+s')
+    await said(page, 'Formatted CSS')
+    // The browser would offer to save the page of the editor, also while the dots are open.
+    const isLeftToBrowser = () => page.evaluate(() => dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, metaKey: true, cancelable: true })))
+    await openDots(page)
+    assert.equal(await isLeftToBrowser(), false)
   })
 
   scenario('what is typed while the formatter loads is kept', async (page, context) => {
@@ -103,7 +107,7 @@ describe('format code', () => {
     await page.waitForTimeout(1200)
     const { promise, resolve } = Promise.withResolvers()
     await context.route('**/format-*.js', async (route) => { await promise; await route.continue() })
-    await page.keyboard.press('Shift+Alt+F')
+    await page.keyboard.press('ControlOrMeta+s')
     await page.keyboard.type('2')
     resolve()
     await said(page, 'Not formatted: the code has changed')

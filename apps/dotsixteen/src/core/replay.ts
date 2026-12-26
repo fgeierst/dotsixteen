@@ -223,7 +223,7 @@ export function addReplay({ history, linkedSteps, run: work, session, layout, te
   const refresh = () => {
     key.ariaDisabled = String(!count())
     // Then the key is also there while only the result is, see knob.css.
-    main.parentElement!.toggleAttribute('data-replay', !!borrowed().length)
+    main.parentElement!.toggleAttribute('data-replay', !!count())
   }
   history.watch(refresh)
   document.querySelector('.title')!.addEventListener('input', refresh)

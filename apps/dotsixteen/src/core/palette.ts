@@ -7,7 +7,7 @@ import type { Dot } from '@dotsixteen/dot/dot'
 import { element, icon, style, text } from './element'
 import { showErrors } from './errors'
 import { copyMarkdown, openFile, pickFile, saveHtml } from './files'
-import { addFormatting, formatCode, FORMATTED } from './formatting'
+import { addFormatting, formatCode } from './formatting'
 import { helpTyping } from './keyboard'
 import { addKnobs } from './knob'
 import { keepOffline } from './offline'
@@ -24,7 +24,7 @@ import { version } from '../../../../package.json'
 export function addExtras(app: App) {
   addReplay(app, addKnobs(app))
   addOptions(app)
-  addFormatting(app)
+  addFormatting(app, endReplay)
   helpTyping(app)
   showErrors(app)
   watchSlowInteractions()
@@ -200,7 +200,7 @@ const commandsOf = (app: App): Item[] => {
     ...(hasReplay(app) ? [isShared(app.currentDot())
       ? { title: 'Stop sharing replay', icon: ICONS.undo, words: 'undo steps history deleted text private privacy off disable link account atproto', run: () => setSharing(app, false) }
       : { title: 'Share replay', icon: ICONS.undo, words: 'undo steps history on enable link account atproto', run: () => setSharing(app, true) }] : []),
-    { title: 'Format code', icon: ICONS.lines, hint: MAC ? '⇧ ⌥ F' : 'Shift Alt F', words: 'tidy beautify prettier indent clean', run: () => formatCode(app, FORMATTED) },
+    { title: 'Format code', icon: ICONS.lines, hint: MAC ? '⌘ S' : 'Ctrl S', words: 'tidy beautify prettier indent clean', run: () => formatCode(app) },
     { title: 'Rename this dot', icon: ICONS.pencil, words: 'title', run: () => find<HTMLInputElement>('.title').select() },
     ...(isKept(app) ? [{ title: 'Delete this dot', icon: ICONS.trash, words: 'remove trash', run: () => deleteThis(app) }] : []),
     ...FIELDS.map((f) => ({ title: `Go to ${LABELS[f]}`, icon: ICONS.go, words: 'focus', run: () => layout.go(f, true) })),
@@ -230,13 +230,16 @@ const hasReplay = ({ currentDot, history, loadSource }: App) => !!history.can('u
 
 function setSharing(app: App, on: boolean) {
   if (!share(app.currentDot(), on)) return app.session.report('Not changed: the browser does not allow storage'), false
-  app.tell(on ? `This dot is shared with its replay. ${watchers(app)}` : 'This dot is shared without its replay')
+  app.tell(on ? 'This dot is shared with its replay' : 'This dot is shared without its replay')
   return true
 }
-/** Who can watch, for one who has to choose. */
-const watchers = ({ history, isSignedIn }: App) => {
+/** What sharing the replay means. The same whether it is on or off. */
+const meaning = ({ history, isSignedIn }: App) => {
   const count = history.can('undo')
-  return `${isSignedIn() ? 'Everyone' : 'They'} can watch ${count ? `your ${count} ${count === 1 ? 'step' : 'steps'}` : 'how you made it'}`
+  const steps = count ? `your ${count} ${count === 1 ? 'step' : 'steps'}` : 'how you made it'
+  return isSignedIn()
+    ? `Stores ${steps} in your AT Protocol account. Everyone can then watch, not only those with the link.`
+    : `Whoever has the link can then watch ${steps}.`
 }
 
 const switchTheme = ({ transition, tintAsApp }: App, to: Theme) => transition('theme', () => {
@@ -731,7 +734,7 @@ function createSwitch(app: App, onCopy: (done: string, link: string) => void) {
     onCopy(done ?? 'Link not copied', done ? link : '')
     if (done) app.tell(done)
   })
-  return element('div', { className: 'replays' }, element('label', { htmlFor: box.id }, 'Share replay'), box, element('p', { id: 'share-replay-note' }, watchers(app)))
+  return element('div', { className: 'replays' }, element('label', { htmlFor: box.id }, 'Share replay'), box, element('p', { id: 'share-replay-note' }, meaning(app)))
 }
 
 async function markdown(app: App) {

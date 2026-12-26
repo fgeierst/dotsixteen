@@ -55,7 +55,7 @@ export function mount(host: HTMLElement, dot: Dot, foreign: boolean, notice: str
 
   if (foreign) {
     find('main').dataset.view = 'result'
-    host.dataset.foreign = 'View source' // What the way to the code is called.
+    host.dataset.foreign = '' // The logo stays beside the way to the code.
   }
   showTitle(dot.title)
   const layout = createLayout((place) => {

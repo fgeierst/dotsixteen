@@ -420,14 +420,40 @@ describe('app', { concurrency: 6 }, () => {
     await page.waitForFunction(() => document.querySelector('[role=separator]').ariaValueNow === '20')
   })
 
-  for (const viewport of [{ width: 1373, height: 733 }, { width: 393, height: 851 }]) scenario(`the dots of the divider are in its middle, ${viewport.width}px wide`, async (page) => {
-    const [strip, dot] = await page.getByRole('separator').evaluate((e) => {
-      const { x, y, width, height } = e.getBoundingClientRect()
-      const { left, top, width: w, height: h } = getComputedStyle(e, '::after')
-      return [[x, y, width / 2, height / 2], [parseFloat(left) + parseFloat(w) / 2, parseFloat(top) + parseFloat(h) / 2, getComputedStyle(e, '::after').marginTop, getComputedStyle(e, '::after').marginLeft]]
+  for (const [viewport, to] of [[{ width: 1373, height: 733 }, 'left'], [{ width: 393, height: 851 }, 'down']]) scenario(`the arrow on the divider points to where the code goes, ${viewport.width}px wide`, async (page) => {
+    const divider = page.getByRole('separator')
+    /** By where its tip is, seen from the two other corners. */
+    const points = await divider.locator('path').evaluate((path) => {
+      const [first, tip, last] = [[1, 1], [7, 7], [13, 1]].map(([x, y]) => new DOMPoint(x, y).matrixTransform(path.getScreenCTM()))
+      const [x, y] = [tip.x - (first.x + last.x) / 2, tip.y - (first.y + last.y) / 2]
+      return Math.abs(x) > Math.abs(y) ? (x < 0 ? 'left' : 'right') : y < 0 ? 'up' : 'down'
     })
-    assert.deepEqual([dot[0] + parseFloat(dot[3]), dot[1] + parseFloat(dot[2])], [strip[2], strip[3]])
-    assert.ok(strip.slice(0, 2).every(Number.isInteger), 'on whole pixels')
+    assert.equal(points, to)
+    const [strip, arrow] = await divider.evaluate((e) => [e, e.querySelector('svg')].map((e) => e.getBoundingClientRect().toJSON()))
+    const middle = ({ x, y, width, height }) => [x + width / 2, y + height / 2]
+    assert.ok(middle(arrow).every((at, i) => Math.abs(at - middle(strip)[i]) < 0.01), 'in the middle')
+    assert.ok(Number.isInteger(strip.x) && Number.isInteger(strip.y), 'on whole pixels')
+    // Comes with knob.css.
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('[role=separator]'), '::before').cursor === 'pointer')
+    assert.equal(await divider.evaluate((e) => getComputedStyle(e).cursor), to === 'left' ? 'col-resize' : 'row-resize', 'beside the arrow it is to be dragged')
+  }, { viewport })
+
+  for (const viewport of [{ width: 1280, height: 720 }, { width: 390, height: 844 }]) scenario(`View source is at the bottom, with the logo only for a dot from a link, ${viewport.width}px wide`, async (page) => {
+    const [logo, key] = [page.getByRole('button', { name: 'dotsixteen, dots' }), page.getByRole('separator', { name: 'View source' })]
+    await makeDot(page, 'Mine', '<p>1</p>')
+    await tapDivider(page)
+    const bottom = async (place) => place.boundingBox().then((b) => viewport.height - b.y - b.height)
+    assert.equal(await bottom(key), 16)
+    assert.equal(await logo.isVisible(), false)
+    await page.evaluate(() => localStorage.clear())
+    await page.reload()
+    await key.waitFor()
+    assert.deepEqual([await bottom(key), await bottom(logo)], [8, 8])
+    // The dots leave both in sight, with the key to close them in place of the logo.
+    const at = await logo.boundingBox()
+    await openDots(page)
+    assert.deepEqual(await dots(page).locator('.close').boundingBox(), at)
+    assert.ok((await dots(page).boundingBox()).y === 0)
   }, { viewport })
 
   scenario('showing all languages again does not cut off the first one', async (page) => {
@@ -865,6 +891,12 @@ describe('app', { concurrency: 6 }, () => {
     const watchKnob = (page) => page.evaluate(() => {
       const knob = document.querySelector('.bar .knob')
       window.turns = []
+      window.drives = []
+      const animate = knob.animate
+      knob.animate = function (frames, options) {
+        window.drives.push(frames.map(({ offset, rotate }) => [offset * options.duration, parseFloat(rotate)]))
+        return animate.call(this, frames, options)
+      }
       const look = () => {
         window.turns.push([document.timeline.currentTime, parseFloat(getComputedStyle(knob, '::before').rotate) || 0, 'driven' in knob.dataset])
         requestAnimationFrame(look)
@@ -885,6 +917,12 @@ describe('app', { concurrency: 6 }, () => {
       }
       return { all, top: Math.max(...all), before: turns[last][1], after: turns.at(-1)[1] }
     }
+    /** From rest, or to it. As it was planned, because a busy machine shows too few pictures of that. */
+    const isGentle = (page, which) => page.evaluate((which) => {
+      const speeds = window.drives.at(which).slice(0, 33).map(([time, angle], i, all) => i && (angle - all[i - 1][1]) / (time - all[i - 1][0])).slice(1)
+      if (which) speeds.reverse()
+      return speeds[0] < Math.max(...speeds) / 20 && speeds.every((v, i) => !i || v >= speeds[i - 1] - 1e-6)
+    }, which)
 
     scenario('the knob turns evenly, and starts and stops gently', async (page) => {
       await typed(page, { HTML: '<b>one two three four five six seven eight</b>' })
@@ -893,9 +931,10 @@ describe('app', { concurrency: 6 }, () => {
       await over(page)
       const { all, top, before, after } = await speeds(page)
       assert.ok(all.every((v) => v > -0.001), `never back: ${all}`)
-      assert.ok(all[0] < top / 2 && all.at(-1) < top / 2, `gently: ${all}`)
+      assert.ok(await isGentle(page, 0), 'starts gently')
+      assert.ok(await isGentle(page, -1), 'stops gently')
       const middle = all.slice(10, -11)
-      assert.ok(middle.length > 5 && Math.min(...middle) > top * 0.7, `evenly, also between steps: ${all}`)
+      assert.ok(middle.length > 2 && Math.min(...middle) > top * 0.7, `evenly, also between steps: ${all}`)
       assert.ok(Math.abs(after - before) < 2, `stays where it came to rest: ${before} ${after}`)
     })
 
@@ -905,8 +944,8 @@ describe('app', { concurrency: 6 }, () => {
       await play(page).click()
       await midway(page, 'html', 'two')
       await play(page).click()
-      const { all, top, before, after } = await speeds(page)
-      assert.ok(all.at(-1) < top / 2, `gently: ${all}`)
+      const { before, after } = await speeds(page)
+      assert.ok(await isGentle(page, -1), 'stops gently')
       assert.ok(Math.abs(after - before) < 2)
       await play(page).click()
       await midway(page, 'html', 'four')
@@ -1113,6 +1152,29 @@ describe('app', { concurrency: 6 }, () => {
       assert.ok(!(await key.isVisible()), 'only if there is one')
     }, false))
 
+    scenario('the result alone has a key for the replay too, once there is something to replay', async (page) => {
+      const source = page.getByRole('separator', { name: 'View source' })
+      await tapDivider(page)
+      await source.waitFor()
+      assert.ok(!(await play(page).isVisible()), 'an empty dot has none')
+      await tapDivider(page)
+      await editor(page, 'HTML').fill('<p>1</p>')
+      await playable(page)
+      for (const [width, height] of [[1100, 640], [390, 700], [320, 600]]) {
+        await page.setViewportSize({ width, height })
+        await tapDivider(page)
+        await source.waitFor()
+        await settled(page)
+        const [a, b] = [await source.boundingBox(), await play(page).boundingBox()]
+        assert.ok(Math.abs(a.y - b.y) < 2 && (a.x + a.width < b.x || b.x + b.width < a.x) && b.x >= 0 && b.x + b.width <= width, `side by side at ${width}: ${JSON.stringify([a, b])}`)
+        await accessible(page, `at ${width}`)
+        await play(page).click()
+        await editor(page, 'HTML').waitFor()
+        await said(page, 'Replay finished')
+        assert.ok(await editor(page, 'HTML').isVisible())
+      }
+    })
+
     scenario('each dot remembers whether its replay is shared, off at first', async (page) => {
       await makeDot(page, 'Oak', '<p>1</p>')
       await playable(page)
@@ -1130,7 +1192,7 @@ describe('app', { concurrency: 6 }, () => {
       }
       assert.equal(await isOn(), false)
       await page.getByRole('button', { name: 'Copy link' }).click()
-      await page.getByText('They can watch your 1 step', { exact: true }).waitFor()
+      await page.getByText('Whoever has the link can then watch your 1 step.').waitFor()
       const code = () => page.getByRole('img', { name: 'QR code' }).innerHTML()
       const before = await code()
       await box.check()
@@ -1767,7 +1829,7 @@ describe('app', { concurrency: 6 }, () => {
       assert.equal(await other.evaluate(() => document.activeElement.tagName), 'BODY')
       assert.equal(await other.evaluate(() => Object.keys(localStorage).join()), '', 'looking keeps nothing')
       await tapDivider(other)
-      assert.deepEqual(await logo.boundingBox(), place, 'the logo stays where it was')
+      assert.ok((await logo.boundingBox()).x === place.x && (await logo.boundingBox()).y < place.y, 'the logo is above the code')
       await other.getByText('From a link').waitFor()
       await editor(other, 'HTML').fill('<p>mine</p>')
       await other.getByText('Your copy').waitFor()

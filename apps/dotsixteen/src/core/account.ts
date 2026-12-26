@@ -293,7 +293,7 @@ export function openAccount(app: App, note = '') {
     box.setAttribute('aria-describedby', 'account-replays')
     const el = element('div', { className: 'replays' }, element('label', {}, box, 'Share replays of all dots'),
       element('div', { id: 'account-replays' },
-        element('p', {}, 'Everyone can then watch how you made your dots, and see what you deleted, such as a password that you pasted by mistake.'),
+        element('p', {}, 'Everyone can then watch how you made your dots.'),
         element('p', {}, 'If this is off, you can still share the replay of a single dot, when you copy its link.')))
     return { box, el }
   }
