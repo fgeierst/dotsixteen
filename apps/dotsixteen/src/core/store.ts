@@ -11,11 +11,16 @@ const AT = 'at'
 /** Firefox refuses URLs above 1 MiB, Chrome above 2 MiB. That is several megabytes of code. */
 const MAX_LINK = 1_000_000
 
-/** `#dot=` is what we write (never sent to a server, no length limit there); `?dot=` is read too. */
-const linkedDot = () =>
-  new URLSearchParams(location.hash.slice(1)).get(PARAM) ?? new URLSearchParams(location.search).get(PARAM)
+/** `#dot=` is what we write (never sent to a server, no length limit there); `?dot=` is read too, as is all else. */
+const linked = (name: string) => new URLSearchParams(`${location.hash.slice(1)}&${location.search.slice(1)}`).get(name)
+const linkedDot = () => linked(PARAM)
 
-const publishedDot = () => new URLSearchParams(location.hash.slice(1)).get(AT)
+/** The steps of the dot, for a replay, see docs/STEPS.md. From the address, where they stay, or a record. Only until the first edit, which a fork makes too. */
+let steps = linked('steps') ?? ''
+export const linkedSteps = () => steps
+export const dropSteps = () => (steps = '')
+
+const publishedDot = () => linked(AT)
 export const atLink = (link: string) => `${location.origin}/#${AT}=${link}`
 
 /** The address we last wrote. If it is another one now, this page is about to be replaced. */
@@ -23,7 +28,7 @@ let address = location.href
 
 /** Puts a dot in the address, and when: see latestLink(). */
 function show(link: string) {
-  history.replaceState({ id: currentDot(), time: Date.now() }, '', `${location.pathname}#${PARAM}=${link}`)
+  history.replaceState({ id: currentDot(), time: Date.now() }, '', `${location.pathname}#${PARAM}=${link}${steps && `&steps=${steps}`}`)
   address = location.href
 }
 
@@ -70,10 +75,14 @@ export async function loadDot(): Promise<Dot | null> {
   if (at && !text) {
     const found = await (await import('./at')).read(at)
     source = found.source
+    steps = found.steps
     return found.dot
   }
   if (!text) return null
-  if (text !== linkedDot()) show(text)
+  if (text !== linkedDot()) {
+    steps = '' // Those of an older version.
+    show(text)
+  }
   return decodeDot(text)
 }
 

@@ -27,7 +27,7 @@ function merge(last: Edit | undefined, next: Edit): boolean {
 }
 
 /** To tell whether saved steps still belong to the text. */
-const checksum = (all: string[]) => {
+export const checksum = (all: string[]) => {
   // Without an empty README, as in what older versions have saved.
   const texts = all.filter((text, i) => text || i < 3)
   let sum = 0
@@ -36,12 +36,12 @@ const checksum = (all: string[]) => {
   return sum
 }
 
-const newest = (edits: Edit[]) => {
+export const newest = (edits: Edit[]) => {
   let size = 0
   const from = edits.findLastIndex((e) => (size += STEP_SIZE + e.del.length + e.ins.length) > SAVED_SIZE)
   return edits.slice(from + 1).map((e) => [e.field, e.at, e.del, e.ins, ...(e.joined ? [1] : [])])
 }
-const parse = (saved: [string, number, string, string, 1?][]): Edit[] =>
+export const parse = (saved: [string, number, string, string, 1?][]): Edit[] =>
   saved.map(([field, at, del, ins, joined]) => ({ field, at, del, ins, time: 0, open: false, joined }))
 
 export function createHistory() {

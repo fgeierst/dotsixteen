@@ -13,7 +13,7 @@ The steps were already there: undo keeps them for each dot, across all three edi
 *Before; with the key; during a replay. From the mock-up.*
 
 - **The key** is 2rem wide, right of the knob and close to it. It shows a triangle, and two bars during a replay. With nothing to replay it is dimmed, but keeps its place, so that nothing moves with the first edit.
-- **The knob** turns with every step, as if by hand. This shows that the two belong together.
+- **The knob** turns by itself, which shows that the two belong together. It turns evenly for the whole replay, however long the single steps are, and takes 0.9 s to get up to speed and to come to rest, also for a pause. It is an animation of the browser, so it stays smooth while the page is busy.
 - **The display** shows `replay` and the step, in the dots that turning the knob already uses. They stay until the replay is over.
 - **In windows below 22rem** the key only shows during a replay: at 320 pixels it would leave the title about 6 letters. The search has the command "Replay" at every size.
 
@@ -42,7 +42,7 @@ The steps were already there: undo keeps them for each dot, across all three edi
 
 The editors are read-only during a replay, also while it is paused. Otherwise one stray key would drop everything after that step.
 
-The code scrolls along, and a folded language opens when something changes in it. Scrolling by hand stops that until play is pressed again. The focus stays on the key, so no on-screen keyboard opens. With the result shown alone the whole line is hidden, and the key with it.
+The code scrolls along, and a folded language opens when something changes in it. Scrolling by hand stops that until play is pressed again. The focus stays on the key, so no on-screen keyboard opens. With the result shown alone the line is hidden, but there is a key “Replay” beside “View source”, also for a dot from a link that brings one. It opens the code, because without that one would only see a page that jumps.
 
 ### Speed
 
@@ -63,7 +63,7 @@ It replays the undo steps, not a recording:
 - Steps that were undone and then typed over are gone.
 - Only the last 10,000 steps are kept, see below. A longer session starts in the middle.
 - Changes to the title are not steps.
-- **A link has no steps**, so nobody else can replay your dot. Sharing replays is not part of this.
+- Links only have steps if the replay of that dot is shared, see [STEPS.md](STEPS.md#sharing-replays).
 
 ## Room for longer sessions
 
@@ -104,7 +104,7 @@ The replay never touches the undo stacks or the saved dot. It works on copies, a
 | `apps/dotsixteen/src/core/replay.ts`, new | The player: computes the texts, keeps the time, and handles play, pause and end. In the chunk that loads a second after the start |
 | `packages/dot/src/editor/history.ts` | `steps()` gives the steps. After `freeze()`, `input` events are not recorded, and `save()` uses the cursor from before. `thaw(n)` ends that at a step |
 | `packages/dot/src/runner.ts` | Splits the dot in two: the one that is saved and copied, and the one that is shown. A replay only changes the second |
-| `apps/dotsixteen/src/core/knob.ts` | Lets the player turn the knob and hold the display. Turning by hand ends the replay |
+| `apps/dotsixteen/src/core/knob.ts` | Lets the player drive the knob and hold the display. Turning by hand ends the replay |
 | `apps/dotsixteen/index.html`, `apps/dotsixteen/src/app.css` | The key |
 | `apps/dotsixteen/src/core/palette.ts` | The command "Replay" |
 | `apps/dotsixteen/src/core/dots.ts` | The room for steps |
@@ -149,6 +149,6 @@ They are used for the two jumps, where all of the code changes at once: it is wi
 
 ## Open questions
 
-1. **Should a replay be shareable?** It is probably what people will ask for next, but the steps would make links longer, and they show what the author deleted. Suggestion: wait until replays are used.
+1. **Should a replay be shareable?** Answered: yes, if one turns it on for that dot. Links then bring the steps, but do not start a replay by themselves, see [STEPS.md](STEPS.md).
 2. **Should undo store times from now on?** They cannot be added later for old sessions. Suggestion: no, as long as an even speed looks good.
 3. **Is 60 s the right limit?** Only trying it will tell. Dragging the knob already is the way to skip ahead.

@@ -12,8 +12,9 @@ export type Entry = { id: string; title: string; time: number; size: number }
 /**
  * A record on AT Protocol, in this version, or none yet if `cid` is empty. `fork`: the dot is a copy of it, also if
  * both are by the same person. `time`: that of the dot when the two were the same. If it has another one now, it was edited.
+ * `replay`: the record is shared with its replay, see sharing.ts.
  */
-export type Source = { uri: string; cid: string; fork?: true; time?: number }
+export type Source = { uri: string; cid: string; fork?: true; time?: number; replay?: boolean }
 /** `out`: the login has ended by itself. The dots are still that account's. */
 export type Account = { did: string; handle: string; out?: true }
 

@@ -1,5 +1,6 @@
 // Runs the built app in Chromium: `npm test` builds it first. Every scenario ends with a check by axe, see harness.mjs.
 import assert from 'node:assert/strict'
+import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { describe } from 'node:test'
 import jsQR from 'jsqr'
@@ -761,7 +762,7 @@ describe('app', { concurrency: 6 }, () => {
       document.querySelector('.copy').click()
       return item && (await (await item.getType('text/plain')).text())
     })
-    assert.equal(link, page.url())
+    assert.equal(link.split('&steps=')[0], page.url())
     await page.reload()
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>not saved yet</p>', 'the link has the last edit')
   })
@@ -886,6 +887,78 @@ describe('app', { concurrency: 6 }, () => {
       await saved(page)
     })
 
+    /** The knob from now on: when, and its angle. */
+    const watchKnob = (page) => page.evaluate(() => {
+      const knob = document.querySelector('.bar .knob')
+      window.turns = []
+      window.drives = []
+      const animate = knob.animate
+      knob.animate = function (frames, options) {
+        window.drives.push(frames.map(({ offset, rotate }) => [offset * options.duration, parseFloat(rotate)]))
+        return animate.call(this, frames, options)
+      }
+      const look = () => {
+        window.turns.push([document.timeline.currentTime, parseFloat(getComputedStyle(knob, '::before').rotate) || 0, 'driven' in knob.dataset])
+        requestAnimationFrame(look)
+      }
+      look()
+    })
+    /** Degrees per millisecond over each 100 ms while it turns by itself, and where it was before and after. */
+    const speeds = async (page) => {
+      await page.waitForFunction(() => window.turns.some((t) => t[2]) && !window.turns.at(-1)[2])
+      await page.waitForTimeout(400) // A spring would show now.
+      const turns = await page.evaluate(() => window.turns)
+      const [first, last] = [turns.findIndex((t) => t[2]), turns.findLastIndex((t) => t[2])]
+      const all = []
+      let from = turns[first]
+      for (const turn of turns.slice(first, last + 1)) if (turn[0] - from[0] >= 100) {
+        all.push((turn[1] - from[1]) / (turn[0] - from[0]))
+        from = turn
+      }
+      return { all, top: Math.max(...all), before: turns[last][1], after: turns.at(-1)[1] }
+    }
+    /** From rest, or to it. As it was planned, because a busy machine shows too few pictures of that. */
+    const isGentle = (page, which) => page.evaluate((which) => {
+      const speeds = window.drives.at(which).slice(0, 33).map(([time, angle], i, all) => i && (angle - all[i - 1][1]) / (time - all[i - 1][0])).slice(1)
+      if (which) speeds.reverse()
+      return speeds[0] < Math.max(...speeds) / 20 && speeds.every((v, i) => !i || v >= speeds[i - 1] - 1e-6)
+    }, which)
+
+    scenario('the knob turns evenly, and starts and stops gently', async (page) => {
+      await typed(page, { HTML: '<b>one two three four five six seven eight</b>' })
+      await watchKnob(page)
+      await play(page).click()
+      await over(page)
+      const { all, top, before, after } = await speeds(page)
+      assert.ok(all.every((v) => v > -0.001), `never back: ${all}`)
+      assert.ok(await isGentle(page, 0), 'starts gently')
+      assert.ok(await isGentle(page, -1), 'stops gently')
+      const middle = all.slice(10, -11)
+      assert.ok(middle.length > 2 && Math.min(...middle) > top * 0.7, `evenly, also between steps: ${all}`)
+      assert.ok(Math.abs(after - before) < 2, `stays where it came to rest: ${before} ${after}`)
+    })
+
+    scenario('the knob slows down for a pause, and can be turned by hand on the way', async (page) => {
+      await typed(page, { HTML: '<b>one two three four five six seven eight</b>' })
+      await watchKnob(page)
+      await play(page).click()
+      await midway(page, 'html', 'two')
+      await play(page).click()
+      const { before, after } = await speeds(page)
+      assert.ok(await isGentle(page, -1), 'stops gently')
+      assert.ok(Math.abs(after - before) < 2)
+      await play(page).click()
+      await midway(page, 'html', 'four')
+      await time(page).focus()
+      await page.evaluate(() => (window.turns = []))
+      await page.keyboard.press('ArrowLeft')
+      await over(page)
+      await page.waitForTimeout(500)
+      const angles = await page.evaluate(() => window.turns.map((t) => t[1]))
+      assert.ok(Math.max(...angles) - Math.min(...angles) < 50, `a notch from where it is, and no spin: ${angles}`)
+      assert.ok(angles.at(-1) < angles[0], `back: ${angles}`)
+    })
+
     scenario('leaving in the middle of it loses neither the dot nor its steps', async (page) => {
       const end = await typed(page, { HTML: '<b>one two three four five six</b>' })
       const steps = await at(page)
@@ -968,6 +1041,218 @@ describe('app', { concurrency: 6 }, () => {
       await closed(page)
       await page.locator('.readout:not([data-on])').waitFor({ state: 'attached' }) // Else it fades while axe looks.
     }, { viewport: { width: 320, height: 600 } })
+  })
+
+  describe('a link brings the steps', () => {
+    const at = (page) => time(page).getAttribute('aria-valuetext')
+    const play = (page) => page.getByRole('button', { name: 'Replay', exact: true })
+    const playable = (page) => page.waitForFunction(() => document.querySelector('.play').ariaDisabled === 'false')
+    /** Makes a dot in which something was deleted, and opens its link as somebody else. */
+    const received = async (page, fn, open = true) => {
+      await page.getByLabel('Dot title').fill('Shared')
+      for (const html of ['<p>first</p>', '<p>second</p>', '<p>last</p>']) await editor(page, 'HTML').fill(html)
+      await saved(page)
+      await playable(page)
+      await catchCopies(page)
+      await page.getByRole('button', { name: 'Copy link' }).click()
+      await page.getByRole('switch', { name: 'Share replay' }).check()
+      await page.waitForFunction(() => window.copied?.includes('&steps='))
+      const link = await page.evaluate(() => window.copied)
+      assert.match(link, /#dot=1[\w-]+&steps=1[\w-]+$/)
+      assert.ok(!page.url().includes('steps'), 'only the copied link has them')
+      const stranger = await newStranger()
+      try {
+        const other = await stranger.newPage()
+        await other.addInitScript(() => { window.spoken = []; Document.prototype.ariaNotify = (message) => window.spoken.push(message) })
+        await other.goto(link)
+        await playable(other)
+        if (open) await tapDivider(other) // It opens on the result.
+        await fn(other, link)
+      } finally {
+        await stranger.close()
+      }
+    }
+    const watch = (page) => page.evaluate(() => {
+      window.seen = []
+      document.querySelector('#html textarea').addEventListener('input', (e) => window.seen.push(e.target.value))
+    })
+
+    scenario('plays the steps of someone else, which are not there to undo', (page) => received(page, async (other, link) => {
+      assert.equal(await at(other), '0 of 0 steps')
+      await watch(other)
+      await run(other, 'replay')
+      await said(other, 'Replay finished')
+      const seen = await other.evaluate(() => window.seen)
+      for (const text of ['', '<p>first</p>', '<p>second</p>', '<p>last</p>']) assert.ok(seen.includes(text), `${text} in ${seen}`)
+      assert.deepEqual([await editor(other, 'HTML').inputValue(), await at(other), other.url()], ['<p>last</p>', '0 of 0 steps', link])
+      // Ended by the knob, it goes back to the end too.
+      await run(other, 'replay')
+      await other.waitForFunction(() => document.querySelector('.play').ariaLabel === 'Pause')
+      await time(other).focus()
+      await other.keyboard.press('ArrowLeft')
+      await play(other).waitFor()
+      assert.deepEqual([await editor(other, 'HTML').inputValue(), await at(other)], ['<p>last</p>', '0 of 0 steps'])
+      // Copying the link as it is keeps them, also after a reload.
+      await catchCopies(other)
+      await other.getByRole('button', { name: 'Copy link' }).click()
+      await other.waitForFunction(() => window.copied)
+      assert.equal(await other.evaluate(() => window.copied), link)
+      await other.getByText('They can also replay it').waitFor()
+      assert.equal(await other.getByRole('switch').count(), 0, 'not for this one to choose')
+      await other.reload()
+      await playable(other)
+    }))
+
+    scenario('the first edit begins steps of one\'s own', (page) => received(page, async (other) => {
+      await editor(other, 'HTML').fill('<p>mine</p>')
+      assert.equal(await at(other), '1 of 1 steps')
+      await saved(other)
+      assert.ok(!other.url().includes('steps'))
+      await watch(other)
+      await run(other, 'replay')
+      await said(other, 'Replaying 1 step')
+      await said(other, 'Replay finished')
+      const seen = await other.evaluate(() => window.seen)
+      assert.ok(seen.includes('<p>last</p>') && !seen.some((text) => /first|second/.test(text)), String(seen))
+      await other.reload()
+      await other.waitForFunction(() => document.querySelector('.knob').ariaValueText === '1 of 1 steps')
+      await other.keyboard.press('Control+z')
+      assert.equal(await editor(other, 'HTML').inputValue(), '<p>last</p>')
+    }))
+
+    scenario('a fork has none of them', (page) => received(page, async (other) => {
+      await run(other, 'fork')
+      await said(other, 'Forked: this is now Shared 2')
+      await saved(other)
+      assert.ok(!other.url().includes('steps'))
+      assert.equal(await play(other).getAttribute('aria-disabled'), 'true')
+      await other.reload()
+      await other.waitForFunction(() => document.querySelector('.knob')?.ariaValueText === '0 of 0 steps')
+      await other.waitForTimeout(500)
+      assert.equal(await play(other).getAttribute('aria-disabled'), 'true')
+    }))
+
+    scenario('beside the way to the code there is a key for the replay, which opens the code', (page) => received(page, async (other, link) => {
+      const [source, key] = [other.getByRole('separator', { name: 'View source' }), play(other)]
+      const [a, b] = [await source.boundingBox(), await key.boundingBox()]
+      assert.ok(b.x >= a.x + a.width && Math.abs(b.y + b.height / 2 - a.y - a.height / 2) < 4, `side by side: ${JSON.stringify([a, b])}`)
+      await accessible(other, 'with a replay')
+      await other.setViewportSize({ width: 320, height: 600 })
+      const [small, next] = [await source.boundingBox(), await key.boundingBox()]
+      assert.ok(next.x >= small.x + small.width && next.x + next.width <= 320, `also on a phone: ${JSON.stringify([small, next])}`)
+      await other.setViewportSize({ width: 390, height: 700 })
+      await key.click()
+      await editor(other, 'HTML').waitFor()
+      await said(other, 'Replay finished')
+      assert.ok(await key.isVisible() && await editor(other, 'HTML').isVisible(), 'the code stays open')
+      await other.goto('about:blank')
+      await other.goto(link.split('&')[0])
+      await source.waitFor()
+      await other.waitForTimeout(1500)
+      assert.ok(!(await key.isVisible()), 'only if there is one')
+    }, false))
+
+    scenario('the result alone has a key for the replay too, once there is something to replay', async (page) => {
+      const source = page.getByRole('separator', { name: 'View source' })
+      await tapDivider(page)
+      await source.waitFor()
+      assert.ok(!(await play(page).isVisible()), 'an empty dot has none')
+      await tapDivider(page)
+      await editor(page, 'HTML').fill('<p>1</p>')
+      await playable(page)
+      for (const [width, height] of [[1100, 640], [390, 700], [320, 600]]) {
+        await page.setViewportSize({ width, height })
+        await tapDivider(page)
+        await source.waitFor()
+        await settled(page)
+        const [a, b] = [await source.boundingBox(), await play(page).boundingBox()]
+        assert.ok(Math.abs(a.y - b.y) < 2 && (a.x + a.width < b.x || b.x + b.width < a.x) && b.x >= 0 && b.x + b.width <= width, `side by side at ${width}: ${JSON.stringify([a, b])}`)
+        await accessible(page, `at ${width}`)
+        await play(page).click()
+        await editor(page, 'HTML').waitFor()
+        await said(page, 'Replay finished')
+        assert.ok(await editor(page, 'HTML').isVisible())
+      }
+    })
+
+    scenario('each dot remembers whether its replay is shared, off at first', async (page) => {
+      await makeDot(page, 'Oak', '<p>1</p>')
+      await playable(page)
+      await catchCopies(page)
+      const box = page.getByRole('switch', { name: 'Share replay' })
+      const copied = (brings) => page.waitForFunction((brings) => window.copied && window.copied.includes('&steps=') === brings, brings)
+      const isOn = async () => {
+        await page.evaluate(() => (window.copied = undefined))
+        await page.getByRole('button', { name: 'Copy link' }).click()
+        const on = await box.isChecked()
+        await copied(on)
+        await page.keyboard.press('Escape')
+        await box.waitFor({ state: 'hidden' })
+        return on
+      }
+      assert.equal(await isOn(), false)
+      await page.getByRole('button', { name: 'Copy link' }).click()
+      await page.getByText('Whoever has the link can then watch your 1 step.').waitFor()
+      const code = () => page.getByRole('img', { name: 'QR code' }).innerHTML()
+      const before = await code()
+      await box.check()
+      await copied(true)
+      await page.waitForFunction((before) => document.querySelector('.qr').innerHTML !== before, before)
+      await accessible(page, 'the switch')
+      await box.uncheck()
+      await copied(false)
+      await page.waitForFunction((before) => document.querySelector('.qr').innerHTML === before, before)
+      await box.check()
+      await copied(true)
+      await page.keyboard.press('Escape')
+      await page.reload()
+      await playable(page)
+      await catchCopies(page)
+      assert.equal(await isOn(), true, 'after a reload')
+
+      await run(page, 'fork')
+      await said(page, 'Forked: this is now Oak 2')
+      await editor(page, 'HTML').fill('<p>2</p>')
+      assert.equal(await isOn(), false, 'a fork is a dot of its own')
+      await openDots(page)
+      await dots(page).getByRole('button', { name: /^Oak(?! 2)/ }).click()
+      await page.waitForFunction(() => document.querySelector('.title')?.value === 'Oak')
+      await playable(page)
+      await catchCopies(page)
+      assert.equal(await isOn(), true, 'the first one')
+      await run(page, 'stop sharing')
+      await said(page, 'This dot is shared without its replay')
+      assert.equal(await isOn(), false)
+      await run(page, 'share replay')
+      await said(page, 'This dot is shared with its replay')
+      assert.equal(await isOn(), true)
+    })
+
+    scenario('a link that is only too long for a code because of the replay says so', async (page) => {
+      await makeDot(page, 'Oak', '<p>1</p>')
+      // Hard to pack, and gone again.
+      await editor(page, 'HTML').fill(randomBytes(2000).toString('base64'))
+      await editor(page, 'HTML').fill('<p>2</p>')
+      await playable(page)
+      await catchCopies(page)
+      await page.getByRole('button', { name: 'Copy link' }).click()
+      await page.locator('.qr').waitFor()
+      await page.getByRole('switch').check()
+      await page.getByText('too long for a QR code with the replay').waitFor()
+      assert.equal(await page.locator('.qr').count(), 0)
+      await page.getByRole('switch').uncheck()
+      await page.locator('.qr').waitFor()
+    })
+
+    scenario('damaged steps do no harm to the dot', (page) => received(page, async (other, link) => {
+      await other.goto('about:blank')
+      await other.goto(link.slice(0, -4))
+      await result(other).getByText('last').waitFor()
+      await tapDivider(other)
+      await other.waitForTimeout(1500)
+      assert.equal(await play(other).getAttribute('aria-disabled'), 'true')
+      assert.equal(await editor(other, 'HTML').inputValue(), '<p>last</p>')
+    }))
   })
 
   /** Where a text is painted in an editor. */
@@ -1939,13 +2224,15 @@ describe('app', { concurrency: 6 }, () => {
     }
   })
 
-  scenario('a fork is a copy of its own, with the undo steps so far', async (page) => {
+  scenario('a fork is a copy of its own, and begins its own steps', async (page) => {
     await makeDot(page, 'Tree', '<p>1</p>')
     await editor(page, 'HTML').fill('<p>2</p>') // Not saved yet when forking.
     await fork(page, 'Tree 2')
+    await page.waitForFunction(() => document.querySelector('.knob').ariaValueText === '0 of 0 steps')
     await undo(page)
-    assert.equal(await editor(page, 'HTML').inputValue(), '<p>1</p>')
+    assert.equal(await editor(page, 'HTML').inputValue(), '<p>2</p>')
     await editor(page, 'HTML').fill('<p>branch</p>')
+    assert.equal(await time(page).getAttribute('aria-valuetext'), '1 of 1 steps')
     await saved(page)
     await fork(page, 'Tree 3')
     await openDots(page)
@@ -2307,7 +2594,7 @@ describe('app', { concurrency: 6 }, () => {
     await page.getByRole('button', { name: 'Copy link' }).click()
     await page.getByText('Link copied').waitFor()
     assert.deepEqual(await page.evaluate(() => window.spoken), ['Link copied'])
-    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), page.url())
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()).then((link) => link.split('&steps=')[0]), page.url())
   })
 
   const htmlFile = (text, name = 'page.html', mimeType = 'text/html') => ({ name, mimeType, buffer: Buffer.from(text) })
@@ -2499,10 +2786,12 @@ describe('app', { concurrency: 6 }, () => {
     const more = page.getByRole('region', { name: 'Link copied' })
     await copy.press('Enter')
     await more.waitFor()
-    assert.equal(await page.evaluate(() => window.copied), page.url(), 'the link is copied at once')
+    assert.equal(await page.evaluate(() => window.copied.split('&steps=')[0]), page.url(), 'the link is copied at once')
     assert.equal(await copy.getAttribute('aria-label'), 'Copied')
     assert.ok(await copy.evaluate((b) => b === document.activeElement), 'the focus stays')
     await accessible(page)
+    await page.keyboard.press('Tab')
+    assert.ok(await more.getByRole('switch', { name: 'Share replay' }).evaluate((b) => b === document.activeElement), 'the switch comes first')
     for (const name of ['Open result in a new tab', 'Save as HTML', 'Copy as Markdown']) {
       await page.keyboard.press('Tab')
       const at = await more.locator('a, button', { hasText: name }).evaluate((b) => [b === document.activeElement, b.getBoundingClientRect().left >= 0, b.getBoundingClientRect().right <= innerWidth])

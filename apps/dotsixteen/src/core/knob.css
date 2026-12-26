@@ -22,6 +22,32 @@
 }
 [data-view='result'] [role='separator']:focus-visible { outline-offset: 2px; box-shadow: 0 0 0 2px var(--bg), 0 0 0 6px var(--bg); }
 
+/* The result alone, and there is a replay: a key for it, beside the one to the code. */
+#app[data-alone][data-replay] > .bar .play {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: auto;
+  padding: 0 0.75rem;
+  --key: var(--text);
+  color: var(--bg);
+  &::after { content: 'Replay' / ''; }
+}
+/* From a link, both are in the bar, with the logo. */
+#app[data-alone][data-replay][data-foreign] > .bar { width: 18.5rem; .play { margin-left: auto; } }
+/* Of one's own, they float, and the bar is only there if it has something to say. */
+#app[data-alone][data-replay]:not([data-foreign]) {
+  [role='separator'] { anchor-name: --source; }
+  > .bar {
+    &:has(.status[hidden]) { display: contents; .screen { display: none; } }
+    .play { position: fixed; z-index: 3; bottom: anchor(--source bottom); right: calc(anchor(--source left) + 0.5rem); box-shadow: 0 0 0 2px var(--bg); }
+    /* It takes that place then. */
+    &:not(:has(.status[hidden])) .play { bottom: calc(anchor(--source top) + 0.5rem); right: anchor(--source right); }
+  }
+  /* No anchor here: the bar comes first in the page then, and only finds what is before it. */
+  &[data-wide] > .bar .play { inset: auto auto 1rem 9rem; }
+}
+
 @media (forced-colors: active) { .app[data-view='result'] [role='separator'] { background: Canvas; } }
 /* Fingers may miss the arrow a little, on the side of the code: the other side belongs to the dot. */
 @media (any-pointer: coarse) {
@@ -107,6 +133,7 @@
 @media (max-width: 40rem) { .readout { gap: 0.5rem; svg { height: 1rem; } } }
 
 @media (prefers-reduced-motion: no-preference) {
+  .knob[data-driven]::before { transition-property: none; }
   .key, .knob::before, .code-sheet h2::after { transition: 0.3s var(--spring); transition-property: translate, box-shadow, rotate, scale, background-color, border-color; }
   .key:active { transition-duration: 0.05s; }
   /* The first edit makes it available. It does not move then: that would be drawn while someone types. */

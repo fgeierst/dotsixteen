@@ -52,10 +52,6 @@ export function mount(host: HTMLElement, dot: Dot, foreign: boolean, notice: str
     // Names the language, because the change may be in another one, or behind the result.
     tell(`${action === 'undo' ? 'Undone' : 'Redone'} in ${LABELS[step.field as Field]}: ${[inWords(step.removed, 'removed'), inWords(step.added, 'added')].filter(Boolean).join(', ')}`)
   }
-  const fork = async () => {
-    const name = await session.fork()
-    if (name) tell(`Forked: this is now ${showTitle(name)}`)
-  }
 
   if (foreign) {
     find('main').dataset.view = 'result'
@@ -79,7 +75,7 @@ export function mount(host: HTMLElement, dot: Dot, foreign: boolean, notice: str
       membersAt: (at) => run('membersAt', at),
     })
   session = createSession(dot, foreign, find('#result'), history, showStatus)
-  const commands = createCommands({ history, session, layout, tell, move, fork })
+  const commands = createCommands({ history, session, layout, tell, move, showTitle })
   showBlank(session)
   if (notice) session.report(notice, notice, 'high') // Over the title of the page.
 

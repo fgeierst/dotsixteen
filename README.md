@@ -138,8 +138,11 @@ It takes the part after `#` of any dot link.
 | `apps/dotsixteen/src/core/account.ts`, `apps/dotsixteen/src/core/sync.ts`, `apps/dotsixteen/src/core/at.ts` | The account on AT Protocol: logging in and when to sync, how to sync, and reading records. `lexicons/dot.json` says what a record holds, `apps/dotsixteen/src/core/site.ts` where the app is |
 | `apps/dotsixteen/src/sw.ts`, `apps/dotsixteen/src/core/offline.ts` | The service worker, which keeps the app for use without a connection, and what starts it. The build tells it the files, see `vite.config.ts` |
 | `packages/dot/src/file.ts` | Dots as HTML files and as Markdown |
+| `apps/dotsixteen/src/core/sharing.ts` | Whether the replay of a dot is shared, see [how](docs/STEPS.md#sharing-replays) |
 | `apps/dotsixteen/src/core/dots.ts` | The recent dots and their undo steps, in `localStorage` |
 | `packages/dot/src/editor/history.ts` | Undo and redo: one stack per dot, across its editors |
+| `packages/dot/src/steps.ts` | Packs undo steps small enough for a link, see [how](docs/STEPS.md) |
+| `packages/dot/src/saved.ts` | Turns undo steps as the browser keeps them into packed ones, and back |
 | `apps/dotsixteen/src/core/layout.ts` | The sheet, the result and the divider |
 | `apps/dotsixteen/src/core/knob.ts`, `apps/dotsixteen/src/core/knob.css` | The two knobs, the numbers in dots, and all that moves |
 | `apps/dotsixteen/src/core/replay.ts` | The play key: types a dot again from its undo steps, see [how](docs/REPLAY.md) |
@@ -160,6 +163,7 @@ It takes the part after `#` of any dot link.
 | `test/fuzz-format.test.mjs` | Formatting any piece of code changes only whitespace, and the cursor stays at its character |
 | `test/fuzz-loops.test.mjs` | Code with the loop guard behaves the same, and the guard runs once per round |
 | `test/fuzz-types.test.mjs` | At every dot, in whatever half-written code, the question for its type gets an answer, and soon |
+| `test/fuzz-steps.test.mjs` | Packed undo steps come back the same; those that were cut off or belong to another text are refused |
 
 Search longer, with other cases, for example before a release:
 
@@ -180,7 +184,7 @@ A failure prints the smallest case it found and the command that replays it (`SE
 - **Pictures of dots** are their HTML and CSS, rendered small, without scripts. A dot that a script makes shows its code instead.
 - **Open result in a new tab** shows only the result, full page, and follows your edits. It needs the editor open in the same browser: its link holds no code, so it cannot be used to show others a full-page fake under this domain. Share dots with Copy link. While that tab is open the dot runs in both, so `alert` and `fetch` happen twice. Opening another dot in the editor leaves it at its last result.
 - **Offline**, dots that load something from elsewhere, such as a library from a CDN, go without it. Links to a dot in someone's account cannot be opened, unless it is your own and in this browser.
-- **Forks** are separate dots: Fork keeps the original in the recent dots, and Back returns to it. The last number in the title counts up, and a title without one gets a 2.
+- **Forks** are separate dots: Fork keeps the original in the recent dots, and Back returns to it. A fork begins its own undo steps. The last number in the title counts up, and a title without one gets a 2.
 - **Files:** Open a file, below the dots, (or dropping one on the page) opens it as a new dot; the one before stays in the recent dots. All inline styles and scripts move to the CSS and JS, and scripts then run at the end of the page. Those that cannot move, such as a module with imports next to other scripts, stay in the HTML. Files that the page refers to by a relative path are not loaded.
 - **Modules:** JS that imports, exports or awaits at the top level runs as a module. As in any module, its functions are then unknown to `onclick="…"` in the HTML.
 - **Security:** dots run in an iframe with an opaque origin and cannot reach the app or its storage. Do not add `allow-same-origin` to it.
@@ -201,9 +205,9 @@ A failure prints the smallest case it found and the command that replays it (`SE
 - **Values with options**, such as `flex` in `display: flex` or `email` in `type="email"`, have a thinner line. A click, or Alt ↑ or ↓ at the cursor, lists the options; the arrow keys try them out in the result, and Escape takes that back. Only where the value is that one word: not in shorthands such as `border: 1px solid`.
 - **Errors** of the dot are in the heading of their language, 500 ms after the last key, and the number of the line is marked. Only the first one, as the others often follow from it. A click goes there and shows the whole message. It goes as soon as its line is edited. Errors in scripts of the HTML have no line number.
 - **The result** reaches the edges of the window. Shown alone, it has the page to itself. The browser's own bars, where they take a color from the page, get the background color of the dot.
-- **A link** from someone else opens on its result. At its bottom are only the logo, which opens the dots, and “View source” beside it, which brings the code. With your own dots there is no logo. What you change is your own copy. Your own dots open on the code, with the cursor where you left it.
-- **Format code**, in the search, tidies up HTML, CSS and JS, as one step to undo. Shift Alt F does it for the editor with the cursor. Only indentation, spaces and line breaks change; quotes, semicolons and long lines stay as you wrote them. In HTML, a line break between two elements can show as a gap if CSS puts them side by side.
-- **Copy link** copies at once, and then shows the link as a QR code, up to about 2,000 characters (60 to 100 lines of code), and offers other ways to share: another app, the result in a new tab, an HTML file, or Markdown.
+- **A link** from someone else opens on its result. At its bottom are only the logo, which opens the dots, and “View source” beside it, which brings the code. If its replay is shared, there is also “Replay”. With your own dots there is no logo, and “Replay” is there as soon as there is something to replay. What you change is your own copy. Your own dots open on the code, with the cursor where you left it.
+- **Format code**, in the search, tidies up HTML, CSS and JS, as one step to undo. Ctrl S (⌘ S on a Mac) does it at once; dots save themselves, so the key is free. Only indentation, spaces and line breaks change; quotes, semicolons and long lines stay as you wrote them. In HTML, a line break between two elements can show as a gap if CSS puts them side by side.
+- **Copy link** copies at once. What follows has a switch, “Share replay”: with it the undo steps of this dot go along, and others can replay it. **They also show what you deleted**, so it is off at first. Each dot remembers it. The first edit of someone else's dot begins steps of one's own. More in [docs/STEPS.md](docs/STEPS.md). It then shows the link as a QR code, up to about 2,000 characters (60 to 100 lines of code), and offers other ways to share: another app, the result in a new tab, an HTML file, or Markdown.
 - **Log in with AT Protocol**, below the dots, keeps all dots in your own account, such as the one you have with Bluesky. You find them on every device, and Copy link gives a short link that always shows the dot as it is now. **All your dots are public then.** Without it, they stay in your browser as before.
 - **readme.md** is for notes about the dot, in Markdown. It is saved in the link and in files, there as a comment in the head, but it is not part of the page, and it is not rendered. Copy as Markdown puts it above the code.
 - **Without a connection** all works as with one, from the second after the first visit on: the app is kept in the browser, and so are the dots. A new version is fetched in the background and shows the next time the app opens. With an account, edits go there once you are back online.

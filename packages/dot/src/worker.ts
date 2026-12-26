@@ -2,6 +2,8 @@
 import { parse } from 'acorn'
 import { encodeDot } from './codec'
 import { guardLoops, parsesModule, parsesScript } from './loops'
+import { packSaved, unpackSaved } from './saved'
+import { decodeSteps, encodeSteps } from './steps'
 
 // 63 kB, so not before the JS editor is used.
 let types: Promise<ReturnType<typeof import('./types').createTypes>> | undefined
@@ -23,7 +25,7 @@ const format = async (code: Partial<Record<'html' | 'css' | 'js', string>>) =>
 /** As one or the other. */
 const parses = (code: string) => parsesScript(code) || parsesModule(code)
 
-const jobs = { encodeDot, guardLoops, parses, parsesModule, parsesScript, membersAt, format }
+const jobs = { encodeDot, encodeSteps, decodeSteps, packSaved, unpackSaved, guardLoops, parses, parsesModule, parsesScript, membersAt, format }
 export type Jobs = typeof jobs
 
 addEventListener('message', async ({ data: { id, job, input } }) => {

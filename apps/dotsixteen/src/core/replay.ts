@@ -4,6 +4,7 @@
 import type { App } from './commands'
 import type { Field } from '@dotsixteen/dot/dot'
 import type { Dial } from './knob'
+import { isShared } from './sharing'
 
 /** Milliseconds: for a letter, for a whole step at most, after a step, and for everything. */
 const [LETTER, TYPING, REST, TOTAL] = [30, 600, 250, 60_000]
@@ -13,6 +14,8 @@ const PASTE = 60
 const FAST = 2
 /** After a break, as when the browser was busy, it goes on from where it was. */
 const MAX_FRAME = 100
+/** How long the knob takes to get up to speed, and to come to rest. */
+const EASE = 900
 
 const PAUSE = 'M0 1h4v13H0zM8 1h4v13H8z'
 
@@ -22,8 +25,21 @@ let can = () => false
 /** For the search. */
 export const [playReplay, endReplay, canReplay] = [() => play(), () => end(), () => can()]
 
-export function addReplay({ history, session, layout, tell, transition, FIELDS, PLAY }: App, dial: Dial) {
+/** In characters, as in store.ts. */
+const MAX_LINK = 1_000_000
+
+/** A link that also has the steps, see docs/STEPS.md. Nothing, if there are none of one's own: the address has those that came with it. */
+export async function replayLink({ currentDot, dotUrl, history, packDot, run, session }: App) {
+  const steps = history.steps()
+  if (!steps.done.length || !isShared(currentDot())) return
+  // Not what was undone: nobody sees it in the replay.
+  const [link, packed] = await Promise.all([packDot({ ...session.dot }), run('encodeSteps', { ...steps, undone: [] })])
+  if (link.length + packed.length < MAX_LINK) return `${location.origin}${dotUrl('', link)}&steps=${packed}`
+}
+
+export function addReplay({ history, linkedSteps, run: work, session, layout, tell, transition, FIELDS, PLAY }: App, dial: Dial) {
   const key = document.querySelector<HTMLButtonElement>('.play')!
+  const main = document.querySelector<HTMLElement>('main')!
   const code = document.querySelector<HTMLElement>('.code-sheet')!
   const areas = Object.fromEntries(FIELDS.map((f) => [f, code.querySelector<HTMLTextAreaElement>(`#${f} textarea`)!])) as Record<Field, HTMLTextAreaElement>
 
@@ -39,7 +55,13 @@ export function addReplay({ history, session, layout, tell, transition, FIELDS, 
     time: number
     letters: number
     speed: number
+    /** Milliseconds until the end, before it is sped up. */
+    left: number
+    /** EASE, or less in a short replay. */
+    ease: number
     before: { steps: number; scroll: number }
+    /** Then it always ends as it was before. */
+    borrowed: boolean
     /** Until the code is scrolled by hand. */
     following: boolean
     frame: number
@@ -48,7 +70,10 @@ export function addReplay({ history, session, layout, tell, transition, FIELDS, 
   } | undefined
 
   const typing = ({ ins, joined }: Steps[number]) => (joined || ins.length > PASTE ? 0 : Math.min(TYPING, ins.length * LETTER))
-  const count = () => history.can('undo') + history.can('redo')
+  /** Those that came with the link, until the first edit or if there are own ones. They are only shown: the knob has none of them. */
+  let brought: Steps = []
+  const borrowed = () => (linkedSteps() && !history.can('undo') && !history.can('redo') ? brought : [])
+  const count = () => history.can('undo') + history.can('redo') + borrowed().length
 
   const label = (name: string) => {
     key.ariaLabel = key.title = name
@@ -73,11 +98,17 @@ export function addReplay({ history, session, layout, tell, transition, FIELDS, 
     return text.slice(0, at) + ins.slice(0, letters) + text.slice(at + del.length)
   }
 
+  const isStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+
   const tick = (now: number) => {
     const r = run!
-    r.time += Math.min(MAX_FRAME, now - r.last) * r.speed
+    const passed = Math.min(MAX_FRAME, now - r.last) * r.speed
+    r.time += passed
+    r.left -= passed
     r.last = now
-    const whole = r.speed > FAST || matchMedia('(prefers-reduced-motion: reduce)').matches
+    const whole = r.speed > FAST || isStill()
+    // So that it comes to rest with the last step.
+    if (r.left <= r.ease * r.speed) dial.drive(0, r.ease)
     /** Where each text has changed. Several steps can fit in a frame. */
     const changed = new Map<string, number>()
     const from = r.at
@@ -94,7 +125,7 @@ export function addReplay({ history, session, layout, tell, transition, FIELDS, 
     for (const [field, caret] of changed) show(field, r.texts[field], caret)
     if (r.at !== from) {
       session.replayed()
-      dial.spin(r.numbers[r.at] - r.numbers[from])
+      if (isStill()) dial.spin(r.numbers[r.at] - r.numbers[from])
       dial.show(r.numbers[r.at], r.numbers.at(-1)!)
     }
     const step = r.steps[r.at]
@@ -108,6 +139,10 @@ export function addReplay({ history, session, layout, tell, transition, FIELDS, 
   }
 
   const go = () => {
+    const { at, left, numbers, speed } = run!
+    const time = left / speed
+    run!.ease = Math.min(EASE, time / 2)
+    if (!isStill()) dial.drive((numbers.at(-1)! - numbers[at]) / time, run!.ease)
     run!.paused = false
     run!.last = performance.now()
     run!.frame = requestAnimationFrame(tick)
@@ -116,6 +151,7 @@ export function addReplay({ history, session, layout, tell, transition, FIELDS, 
   }
   const pause = () => {
     cancelAnimationFrame(run!.frame)
+    dial.drive(0, EASE)
     run!.paused = true
     const [now, all] = [run!.numbers[run!.at], run!.numbers.at(-1)!]
     dial.describe(now, all)
@@ -124,7 +160,9 @@ export function addReplay({ history, session, layout, tell, transition, FIELDS, 
   }
 
   const start = () => {
-    const { done, undone, texts } = history.steps()
+    const { undone, texts, ...own } = history.steps()
+    const guest = borrowed()
+    const done = guest.length ? guest : own.done
     const steps = [...done, ...undone]
     if (!steps.length) return tell('Nothing to replay')
     const scroll = code.scrollTop
@@ -138,7 +176,7 @@ export function addReplay({ history, session, layout, tell, transition, FIELDS, 
     const numbers = [0]
     for (const { joined } of steps) numbers.push(numbers.at(-1)! + (joined ? 0 : 1))
     const all = numbers.at(-1)!
-    run = { steps, numbers, texts, at, time: -REST, letters: 0, speed: Math.max(1, time / TOTAL), before: { steps: done.length, scroll }, following: true, frame: 0, paused: false, last: 0 }
+    run = { steps, numbers, texts, at, time: -REST, letters: 0, speed: Math.max(1, time / TOTAL), left: REST + time, ease: EASE, before: { steps: own.done.length, scroll }, borrowed: !!guest.length, following: true, frame: 0, paused: false, last: 0 }
     label('Pause')
     // Out of the editor: that would keep an on-screen keyboard open, and Safari does not do it on a click.
     key.focus({ preventScroll: true })
@@ -157,14 +195,16 @@ export function addReplay({ history, session, layout, tell, transition, FIELDS, 
 
   /** Ends it, at the state after so many edits. */
   const stop = (at: number, said = '', scroll = code.scrollTop) => {
-    const { frame, numbers } = run!
+    const { before, borrowed, frame, numbers } = run!
     cancelAnimationFrame(frame)
+    dial.drive(0, EASE)
     run = undefined
     session.endReplay()
-    history.thaw(at)
+    history.thaw(borrowed ? before.steps : at)
     code.scrollTop = scroll
     const [now, all] = [numbers[at], numbers.at(-1)!]
-    dial.describe(now, all)
+    if (borrowed) dial.describe(0, 0)
+    else dial.describe(now, all)
     dial.show(now, all, true)
     label('Replay')
     if (said) tell(said)
@@ -175,8 +215,26 @@ export function addReplay({ history, session, layout, tell, transition, FIELDS, 
   can = () => count() > 0
 
   label('Replay')
-  key.addEventListener('click', play)
-  history.watch(() => (key.ariaDisabled = String(!count())))
+  key.addEventListener('click', () => {
+    // Without the code, one would only see a page that jumps.
+    if (main.dataset.view === 'result') layout.toggle('result', false)
+    play()
+  })
+  const refresh = () => {
+    key.ariaDisabled = String(!count())
+    // Then the key is also there while only the result is, see knob.css.
+    main.parentElement!.toggleAttribute('data-replay', !!count())
+  }
+  history.watch(refresh)
+  document.querySelector('.title')!.addEventListener('input', refresh)
+  if (linkedSteps()) {
+    const { title, ...texts } = session.dot
+    // Damaged ones are none.
+    work('decodeSteps', { steps: linkedSteps(), texts }).then(({ done }) => {
+      brought = done
+      refresh()
+    }).catch(() => {})
+  }
 
   // Capture: before the editor and the value knob, which would take a click for one on what the replay shows.
   addEventListener('mousedown', (e) => {

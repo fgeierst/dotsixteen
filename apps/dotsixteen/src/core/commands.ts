@@ -15,7 +15,7 @@ import { learnColors, tokenize } from '@dotsixteen/dot/editor/tokenize'
 import { PLAY } from './ui'
 import type { Layout } from './layout'
 import { copiedLink, copyLink, type Session } from './session'
-import { atLink, currentDot, packDot, previewLink } from './store'
+import { atLink, currentDot, linkedSteps, packDot, previewLink } from './store'
 import { tintAsApp } from './tint'
 import { transition } from './transition'
 
@@ -27,12 +27,15 @@ type Shell = {
   layout: Layout
   tell: (message: string) => void
   move: (action: 'undo' | 'redo') => void
-  fork: () => void
+  /** Puts it into the bar and the window, and returns it. */
+  showTitle: (title: string) => string
 }
-const shared = { loadReference: () => import('./reference'), splice, PLAY, transition, tintAsApp, atLink, isSignedIn, loadSource, packDot, savedAccount, saveSource, copiedLink: () => copiedLink, learnColors, tokenize, marking, GROUPS, FIELDS, LABELS, MAC, copyLink, currentDot, decodeDot, deleteDot, dotUrl, previewLink, recentDots, replace, run }
+const shared = { loadReference: () => import('./reference'), splice, PLAY, transition, tintAsApp, atLink, isSignedIn, linkedSteps, loadSource, packDot, savedAccount, saveSource, copiedLink: () => copiedLink, learnColors, tokenize, marking, GROUPS, FIELDS, LABELS, MAC, copyLink, currentDot, decodeDot, deleteDot, dotUrl, previewLink, recentDots, replace, run }
 export type App = Shell & typeof shared & {
   /** Opens the login, or the account. */
   account: (note?: string) => void
+  /** For the palette, which cannot import it: that would split the app bundle. */
+  loadAccount: typeof loadAccount
   /** What there is to say about the account. The event `sync` tells when it changes, and `synced` when the dots may have. */
   syncing: string
 }
@@ -41,7 +44,7 @@ const load = () => import('./palette')
 const loadAccount = () => import('./account')
 
 export function createCommands(shell: Shell) {
-  const app: App = { ...shell, ...shared, syncing: '', account: (note) => void loadAccount().then((m) => m.openAccount(app, note)).catch(failed) }
+  const app: App = { ...shell, ...shared, syncing: '', loadAccount, account: (note) => void loadAccount().then((m) => m.openAccount(app, note)).catch(failed) }
   /** Said, not swallowed: on a tablet nobody can look into the console. */
   const failed = (error: unknown) => shell.session.report(`Not opened: ${error}`)
   const sync = () => loadAccount().then((m) => m.start(app)).catch(() => {}) // Offline. The next page tries again.
@@ -91,7 +94,7 @@ export function createCommands(shell: Shell) {
     },
     /** Copies the link at once. Other ways to share are offered after that. */
     async share() {
-      const done = await copyLink(shell.session, isSignedIn() ? () => loadAccount().then((m) => m.linkTo(app)).catch(() => undefined) : undefined)
+      const done = await copyLink(shell.session, () => load().then((m) => m.betterLink(app)).catch(() => {}))
       if (!done) return
       shell.tell(done)
       await load().then((m) => m.offerMore(app, done)).catch(failed)

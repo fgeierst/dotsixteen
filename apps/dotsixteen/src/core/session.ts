@@ -3,7 +3,7 @@ import { FIELDS, type Field, type Dot } from '@dotsixteen/dot/dot'
 import { createMirror } from './mirror'
 import { createRunner } from '@dotsixteen/dot/runner'
 import { isSignedIn, loadUndo, openDot, rememberDot, saveUndo } from './dots'
-import { currentDot, forkDot, isPublishedLink, packDot, saveDot } from './store'
+import { currentDot, dropSteps, forkDot, isPublishedLink, packDot, saveDot } from './store'
 
 const SAVE_DELAY = 300
 
@@ -116,6 +116,7 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
     if (dot[field] === value) return false
     dot[field] = value
     edits++
+    dropSteps()
     if (!tooLarge) refresh()
     clearTimeout(saveTimer)
     saveTimer = window.setTimeout(save, SAVE_DELAY, true)
@@ -144,7 +145,7 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
     startReplay: runner.startReplay,
     replayed: runner.replayed,
     endReplay: runner.endReplay,
-    /** Goes on in a copy, and returns its title. The original keeps everything up to here. */
+    /** Goes on in a copy, and returns its title. The original keeps everything up to here; that the copy begins its own steps is up to the palette. */
     async fork() {
       if (!(await saveAll()) || reloading) return
       saveUndo(currentDot(), steps.save())
@@ -179,14 +180,14 @@ export const copy = (text: Promise<string>) => navigator.clipboard.write([new Cl
 /** The link that was copied last. */
 export let copiedLink = ''
 
-/** `shorten` finds a shorter link, if there is one. Returns what was done, to be announced. Nothing, if it failed: then the session has reported it. */
-export async function copyLink(session: Session, shorten?: () => Promise<string | undefined>): Promise<string | void> {
+/** `better` finds a better link, if there is one. Returns what was done, to be announced. Nothing, if it failed: then the session has reported it. */
+export async function copyLink(session: Session, better: () => Promise<string | void>): Promise<string | void> {
   let unsaved = false
   try {
     await copy(session.save().then(async (saved) => {
       unsaved = !saved
       if (unsaved) throw new Error('Not saved')
-      return (copiedLink = (await shorten?.()) ?? location.href)
+      return (copiedLink = (await better()) || location.href)
     }))
     return copiedLink.length > LONG_LINK ? 'Link copied. It is long: some apps may cut it off' : 'Link copied'
   } catch {

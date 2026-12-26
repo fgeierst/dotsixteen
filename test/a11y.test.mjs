@@ -323,6 +323,8 @@ describe('accessibility', { concurrency: 4 }, () => {
       await page.keyboard.press('Escape')
       await page.getByRole('button', { name: 'Replay' }).waitFor()
       assert.equal(await lastSpoken(page), 'Replay ended')
+      // Not checked while it fades.
+      await page.waitForFunction(() => !document.querySelector('.readout').checkVisibility({ visibilityProperty: true }))
     })
 
     scenario('accept, choose and dismiss suggestions', async (page) => {

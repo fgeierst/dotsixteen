@@ -108,9 +108,9 @@ async function measureEditing(browser, url) {
 const builds = await Promise.all(dirs.slice(0, 2).map(async (dir) => ({
   name: dir === 'dist' ? 'dist' : basename(dir),
   ...(await serve(dir)),
-  // Everything needed before the dot shows; the worker, completion, lists, types, palette with files, formatting, preview tab, the account and MDN come later.
+  // Everything needed before the dot shows; the worker, completion, lists, types, palette with files, formatting, preview tab, the account, MDN and what these share come later.
   samples: { 'startup bytes (gz)': [
-    ['index.html', ...readdirSync(join(dir, 'assets')).filter((f) => !/^(worker|types|complete|list|palette|format|follow|at|account|element|site|mdn|reference)-/.test(f)).map((f) => join('assets', f))]
+    ['index.html', ...readdirSync(join(dir, 'assets')).filter((f) => !/^(worker|types|complete|list|palette|format|follow|at|account|element|site|sharing|mdn|reference)-/.test(f)).map((f) => join('assets', f))]
       .reduce((sum, f) => sum + gzipSync(readFileSync(join(dir, f)), { level: 9 }).length, 0),
   ] },
 })))

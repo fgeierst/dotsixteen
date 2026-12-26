@@ -1,9 +1,9 @@
-// Format code: from the search for all three languages, or by key for the editor with the focus.
+// Format code: from the search, or by key.
 // The work is done by format.ts, in the worker.
 import type { App } from './commands'
 
-export const FORMATTED = ['html', 'css', 'js'] as const
-type Language = (typeof FORMATTED)[number]
+const LANGUAGES = ['html', 'css', 'js'] as const
+type Language = (typeof LANGUAGES)[number]
 
 const areaOf = (language: Language) => document.querySelector<HTMLTextAreaElement>(`#${language} .code textarea`)!
 
@@ -20,13 +20,13 @@ export function follow(before: string, after: string, offset: number): number {
 
 let busy = false
 
-export async function formatCode({ history, LABELS, replace, run, session, tell }: App, languages: readonly Language[]) {
+export async function formatCode({ history, LABELS, replace, run, session, tell }: App) {
   if (busy) return
   busy = true
-  const areas = languages.map((language) => ({ language, area: areaOf(language) }))
+  const areas = LANGUAGES.map((language) => ({ language, area: areaOf(language) }))
   const before = areas.map(({ area }) => area.value)
   try {
-    const code = await run('format', Object.fromEntries(languages.map((l, i) => [l, before[i]])))
+    const code = await run('format', Object.fromEntries(LANGUAGES.map((l, i) => [l, before[i]])))
     // What was typed in the meantime wins.
     if (areas.some(({ area }, i) => area.value !== before[i])) return tell('Not formatted: the code has changed')
     const changed = areas.filter(({ language, area }) => code[language] !== area.value)
@@ -45,14 +45,13 @@ export async function formatCode({ history, LABELS, replace, run, session, tell 
   }
 }
 
-/** Shift Alt F, as in VS Code. */
-export function addFormatting(app: App) {
+/** Ctrl/⌘ S: dots save themselves, so the key is free. */
+export function addFormatting(app: App, endReplay: () => void) {
   addEventListener('keydown', (e) => {
-    // On a Mac, Alt makes another letter of it.
-    if (!e.shiftKey || !e.altKey || e.ctrlKey || e.metaKey || !(e.key.toLowerCase() === 'f' || (app.MAC && e.code === 'KeyF'))) return
-    const language = FORMATTED.find((l) => areaOf(l) === document.activeElement)
-    if (!language) return
-    e.preventDefault()
-    if (!e.repeat) void formatCode(app, [language])
+    if (e.key.toLowerCase() !== 's' || !(app.MAC ? e.metaKey : e.ctrlKey) || e.shiftKey || e.altKey) return
+    e.preventDefault() // Else the browser saves the page of the editor.
+    if (e.repeat || document.querySelector('dialog[open]')) return
+    endReplay()
+    void formatCode(app)
   })
 }

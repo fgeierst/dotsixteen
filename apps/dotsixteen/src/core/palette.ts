@@ -7,7 +7,7 @@ import type { Dot, Field } from '@dotsixteen/dot/dot'
 import { element, icon, style, text } from './element'
 import { showErrors } from './errors'
 import { copyMarkdown, openFile, pickFile, saveHtml } from './files'
-import { addFormatting, formatCode, FORMATTED } from './formatting'
+import { addFormatting, formatCode } from './formatting'
 import { helpTyping } from './keyboard'
 import { lookUp, type Word } from './lookup'
 import { areaOf, pageUrl, searchPages } from './mdn'
@@ -16,7 +16,8 @@ import { keepOffline } from './offline'
 import { addOptions } from './options'
 import css from './palette.css?inline'
 import { qrCode } from './qr'
-import { addReplay, canReplay, endReplay, playReplay } from './replay'
+import { addReplay, canReplay, endReplay, playReplay, replayLink } from './replay'
+import { isShared, share } from './sharing'
 import { applyTheme, currentTheme, type Theme } from './theme'
 import { watchSlowInteractions } from '@dotsixteen/dot/slow'
 import { version } from '../../../../package.json'
@@ -25,7 +26,7 @@ import { version } from '../../../../package.json'
 export function addExtras(app: App) {
   addReplay(app, addKnobs(app))
   addOptions(app)
-  addFormatting(app)
+  addFormatting(app, endReplay)
   helpTyping(app)
   followCaret()
   showErrors(app)
@@ -179,7 +180,7 @@ function recentCommands(app: App): Item[] {
 const isKept = ({ currentDot, recentDots }: App) => recentDots().some(({ id }) => id === currentDot())
 
 const commandsOf = (app: App): Item[] => {
-  const { FIELDS, LABELS, MAC, history, session, layout, tell, move, fork, previewLink } = app
+  const { FIELDS, LABELS, MAC, history, session, layout, tell, move, previewLink } = app
   const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!
   const done = (message: string | void) => message && tell(message)
   /** Moves the divider by keys: it knows its limits, and saves. Without dragging: for voice control, and for hands that cannot. */
@@ -195,7 +196,7 @@ const commandsOf = (app: App): Item[] => {
   const theme = (to: Theme) => ({ title: THEMES[to].title, icon: THEMES[to].icon, words: 'theme: switch appearance color mode', run: () => (switchTheme(app, to), tell(`Theme: ${to}`)) })
   return [
     { title: 'New dot', icon: ICONS.plus, words: 'create', url: () => './', run: () => leave(app) },
-    { title: 'Fork', icon: ICONS.copy, words: 'copy duplicate', run: fork },
+    { title: 'Fork', icon: ICONS.copy, words: 'copy duplicate', run: () => fork(app) },
     { title: 'Open HTML file…', icon: ICONS.open, words: 'load import upload', run: () => pickFile(session) },
     { title: 'Copy link', icon: ICONS.link, words: 'share url', run: () => find('.copy').click() },
     { title: 'Open result in a new tab', icon: ICONS.out, words: 'preview', url: previewLink, run: () => open(previewLink(), '_blank', 'noopener') },
@@ -204,7 +205,10 @@ const commandsOf = (app: App): Item[] => {
     ...(history.can('undo') ? [{ title: 'Undo', icon: ICONS.undo, hint: MAC ? '⌘ Z' : 'Ctrl Z', run: () => move('undo') }] : []),
     ...(history.can('redo') ? [{ title: 'Redo', icon: ICONS.redo, hint: MAC ? '⇧ ⌘ Z' : 'Shift Ctrl Z', run: () => move('redo') }] : []),
     ...(canReplay() ? [{ title: 'Replay', icon: ICONS.play, words: 'play session time history', run: playReplay }] : []),
-    { title: 'Format code', icon: ICONS.lines, hint: MAC ? '⇧ ⌥ F' : 'Shift Alt F', words: 'tidy beautify prettier indent clean', run: () => formatCode(app, FORMATTED) },
+    ...(hasReplay(app) ? [isShared(app.currentDot())
+      ? { title: 'Stop sharing replay', icon: ICONS.undo, words: 'undo steps history deleted text private privacy off disable link account atproto', run: () => setSharing(app, false) }
+      : { title: 'Share replay', icon: ICONS.undo, words: 'undo steps history on enable link account atproto', run: () => setSharing(app, true) }] : []),
+    { title: 'Format code', icon: ICONS.lines, hint: MAC ? '⌘ S' : 'Ctrl S', words: 'tidy beautify prettier indent clean', run: () => formatCode(app) },
     { title: 'Rename this dot', icon: ICONS.pencil, words: 'title', run: () => find<HTMLInputElement>('.title').select() },
     ...(isKept(app) ? [{ title: 'Delete this dot', icon: ICONS.trash, words: 'remove trash', run: () => deleteThis(app) }] : []),
     ...FIELDS.map((f) => ({ title: `Go to ${LABELS[f]}`, icon: ICONS.go, words: 'focus', run: () => layout.go(f, true) })),
@@ -217,6 +221,33 @@ const commandsOf = (app: App): Item[] => {
     { title: app.isSignedIn() ? 'Your account' : LOGIN, icon: ICONS.account, words: 'atproto bluesky sign in sign out logout sync publish account', run: () => app.account() },
     { title: 'dotsixteen on GitHub', icon: ICONS.out, words: 'source about', run: () => open(GITHUB, '_blank', 'noopener') },
   ]
+}
+
+/** Goes on in a copy, which begins its own undo steps. */
+async function fork({ history, session, showTitle, tell }: App) {
+  const name = await session.fork()
+  if (!name) return
+  const [sum] = JSON.parse(history.save())
+  history.hold()
+  history.load(JSON.stringify([sum, [], []]))
+  tell(`Forked: this is now ${showTitle(name)}`)
+}
+
+/** Whether this dot has steps of one's own to share, or its record has some. */
+const hasReplay = ({ currentDot, history, loadSource }: App) => !!history.can('undo') || !!loadSource(currentDot())?.replay
+
+function setSharing(app: App, on: boolean) {
+  if (!share(app.currentDot(), on)) return app.session.report('Not changed: the browser does not allow storage'), false
+  app.tell(on ? 'This dot is shared with its replay' : 'This dot is shared without its replay')
+  return true
+}
+/** What sharing the replay means. The same whether it is on or off. */
+const meaning = ({ history, isSignedIn }: App) => {
+  const count = history.can('undo')
+  const steps = count ? `your ${count} ${count === 1 ? 'step' : 'steps'}` : 'how you made it'
+  return isSignedIn()
+    ? `Stores ${steps} in your AT Protocol account. Everyone can then watch, not only those with the link.`
+    : `Whoever has the link can then watch ${steps}.`
 }
 
 const switchTheme = ({ transition, tintAsApp }: App, to: Theme) => transition('theme', () => {
@@ -527,7 +558,7 @@ function createDots() {
 
   /** The recent commands, this dot, and the others. They look like the results of the search. */
   const showTiles = () => {
-    const { session, currentDot, recentDots, deleteDot, dotUrl, fork, FIELDS } = app
+    const { session, currentDot, recentDots, deleteDot, dotUrl, FIELDS } = app
     const tile = (pic: Element, title: string, run: () => unknown, url: () => string | undefined, ...rest: HTMLElement[]) => {
       const button = element('button', { type: 'button', className: 'tile' }, pic, element('span', { className: 'text' }, highlight(title, [])), ...rest)
       button.addEventListener('click', (e) => {
@@ -574,7 +605,7 @@ function createDots() {
       const copy = element('button', { type: 'button', title: 'Continue in a copy' }, 'Fork')
       copy.addEventListener('click', () => {
         close()
-        fork()
+        void fork(app)
       })
       const remove = remover(session.dot.title || 'Untitled', () => {
         close()
@@ -693,6 +724,10 @@ function dress() {
   dressed = true
 }
 
+/** The short link, or one with the steps. Nothing, if the address is the best there is. */
+export const betterLink = async (app: App) =>
+  (app.isSignedIn() && (await app.loadAccount().then((m) => m.linkTo(app)).catch(() => undefined))) || replayLink(app)
+
 /** After copying: says so, and offers other ways to share. */
 export function offerMore(app: App, done: string) {
   const { session, tell, previewLink } = app
@@ -700,7 +735,7 @@ export function offerMore(app: App, done: string) {
   // One of them was to copy something else. The focus stays where it is.
   if (!link && popover?.matches(':popover-open')) {
     popover.ariaLabel = popover.querySelector('h2')!.textContent = done
-    popover.querySelectorAll('p, .qr').forEach((el) => el.remove())
+    popover.querySelectorAll('.replays, p, .qr').forEach((el) => el.remove())
     return
   }
   dress()
@@ -715,7 +750,6 @@ export function offerMore(app: App, done: string) {
   // noopener: its own process, so a slow dot there does not slow down typing here.
   const result = element('a', { href: previewLink(), target: '_blank', rel: 'noopener', title: 'Follows your edits while this editor is open' }, icon(ICONS.out), 'Open result in a new tab')
   result.addEventListener('click', close)
-  const qr = link && qrCode(link)
   const ways = element('div', {},
     ...('share' in navigator ? [row(ICONS.send, 'Send with another app', async () => {
       close()
@@ -733,14 +767,26 @@ export function offerMore(app: App, done: string) {
       app.account()
     })]),
   )
-  popover = element('section', { className: 'more', popover: 'auto', ariaLabel: done },
-    element('div', {}, heading,
-      ...(link ? [element('p', {}, `Whoever opens it sees the result first${link.includes('#at=') ? ', always as you have it now' : ''}. What they change is their own copy.`)] : []),
-      ...(link && !qr ? [element('p', {}, `This link is too long for a QR code.${app.isSignedIn() ? '' : ' Log in for a short one, which fits.'}`)] : []),
-    ),
-    ...(qr ? [qr] : []),
-    ways,
-  )
+  const notes = element('div')
+  popover = element('section', { className: 'more', popover: 'auto', ariaLabel: done }, element('div', {}, heading, notes), ways)
+  const parts = popover
+  /** What there is to say about this link, and its code. */
+  const describe = (link: string) => {
+    const qr = qrCode(link)
+    const isLonger = !qr && qrCode(link.split('&steps=')[0])
+    notes.replaceChildren(...[
+      `Whoever opens it sees the result first${link.includes('#at=') ? ', always as you have it now' : ''}. What they change is their own copy.`,
+      app.linkedSteps() && !hasReplay(app) && 'They can also replay it.',
+      !qr && `This link is too long for a QR code${isLonger ? ' with the replay' : ''}.${isLonger || app.isSignedIn() ? '' : ' Log in for a short one, which fits.'}`,
+    ].filter((note) => !!note).map((note) => element('p', {}, note as string)))
+    parts.querySelector('.qr')?.remove()
+    if (qr) ways.before(qr)
+  }
+  if (link) describe(link)
+  if (link && hasReplay(app)) notes.after(createSwitch(app, (done, link) => {
+    parts.ariaLabel = heading.textContent = done
+    if (link) describe(link)
+  }))
   const button = document.querySelector<HTMLElement>('.copy')!
   // Tab moves on past its end. Then it would only be in the way.
   popover.addEventListener('focusout', ({ relatedTarget }) => relatedTarget && relatedTarget !== button && !popover!.contains(relatedTarget as Node) && close())
@@ -748,6 +794,24 @@ export function offerMore(app: App, done: string) {
   popover.addEventListener('beforetoggle', (e) => (button.ariaLabel = (e as ToggleEvent).newState === 'open' ? 'Copied' : 'Copy link'))
   button.after(popover)
   popover.showPopover()
+}
+
+/** Whether the replay goes along. Copies the link again, at once: Safari only allows that on the click. */
+function createSwitch(app: App, onCopy: (done: string, link: string) => void) {
+  const box = element('input', { id: 'share-replay', type: 'checkbox', role: 'switch', checked: isShared(app.currentDot()) })
+  box.setAttribute('aria-describedby', 'share-replay-note')
+  box.addEventListener('change', async () => {
+    const on = box.checked
+    if (!setSharing(app, on)) return void (box.checked = !on)
+    let link = ''
+    const done = await app.copyLink(app.session, async () => (link = (await betterLink(app)) || location.href))
+    // Not if it was changed again meanwhile.
+    if (box.checked !== on) return
+    // Else the old one would be taken for this.
+    onCopy(done ?? 'Link not copied', done ? link : '')
+    if (done) app.tell(done)
+  })
+  return element('div', { className: 'replays' }, element('label', { htmlFor: box.id }, 'Share replay'), box, element('p', { id: 'share-replay-note' }, meaning(app)))
 }
 
 async function markdown(app: App) {
