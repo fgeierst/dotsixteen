@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe } from 'node:test'
+import jsQR from 'jsqr'
 import { accessible, catchCopies, closed, completing, createScenarios, dots, editor, keyboard, leaveClipboard, makeDot, newDot, openDots, press, remove, tapDivider, reopened, result, run, said, saved, search, settled, spoken, time, tile, write } from './harness.mjs'
 
 describe('app', { concurrency: 6 }, () => {
@@ -514,7 +515,10 @@ describe('app', { concurrency: 6 }, () => {
   }, { viewport })
 
   const pressed = (page) => page.locator('.code-sheet [aria-pressed=true]').evaluateAll((all) => all.map((b) => b.textContent))
-  const languages = async (page) => (await page.locator('.code-sheet textarea:visible').evaluateAll((all) => all.map((a) => a.closest('section').id))).join()
+  const languages = async (page) => {
+    await settled(page) // One that folds away shows for a moment longer.
+    return (await page.locator('.code-sheet textarea:visible').evaluateAll((all) => all.map((a) => a.closest('section').id))).join()
+  }
 
   for (const [device, viewport] of [['a desktop', { width: 1280, height: 800 }], ['a phone', { width: 390, height: 844 }]]) scenario(`shows one language or all, on ${device}`, async (page) => {
     const lines = Array.from({ length: 60 }, (_, i) => `/* ${i} */`).join('\n')
@@ -541,6 +545,17 @@ describe('app', { concurrency: 6 }, () => {
     await tapDivider(page)
     assert.deepEqual(await at(), ['html', 'HTML'], 'it gives back what was there')
   }, { viewport })
+
+  scenario('only the name in a heading folds, not the rest of its row', async (page) => {
+    const row = await page.locator('#css h2').boundingBox()
+    const name = await page.locator('#css-label').boundingBox()
+    for (const x of [row.x + row.width / 2, row.x + row.width - 20, name.x - 6]) {
+      await page.mouse.click(x, row.y + row.height / 2)
+      assert.equal(await languages(page), 'html,css,js,md', `at ${x}`)
+    }
+    await page.mouse.click(name.x + name.width / 2, row.y + row.height / 2)
+    assert.equal(await languages(page), 'css')
+  })
 
   scenario('a language that is not shown comes back when it is needed', async (page) => {
     await editor(page, 'JS').fill('let a')
@@ -588,6 +603,7 @@ describe('app', { concurrency: 6 }, () => {
 
   for (const [device, width, height] of [['a phone', 390, 844], ['a tablet', 1180, 820]]) scenario(`on ${device} no field is so small that iOS zooms in, and the bar stays above the keyboard`, async (page) => {
     await editor(page, 'HTML').fill('<p>1</p>\n'.repeat(5))
+    await editor(page, 'HTML').blur() // While somebody types on a touch screen, the bar has no logo.
     await openDots(page)
     const small = await page.locator('input, textarea, select').evaluateAll((all) => all.filter((e) => parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => e.ariaLabel ?? e.outerHTML))
     assert.deepEqual(small, [])
@@ -849,7 +865,7 @@ describe('app', { concurrency: 6 }, () => {
       const knob = document.querySelector('.bar .knob')
       window.turns = []
       const look = () => {
-        window.turns.push([performance.now(), parseFloat(getComputedStyle(knob, '::before').rotate) || 0, 'driven' in knob.dataset])
+        window.turns.push([document.timeline.currentTime, parseFloat(getComputedStyle(knob, '::before').rotate) || 0, 'driven' in knob.dataset])
         requestAnimationFrame(look)
       }
       look()
@@ -997,6 +1013,7 @@ describe('app', { concurrency: 6 }, () => {
       for (const html of ['<p>first</p>', '<p>second</p>', '<p>last</p>']) await editor(page, 'HTML').fill(html)
       await saved(page)
       await playable(page)
+      await run(page, 'share replays')
       await catchCopies(page)
       await page.getByRole('button', { name: 'Copy link' }).click()
       await page.getByText('see what was deleted').waitFor()
@@ -1073,7 +1090,7 @@ describe('app', { concurrency: 6 }, () => {
       assert.equal(await play(other).getAttribute('aria-disabled'), 'true')
     }))
 
-    scenario('the history can be kept out, from the search', async (page) => {
+    scenario('replays are only shared after turning that on, in the search', async (page) => {
       await makeDot(page, 'Tree', '<p>1</p>')
       await playable(page)
       await catchCopies(page)
@@ -1086,16 +1103,17 @@ describe('app', { concurrency: 6 }, () => {
         await page.keyboard.press('Escape')
         return [link.includes('&steps='), hinted]
       }
-      await run(page, 'stop sharing')
-      await said(page, 'History is no longer shared')
-      assert.deepEqual(await link(), [false, 0])
+      assert.deepEqual(await link(), [false, 0], 'off at first')
+      await run(page, 'share replays')
+      await said(page, 'Replays are shared with links')
+      assert.deepEqual(await link(), [true, 1])
       await page.reload()
       await playable(page)
       await catchCopies(page)
-      assert.deepEqual(await link(), [false, 0], 'also after a reload')
-      await run(page, 'share history')
-      await said(page, 'History is shared again')
-      assert.deepEqual(await link(), [true, 1])
+      assert.deepEqual(await link(), [true, 1], 'also after a reload')
+      await run(page, 'stop sharing')
+      await said(page, 'Replays are no longer shared')
+      assert.deepEqual(await link(), [false, 0])
     })
 
     scenario('damaged steps do no harm to the dot', (page) => received(page, async (other, link) => {
@@ -1218,6 +1236,48 @@ describe('app', { concurrency: 6 }, () => {
     const mark = await page.locator('.value b').boundingBox()
     assert.ok(Math.abs(mark.x - x) < 1.5 && Math.abs(mark.y + mark.height / 2 - y - height / 2) < 2, 'the mark is in the right row')
     assert.equal(await page.locator('.patch .knob').getAttribute('aria-valuenow'), '42')
+  })
+
+  scenario('the arrow keys go from one language to the next, and around', async (page) => {
+    const long = `/* ${'word '.repeat(60)}*/`
+    const code = { HTML: '<p>\n</p>', CSS: `${long}\n${'a {}\n'.repeat(60)}${long}`, JS: 'let a\nlet b', 'README.md': '' }
+    for (const [name, text] of Object.entries(code)) await editor(page, name).fill(text)
+    await page.waitForFunction(() => performance.getEntriesByType('resource').some((r) => /complete-/.test(r.name) && r.responseEnd)) // Loads on the first focus.
+    const put = (name, at) => editor(page, name).evaluate((a, at) => (a.focus(), a.setSelectionRange(at, at)), at)
+    const press = async (key) => {
+      await page.keyboard.press(key)
+      return page.evaluate(() => [document.activeElement.ariaLabel.replace(' code', ''), document.activeElement.selectionStart])
+    }
+    /** The caret's row is below the heading, and not below the window. */
+    const inView = () => page.evaluate(() => {
+      const [area, sheet] = [document.activeElement, document.querySelector('.code-sheet').getBoundingClientRect()]
+      const { top, bottom } = area.getBoundingClientRect()
+      return area.selectionStart < 9 ? top >= sheet.top + 47 && top < sheet.bottom : bottom <= sheet.bottom && bottom > sheet.top + 47
+    })
+    await put('HTML', 2)
+    assert.deepEqual(await press('ArrowDown'), ['HTML', 6], 'first through its own lines')
+    assert.deepEqual(await press('ArrowDown'), ['CSS', 2], 'in the same column')
+    assert.ok(await inView())
+    assert.equal((await press('ArrowDown'))[0], 'CSS', 'a long line has several rows')
+    assert.ok((await press('ArrowUp'))[1] < 9)
+    assert.deepEqual(await press('ArrowUp'), ['HTML', 6])
+    await put('JS', 3)
+    const [name, at] = await press('ArrowUp')
+    assert.equal(name, 'CSS')
+    assert.ok(at > code.CSS.length - long.length + 9 && at < code.CSS.length, 'the last row of a long line')
+    assert.ok(await inView())
+    assert.deepEqual(await press('ArrowDown'), ['JS', 3])
+    await press('ArrowDown')
+    assert.deepEqual(await press('ArrowDown'), ['README.md', 0])
+    assert.deepEqual(await press('ArrowDown'), ['HTML', 0], 'from the very bottom to the top')
+    assert.ok(await inView())
+    assert.deepEqual(await press('ArrowUp'), ['README.md', 0], 'and back')
+    await put('JS', 8)
+    assert.deepEqual(await press('Shift+ArrowDown'), ['JS', 8], 'a selection stays in its language')
+    await page.getByRole('button', { name: 'JS', exact: true }).click()
+    await settled(page)
+    await put('JS', 8)
+    assert.equal((await press('ArrowDown'))[0], 'JS', 'not into one that is folded away')
   })
 
   scenario('a knob in the first row is not cut off by the heading', async (page) => {
@@ -1386,7 +1446,8 @@ describe('app', { concurrency: 6 }, () => {
     await list.getByRole('option', { name: 'date', exact: true }).tap()
     assert.equal(await editor(page, 'HTML').inputValue(), '<input type="date">')
     await list.waitFor({ state: 'hidden' })
-    await page.waitForFunction(() => document.activeElement.tagName === 'BODY') // A moment after the list.
+    // The browser tells the app a moment after the list is gone.
+    await page.waitForFunction(() => document.activeElement === document.body, null, { timeout: 2000 })
   }, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
   scenario('with a finger, a number goes on the knob and the keyboard stays closed', async (page) => {
@@ -1631,11 +1692,17 @@ describe('app', { concurrency: 6 }, () => {
       const other = await stranger.newPage()
       await other.goto(page.url())
       await result(other).getByText('look').waitFor()
-      await other.getByText('From a link').waitFor()
+      const [logo, key] = [other.getByRole('button', { name: 'dotsixteen, dots' }), other.getByRole('separator', { name: 'View source' })]
+      const place = await logo.boundingBox()
+      const { x, y } = await key.boundingBox()
+      assert.ok(y === place.y && x - place.x - place.width === 8, 'the logo, and the key beside it')
+      assert.equal(await other.locator('.status').isVisible(), false)
       assert.equal(await editor(other, 'HTML').count(), 0)
       assert.equal(await other.evaluate(() => document.activeElement.tagName), 'BODY')
       assert.equal(await other.evaluate(() => Object.keys(localStorage).join()), '', 'looking keeps nothing')
       await tapDivider(other)
+      assert.deepEqual(await logo.boundingBox(), place, 'the logo stays where it was')
+      await other.getByText('From a link').waitFor()
       await editor(other, 'HTML').fill('<p>mine</p>')
       await other.getByText('Your copy').waitFor()
       await saved(other)
@@ -1900,6 +1967,12 @@ describe('app', { concurrency: 6 }, () => {
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>two</p>')
     await undo(page)
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>one</p>')
+  })
+
+  scenario('the dots show the version of the app', async (page) => {
+    const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+    await openDots(page)
+    assert.equal(await dots(page).locator('.version').textContent(), `v${version.split('.').slice(0, 2).join('.')}`)
   })
 
   scenario('the theme follows the device, or is light or dark', async (page) => {
@@ -2609,6 +2682,70 @@ describe('app', { concurrency: 6 }, () => {
     await result(tab).getByText('1').waitFor()
   }, { viewport: { width: 320, height: 700 } })
 
+  /** What a scanner reads from the screen. */
+  const scan = async (page) => {
+    await settled(page)
+    const png = (await page.locator('.qr').screenshot()).toString('base64')
+    const { data, width, height } = await page.evaluate(async (png) => {
+      const image = await createImageBitmap(new Blob([Uint8Array.fromBase64(png)]))
+      const context = new OffscreenCanvas(image.width, image.height).getContext('2d')
+      context.drawImage(image, 0, 0)
+      const { data, width, height } = context.getImageData(0, 0, image.width, image.height)
+      return { data: [...data], width, height }
+    }, png)
+    return jsQR(new Uint8ClampedArray(data), width, height)?.data
+  }
+  /** Random, so that the link does not get shorter by packing. */
+  const fillBytes = async (page, bytes) => {
+    await editor(page, 'CSS').fill(await page.evaluate((n) => `/*${crypto.getRandomValues(new Uint8Array(n)).toBase64()}*/`, bytes))
+    await saved(page)
+  }
+
+  for (const [name, options] of Object.entries({
+    'a wide window': {},
+    'a small one, in the dark': { viewport: { width: 320, height: 700 }, deviceScaleFactor: 2, colorScheme: 'dark' },
+    'high contrast': { forcedColors: 'active', colorScheme: 'dark' },
+  })) scenario(`copying the link shows it as a QR code, in ${name}`, async (page) => {
+    await catchCopies(page)
+    await fillBytes(page, 20)
+    for (const bytes of [20, 1350]) {
+      await fillBytes(page, bytes)
+      await page.locator('.copy').click()
+      await page.getByRole('img', { name: 'QR code of the link' }).waitFor()
+      assert.equal(await scan(page), await page.evaluate(() => window.copied), `${bytes} bytes`)
+      await page.keyboard.press('Escape')
+    }
+    await fillBytes(page, 3000)
+    await page.locator('.copy').click()
+    await page.getByText('This link is too long for a QR code. Log in for a short one, which fits.').waitFor()
+    assert.equal(await page.locator('.qr').count(), 0)
+    await page.getByRole('button', { name: 'Log in, for short links' }).waitFor()
+  }, options)
+
+  scenario('the QR code is only there for the link', async (page) => {
+    await catchCopies(page)
+    await page.locator('.copy').press('Enter')
+    await page.locator('.qr').waitFor()
+    await page.getByRole('button', { name: 'Copy as Markdown' }).click()
+    await page.getByRole('heading', { name: 'Copied as Markdown' }).waitFor()
+    assert.equal(await page.locator('.qr').count(), 0)
+    await page.locator('.copy').press('Enter')
+    await page.getByRole('heading', { name: 'Link copied' }).waitFor()
+    assert.equal(await page.locator('.qr').count(), 1)
+  })
+
+  scenario('all ways to share can be reached in the smallest window', async (page) => {
+    await leaveClipboard(page)
+    await page.locator('.copy').press('Enter')
+    const more = page.getByRole('region', { name: 'Link copied' })
+    await more.waitFor()
+    await settled(page)
+    for (const name of ['Open result in a new tab', 'Save as HTML', 'Copy as Markdown', 'Log in, for short links']) {
+      await page.keyboard.press('Tab')
+      const [focused, top, bottom, height] = await more.locator('a, button', { hasText: name }).evaluate((b) => [b === document.activeElement, b.getBoundingClientRect().top, b.getBoundingClientRect().bottom, innerHeight])
+      assert.ok(focused && top >= 0 && bottom <= height, `${name}: ${top} to ${bottom}`)
+    }
+  }, { viewport: { width: 320, height: 256 } })
 
   const openPreview = async (page, context) => {
     const [tab] = await Promise.all([context.waitForEvent('page'), run(page, 'open result')])

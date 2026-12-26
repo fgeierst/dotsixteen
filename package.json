@@ -1,7 +1,7 @@
 {
   "name": "dotsixteen",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.19.0",
   "type": "module",
   "engines": {
     "node": ">=22.12"
@@ -14,13 +14,15 @@
     "check": "node node_modules/typescript/bin/tsc --noEmit",
     "test": "npm run build && node --test test/*.test.mjs",
     "fuzz": "node --test test/fuzz-*.test.mjs",
-    "perf": "npm run build && node bench/perf.mjs dist"
+    "perf": "npm run build && node bench/perf.mjs dist",
+    "inp": "npm run build && node bench/inp.mjs dist"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@typescript/typescript6": "^6.0.2",
     "axe-core": "^4.14.1",
     "fast-check": "^5.0.1",
+    "jsqr": "^1.4.0",
     "playwright": "^1.63.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",

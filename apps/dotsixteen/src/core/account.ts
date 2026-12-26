@@ -7,6 +7,7 @@ import type { App } from './commands'
 import type { Account as Saved } from './dots'
 import { element, style, text } from './element'
 import css from './account.css?inline'
+import { shareReplays, sharesReplays } from './sharing'
 import { SCOPE, SITE } from './site'
 import { Changed, createSync, dropDots } from './sync'
 
@@ -34,7 +35,7 @@ class Problem extends Error {}
 const explain = (error: unknown) => {
   if (error instanceof Problem) return error.message
   // Fetch says this for everything from no network to a wrong address, and AbortSignal the other.
-  if (error instanceof TypeError || (error instanceof DOMException && error.name === 'TimeoutError')) return 'The server cannot be reached. Try again later.'
+  if (error instanceof TypeError || (error instanceof DOMException && error.name === 'TimeoutError')) return navigator.onLine ? 'The server cannot be reached. Try again later.' : 'You are offline.'
   return error instanceof Error ? error.message : String(error)
 }
 
@@ -44,8 +45,9 @@ export async function finishLogin(params: URLSearchParams): Promise<{ id: string
   history.replaceState(history.state, '', location.pathname)
   let id: string | null = null
   let link = ''
+  let share = false
   try {
-    ;({ id, link } = JSON.parse(sessionStorage.getItem(PENDING) ?? '{"id":null,"link":""}'))
+    ;({ id, link, share } = JSON.parse(sessionStorage.getItem(PENDING) ?? '{"id":null,"link":""}'))
     sessionStorage.removeItem(PENDING)
   } catch {} // Blocked. The dot is still in the recent ones.
   try {
@@ -57,6 +59,8 @@ export async function finishLogin(params: URLSearchParams): Promise<{ id: string
     const before = localStorage.getItem('account')
     if (before) localStorage.setItem('account-before', JSON.parse(before).did)
     localStorage.setItem('account', JSON.stringify({ did, handle } satisfies Saved))
+    // Only now: a login that fails changes nothing.
+    if (share !== sharesReplays()) shareReplays(share, !!before)
     return { id, link, problem: '' }
   } catch (error) {
     return { id, link, problem: params.get('error') === 'access_denied' ? 'You did not log in.' : `Logging in failed. ${explain(error)}` }
@@ -146,9 +150,13 @@ async function sync(app: App, look: boolean): Promise<string> {
     if (!agentOf()) markOut(app)
   }
   // Once, and not after every pause in typing.
-  if (problem && !complained) app.session.report(`Not synced: ${problem}`)
-  else if (!problem && complained) app.session.refresh()
-  complained = !!problem
+  if (!problem) {
+    if (complained) app.session.refresh()
+    complained = false
+  } else if (!complained && navigator.onLine) { // Offline is no problem: the dots are here, and `online` makes up for it.
+    app.session.report(`Not synced: ${problem}`)
+    complained = true
+  }
   tell(app, problem && `Not synced: ${problem}`)
   dispatchEvent(new Event('synced'))
   return problem
@@ -203,7 +211,7 @@ export async function linkTo(app: App): Promise<string | undefined> {
   return uri && app.atLink(linkOf(uri))
 }
 
-async function signIn({ session, currentDot }: App, handle: string) {
+async function signIn({ session, currentDot }: App, handle: string, share: boolean) {
   if (!LOCAL && location.origin !== SITE) throw new Problem(`Logging in only works at ${SITE}`)
   const identifier = handle.trim().replace(/^@/, '')
   if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(identifier)) throw new Problem('Enter your whole handle, such as you.bsky.social.')
@@ -217,7 +225,7 @@ async function signIn({ session, currentDot }: App, handle: string) {
   }
   const url = await createAuthorizationUrl({ target: { type: 'account', identifier: target.did }, scope: SCOPE })
   if (!/^https?:$/.test(url.protocol)) throw new Problem('The server of this account is not secure.')
-  sessionStorage.setItem(PENDING, JSON.stringify({ id: currentDot(), link: location.hash }))
+  sessionStorage.setItem(PENDING, JSON.stringify({ id: currentDot(), link: location.hash, share }))
   location.assign(url)
 }
 
@@ -275,14 +283,25 @@ export function openAccount(app: App, note = '') {
     busy = false
   }
 
+  /** Whether replays are shared, and what that means. */
+  const createChoice = (on: boolean) => {
+    const box = element('input', { type: 'checkbox', checked: on })
+    box.setAttribute('aria-describedby', 'account-replays')
+    const el = element('div', { className: 'replays' }, element('label', {}, box, 'Share replays'),
+      element('p', { id: 'account-replays' }, 'Others can then watch how you made each dot. They also see what you deleted, such as a password that you pasted by mistake.'))
+    return { box, el }
+  }
+
   const showLogin = () => {
     title.textContent = 'Log in with AT Protocol'
     const field = element('input', { id: 'account-handle', name: 'handle', autocomplete: 'username', autocapitalize: 'none', spellcheck: false, required: true, placeholder: 'you.bsky.social', value: app.savedAccount()?.handle ?? '' })
-    const form = element('form', {}, element('label', { htmlFor: field.id }, 'Your handle'), field, element('button', { className: 'key ink' }, 'Log in'))
+    // Not taken over from links, which only go to those one sends them to. After a login that has ended it is as it was.
+    const { box, el: choice } = createChoice(!!app.savedAccount() && sharesReplays())
+    const form = element('form', {}, element('label', { htmlFor: field.id }, 'Your handle'), field, choice, element('button', { className: 'key ink' }, 'Log in'))
     form.addEventListener('submit', (e) => {
       e.preventDefault()
       void during('Looking for your account…', async () => {
-        await signIn(app, field.value)
+        await signIn(app, field.value, box.checked)
         say('Going to the server of your account…')
       }).then(() => status.classList.contains('problem') && field.focus())
     })
@@ -290,16 +309,22 @@ export function openAccount(app: App, note = '') {
     body.replaceChildren(
       element('p', {}, 'Keeps your dots in your own account, such as the one you have with Bluesky. You find them there on every device.'),
       element('p', {}, element('strong', {}, 'All your dots become public'), text(`${count ? `, also ${count === 1 ? 'the one' : `the ${count}`} in this browser` : ''}. Every edit does too, a few seconds later. Others may keep copies, even after you delete a dot.`)),
-      ...(localStorage.getItem('history') ? [] : [element('p', {}, 'The history of each dot goes along, and shows what you deleted. “Stop sharing history” in the search leaves it out.')]),
       form,
     )
   }
 
   const showAccount = () => {
+    const { box, el: choice } = createChoice(sharesReplays())
+    box.addEventListener('change', () => {
+      if (shareReplays(box.checked, true)) return say(box.checked ? 'On. Each dot gets its replay with its next edit.' : 'Off. Replays are taken out of your account.')
+      box.checked = !box.checked
+      say('Not changed: the browser does not allow storage.', true)
+    })
     title.textContent = 'Your account'
     body.replaceChildren(
       element('p', {}, text('Logged in as '), element('strong', {}, `@${app.savedAccount()!.handle}`)),
       element('p', {}, 'Your dots are in this account, and everyone can read them. Deleting a dot here deletes it there.'),
+      choice,
       element('p', {}, 'Logging out takes them out of this browser. They stay in the account.'),
       button('Log out', () => during('Logging out…', async () => {
         const problem = await leave(app)

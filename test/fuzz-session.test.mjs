@@ -241,10 +241,11 @@ async function simulate(actions, stats) {
     } else if (a.do === 'new dot') {
       if (page.going) return
       page.going = true
-      let left = true
-      const event = { preventDefault: () => (left = false), currentTarget: { href: './' } }
-      void page.session.leave(event).then(() => (page.going = false))
-      if (left) page.scope.location.href = './'
+      // As palette.ts does it.
+      void page.session.saveAll().then((saved) => {
+        if (saved) page.scope.location.href = './'
+        page.going = false
+      })
     } else if (a.do === 'back' || a.do === 'forward') {
       if (!browser.go(page.tab, a.do === 'back' ? -1 : 1)) return
       page.wentBack = true

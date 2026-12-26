@@ -24,7 +24,7 @@
   @media (max-height: 26rem) { inset-block: 0; }
 }
 #dots h1 { position: absolute; clip-path: inset(50%); }
-:is(#dots, .more) svg { flex: none; width: 1.25rem; }
+#dots svg, .more svg { flex: none; width: 1.25rem; }
 
 #dots search {
   flex: none;
@@ -40,7 +40,7 @@
 /* In place of the logo, which cannot be pressed while the dialog is open. Where there is no logo in sight, it stays
    beside the search. */
 @media (min-height: 26.01rem) {
-  #dots:not(:has(~ main[data-view='result'])) {
+  :not([data-alone]:not([data-foreign])) > #dots {
     search { grid-template-columns: minmax(0, 1fr); label { grid-column: 1; } }
     .close { position: absolute; left: 0.5rem; bottom: -3.5rem; padding: 0; }
     :where([data-wide]) & .close { top: -3.5rem; bottom: auto; }
@@ -107,6 +107,7 @@
   select { border: 0; background: none; font: inherit; cursor: pointer; @media (any-pointer: coarse) { font-size: max(1rem, 16px); } }
   option { background: var(--panel); }
   .login { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .version { color: var(--muted); }
   .sync:empty { display: none; }
 }
 
@@ -144,8 +145,14 @@
 .more {
   position-anchor: --copy;
   position-area: block-start span-inline-start;
-  position-try: flip-block, flip-inline, flip-block flip-inline;
+  /* Where there is more room. If that is still too little, it scrolls. */
+  position-try: most-height flip-block, flip-inline, flip-block flip-inline;
   width: min(22rem, 100vw - 1rem);
+  max-height: calc(100% - 1rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--muted) transparent;
   margin: 0.5rem 0;
   padding: 0.25rem;
   border: 1px solid var(--line);
@@ -153,6 +160,13 @@
   background: var(--panel);
   color: var(--text);
   color-scheme: dark;
+  /* Black on white in every theme, for the scanners. */
+  .qr { display: block; max-width: calc(100% - 1rem); margin: 0.5rem auto; border-radius: 0.25rem; background: #fff; fill: #000; stroke: none; forced-color-adjust: none; }
+  /* Beside the rest, so that all is in sight at once. */
+  @media (min-width: 48rem) {
+    &:popover-open:has(.qr) { display: grid; grid-template: auto 1fr / 21.5rem auto; width: auto; }
+    .qr { grid-area: 1 / 2 / 3; align-self: center; margin: 0.5rem; max-width: none; }
+  }
   h2 { padding: 0.5rem 0.5rem 0.25rem; }
   p { padding: 0 0.5rem 0.25rem; color: var(--muted); text-wrap: pretty; }
   :is(button, a) {

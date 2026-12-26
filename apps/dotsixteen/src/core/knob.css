@@ -64,7 +64,10 @@
 /* In the first row it reaches over the heading, which would cover it. */
 .patch[data-top] { z-index: 3; }
 [data-folded] + .patch { display: none; }
+.knob { user-select: none; touch-action: none; cursor: grab; }
+:where(.knob)::before { rotate: var(--turn, 0deg); }
 .knob:active { cursor: grabbing; }
+.key:not([aria-disabled='true']):active { translate: 0 2px; box-shadow: 0 1px var(--edge); }
 
 @media (hover: hover) {
   .key:not([aria-disabled='true']):hover { background: color-mix(in srgb, var(--key), var(--text) 8%); }
@@ -94,8 +97,10 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .knob[data-driven]::before { transition-property: none; }
-  .key, .knob::before, .code-sheet button::before { transition: 0.3s var(--spring); transition-property: translate, box-shadow, rotate, scale, background-color, border-color; }
+  .key, .knob::before, .code-sheet h2::after { transition: 0.3s var(--spring); transition-property: translate, box-shadow, rotate, scale, background-color, border-color; }
   .key:active { transition-duration: 0.05s; }
+  /* The first edit makes it available. It does not move then: that would be drawn while someone types. */
+  .play:not(:hover, :focus-visible, :active) { transition-property: background-color; }
   .readout:not([data-on]) { transition: opacity 0.2s, visibility 0.2s; }
 
   /* The dot of the logo hops. */

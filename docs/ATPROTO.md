@@ -4,13 +4,13 @@ Whoever logs in keeps all dots in an AT Protocol account of their own, the kind 
 Without a login nothing changes: dots are in this browser, and in links that hold the code.
 
 **Records are public.** So logging in makes all dots public, and the login says that before anything is sent. There are no private dots in an account; whoever needs one logs out.
-**So is their history**, with what was deleted, unless [that is turned off](STEPS.md#turning-it-off).
+**Their history is only public if one asks for it**, as it shows what was deleted. The login has a box for that, see [sharing replays](STEPS.md#sharing-replays).
 
 ## How it works
 
 - **`localStorage` stays what the app works with**, so it starts at once and works offline. `apps/dotsixteen/src/core/sync.ts` keeps it and the account the same.
 - **When:** edits go into the account after a pause of 5 seconds, on leaving the page, and on Copy link. What other devices did comes in when a page opens, and on coming back to it. Servers count writes, and each version is sent to everyone who listens, so not every save goes there.
-- **The bar only speaks up if syncing fails.** The menu shows it too. The dots stay here, and the next try makes up for it.
+- **The bar only speaks up if syncing fails.** The menu shows it too. Being offline is no failure: only the menu says so. The dots stay here, and the next try makes up for it.
 - **Copy link** gives `#at=<account>/<key>`, which always shows the latest version. If the account cannot be reached, it gives the long link.
 - **Opening** such a link needs no login. `at.ts` asks [the directory of accounts](https://plc.directory) whose server has the account, and fetches the record there. The address stays until the first edit; from then on it is a copy of one's own, with `forkedFrom`. A link to one's own dot opens that dot.
 - **The app may write dots, and nothing else**: the scope is `atproto repo:<the lexicon>`.

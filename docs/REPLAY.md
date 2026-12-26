@@ -63,7 +63,7 @@ It replays the undo steps, not a recording:
 - Steps that were undone and then typed over are gone.
 - Only the last 10,000 steps are kept, see below. A longer session starts in the middle.
 - Changes to the title are not steps.
-- Links have no steps if sharing them was turned off, see [STEPS.md](STEPS.md).
+- Links only have steps if replays are shared, see [STEPS.md](STEPS.md#sharing-replays).
 
 ## Room for longer sessions
 
@@ -149,6 +149,6 @@ They are used for the two jumps, where all of the code changes at once: it is wi
 
 ## Open questions
 
-1. **Should a replay be shareable?** Answered: links bring the steps, but do not start a replay by themselves, see [STEPS.md](STEPS.md).
+1. **Should a replay be shareable?** Answered: yes, for those who turn it on. Links then bring the steps, but do not start a replay by themselves, see [STEPS.md](STEPS.md).
 2. **Should undo store times from now on?** They cannot be added later for old sessions. Suggestion: no, as long as an even speed looks good.
 3. **Is 60 s the right limit?** Only trying it will tell. Dragging the knob already is the way to skip ahead.

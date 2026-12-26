@@ -145,7 +145,7 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
     startReplay: runner.startReplay,
     replayed: runner.replayed,
     endReplay: runner.endReplay,
-    /** Goes on in a copy, and returns its title. The original keeps everything up to here, also the steps: the copy begins its own. */
+    /** Goes on in a copy, and returns its title. The original keeps everything up to here; that the copy begins its own steps is up to the palette. */
     async fork() {
       if (!(await saveAll()) || reloading) return
       saveUndo(currentDot(), steps.save())
@@ -153,7 +153,6 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
       mirror.move(currentDot())
       foreign = false
       edit('title', nextTitle(dot.title))
-      steps.clear()
       await save()
       return dot.title
     },
@@ -170,13 +169,6 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
       const id = crypto.randomUUID()
       rememberDot(id, next.title, link)
       openDot(id, link)
-    },
-    /** For links that leave this dot: saves the last edits first. */
-    async leave(e: MouseEvent) {
-      if (edits === savedEdits || e.ctrlKey || e.metaKey || e.shiftKey) return
-      e.preventDefault()
-      const { href } = e.currentTarget as HTMLAnchorElement
-      if (await saveAll()) location.href = href
     },
   }
 }

@@ -2,6 +2,7 @@
 // Chrome that splits into single characters as soon as anything else on the page changes
 // while typing, and the scripted edits that feed it take seconds on a few thousand lines.
 import { most } from './most'
+import { splice } from './splice'
 
 /** `joined`: is one step with the edit before it, which may be in another editor. */
 export type Edit = { field: string; at: number; del: string; ins: string; time: number; open: boolean; joined?: boolean | 1 }
@@ -70,7 +71,7 @@ export function createHistory() {
     edit.open = false
     to.push(edit)
     const area = areas.get(edit.field)!
-    area.setRangeText(edit[add], edit.at, edit.at + edit[remove].length, 'end')
+    splice(area, edit.at, edit.at + edit[remove].length, edit[add])
     known.set(edit.field, area.value)
     area.dispatchEvent(new InputEvent('input'))
     // Go where the change is, but never pull the focus off a button.
@@ -101,13 +102,6 @@ export function createHistory() {
     },
     /** Edits from here on belong to the step before them, also in other editors, until this is called with `false`. */
     join: (on: boolean) => (joined = on),
-    /** Begins again with the texts as they are. */
-    clear() {
-      done = []
-      undone = []
-      held = undefined
-      changed()
-    },
     /** The steps up to now, those that redo would do, the next one first, and the texts. To look at only. */
     steps: () => ({ done: [...done], undone: undone.toReversed(), texts: Object.fromEntries(known) }),
     /** From here on the editors show a replay, and nothing in them is a step. `leave` has to call thaw(), and comes before an undo. */

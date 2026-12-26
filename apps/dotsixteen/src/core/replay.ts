@@ -4,6 +4,7 @@
 import type { App } from './commands'
 import type { Field } from '@dotsixteen/dot/dot'
 import type { Dial } from './knob'
+import { sharesReplays } from './sharing'
 
 /** Milliseconds: for a letter, for a whole step at most, after a step, and for everything. */
 const [LETTER, TYPING, REST, TOTAL] = [30, 600, 250, 60_000]
@@ -27,33 +28,10 @@ export const [playReplay, endReplay, canReplay] = [() => play(), () => end(), ()
 /** In characters, as in store.ts. */
 const MAX_LINK = 1_000_000
 
-/**
- * Whether the history goes along with links, and into the account. Not there: yes. `remove`: no, and it is still to be
- * taken out of the account, see sync.ts.
- */
-export const sharesHistory = () => {
-  try {
-    return !localStorage.getItem('history')
-  } catch {
-    return true
-  }
-}
-/** False if storage is blocked. */
-export function shareHistory(on: boolean, hasAccount: boolean): boolean {
-  try {
-    if (on) localStorage.removeItem('history')
-    else localStorage.setItem('history', hasAccount ? 'remove' : 'off')
-  } catch {
-    return false
-  }
-  dispatchEvent(new Event('dots')) // So that it syncs.
-  return true
-}
-
 /** A link that also has the steps, see docs/STEPS.md. Nothing, if there are none of one's own: the address has those that came with it. */
 export async function replayLink({ dotUrl, history, packDot, run, session }: App) {
   const steps = history.steps()
-  if (!steps.done.length || !sharesHistory()) return
+  if (!steps.done.length || !sharesReplays()) return
   // Not what was undone: nobody sees it in the replay.
   const [link, packed] = await Promise.all([packDot({ ...session.dot }), run('encodeSteps', { ...steps, undone: [] })])
   if (link.length + packed.length < MAX_LINK) return `${location.origin}${dotUrl('', link)}&steps=${packed}`

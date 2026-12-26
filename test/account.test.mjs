@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
-import { accessible, catchCopies, createScenarios, dots, editor, makeDot, newDot, openDots, press, remove, result, run, said, saved, tapDivider, tile } from './harness.mjs'
+import { accessible, catchCopies, completing, createScenarios, dots, editor, makeDot, newDot, openDots, press, remove, result, run, said, saved, tapDivider, tile } from './harness.mjs'
 
 const source = readFileSync('apps/dotsixteen/src/core/site.ts', 'utf8')
 const COLLECTION = /COLLECTION = '(.*)'/.exec(source)[1]
@@ -76,9 +76,10 @@ async function fakeServers(context, { deny = false, records = new Map() } = {}) 
 const dialog = (page, name = 'Log in with AT Protocol') => page.getByRole('dialog', { name })
 const news = (page, text) => page.locator('#account').getByRole('status').getByText(text).waitFor()
 /** Signs in from the menu, and waits until all is in the account. */
-const signIn = async (page, handle = 'fern.example') => {
+const signIn = async (page, handle = 'fern.example', share = false) => {
   await openDots(page)
   await press(page, 'Log in with AT Protocol')
+  if (share) await page.getByLabel('Share replays').check()
   await page.getByLabel('Your handle').fill(handle)
   await page.keyboard.press('Enter')
   await synced(page, handle)
@@ -186,6 +187,7 @@ describe('the account', { concurrency: 4 }, () => {
     const link = await copied(page)
     assert.match(link, new RegExp(`^${srv.url}/#at=${FERN}/[\\w-]+$`))
     await page.getByText('always as you have it now').waitFor()
+    await page.getByRole('img', { name: 'QR code of the link' }).waitFor()
     await page.keyboard.press('Escape')
     await editor(page, 'HTML').fill('<p>two</p>')
     await until(() => htmlOf([...records.values()][0]) === '<p>two</p>', 'the edit')
@@ -208,12 +210,12 @@ describe('the account', { concurrency: 4 }, () => {
     await editor(page, 'HTML').fill('<p>2</p>')
     await saved(page)
     await newDot(page)
-    await signIn(page)
+    await signIn(page, undefined, true)
     const [{ uri, value }] = records.values()
     assert.match(value.steps, /^1[\w-]+$/, 'also of a dot that is not open')
     // Another device has it to undo.
     const other = await device(records)
-    await signIn(other.page)
+    await signIn(other.page, undefined, true)
     await openDots(other.page)
     await tile(other.page, 'Oak').click()
     await knob(other.page, '2 of 2 steps')
@@ -239,9 +241,9 @@ describe('the account', { concurrency: 4 }, () => {
   scenario('the open dot gets its history too when a newer one comes in', async (page, context) => {
     const { records } = await fakeServers(context)
     await makeDot(page, 'Oak', '<p>1</p>')
-    await signIn(page)
+    await signIn(page, undefined, true)
     const other = await device(records)
-    await signIn(other.page)
+    await signIn(other.page, undefined, true)
     await openDots(other.page)
     await tile(other.page, 'Oak').click()
     await knob(other.page, '1 of 1 steps')
@@ -260,17 +262,21 @@ describe('the account', { concurrency: 4 }, () => {
     await makeDot(page, 'Elm', '<p>1</p>')
     await openDots(page)
     await press(page, 'Log in with AT Protocol')
-    await dialog(page).getByText('shows what you deleted').waitFor()
+    await dialog(page).getByText('They also see what you deleted').waitFor()
+    assert.equal(await page.getByLabel('Share replays').isChecked(), false)
     await press(page, 'Close')
-    await signIn(page)
+    await signIn(page, undefined, true)
     const all = () => [...records.values()]
     assert.ok(all().every((r) => r.value.steps))
     const before = all().map((r) => ({ ...r.value, steps: undefined }))
-    await run(page, 'stop sharing')
-    await said(page, 'taken out of your account')
+    await openDots(page)
+    await dots(page).locator('.login').click()
+    await page.getByLabel('Share replays').uncheck()
+    await news(page, 'Replays are taken out of your account')
+    await press(page, 'Close')
     await until(() => all().every((r) => !('steps' in r.value)), 'without')
     assert.deepEqual(all().map((r) => ({ ...r.value, steps: undefined })), before, 'nothing else has changed')
-    await until(() => page.evaluate(() => localStorage.getItem('history') === 'off'), 'done')
+    await until(() => page.evaluate(() => localStorage.getItem('history') === null), 'done')
     const count = writes.length
     await again(page)
     assert.equal(writes.length, count, 'its own change is not taken for one of another device')
@@ -284,11 +290,26 @@ describe('the account', { concurrency: 4 }, () => {
     await editor(page, 'HTML').fill('<p>2</p>')
     await until(() => htmlOf(titled(records, 'Elm')[0]) === '<p>2</p>', 'the edit')
     assert.equal(titled(records, 'Elm')[0].value.steps, undefined)
-    await run(page, 'share history')
+    await run(page, 'share replays')
     await editor(page, 'HTML').fill('<p>3</p>')
     await until(() => titled(records, 'Elm')[0].value.steps, 'back, with the next edit')
     await press(page, 'Copy link')
     await page.getByText('see what was deleted').waitFor()
+  })
+
+  scenario('replays stay out of the account unless asked for, also if links have them', async (page, context) => {
+    const { records } = await fakeServers(context)
+    await makeDot(page, 'Oak', '<p>1</p>')
+    await run(page, 'share replays')
+    await openDots(page)
+    await press(page, 'Log in with AT Protocol')
+    assert.equal(await page.getByLabel('Share replays').isChecked(), false, 'a link goes to a few, a record to everyone')
+    await press(page, 'Close')
+    await page.keyboard.press('Escape')
+    await signIn(page)
+    await editor(page, 'HTML').fill('<p>2</p>')
+    await until(() => htmlOf([...records.values()][0]) === '<p>2</p>', 'the edit')
+    assert.equal([...records.values()][0].value.steps, undefined)
   })
 
   scenario('a second device shows the same dots, and each takes in what the other did', async (page, context) => {
@@ -383,6 +404,24 @@ describe('the account', { concurrency: 4 }, () => {
     await page.locator('.status').waitFor({ state: 'hidden' })
   })
 
+  scenario('being offline is no problem to report, and is made up for', async (page, context) => {
+    const { records, state } = await fakeServers(context)
+    await makeDot(page, 'Oak', '<p>1</p>')
+    await signIn(page)
+    await editor(page, 'HTML').focus()
+    await completing(editor(page, 'HTML')) // Without the service worker, nothing more loads from here on.
+    state.online = false
+    await context.setOffline(true)
+    await editor(page, 'HTML').fill('<p>2</p>')
+    await openDots(page)
+    await dots(page).locator('.sync').getByText('Not synced: You are offline.').waitFor({ timeout: 10_000 })
+    assert.equal(await page.locator('.status').isHidden(), true)
+    state.online = true
+    await context.setOffline(false) // The browser tells the page.
+    await until(() => htmlOf([...records.values()][0]) === '<p>2</p>', 'the edit')
+    await page.waitForFunction(() => !document.querySelector('.sync').textContent)
+  })
+
   scenario('logging out takes the dots along, and the next account does not get them', async (page, context) => {
     const { records } = await fakeServers(context)
     await makeDot(page, 'Oak', '<p>1</p>')
@@ -438,7 +477,7 @@ describe('the account', { concurrency: 4 }, () => {
     const p = result(page).getByText('theirs')
     await p.waitFor()
     assert.equal(await p.evaluate((e) => getComputedStyle(e).color), 'rgb(1, 2, 3)')
-    await page.getByText('From a link').waitFor()
+    await page.getByRole('separator', { name: 'View source' }).waitFor()
     assert.equal(await page.locator('[aria-label="README.md code"]').inputValue(), '# Hi') // Behind the result.
     const url = page.url()
     await catchCopies(page)

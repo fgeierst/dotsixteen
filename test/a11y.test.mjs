@@ -25,10 +25,9 @@ async function whereAmI(page) {
       const { outlineStyle, outlineWidth } = e ? getComputedStyle(e, part) : {}
       return outlineStyle && outlineStyle !== 'none' && parseFloat(outlineWidth) >= 1
     })
-    // An editor has no frame, but its text cursor and a bar at its side.
+    // An editor has no frame, but its text cursor.
     const cursor = el.matches('.code textarea, #dots input') && getComputedStyle(el).caretColor
-    const bar = !el.matches('.code textarea') || getComputedStyle(el.closest('section'), '::before').width === '4px'
-    const marked = outlined || (cursor && bar && !/^rgba\(.*, 0\)$/.test(cursor))
+    const marked = outlined || (cursor && !/^rgba\(.*, 0\)$/.test(cursor))
     if (!marked) problems.push('no focus indicator')
     return { name, problems }
   })
@@ -136,7 +135,7 @@ const VIEWS = {
     await makeDot(page, 'Shared', '<p>1</p>')
     await page.evaluate(() => localStorage.clear())
     await page.reload()
-    await page.getByText('From a link').waitFor()
+    await page.getByRole('separator', { name: 'View source' }).waitFor()
   },
   'the help for an on-screen keyboard': async (page) => {
     await editor(page, 'CSS').focus()
@@ -324,6 +323,8 @@ describe('accessibility', { concurrency: 4 }, () => {
       await page.keyboard.press('Escape')
       await page.getByRole('button', { name: 'Replay' }).waitFor()
       assert.equal(await lastSpoken(page), 'Replay ended')
+      // Not checked while it fades.
+      await page.waitForFunction(() => !document.querySelector('.readout').checkVisibility({ visibilityProperty: true }))
     })
 
     scenario('accept, choose and dismiss suggestions', async (page) => {

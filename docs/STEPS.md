@@ -54,7 +54,7 @@ All browsers must calculate the same. That is why there is no `Math.exp`, which 
 
 ## In a link
 
-Copy link gives `#dot=…&steps=…`, so whoever opens it can replay the dot. There is no other command for it. The address bar has no steps: they would have to be packed again after every edit.
+If [replays are shared](#sharing-replays), Copy link gives `#dot=…&steps=…`, so whoever opens it can replay the dot. The address bar has no steps: they would have to be packed again after every edit.
 
 - **The steps come last.** An app that cuts off the link mostly takes the replay, and the dot is still there. Older versions ignore them.
 - **They are only there to be replayed.** The time knob has none of them, and a replay always ends at the last one.
@@ -65,18 +65,20 @@ Copy link gives `#dot=…&steps=…`, so whoever opens it can replay the dot. Th
 
 ## In an account
 
-The record of a dot has the steps too, as `steps` in `lexicons/dot.json`, so short links (`#at=…`) can be replayed the same way. One's own other devices get them back as undo steps.
+If replays are shared, the record of a dot has the steps too, as `steps` in `lexicons/dot.json`, so short links (`#at=…`) can be replayed the same way. One's own other devices get them back as undo steps.
 
-- **Records are public, and dots are synced without anyone pressing Copy link.** So this publishes what was deleted from every dot. The login says so before anything is sent.
+- **Records are public, and dots are synced without anyone pressing Copy link.** So this publishes what was deleted from every dot. The login asks before anything is sent.
 - **Without steps** a record is as good as before: if they do not fit the text, or would make it larger than 1 MB, they are left out.
 
-## Turning it off
+## Sharing replays
 
-**Stop sharing history**, in the search, keeps the steps out of links and records. It also takes them out of the records that have them. They stay in this browser, for undo and the play key.
+**Off at first**, because the steps show what was deleted. The play key and undo work either way; this is only about links and records.
 
-- Links that were copied before keep their steps, and others may have kept copies of a record.
-- It is kept in this browser. Another device that still shares puts the steps of a dot back into the account with its next edit there.
-- **Share history** turns it on again. Each dot gets its steps with its next edit.
+- **Share replays**, in the search, turns it on for this browser, and **Stop sharing replays** off again.
+- **The login asks**, with a box that is not ticked, even if links already have replays: a link goes to a few people, a record to everyone. What is chosen there counts for links too.
+- **The account**, below the dots, has the same box, to change it later. When it is turned on, each dot gets its steps with its next edit. When it is turned off, they are taken out of all records.
+- **What cannot be taken back:** links that were copied before keep their steps, and others may have copied a record.
+- **Another device** has its own setting. If it still shares, it puts the steps of a dot back with its next edit there.
 
 ## Try it
 

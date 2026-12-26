@@ -4,6 +4,7 @@
 import { AtError, fromRecord, getRecord, listRecords, stepsOf, toRecord, uriOf, type DotRecord, type Listed } from './at'
 import type { App } from './commands'
 import type { Entry, Source } from './dots'
+import { isToRemove, setRemoved, sharesReplays } from './sharing'
 import { COLLECTION } from './site'
 import type { Dot } from '@dotsixteen/dot/dot'
 
@@ -88,9 +89,9 @@ export function createSync(app: App, { did, pds, call }: Remote) {
     const steps = stepsOf(value)
     return steps && run('unpackSaved', { steps, dot }).catch(() => '')
   }
-  /** Of a dot that is about to go into the account. Not if that was turned off. */
+  /** Of a dot that is about to go into the account. Only if replays are shared. */
   const packedSteps = async (id: string, dot: Dot) => {
-    if (localStorage.getItem('history')) return
+    if (!sharesReplays()) return
     const saved = id === currentDot() ? history.save() : localStorage.getItem(`undo:${id}`)
     // Those that do not lead to this text, for example because of an edit just now, are left out.
     return saved ? run('packSaved', { saved, dot }).catch(() => undefined) : undefined
@@ -249,7 +250,7 @@ export function createSync(app: App, { did, pds, call }: Remote) {
 
   /** After sharing it was turned off: takes the history out of all records, and leaves the rest as it is. */
   async function removeHistory() {
-    if (localStorage.getItem('history') !== 'remove') return
+    if (!isToRemove()) return
     for (const { uri, cid, value } of await listRecords(pds, did)) {
       const { steps, ...record } = value as DotRecord
       if (steps === undefined) continue
@@ -259,8 +260,7 @@ export function createSync(app: App, { did, pds, call }: Remote) {
         if (source?.uri === uri && source.cid === cid && !source.fork) saveSource(id, { ...source, cid: String(known.cid) })
       }
     }
-    // Turned on again in the meantime.
-    if (localStorage.getItem('history') === 'remove') localStorage.setItem('history', 'off')
+    setRemoved()
   }
 
   /** Puts all edits into the account. Resolves with whether some did not fit. */
