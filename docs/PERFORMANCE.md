@@ -182,6 +182,20 @@ The loop guard is needed because sandboxed iframes can share our process: an end
 
 Inlining the entry JS and CSS saves a round trip: first paint at 282 ms instead of 340 (-17%), for the same bytes.
 
+## Service worker: the page from the cache
+
+`apps/dotsixteen/src/sw.ts` answers with the page it has kept, and looks for a new one after that. Opening the app again, on 4G with the CPU slowed down 4x, 16 rounds each:
+
+| | First paint |
+|:--|--:|
+| From the server | 152 ms |
+| From the service worker | **88 ms** |
+
+- **The first visit does not wait for it.** It is registered a second after the start, from the chunk with the dots, so it adds nothing to the startup. Then it fetches all files, about 200 kB, also those that not everyone needs.
+- **A new version** only fetches the files that changed. It shows one visit later: the price for not asking the server first.
+- **Files of the old version stay** until no page is open that may load them. Before, a page that was open during a deployment could no longer load what it had not loaded yet.
+- **To get rid of it**, deploy a `sw.js` that calls `registration.unregister()`. Without the file, browsers go on with the last one.
+
 ## What is left out of the startup
 
 | | Saved |
