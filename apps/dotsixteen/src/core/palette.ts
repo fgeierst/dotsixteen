@@ -10,8 +10,10 @@ import { copyMarkdown, openFile, pickFile, saveHtml } from './files'
 import { addFormatting, formatCode, FORMATTED } from './formatting'
 import { helpTyping } from './keyboard'
 import { addKnobs } from './knob'
+import { keepOffline } from './offline'
 import { addOptions } from './options'
 import css from './palette.css?inline'
+import { qrCode } from './qr'
 import { addReplay, canReplay, endReplay, playReplay } from './replay'
 import { applyTheme, currentTheme, type Theme } from './theme'
 import { watchSlowInteractions } from '@dotsixteen/dot/slow'
@@ -24,6 +26,7 @@ export function addExtras(app: App) {
   helpTyping(app)
   showErrors(app)
   watchSlowInteractions()
+  keepOffline()
   dispatchEvent(new Event('repaint'))
 }
 
@@ -122,10 +125,13 @@ function draw([html, css, js]: Code[]) {
 
 const UNITS = [['day', 86_400_000], ['hour', 3_600_000], ['minute', 60_000]] as const
 
+/** As Intl.RelativeTimeFormat says it in English. The first use of that takes as long as all else that opens the dots. */
 function timeAgo(time: number): string {
   const passed = Date.now() - time
   const [unit, ms] = UNITS.find(([, ms]) => passed >= ms) ?? []
-  return unit ? new Intl.RelativeTimeFormat('en', { numeric: 'auto' }).format(-Math.floor(passed / ms!), unit) : 'just now'
+  if (!unit) return 'just now'
+  const count = Math.floor(passed / ms!)
+  return unit === 'day' && count === 1 ? 'yesterday' : `${count} ${unit}${count > 1 ? 's' : ''} ago`
 }
 
 const dotsOf = ({ recentDots, currentDot, dotUrl, session }: App): Item[] =>
@@ -614,10 +620,11 @@ function dress() {
 /** After copying: says so, and offers other ways to share. */
 export function offerMore(app: App, done: string) {
   const { session, tell, previewLink } = app
+  const link = done.startsWith('Link') ? app.copiedLink() : ''
   // One of them was to copy something else. The focus stays where it is.
-  if (popover?.matches(':popover-open')) {
+  if (!link && popover?.matches(':popover-open')) {
     popover.ariaLabel = popover.querySelector('h2')!.textContent = done
-    popover.querySelector('p')?.remove()
+    popover.querySelectorAll('p, .qr').forEach((el) => el.remove())
     return
   }
   dress()
@@ -632,11 +639,11 @@ export function offerMore(app: App, done: string) {
   // noopener: its own process, so a slow dot there does not slow down typing here.
   const result = element('a', { href: previewLink(), target: '_blank', rel: 'noopener', title: 'Follows your edits while this editor is open' }, icon(ICONS.out), 'Open result in a new tab')
   result.addEventListener('click', close)
-  popover = element('section', { className: 'more', popover: 'auto', ariaLabel: done }, heading,
-    ...(done.startsWith('Link') ? [element('p', {}, `Whoever opens it sees the result first${app.copiedLink().includes('#at=') ? ', always as you have it now' : ''}. What they change is their own copy.`)] : []),
+  const qr = link && qrCode(link)
+  const ways = element('div', {},
     ...('share' in navigator ? [row(ICONS.send, 'Send with another app', async () => {
       close()
-      await navigator.share({ title: session.dot.title, url: done.startsWith('Link') ? app.copiedLink() : location.href }).catch(() => {}) // Canceled.
+      await navigator.share({ title: session.dot.title, url: link || location.href }).catch(() => {}) // Canceled.
     })] : []),
     result,
     row(ICONS.save, 'Save as HTML', () => {
@@ -649,6 +656,14 @@ export function offerMore(app: App, done: string) {
       close()
       app.account()
     })]),
+  )
+  popover = element('section', { className: 'more', popover: 'auto', ariaLabel: done },
+    element('div', {}, heading,
+      ...(link ? [element('p', {}, `Whoever opens it sees the result first${link.includes('#at=') ? ', always as you have it now' : ''}. What they change is their own copy.`)] : []),
+      ...(link && !qr ? [element('p', {}, `This link is too long for a QR code.${app.isSignedIn() ? '' : ' Log in for a short one, which fits.'}`)] : []),
+    ),
+    ...(qr ? [qr] : []),
+    ways,
   )
   const button = document.querySelector<HTMLElement>('.copy')!
   // Tab moves on past its end. Then it would only be in the way.

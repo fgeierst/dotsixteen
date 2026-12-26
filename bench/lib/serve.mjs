@@ -12,11 +12,13 @@ const walk = (dir) => readdirSync(dir).flatMap((f) => {
   return statSync(p).isDirectory() ? walk(p) : [p]
 })
 
+const read = (root) => new Map(walk(root).map((p) => {
+  const raw = readFileSync(p)
+  return ['/' + relative(root, p).split(sep).join('/'), { type: TYPES[extname(p)] ?? 'application/octet-stream', body: gzipSync(raw, { level: 9 }) }]
+}))
+
 export async function serve(root) {
-  const files = new Map(walk(root).map((p) => {
-    const raw = readFileSync(p)
-    return ['/' + relative(root, p).split(sep).join('/'), { type: TYPES[extname(p)] ?? 'application/octet-stream', body: gzipSync(raw, { level: 9 }) }]
-  }))
+  let files = read(root)
   const server = createServer((req, res) => {
     const path = new URL(req.url, 'http://x').pathname
     const file = files.get(path.endsWith('/') ? path + 'index.html' : path)
@@ -30,5 +32,5 @@ export async function serve(root) {
     }).end(file.body)
   })
   await new Promise((r) => server.listen(0, '127.0.0.1', r))
-  return { url: `http://127.0.0.1:${server.address().port}`, close: () => { server.closeAllConnections(); server.close() } }
+  return { url: `http://127.0.0.1:${server.address().port}`, deploy: (root) => { files = read(root) }, close: () => { server.closeAllConnections(); server.close() } }
 }

@@ -169,7 +169,7 @@ function turnColor(text: string) {
   }
 }
 
-export function addKnobs({ history, move, learnColors, LABELS }: App): Dial {
+export function addKnobs({ splice, history, move, learnColors, LABELS }: App): Dial {
   style(css)
   const read = createReadout()
   learnColors(COLORS)
@@ -282,7 +282,7 @@ export function addKnobs({ history, move, learnColors, LABELS }: App): Dial {
     const turned = on.turn(by)
     on.text = turned.text
     turning = true
-    area.setRangeText(on.text, start, start + text.length, 'end')
+    splice(area, start, start + text.length, on.text)
     area.dispatchEvent(new InputEvent('input'))
     turning = false
     place()

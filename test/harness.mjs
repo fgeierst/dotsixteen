@@ -71,6 +71,7 @@ export const launch = () => chromium.launch({ args: ['--js-flags=--no-enable-laz
 
 /**
  * Call inside describe(). Returns `scenario`, which opens a page, runs the test, and fails on any uncaught error in it.
+ * No service worker, unless `offline`: it would answer in place of the servers that tests play.
  * `checked`: the test runs axe itself, on all it shows.
  */
 export function createScenarios() {
@@ -84,7 +85,7 @@ export function createScenarios() {
     await browser.close()
     srv.close()
   })
-  const scenario = (name, fn, { path = '/', checked = false, ...options } = {}) => test(name, { timeout: 30_000 }, async () => {
+  const scenario = (name, fn, { path = '/', checked = false, offline = false, ...options } = {}) => test(name, { timeout: 30_000 }, async () => {
     const context = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'], ...options })
     await context.addInitScript(() => {
       window.spoken = []
@@ -94,6 +95,8 @@ export function createScenarios() {
         if (priority === 'high') window.urgent.push(message)
       }
     })
+    // Not Playwright's own way to block them: that throws in every dot, because of the sandbox.
+    if (!offline) await context.addInitScript(() => { if (window.ServiceWorkerContainer) ServiceWorkerContainer.prototype.register = () => Promise.reject(new Error('Not in this test')) })
     const page = await context.newPage()
     const errors = []
     page.on('pageerror', (e) => { if (e.name !== 'SyntaxError' && !/srcdoc|dot\.js/.test(e.stack)) errors.push(e.message) }) // errors of the dot are fine

@@ -1,4 +1,5 @@
 // Builds the app. For <dot-sixteen> and the page for embedding see vite.embed.config.ts.
+import { createHash } from 'node:crypto'
 import { defineConfig, type Plugin } from 'vite'
 import { SCOPE, SITE } from './apps/dotsixteen/src/core/site.ts'
 import { licenses, names, noPreload, reducedGrammars, TARGET, types } from './packages/dot/build/plugins.ts'
@@ -37,6 +38,22 @@ const inlineEntry = (): Plugin => ({
   },
 })
 
+/** Tells the service worker what to keep. Runs after the entry has gone into the page. */
+const offlineFiles = (): Plugin => ({
+  name: 'offline-files',
+  enforce: 'post',
+  generateBundle(_, bundle) {
+    const page = bundle['index.html']
+    const worker = bundle['sw.js']
+    if (page?.type !== 'asset' || worker?.type !== 'chunk') throw new Error('No page, or no service worker')
+    if (worker.imports.length || worker.exports.length) throw new Error('The service worker has to be one file')
+    const files = Object.keys(bundle).filter((f) => f.startsWith('assets/')).map((f) => `/${f}`).sort()
+    // Browsers look for a new version by comparing this file, so it has to change with the page.
+    const version = createHash('sha256').update(page.source).digest('hex').slice(0, 16)
+    worker.code = `// ${version}\n${worker.code.replaceAll('__FILES__', JSON.stringify(files))}`
+  },
+})
+
 /** Tells the servers of accounts who asks for a login. Its address is the name of the app there. */
 const clientMetadata = (): Plugin => ({
   name: 'client-metadata',
@@ -59,7 +76,17 @@ const clientMetadata = (): Plugin => ({
 
 export default defineConfig({
   root: 'apps/dotsixteen',
-  plugins: [clientMetadata(), noPreload(), names(), types(), reducedGrammars(), licenses(), process.env.NO_INLINE ? null : inlineEntry()],
-  build: { outDir: '../../dist', emptyOutDir: true, target: TARGET, modulePreload: { polyfill: false } },
+  plugins: [clientMetadata(), noPreload(), names(), types(), reducedGrammars(), licenses('uqr'), process.env.NO_INLINE ? null : inlineEntry(), offlineFiles()],
+  build: {
+    outDir: '../../dist',
+    emptyOutDir: true,
+    target: TARGET,
+    modulePreload: { polyfill: false },
+    rolldownOptions: {
+      input: { index: 'apps/dotsixteen/index.html', sw: 'apps/dotsixteen/src/sw.ts' },
+      // A service worker has a fixed address, at the top: it only gets to see what is below it.
+      output: { entryFileNames: (chunk) => (chunk.name === 'sw' ? 'sw.js' : 'assets/[name]-[hash].js') },
+    },
+  },
   worker: { format: 'es', plugins: () => [types()] },
 })

@@ -24,7 +24,8 @@ The whole app is one 23 kB page (gzipped). On a CPU slowed down 4x and simulated
 | A spare iframe, ready before it is needed | JS edits show in about 55 ms, down from 166 |
 | `<iframe sandbox>` as a picture | The recent dots show what they look like, without storing or making images. Their scripts do not run |
 | `BroadcastChannel` | The full-page result in another tab follows edits, without a server |
-| `import()` when needed | Suggestions and Emmet (37 kB), types for the JS (63 kB), formatting (24 kB), the dots and their search, with loading and saving files (23 kB), and the account (13 kB) stay out of the startup |
+| `import()` when needed | Suggestions and Emmet (37 kB), types for the JS (63 kB), formatting (24 kB), the dots and their search, with loading and saving files and the QR code (28 kB), and the account (13 kB) stay out of the startup |
+| A service worker | After one visit the app opens without a connection, and paints in 88 ms instead of 152 with one |
 | View transitions | The result slides over the code, and a new theme opens like an eye, in a few lines and never while typing |
 | Scroll-driven animations | The line below a heading shows how far that language is read. No scroll listener |
 | `@starting-style`, `linear()`, `sibling-index()` | All that springs, drops in or folds away is CSS. It loads a second after the start, and nothing moves for people who prefer that |
@@ -58,6 +59,7 @@ npm run build    # static site in dist/
 npm test         # in Chromium
 npm run fuzz     # only the fuzz tests, see below
 npm run perf     # check the performance budgets
+npm run inp      # measure how soon each interaction shows
 npm run deploy   # build and upload to Cloudflare
 ```
 
@@ -105,8 +107,10 @@ It takes the part after `#` of any dot link.
 | `apps/dotsixteen/embed` | The page for an `<iframe>` |
 | `packages/dot/src/editor` | The code editor: a native `<textarea>` with highlighted lines painted below it |
 | `packages/dot/src/editor/complete.ts` | Suggestions and [Emmet](https://docs.emmet.io) on Tab; loads when an editor is first focused |
+| `packages/dot/src/editor/arrows.ts` | The arrow keys lead from one editor to the next; loads when an editor is first focused |
 | `packages/dot/src/types` | What an object in the JS has, for the suggestions. Its table of the browser's types is made by `packages/dot/build/types.ts` |
 | `apps/dotsixteen/src/core/palette.ts` | The dots, the search, and what follows on Copy link; `commands.ts` opens them and hands them what the app can do |
+| `apps/dotsixteen/src/core/qr.ts` | The link as a QR code, on Copy link |
 | `apps/dotsixteen/src/core/session.ts` | Saving, copies, and moving between dots |
 | `packages/dot/src/preview.ts` | The sandboxed result: double buffered, with a spare frame |
 | `apps/dotsixteen/src/core/errors.ts`, `packages/dot/src/fault.ts` | Errors of the dot: showing them, and finding their line |
@@ -117,6 +121,7 @@ It takes the part after `#` of any dot link.
 | `packages/dot/src/format.ts`, `apps/dotsixteen/src/core/formatting.ts` | Format code: the work, in the worker, and the command and key for it |
 | `apps/dotsixteen/src/core/store.ts` | Loading and saving |
 | `apps/dotsixteen/src/core/account.ts`, `apps/dotsixteen/src/core/sync.ts`, `apps/dotsixteen/src/core/at.ts` | The account on AT Protocol: logging in and when to sync, how to sync, and reading records. `lexicons/dot.json` says what a record holds, `apps/dotsixteen/src/core/site.ts` where the app is |
+| `apps/dotsixteen/src/sw.ts`, `apps/dotsixteen/src/core/offline.ts` | The service worker, which keeps the app for use without a connection, and what starts it. The build tells it the files, see `vite.config.ts` |
 | `packages/dot/src/file.ts` | Dots as HTML files and as Markdown |
 | `apps/dotsixteen/src/core/dots.ts` | The recent dots and their undo steps, in `localStorage` |
 | `packages/dot/src/editor/history.ts` | Undo and redo: one stack per dot, across its editors |
@@ -159,6 +164,7 @@ A failure prints the smallest case it found and the command that replays it (`SE
 - **HTML edits** show at once, but new elements only react after the script has run again, 150 ms later. That resets the dot's state; dots without scripts keep it.
 - **Pictures of dots** are their HTML and CSS, rendered small, without scripts. A dot that a script makes shows its code instead.
 - **Open result in a new tab** shows only the result, full page, and follows your edits. It needs the editor open in the same browser: its link holds no code, so it cannot be used to show others a full-page fake under this domain. Share dots with Copy link. While that tab is open the dot runs in both, so `alert` and `fetch` happen twice. Opening another dot in the editor leaves it at its last result.
+- **Offline**, dots that load something from elsewhere, such as a library from a CDN, go without it. Links to a dot in someone's account cannot be opened, unless it is your own and in this browser.
 - **Forks** are separate dots: Fork keeps the original in the recent dots, and Back returns to it. The last number in the title counts up, and a title without one gets a 2.
 - **Files:** Open a file, below the dots, (or dropping one on the page) opens it as a new dot; the one before stays in the recent dots. All inline styles and scripts move to the CSS and JS, and scripts then run at the end of the page. Those that cannot move, such as a module with imports next to other scripts, stay in the HTML. Files that the page refers to by a relative path are not loaded.
 - **Modules:** JS that imports, exports or awaits at the top level runs as a module. As in any module, its functions are then unknown to `onclick="…"` in the HTML.
@@ -170,6 +176,7 @@ A failure prints the smallest case it found and the command that replays it (`SE
 ## How it works
 
 - **The code** is one sheet that scrolls from HTML to CSS to JS. A click on a heading folds the other two away, and a second one brings them back. Pull the divider all the way over the code, or tap it, and the result has the page to itself; the divider is then a key that floats over it, “Show code”: tap or pull it, and the code is back. With the keyboard, Enter on the divider does the same.
+- **The arrow keys** go through the languages as if they were one text: ↓ in the last line leads to the first line of the next language, and from the very bottom back to the top. ↑ does the reverse. Languages that are folded away are left out.
 - **Long lines** go on in the next row, so the code never scrolls sideways.
 - **The time knob** is undo and redo: turn it left or right, or use the arrow keys. A click undoes one step.
 - **The play key** next to it types the dot again from its first step, in the code and the result. It changes nothing that is saved: Escape goes back, and turning the knob goes on from the step that is shown. Code that calls `alert` or `fetch` only runs at the end. More in [docs/REPLAY.md](docs/REPLAY.md).
@@ -179,9 +186,10 @@ A failure prints the smallest case it found and the command that replays it (`SE
 - **The result** reaches the edges of the window. Shown alone, it has the page to itself. The browser's own bars, where they take a color from the page, get the background color of the dot.
 - **A link** from someone else opens on its result. What you change is your own copy. Your own dots open on the code, with the cursor where you left it.
 - **Format code**, in the search, tidies up HTML, CSS and JS, as one step to undo. Shift Alt F does it for the editor with the cursor. Only indentation, spaces and line breaks change; quotes, semicolons and long lines stay as you wrote them. In HTML, a line break between two elements can show as a gap if CSS puts them side by side.
-- **Copy link** copies at once, and then offers other ways to share: another app, the result in a new tab, an HTML file, or Markdown.
+- **Copy link** copies at once, and then shows the link as a QR code, up to about 2,000 characters (60 to 100 lines of code), and offers other ways to share: another app, the result in a new tab, an HTML file, or Markdown.
 - **Log in with AT Protocol**, below the dots, keeps all dots in your own account, such as the one you have with Bluesky. You find them on every device, and Copy link gives a short link that always shows the dot as it is now. **All your dots are public then.** Without it, they stay in your browser as before.
 - **readme.md** is for notes about the dot, in Markdown. It is saved in the link and in files, there as a comment in the head, but it is not part of the page, and it is not rendered. Copy as Markdown puts it above the code.
+- **Without a connection** all works as with one, from the second after the first visit on: the app is kept in the browser, and so are the dots. A new version is fetched in the background and shows the next time the app opens. With an account, edits go there once you are back online.
 - **Saving** is silent. The display only speaks up when there is something to know, such as a link that is too long.
 - **On a touch screen** the time knob and the symbols that the language needs are above the on-screen keyboard. They show while an editor has the focus. On a phone, suggestions take the place of the symbols. A tap on a number or a color opens its knob and not the keyboard. The keyboard does not change how code and result are arranged.
 

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe } from 'node:test'
+import jsQR from 'jsqr'
 import { accessible, catchCopies, closed, completing, createScenarios, dots, editor, keyboard, leaveClipboard, makeDot, newDot, openDots, press, remove, tapDivider, reopened, result, run, said, saved, search, settled, spoken, time, tile, write } from './harness.mjs'
 
 describe('app', { concurrency: 6 }, () => {
@@ -1041,6 +1042,48 @@ describe('app', { concurrency: 6 }, () => {
     const mark = await page.locator('.value b').boundingBox()
     assert.ok(Math.abs(mark.x - x) < 1.5 && Math.abs(mark.y + mark.height / 2 - y - height / 2) < 2, 'the mark is in the right row')
     assert.equal(await page.locator('.patch .knob').getAttribute('aria-valuenow'), '42')
+  })
+
+  scenario('the arrow keys go from one language to the next, and around', async (page) => {
+    const long = `/* ${'word '.repeat(60)}*/`
+    const code = { HTML: '<p>\n</p>', CSS: `${long}\n${'a {}\n'.repeat(60)}${long}`, JS: 'let a\nlet b', 'README.md': '' }
+    for (const [name, text] of Object.entries(code)) await editor(page, name).fill(text)
+    await page.waitForFunction(() => performance.getEntriesByType('resource').some((r) => /complete-/.test(r.name) && r.responseEnd)) // Loads on the first focus.
+    const put = (name, at) => editor(page, name).evaluate((a, at) => (a.focus(), a.setSelectionRange(at, at)), at)
+    const press = async (key) => {
+      await page.keyboard.press(key)
+      return page.evaluate(() => [document.activeElement.ariaLabel.replace(' code', ''), document.activeElement.selectionStart])
+    }
+    /** The caret's row is below the heading, and not below the window. */
+    const inView = () => page.evaluate(() => {
+      const [area, sheet] = [document.activeElement, document.querySelector('.code-sheet').getBoundingClientRect()]
+      const { top, bottom } = area.getBoundingClientRect()
+      return area.selectionStart < 9 ? top >= sheet.top + 47 && top < sheet.bottom : bottom <= sheet.bottom && bottom > sheet.top + 47
+    })
+    await put('HTML', 2)
+    assert.deepEqual(await press('ArrowDown'), ['HTML', 6], 'first through its own lines')
+    assert.deepEqual(await press('ArrowDown'), ['CSS', 2], 'in the same column')
+    assert.ok(await inView())
+    assert.equal((await press('ArrowDown'))[0], 'CSS', 'a long line has several rows')
+    assert.ok((await press('ArrowUp'))[1] < 9)
+    assert.deepEqual(await press('ArrowUp'), ['HTML', 6])
+    await put('JS', 3)
+    const [name, at] = await press('ArrowUp')
+    assert.equal(name, 'CSS')
+    assert.ok(at > code.CSS.length - long.length + 9 && at < code.CSS.length, 'the last row of a long line')
+    assert.ok(await inView())
+    assert.deepEqual(await press('ArrowDown'), ['JS', 3])
+    await press('ArrowDown')
+    assert.deepEqual(await press('ArrowDown'), ['README.md', 0])
+    assert.deepEqual(await press('ArrowDown'), ['HTML', 0], 'from the very bottom to the top')
+    assert.ok(await inView())
+    assert.deepEqual(await press('ArrowUp'), ['README.md', 0], 'and back')
+    await put('JS', 8)
+    assert.deepEqual(await press('Shift+ArrowDown'), ['JS', 8], 'a selection stays in its language')
+    await page.getByRole('button', { name: 'JS', exact: true }).click()
+    await settled(page)
+    await put('JS', 8)
+    assert.equal((await press('ArrowDown'))[0], 'JS', 'not into one that is folded away')
   })
 
   scenario('a knob in the first row is not cut off by the heading', async (page) => {
@@ -2430,6 +2473,70 @@ describe('app', { concurrency: 6 }, () => {
     await result(tab).getByText('1').waitFor()
   }, { viewport: { width: 320, height: 700 } })
 
+  /** What a scanner reads from the screen. */
+  const scan = async (page) => {
+    await settled(page)
+    const png = (await page.locator('.qr').screenshot()).toString('base64')
+    const { data, width, height } = await page.evaluate(async (png) => {
+      const image = await createImageBitmap(new Blob([Uint8Array.fromBase64(png)]))
+      const context = new OffscreenCanvas(image.width, image.height).getContext('2d')
+      context.drawImage(image, 0, 0)
+      const { data, width, height } = context.getImageData(0, 0, image.width, image.height)
+      return { data: [...data], width, height }
+    }, png)
+    return jsQR(new Uint8ClampedArray(data), width, height)?.data
+  }
+  /** Random, so that the link does not get shorter by packing. */
+  const fillBytes = async (page, bytes) => {
+    await editor(page, 'CSS').fill(await page.evaluate((n) => `/*${crypto.getRandomValues(new Uint8Array(n)).toBase64()}*/`, bytes))
+    await saved(page)
+  }
+
+  for (const [name, options] of Object.entries({
+    'a wide window': {},
+    'a small one, in the dark': { viewport: { width: 320, height: 700 }, deviceScaleFactor: 2, colorScheme: 'dark' },
+    'high contrast': { forcedColors: 'active', colorScheme: 'dark' },
+  })) scenario(`copying the link shows it as a QR code, in ${name}`, async (page) => {
+    await catchCopies(page)
+    await fillBytes(page, 20)
+    for (const bytes of [20, 1350]) {
+      await fillBytes(page, bytes)
+      await page.locator('.copy').click()
+      await page.getByRole('img', { name: 'QR code of the link' }).waitFor()
+      assert.equal(await scan(page), await page.evaluate(() => window.copied), `${bytes} bytes`)
+      await page.keyboard.press('Escape')
+    }
+    await fillBytes(page, 3000)
+    await page.locator('.copy').click()
+    await page.getByText('This link is too long for a QR code. Log in for a short one, which fits.').waitFor()
+    assert.equal(await page.locator('.qr').count(), 0)
+    await page.getByRole('button', { name: 'Log in, for short links' }).waitFor()
+  }, options)
+
+  scenario('the QR code is only there for the link', async (page) => {
+    await catchCopies(page)
+    await page.locator('.copy').press('Enter')
+    await page.locator('.qr').waitFor()
+    await page.getByRole('button', { name: 'Copy as Markdown' }).click()
+    await page.getByRole('heading', { name: 'Copied as Markdown' }).waitFor()
+    assert.equal(await page.locator('.qr').count(), 0)
+    await page.locator('.copy').press('Enter')
+    await page.getByRole('heading', { name: 'Link copied' }).waitFor()
+    assert.equal(await page.locator('.qr').count(), 1)
+  })
+
+  scenario('all ways to share can be reached in the smallest window', async (page) => {
+    await leaveClipboard(page)
+    await page.locator('.copy').press('Enter')
+    const more = page.getByRole('region', { name: 'Link copied' })
+    await more.waitFor()
+    await settled(page)
+    for (const name of ['Open result in a new tab', 'Save as HTML', 'Copy as Markdown', 'Log in, for short links']) {
+      await page.keyboard.press('Tab')
+      const [focused, top, bottom, height] = await more.locator('a, button', { hasText: name }).evaluate((b) => [b === document.activeElement, b.getBoundingClientRect().top, b.getBoundingClientRect().bottom, innerHeight])
+      assert.ok(focused && top >= 0 && bottom <= height, `${name}: ${top} to ${bottom}`)
+    }
+  }, { viewport: { width: 320, height: 256 } })
 
   const openPreview = async (page, context) => {
     const [tab] = await Promise.all([context.waitForEvent('page'), run(page, 'open result')])

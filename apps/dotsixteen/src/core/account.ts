@@ -34,7 +34,7 @@ class Problem extends Error {}
 const explain = (error: unknown) => {
   if (error instanceof Problem) return error.message
   // Fetch says this for everything from no network to a wrong address, and AbortSignal the other.
-  if (error instanceof TypeError || (error instanceof DOMException && error.name === 'TimeoutError')) return 'The server cannot be reached. Try again later.'
+  if (error instanceof TypeError || (error instanceof DOMException && error.name === 'TimeoutError')) return navigator.onLine ? 'The server cannot be reached. Try again later.' : 'You are offline.'
   return error instanceof Error ? error.message : String(error)
 }
 
@@ -145,9 +145,13 @@ async function sync(app: App, look: boolean): Promise<string> {
     if (!agentOf()) markOut(app)
   }
   // Once, and not after every pause in typing.
-  if (problem && !complained) app.session.report(`Not synced: ${problem}`)
-  else if (!problem && complained) app.session.refresh()
-  complained = !!problem
+  if (!problem) {
+    if (complained) app.session.refresh()
+    complained = false
+  } else if (!complained && navigator.onLine) { // Offline is no problem: the dots are here, and `online` makes up for it.
+    app.session.report(`Not synced: ${problem}`)
+    complained = true
+  }
   tell(app, problem && `Not synced: ${problem}`)
   dispatchEvent(new Event('synced'))
   return problem
