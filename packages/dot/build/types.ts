@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join as path } from 'node:path'
 import type * as TS from '@typescript/typescript6'
-import { tableOf, type Face } from '../src/types/table.ts'
+import { listener, tableOf, type Face, type Type } from '../src/types/table.ts'
 
 const require = createRequire(import.meta.url)
 // Version 7 has no parser that other programs can call. This one brings a `tsc` too, so `npm run check` calls the right one by its path.
@@ -25,7 +25,9 @@ export function makeTypes(): string {
   const seen = new Set<string>(), files: TS.SourceFile[] = []
   const load = (name: string) => {
     if (seen.has(name)) return; seen.add(name)
-    const sf = ts.createSourceFile(name + '.d.ts', readFileSync(path(LIB, `lib.${name}.d.ts`), 'utf8'), ts.ScriptTarget.Latest, true)
+    // The memory below arrays of numbers is an ArrayBuffer here. The other kind only works on pages with special headers.
+    const source = readFileSync(path(LIB, `lib.${name}.d.ts`), 'utf8').replace(/<TArrayBuffer\b[^>]*>|(?<=Array|DataView)<ArrayBuffer(Like)?>/g, '').replace(/\bTArrayBuffer\b/g, 'ArrayBuffer')
+    const sf = ts.createSourceFile(name + '.d.ts', source, ts.ScriptTarget.Latest, true)
     for (const r of sf.libReferenceDirectives) load(r.fileName)
     files.push(sf)
   }
@@ -204,29 +206,44 @@ export function makeTypes(): string {
   for (const n of vars.keys()) if (stat.has(n) && !vars.get(n).old) queue.push('.' + n, n)
   for (const n of spaces.keys()) queue.push('.' + n)
   while (queue.length) line(queue.pop()!)
+  // The arrays of numbers differ in little more than their name. They share a base, as they do in the browser.
+  for (const [name, l] of lines) if (/^(Big)?(Int|Uint|Float)\d+(Clamped)?Array$/.test(name)) {
+    lines.set(name, l.replace(';', `:TypedArray<${name.startsWith('Big') ? 'i' : 'n'}>;`).replace(new RegExp(`(?<!^.)\\b${name}\\b`, 'g'), 'this'))
+  }
+  lines.set('TypedArray', lines.get('BigInt64Array')!.replace(/^[^;]*/, 'TypedArray<N>').replace(/\bi\b/g, 'N'))
+  // The browser lists its CSS properties, and we take all but the old names from it (complete.ts). All of them are strings.
+  lines.set('CSSStyleProperties', lines.get('CSSStyleProperties')!.replace(/ (?!webkit)\w+/g, '') + ' $')
   const bare = (x: string) => x.replace(/^\./, '')
   const text = ['!;' + g, ...[...lines].sort((a, b) => bare(a[0]) < bare(b[0]) ? -1 : 1).map((x) => x[1])].join('\n')
 
-  // What the engine works out itself: the event of `onclick` is the one of 'click', and an event that is not in the map is an Event.
+  // Left out is what the engine works out itself: what a base has as well, the event of `onclick`, which is the one of 'click',
+  // that an event which is not in the map is an Event, and `addEventListener` where there is a map of the events.
+  // And the constants of WebGL, which the browser lists (table.ts).
   const whole = tableOf(text)
-  const climb = <T>(name: string, f: (face: Face) => T | undefined): T | undefined => {
+  /** f gets the interface, and then those above it with what is given for their type parameters, until it gives something. */
+  const climb = <T>(name: string, f: (face: Face, args: string[]) => T | undefined, args: string[] = []): T | undefined => {
     const face = whole.face(name)
-    if (!face) return
-    const found = f(face)
-    if (found !== undefined) return found
-    for (const base of face.bases) { const found = climb(base.n, f); if (found !== undefined) return found }
+    return face && (f(face, args) ?? above(face, f))
+  }
+  const above = <T>(face: Face, f: (face: Face, args: string[]) => T | undefined): T | undefined => {
+    for (const base of face.bases) { const found = climb(base.n, f, base.a.map((a: Type) => a && !a.a?.length ? a.n : '?')); if (found !== undefined) return found }
   }
   const eventOf = (name: string, event: string) => {
     const map = climb(name, (f) => /<K:(\w+)>/.exec(f.m.get('addEventListener') ?? '')?.[1]) ?? 'GlobalEventHandlersEventMap'
     return climb(map, (f) => f.m.get(event)) ?? 'Event'
   }
+  const worksOut = (face: Face, key: string, type: string) => {
+    const same = (f: Face, args: string[]) => f.m.has(key) ? f.tp.reduce((t, p, i) => t.replace(new RegExp(`\\b${p}\\b`, 'g'), args[i] ?? ''), f.m.get(key)!) === type : undefined
+    return (face.n === '!' ? climb('Window', same) : above(face, same))
+      || face.n.endsWith('EventMap') && type === 'Event' || face.n === 'HTMLElementTagNameMap' && type === 'HTMLElement'
+      || /^(add|remove)EventListener$/.test(key) && type === listener(`${face.n}EventMap`)
+      || /^\.?WebGL2?RenderingContext/.test(face.n) && /^[A-Z][A-Z\dx_]+$/.test(key)
+  }
   const shorten = (l: string) => {
     if (!l.includes(';')) return l
-    const head = l.slice(0, l.indexOf(';')), name = /[\w.!]+/.exec(head)![0], groups = new Map<string, string[]>()
-    for (let [key, type] of whole.face(name)!.m) {
-      if (name.endsWith('EventMap') && type === 'Event' || name === 'HTMLElementTagNameMap' && type === 'HTMLElement') continue
-      if (/^on/.test(key) && type === `(${eventOf(name, key.slice(2))})`) type = ''
-      add(groups, type.replace(/^<K:(\w+EventMap)>\(K,\(\1\[K\]\)\)&\(,\(Event\)\)$/, '~$1'), key)
+    const head = l.slice(0, l.indexOf(';')), face = whole.face(/[\w.!]+/.exec(head)![0])!, groups = new Map<string, string[]>()
+    for (const [key, type] of face.m) {
+      if (!worksOut(face, key, type)) add(groups, /^on/.test(key) && type === `(${eventOf(face.n, key.slice(2))})` ? '' : type, key)
     }
     return [head, ...[...groups].sort((a, b) => a[0] < b[0] ? -1 : 1).map(([t, names]) => t + ' ' + names.join(' '))].join(';')
   }

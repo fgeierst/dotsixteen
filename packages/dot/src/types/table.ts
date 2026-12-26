@@ -61,13 +61,17 @@ const groups = (text: string) => {
     else if (i === text.length || c === ';' && !d) {
       let s = at, b = 0
       for (; s < i && (b || text[s] !== ' '); s++) b += (text[s] === '{' ? 1 : text[s] === '}' ? -1 : 0)
-      const type = text.slice(at, s).replace(/^~(\w+)$/, '<K:$1>(K,($1[K]))&(,(Event))')
+      const type = text.slice(at, s)
       for (const n of text.slice(s + 1, i).split(' ')) if (n) m.set(n, type)
       at = i + 1
     }
   }
   return m
 }
+/** The type of `addEventListener`, with the map of the events. */
+export const listener = (map: string) => `<K:${map}>(K,(${map}[K]))&(,(Event))`
+/** Of a class, such as `gl.ARRAY_BUFFER`. The table does not have those of WebGL: they are many, and a worker has WebGL too. */
+const constants = (name: string) => Object.keys((globalThis as unknown as Record<string, object | undefined>)[name] ?? {})
 export const tableOf = (text: string) => {
   const lines = new Map<string, string>(), cache = new Map<string, Face>(), types = new Map<string, Type>()
   for (const l of text.split('\n')) lines.set(/^[*-]?([.\w!]+)/.exec(l)![1], l)
@@ -76,7 +80,10 @@ export const tableOf = (text: string) => {
     if (!f && lines.has(name)) {
       const l = lines.get(name)!, end = l.indexOf(';')
       const [, ctor, , tp, bases] = /^([*-]?)([.\w!]+)(?:<([^>]*)>)?(?::(.*))?$/.exec(end < 0 ? l : l.slice(0, end))!
-      cache.set(name, f = { n: name, ctor, tp: tp?.split(',') ?? [], bases: bases ? read(`[${bases}]`).e : [], m: end < 0 ? new Map() : groups(l.slice(end + 1)) })
+      const m = end < 0 ? new Map<string, string>() : groups(l.slice(end + 1))
+      if (lines.has(name + 'EventMap')) for (const key of ['addEventListener', 'removeEventListener']) if (!m.has(key)) m.set(key, listener(name + 'EventMap'))
+      if (/^WebGL2?RenderingContext$/.test(name)) for (const key of constants(name)) m.set(key, 'n')
+      cache.set(name, f = { n: name, ctor, tp: tp?.split(',') ?? [], bases: bases ? read(`[${bases}]`).e : [], m })
     }
     return f
   }

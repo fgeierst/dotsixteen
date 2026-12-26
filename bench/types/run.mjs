@@ -25,23 +25,30 @@ async function reference(code, offset) {
   return (found?.entries ?? []).filter((e) => (e.sortText ?? '') < '18').map((e) => e.name)
 }
 
+// The properties of CSS come from the browser (complete.ts). There is none here, so take the list of VS Code.
+const { getDefaultCSSDataProvider } = createRequire(import.meta.url)('vscode-css-languageservice')
+const styleNames = getDefaultCSSDataProvider().provideProperties().map((p) => p.name).filter((n) => n[0] !== '-').map((n) => n.replace(/-./g, (c) => c[1].toUpperCase()))
 const { names } = engine(makeTypes(), parse)
+const members = (code, offset) => {
+  const found = names(code, offset)
+  return found.includes('setProperty') ? [...found, ...styleNames] : found
+}
 for (const set of ['dev', 'holdout', 'fresh']) {
   const count = { typed: 0, found: 0, same: 0, untyped: 0, more: 0, wrong: 0 }
   const times = []
   const from = new URL(`${set}/`, import.meta.url)
   for (const name of readdirSync(from)) {
     const code = readFileSync(new URL(name, from), 'utf8')
-    const members = new Map()
+    const dots = new Map()
     JSON.stringify(parse(code, { ecmaVersion: 'latest', sourceType: 'module' }), (_, v) => {
-      if (v?.type === 'MemberExpression' && !v.computed && v.property.type === 'Identifier') members.set(v.property.start, v.property.name)
+      if (v?.type === 'MemberExpression' && !v.computed && v.property.type === 'Identifier') dots.set(v.property.start, v.property.name)
       return typeof v === 'bigint' ? null : v
     })
-    for (const [at, word] of members) {
+    for (const [at, word] of dots) {
       const typing = code.slice(0, at + 1) + code.slice(at + word.length)
       const should = new Set(await reference(typing, at + 1))
       const start = performance.now()
-      const is = new Set(names(typing, at + 1))
+      const is = new Set(members(typing, at + 1))
       times.push(performance.now() - start)
       const known = should.has(word)
       count[known ? 'typed' : 'untyped']++

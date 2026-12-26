@@ -26,6 +26,12 @@ const cssProperties = once(() => {
   }
   return [...names].sort()
 })
+/** The names in JS, such as `backgroundColor`, without the old ones that start with `webkit`. */
+const styleNames = once(() => {
+  const names: string[] = []
+  for (const key in document.documentElement.style) if (/^(?!webkit)[a-z][A-Za-z]*$/.test(key)) names.push(key)
+  return names
+})
 const jsGlobals = once(() => [...KEYWORDS, ...Object.getOwnPropertyNames(window).filter((n) => /^[a-zA-Z]\w+$/.test(n)).sort()])
 const membersOf = (object: object | null) => {
   const names: string[] = []
@@ -202,7 +208,9 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, { r
     const mine = (typed = { before, names: [] as string[] })
     const html = textOf('html')
     try {
-      mine.names = (await membersAt?.({ js, offset, html })) ?? []
+      const names = (await membersAt?.({ js, offset, html })) ?? []
+      // The types have no table of the CSS properties, because the browser lists them.
+      mine.names = names.includes('setProperty') ? [...names, ...styleNames()].sort() : names
     } catch {
       if (mine === typed) typed = undefined // Did not load. The next letter asks again.
       return

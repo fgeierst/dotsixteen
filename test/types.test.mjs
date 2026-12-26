@@ -30,6 +30,32 @@ cases('knows the types of the browser', [
   ['new IntersectionObserver((entries) => { entries[0].| })', 'isIntersecting'],
 ])
 
+cases('works out what the table leaves out', [
+  ['document.body.style.color.|', 'padStart !setProperty'],
+  ['document.body.style.|', 'setProperty !querySelector'],
+  ['new Uint8Array(4).map((n) => n).|', 'subarray toHex byteLength'],
+  ['new Float32Array(4).map((n) => n.|)', 'toFixed'],
+  ['new BigInt64Array(4).filter((n) => n.|)', '!toFixed toLocaleString'],
+  ['new Uint8Array(4).buffer.|', 'byteLength slice !subarray'],
+  ['onresize = (e) => e.|', 'target !clientX'],
+  ['window.addEventListener("wheel", (e) => e.|)', 'deltaY'],
+  ['new WebSocket("wss://a").addEventListener("message", (e) => e.|)', 'data !clientX'],
+  ['new Audio().addEventListener("click", (e) => e.|)', 'pointerType'],
+  ['new SharedWorker("a").addEventListener("error", (e) => e.|)', 'message'],
+])
+
+test('takes the constants of WebGL from the browser', () => {
+  globalThis.WebGLRenderingContext = { ARRAY_BUFFER: 34962 }
+  try {
+    const { names } = engine(makeTypes(), parse)
+    const code = 'document.createElement("canvas").getContext("webgl").'
+    for (const name of ['ARRAY_BUFFER', 'createBuffer']) assert.ok(names(code, code.length).includes(name), name)
+    assert.ok(names(code + 'ARRAY_BUFFER.', code.length + 13).includes('toFixed'))
+  } finally {
+    delete globalThis.WebGLRenderingContext
+  }
+})
+
 cases('follows values through the code', [
   ['const list = [1].map((n) => ({ zebra: n, label: "" }))\nlist[0].|', 'zebra label !push'],
   ['const list = [1].map((n) => ({ zebra: n, label: "" }))\nlist[0].label.|', 'toUpperCase !zebra'],

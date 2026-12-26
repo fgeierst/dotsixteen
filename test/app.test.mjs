@@ -2451,6 +2451,8 @@ describe('app', { concurrency: 6 }, () => {
       ['new IntersectionObserver((entries) => {\n  entries[0].|\n})', 'isInt', 'isIntersecting'],
       ['canvas.addEventListener("pointerdown", (event) => event.|)', 'pointerT', 'pointerType'],
       ['document.querySelector("#|")', 'st', 'stage'],
+      ['document.body.style.|', 'backgroundC', 'backgroundColor'],
+      ['document.querySelector("#stage").getContext("webgl").|', 'ARRAY_B', 'ARRAY_BUFFER'],
     ],
   }
   const offered = (page) => page.locator('.code-suggestions:popover-open [role=option]').allTextContents()
