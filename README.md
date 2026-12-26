@@ -107,6 +107,7 @@ It takes the part after `#` of any dot link.
 | `apps/dotsixteen/embed` | The page for an `<iframe>` |
 | `packages/dot/src/editor` | The code editor: a native `<textarea>` with highlighted lines painted below it |
 | `packages/dot/src/editor/complete.ts` | Suggestions and [Emmet](https://docs.emmet.io) on Tab; loads when an editor is first focused |
+| `packages/dot/src/editor/arrows.ts` | The arrow keys lead from one editor to the next; loads when an editor is first focused |
 | `packages/dot/src/types` | What an object in the JS has, for the suggestions. Its table of the browser's types is made by `packages/dot/build/types.ts` |
 | `apps/dotsixteen/src/core/palette.ts` | The dots, the search, and what follows on Copy link; `commands.ts` opens them and hands them what the app can do |
 | `apps/dotsixteen/src/core/qr.ts` | The link as a QR code, on Copy link |
@@ -175,6 +176,7 @@ A failure prints the smallest case it found and the command that replays it (`SE
 ## How it works
 
 - **The code** is one sheet that scrolls from HTML to CSS to JS. A click on a heading folds the other two away, and a second one brings them back. Pull the divider all the way over the code, or tap it, and the result has the page to itself; the divider is then a key that floats over it, “Show code”: tap or pull it, and the code is back. With the keyboard, Enter on the divider does the same.
+- **The arrow keys** go through the languages as if they were one text: ↓ in the last line leads to the first line of the next language, and from the very bottom back to the top. ↑ does the reverse. Languages that are folded away are left out.
 - **Long lines** go on in the next row, so the code never scrolls sideways.
 - **The time knob** is undo and redo: turn it left or right, or use the arrow keys. A click undoes one step.
 - **The play key** next to it types the dot again from its first step, in the code and the result. It changes nothing that is saved: Escape goes back, and turning the knob goes on from the step that is shown. Code that calls `alert` or `fetch` only runs at the end. More in [docs/REPLAY.md](docs/REPLAY.md).
