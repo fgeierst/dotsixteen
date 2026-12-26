@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
 import { makeAbbreviations } from './abbreviations.ts'
-import { makeTypes } from './types.ts'
+import { makeTypes, splitTypes } from './types.ts'
 
 const MODULES = fileURLToPath(new URL('../../../node_modules', import.meta.url))
 // These are CommonJS, and Node does not see all their exports with `import`.
@@ -90,6 +90,7 @@ export const names = (): Plugin => ({
       for (const name of all) if (!listed.includes(name)) words.add(name)
     }
     words.delete('inherit') // Any property can have it.
+    words.delete('overlay') // An old name for `auto`, which browsers still take.
     const data = {
       tags,
       attributes: join(common),
@@ -105,11 +106,15 @@ export const names = (): Plugin => ({
   },
 })
 
-/** What the browser's own types are, as `virtual:types`, for the suggestions in JS. */
+/** What the browser's own types are, as `virtual:types` and `virtual:types-rare`, for the suggestions in JS. */
 export const types = (): Plugin => ({
   name: 'types',
-  resolveId: (id) => (id === 'virtual:types' ? '\0types' : null),
-  load: (id) => (id === '\0types' ? `/*! From the lib files of TypeScript, (c) Microsoft Corporation, Apache-2.0 */\nexport default ${JSON.stringify(makeTypes())}` : null),
+  resolveId: (id) => (/^virtual:types(-rare)?$/.test(id) ? id.replace('virtual:', '\0virtual/') : null),
+  load(id) {
+    if (!/^\0virtual\/types(-rare)?$/.test(id)) return null
+    const { common, rare } = splitTypes(makeTypes())
+    return `/*! From the lib files of TypeScript, (c) Microsoft Corporation, Apache-2.0 */\nexport default ${JSON.stringify(id === '\0virtual/types' ? common : rare)}`
+  },
 })
 
 /** The abbreviations of Emmet, as `virtual:abbreviations`. */

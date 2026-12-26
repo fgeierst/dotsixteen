@@ -1522,7 +1522,7 @@ describe('app', { concurrency: 6 }, () => {
     }
     await word.waitFor()
     await click()
-    assert.deepEqual(await list.getByRole('option').allTextContents(), ['auto', 'hidden', 'scroll', 'visible', 'overlay', 'clip'])
+    assert.deepEqual(await list.getByRole('option').allTextContents(), ['auto', 'hidden', 'scroll', 'visible', 'clip'])
     assert.equal(await selected(), 'hidden')
     const [mark, box, at] = await Promise.all([page.locator('.choice').boundingBox(), list.boundingBox(), word.boundingBox()])
     assert.ok(Math.abs(mark.x - at.x) < 1.5 && Math.abs(mark.width - at.width) < 1.5, 'the mark is on the word')
@@ -2459,6 +2459,8 @@ describe('app', { concurrency: 6 }, () => {
       ['new IntersectionObserver((entries) => {\n  entries[0].|\n})', 'isInt', 'isIntersecting'],
       ['canvas.addEventListener("pointerdown", (event) => event.|)', 'pointerT', 'pointerType'],
       ['document.querySelector("#|")', 'st', 'stage'],
+      ['document.body.style.|', 'backgroundC', 'backgroundColor'],
+      ['document.querySelector("#stage").getContext("webgl").|', 'ARRAY_B', 'ARRAY_BUFFER'],
     ],
   }
   const offered = (page) => page.locator('.code-suggestions:popover-open [role=option]').allTextContents()

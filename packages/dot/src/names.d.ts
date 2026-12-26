@@ -25,3 +25,8 @@ declare module 'virtual:types' {
   const table: string
   export default table
 }
+/** The part of them that few dots need. */
+declare module 'virtual:types-rare' {
+  const table: string
+  export default table
+}
