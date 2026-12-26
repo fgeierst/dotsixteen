@@ -2,8 +2,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { parse } from 'acorn'
-import { makeTypes } from '../packages/dot/build/types.ts'
+import { makeTypes, splitTypes } from '../packages/dot/build/types.ts'
 import { engine } from '../packages/dot/src/types/engine.ts'
+import { tableOf } from '../packages/dot/src/types/table.ts'
 
 const { names } = engine(makeTypes(), parse)
 const at = (code, html) => names(code.replace('|', ''), code.indexOf('|'), { html })
@@ -102,6 +103,31 @@ test('has only names that can follow a dot', () => {
 
 test('comes to an end where types go in circles', () => {
   for (const code of ['let a = b, b = a; a.|', 'const f = () => f(); f().|', 'class A extends A {}\nnew A().|', 'const a = { get a() { return this.a } }; a.a.|', 'let x = []; x = [x]; x[0].|', 'const f = (g) => g(g); f(f).|']) assert.ok(Array.isArray(at(code)), code)
+})
+
+test('needs the rare part of the table only for what is rare', () => {
+  const { common, rare } = splitTypes(makeTypes())
+  const types = engine(common, parse)
+  const at = (code) => [types.names(code, code.length).length > 0, types.missing.size > 0]
+  for (const code of ['document.', 'document.querySelector("section").', 'document.querySelector("my-element").', 'document.querySelector("canvas").getContext("2d").', 'new AudioContext().createGain().', 'performance.', 'localStorage.', 'addEventListener("click", (e) => e.', 'const a = [1]; a.map(String).', 'class A extends HTMLElement { a() { this.', 'HTMLElement.', 'new Date().']) assert.deepEqual(at(code), [true, false], code)
+  for (const code of ['theirs.', 'theirs().a.', 'JSON.parse(a).', '(await (await fetch(a)).json()).']) assert.deepEqual(at(code), [false, false], code)
+  const svg = 'document.querySelector("circle").r.'
+  assert.deepEqual(at(svg), [false, true])
+  assert.deepEqual(at('new RTCPeerConnection().'), [false, true])
+  types.add(rare)
+  assert.deepEqual(at(svg), [true, false])
+  assert.deepEqual(at('new RTCPeerConnection().'), [true, false])
+})
+
+test('what is common has its bases and its events with it', () => {
+  // Without them its list would be cut short, and stay so.
+  const { common } = splitTypes(makeTypes())
+  const whole = tableOf(makeTypes()), part = tableOf(common)
+  for (const line of common.split('\n')) {
+    const name = /[.\w!]+/.exec(line)[0]
+    for (const base of part.face(name).bases) assert.ok(part.has(base.n), `${base.n} of ${name}`)
+    assert.equal(part.has(`${name}EventMap`), whole.has(`${name}EventMap`), name)
+  }
 })
 
 test('the table has the size it should', () => {

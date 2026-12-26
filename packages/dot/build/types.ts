@@ -1,4 +1,4 @@
-// Makes the table of the browser's own types, for src/types, from TypeScript's lib files: 52 kB instead of 3 MB.
+// Makes the table of the browser's own types, for src/types, from TypeScript's lib files: 45 kB instead of 3 MB.
 // One line per interface:  [*]Name<T,U>:Base,Base<T>;TYPE name name;TYPE name   (* = a global class: `new Name` gives Name)
 // `.Name;...` is the static side, `!;...` the globals. Types: s n b i y (primitives), Ref<A>, T[], [A,B], A|B, M[K], .Static,
 // {TYPE name;...}, functions <K:Map,E=Default>(param,param,*rest)result, overloads joined by &. Empty = not known.
@@ -20,6 +20,22 @@ type Context = { ns: string; tp: Map<string, string>; names?: string[]; lit?: bo
 type Members = Map<string, { t: string[]; old?: boolean }>
 // But its files know the newest of the browser. They come with its program, which is a package for each system.
 const LIB = path(dirname(createRequire(require.resolve('typescript/package.json')).resolve(`@typescript/typescript-${process.platform}-${process.arch}/package.json`)), 'lib')
+
+/** The areas of the browser that few dots use, by how the names of their interfaces start. */
+const RARE = [
+  'WebGL', 'ANGLE_', 'EXT_', 'KHR_', 'OES_', 'OVR_', 'WEBGL_', 'GPU', 'SVG', 'MathML', // Other graphics
+  'RTC', 'Media[CDKRS]', 'Video', 'Encoded', 'Audio(Data|Decoder|Encoder|Worklet)', 'InputDevice', 'CanvasCapture', 'Speech', 'VTT', 'TextTrack', 'Remote', // Media
+  'IDB', 'FileSystem', 'Cookie', 'Lock', 'Readable', 'Writable', 'Transform', 'WebTransport', // Data
+  'CryptoKey', 'Subtle', 'Authenticator', 'Credential', 'PublicKey', 'Password', 'Digital', 'Payment', 'Security', 'Trusted', // Safety
+  'MIDI', 'Serial', 'USB', 'Service', 'Push', 'Report', 'Navigat(ion|e)', 'Performance(?!EventMap)[A-Z]', 'LargestContentfulPaint', 'Shared', // The system
+  'CSS(?!Style|Grouping|Rule)[A-Z]', 'ViewTransition', 'FontFace(?!Source)', 'XPath(?!EvaluatorBase)', 'XSLT', // Styles and documents
+  'Temporal', 'Intl', 'WebAssembly', // The language
+]
+/** Two parts: the second is a file of its own, for when it is needed. See src/types/index.ts. */
+export const splitTypes = (table: string) => {
+  const isRare = new RegExp(`^\\W?(${RARE.join('|')})`), lines = table.split('\n')
+  return { common: lines.filter((l) => !isRare.test(l)).join('\n'), rare: lines.filter((l) => isRare.test(l)).join('\n') }
+}
 
 export function makeTypes(): string {
   const seen = new Set<string>(), files: TS.SourceFile[] = []
@@ -235,7 +251,7 @@ export function makeTypes(): string {
   const worksOut = (face: Face, key: string, type: string) => {
     const same = (f: Face, args: string[]) => f.m.has(key) ? f.tp.reduce((t, p, i) => t.replace(new RegExp(`\\b${p}\\b`, 'g'), args[i] ?? ''), f.m.get(key)!) === type : undefined
     return (face.n === '!' ? climb('Window', same) : above(face, same))
-      || face.n.endsWith('EventMap') && type === 'Event' || face.n === 'HTMLElementTagNameMap' && type === 'HTMLElement'
+      || face.n.endsWith('EventMap') && type === 'Event'
       || /^(add|remove)EventListener$/.test(key) && type === listener(`${face.n}EventMap`)
       || /^\.?WebGL2?RenderingContext/.test(face.n) && /^[A-Z][A-Z\dx_]+$/.test(key)
   }

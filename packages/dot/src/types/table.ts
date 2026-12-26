@@ -74,10 +74,18 @@ export const listener = (map: string) => `<K:${map}>(K,(${map}[K]))&(,(Event))`
 const constants = (name: string) => Object.keys((globalThis as unknown as Record<string, object | undefined>)[name] ?? {})
 export const tableOf = (text: string) => {
   const lines = new Map<string, string>(), cache = new Map<string, Face>(), types = new Map<string, Type>()
-  for (const l of text.split('\n')) lines.set(/^[*-]?([.\w!]+)/.exec(l)![1], l)
+  const add = (text: string) => { for (const l of text.split('\n')) lines.set(/^[*-]?([.\w!]+)/.exec(l)![1], l) }
+  add(text)
+  const missing = new Set<string>()
+  const has = (name: string) => {
+    if (lines.has(name)) return true
+    // A class can have only one of its sides here. Then there is no more of it.
+    if (/^\.?[A-Z]/.test(name) && !lines.has(name[0] === '.' ? name.slice(1) : '.' + name)) missing.add(name)
+    return false
+  }
   const face = (name: string) => {
     let f = cache.get(name)
-    if (!f && lines.has(name)) {
+    if (!f && has(name)) {
       const l = lines.get(name)!, end = l.indexOf(';')
       const [, ctor, , tp, bases] = /^([*-]?)([.\w!]+)(?:<([^>]*)>)?(?::(.*))?$/.exec(end < 0 ? l : l.slice(0, end))!
       const m = end < 0 ? new Map<string, string>() : groups(l.slice(end + 1))
@@ -88,5 +96,5 @@ export const tableOf = (text: string) => {
     return f
   }
   const type = (t: string) => { if (!types.has(t)) types.set(t, read(t)); return types.get(t)! }
-  return { face, type, has: (n: string) => lines.has(n), statics: () => [...lines.keys()].filter((n) => n[0] === '.' ? !n.includes('.', 1) : /^[*-]/.test(lines.get(n)!)).map((n) => n.replace('.', '')) }
+  return { add, missing, face, type, has, statics: () => [...lines.keys()].filter((n) => n[0] === '.' ? !n.includes('.', 1) : /^[*-]/.test(lines.get(n)!)).map((n) => n.replace('.', '')) }
 }

@@ -5,14 +5,14 @@ import { guardLoops, parsesModule, parsesScript } from './loops'
 import { packSaved, unpackSaved } from './saved'
 import { decodeSteps, encodeSteps } from './steps'
 
-// 63 kB, so not before the JS editor is used.
+// 35 kB, so not before the JS editor is used.
 let types: Promise<ReturnType<typeof import('./types').createTypes>> | undefined
 const loadTypes = () => (types ??= import('./types').then((m) => m.createTypes(parse)).catch((error) => {
   types = undefined // Offline, perhaps. The next word tries again.
   throw error
 }))
 /** The members of what stands before the dot at `offset`. None if its type is not known. */
-const membersAt = async ({ js, offset, html }: { js: string; offset: number; html: string }) => (await loadTypes()).names(js, offset, { html }).sort()
+const membersAt = async ({ js, offset, html }: { js: string; offset: number; html: string }) => (await (await loadTypes()).names(js, offset, { html })).sort()
 
 // 24 kB, so not before something is formatted.
 let formatter: Promise<typeof import('./format')> | undefined
