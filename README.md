@@ -65,6 +65,18 @@ npm run deploy   # build and upload to Cloudflare
 
 `dist/` works on any static host at the root of a domain.
 
+## Versions
+
+Every merge into `main` raises the minor number, and the dots show it at their end, such as v0.15. There are no patch numbers. Each version is a commit, `Version …`, with a tag:
+
+```sh
+npm version minor                             # raises the number, commits it and tags the commit
+git push --atomic --follow-tags origin main
+git tag -n --sort=v:refname                   # all versions, and what was new
+```
+
+The versions before the first `Version …` commit were tagged afterwards, and only for the bigger changes.
+
 ## Put a dot on another page
 
 `npm run build` also makes `dist/embed`: the `<dot-sixteen>` element, and a page for an `<iframe>`.

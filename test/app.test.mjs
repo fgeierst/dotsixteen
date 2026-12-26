@@ -1786,6 +1786,12 @@ describe('app', { concurrency: 6 }, () => {
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>one</p>')
   })
 
+  scenario('the dots show the version of the app', async (page) => {
+    const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+    await openDots(page)
+    assert.equal(await dots(page).locator('.version').textContent(), `v${version.split('.').slice(0, 2).join('.')}`)
+  })
+
   scenario('the theme follows the device, or is light or dark', async (page) => {
     const background = () => page.evaluate(() => getComputedStyle(document.querySelector('#app')).backgroundColor)
     const [LIGHT, DARK] = ['rgb(201, 204, 203)', 'rgb(18, 19, 20)']

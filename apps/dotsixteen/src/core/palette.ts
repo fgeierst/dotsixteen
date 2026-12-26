@@ -17,6 +17,7 @@ import { qrCode } from './qr'
 import { addReplay, canReplay, endReplay, playReplay } from './replay'
 import { applyTheme, currentTheme, type Theme } from './theme'
 import { watchSlowInteractions } from '@dotsixteen/dot/slow'
+import { version } from '../../../../package.json'
 
 /** All that the editors can do without at the start. */
 export function addExtras(app: App) {
@@ -594,7 +595,7 @@ function createEnd(app: () => App, close: () => void) {
     close()
     app().account()
   })
-  return element('div', { className: 'end' }, file, createThemeSelect(app), element('a', { href: GITHUB }, 'GitHub'), login, element('span', { className: 'sync', role: 'status' }))
+  return element('div', { className: 'end' }, file, createThemeSelect(app), element('a', { href: GITHUB }, 'GitHub'), element('span', { className: 'version' }, `v${version.replace(/\.0$/, '')}`), login, element('span', { className: 'sync', role: 'status' }))
 }
 
 function createThemeSelect(app: () => App) {
