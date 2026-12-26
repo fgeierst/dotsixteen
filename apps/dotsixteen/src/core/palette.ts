@@ -324,6 +324,15 @@ function arrange(parent: HTMLElement, children: HTMLElement[]) {
   })
 }
 
+/** A click outside closes it, also where the browser does not know closedby. The page behind gets no clicks either way. */
+function closeOutside(dialog: HTMLDialogElement) {
+  dialog.setAttribute('closedby', 'any')
+  if (!('closedBy' in HTMLDialogElement.prototype)) dialog.addEventListener('click', ({ target, clientX, clientY }) => {
+    const { left, right, top, bottom } = dialog.getBoundingClientRect()
+    if (target === dialog && (clientX < left || clientX > right || clientY < top || clientY > bottom)) dialog.close()
+  })
+}
+
 function createDots() {
   dress()
 
@@ -338,7 +347,7 @@ function createDots() {
   const known = new Map<string, HTMLElement>()
 
   const dialog = element('dialog', { id: 'dots', ariaLabel: 'Dots', tabIndex: -1 })
-  dialog.setAttribute('closedby', 'any')
+  closeOutside(dialog)
   const input = element('input', { id: 'palette-search', type: 'text', autocomplete: 'off', spellcheck: false, role: 'combobox', ariaAutoComplete: 'list', ariaExpanded: 'false' })
   input.setAttribute('aria-controls', 'palette-list')
   input.setAttribute('aria-describedby', 'palette-hint')
@@ -578,12 +587,6 @@ function createDots() {
   // A click in the list keeps the focus in the field.
   list.addEventListener('mousedown', (e) => e.preventDefault())
   list.addEventListener('click', (e) => choose(options.indexOf((e.target as Element).closest<HTMLElement>('[role=option]')!), e.ctrlKey || e.metaKey))
-  // Where the browser does not know closedby. The page behind gets no clicks either way.
-  if (!('closedBy' in HTMLDialogElement.prototype)) dialog.addEventListener('click', ({ target, clientX, clientY }) => {
-    const { right, top, bottom } = dialog.getBoundingClientRect()
-    // On a phone there is only the bar, below.
-    if (target === dialog && (clientX > right || clientY < top || clientY > bottom)) close()
-  })
   input.addEventListener('keydown', (e) => {
     if (e.isComposing) return
     const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]
@@ -601,7 +604,7 @@ function createDots() {
     input.value = kept ? left.query : query
     showTiles()
     // Gives the focus back to its button, which can take it back from here.
-    popover?.hidePopover()
+    more?.close()
     dialog.showModal()
     search(kept ? left.key : '')
     // On a touch screen the search would open the keyboard, over the pictures.
@@ -639,7 +642,7 @@ let toggle: ReturnType<typeof createDots> | undefined
 /** Opens the dots, or closes them if they are open. */
 export const toggleDots = (app: App, query: string, byKey: boolean) => (toggle ??= createDots())(app, query, byKey)
 
-let popover: HTMLElement | undefined
+let more: HTMLDialogElement | undefined
 let dressed = false
 /** Styles for the dots and what follows on copying, whichever is needed first. */
 function dress() {
@@ -656,20 +659,27 @@ export function offerMore(app: App, done: string) {
   const { session, tell, previewLink } = app
   const link = done.startsWith('Link') ? app.copiedLink() : ''
   // One of them was to copy something else. The focus stays where it is.
-  if (!link && popover?.matches(':popover-open')) {
-    popover.ariaLabel = popover.querySelector('h2')!.textContent = done
-    popover.querySelectorAll('.replays, p, .qr').forEach((el) => el.remove())
+  if (!link && more?.open) {
+    more.ariaLabel = more.querySelector('h2')!.textContent = done
+    more.querySelectorAll('.replays, .notes, .qr').forEach((el) => el.remove())
     return
   }
   dress()
-  popover?.remove()
+  // Closed first, so that the focus is back where the next one is to return it to.
+  more?.close()
+  more?.remove()
   const heading = element('h2', {}, done)
   const row = (path: string, title: string, run: () => unknown) => {
     const button = element('button', { type: 'button' }, icon(path), title)
     button.addEventListener('click', run)
     return button
   }
-  const close = () => popover!.hidePopover()
+  const dialog = more = element('dialog', { className: 'more', ariaLabel: done })
+  closeOutside(dialog)
+  const close = () => dialog.close()
+  // First, so that it gets the focus: a second Enter does no harm there, unlike on the switch.
+  const exit = element('button', { type: 'button', className: 'close', ariaLabel: 'Close', title: 'Close' }, icon(ICONS.close))
+  exit.addEventListener('click', close)
   // noopener: its own process, so a slow dot there does not slow down typing here.
   const result = element('a', { href: previewLink(), target: '_blank', rel: 'noopener', title: 'Follows your edits while this editor is open' }, icon(ICONS.out), 'Open result in a new tab')
   result.addEventListener('click', close)
@@ -690,9 +700,8 @@ export function offerMore(app: App, done: string) {
       app.account()
     })]),
   )
-  const notes = element('div')
-  popover = element('section', { className: 'more', popover: 'auto', ariaLabel: done }, element('div', {}, heading, notes), ways)
-  const parts = popover
+  const notes = element('div', { className: 'notes' })
+  dialog.append(element('div', {}, heading, exit, notes), ways)
   /** What there is to say about this link, and its code. */
   const describe = (link: string) => {
     const qr = qrCode(link)
@@ -702,21 +711,20 @@ export function offerMore(app: App, done: string) {
       app.linkedSteps() && !hasReplay(app) && 'They can also replay it.',
       !qr && `This link is too long for a QR code${isLonger ? ' with the replay' : ''}.${isLonger || app.isSignedIn() ? '' : ' Log in for a short one, which fits.'}`,
     ].filter((note) => !!note).map((note) => element('p', {}, note as string)))
-    parts.querySelector('.qr')?.remove()
+    dialog.querySelector('.qr')?.remove()
     if (qr) ways.before(qr)
   }
   if (link) describe(link)
   if (link && hasReplay(app)) notes.after(createSwitch(app, (done, link) => {
-    parts.ariaLabel = heading.textContent = done
+    dialog.ariaLabel = heading.textContent = done
     if (link) describe(link)
   }))
   const button = document.querySelector<HTMLElement>('.copy')!
-  // Tab moves on past its end. Then it would only be in the way.
-  popover.addEventListener('focusout', ({ relatedTarget }) => relatedTarget && relatedTarget !== button && !popover!.contains(relatedTarget as Node) && close())
-  // Not `toggle`: that comes after the focus is back on the button, which would be read out with the old name.
-  popover.addEventListener('beforetoggle', (e) => (button.ariaLabel = (e as ToggleEvent).newState === 'open' ? 'Copied' : 'Copy link'))
-  button.after(popover)
-  popover.showPopover()
+  // Not `close`: that comes after the focus is back on the button, which would be read out with the old name.
+  dialog.addEventListener('beforetoggle', (e) => (button.ariaLabel = (e as ToggleEvent).newState === 'open' ? 'Copied' : 'Copy link'))
+  // Not beside the button: with the result alone, the bar is not shown, and nothing in it.
+  document.querySelector('main')!.before(dialog)
+  dialog.showModal()
 }
 
 /** Whether the replay goes along. Copies the link again, at once: Safari only allows that on the click. */
