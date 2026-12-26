@@ -515,7 +515,10 @@ describe('app', { concurrency: 6 }, () => {
   }, { viewport })
 
   const pressed = (page) => page.locator('.code-sheet [aria-pressed=true]').evaluateAll((all) => all.map((b) => b.textContent))
-  const languages = async (page) => (await page.locator('.code-sheet textarea:visible').evaluateAll((all) => all.map((a) => a.closest('section').id))).join()
+  const languages = async (page) => {
+    await settled(page) // One that folds away shows for a moment longer.
+    return (await page.locator('.code-sheet textarea:visible').evaluateAll((all) => all.map((a) => a.closest('section').id))).join()
+  }
 
   for (const [device, viewport] of [['a desktop', { width: 1280, height: 800 }], ['a phone', { width: 390, height: 844 }]]) scenario(`shows one language or all, on ${device}`, async (page) => {
     const lines = Array.from({ length: 60 }, (_, i) => `/* ${i} */`).join('\n')
@@ -589,6 +592,7 @@ describe('app', { concurrency: 6 }, () => {
 
   for (const [device, width, height] of [['a phone', 390, 844], ['a tablet', 1180, 820]]) scenario(`on ${device} no field is so small that iOS zooms in, and the bar stays above the keyboard`, async (page) => {
     await editor(page, 'HTML').fill('<p>1</p>\n'.repeat(5))
+    await editor(page, 'HTML').blur() // While somebody types on a touch screen, the bar has no logo.
     await openDots(page)
     const small = await page.locator('input, textarea, select').evaluateAll((all) => all.filter((e) => parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => e.ariaLabel ?? e.outerHTML))
     assert.deepEqual(small, [])
