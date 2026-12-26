@@ -8,15 +8,26 @@
 /* The ring goes around the part that turns, or that is there to be grabbed. That one is over the code and the result:
    its halo keeps it apart from any dot. */
 .knob:focus-visible { outline: none; &::before { outline: 2px solid var(--text); outline-offset: 2px; } }
-[data-view='code'] [role='separator']:focus-visible {
-  outline: none;
-  z-index: 2;
-  &::after { background: var(--text); color: var(--text); }
-  &::before { content: ''; position: absolute; inset: 0; margin: auto; width: 2.75rem; height: 0.75rem; border-radius: 1rem; background: var(--case); outline: 2px solid var(--text); box-shadow: 0 0 0 4px var(--bg); }
-  [data-wide] &::before { inset: 0 -0.5rem; width: 0.75rem; height: 2.75rem; }
-  &:active::before { display: none; }
+[data-view='code'] [role='separator'] {
+  svg { pointer-events: none; }
+  /* Around the arrow it is to be clicked. */
+  &::before { content: ''; position: absolute; inset: 0 -0.5rem; margin: auto; width: 2rem; height: 1rem; border-radius: 1rem; cursor: pointer; }
+  [data-wide] &::before { width: 1rem; height: 2rem; }
+  [data-pulled] &::before { cursor: inherit; }
+  &:focus-visible {
+    outline: none;
+    z-index: 2;
+    &::before { background: var(--case); outline: 2px solid var(--text); box-shadow: 0 0 0 4px var(--bg); }
+  }
 }
 [data-view='result'] [role='separator']:focus-visible { outline-offset: 2px; box-shadow: 0 0 0 2px var(--bg), 0 0 0 6px var(--bg); }
+
+@media (forced-colors: active) { .app[data-view='result'] [role='separator'] { background: Canvas; } }
+/* Fingers may miss the arrow a little, on the side of the code: the other side belongs to the dot. */
+@media (any-pointer: coarse) {
+  [data-view='code'] [role='separator']::after { content: ''; position: absolute; inset: 0 0 -0.75rem; margin: auto; width: 4rem; }
+  [data-wide] [data-view='code'] [role='separator']::after { inset: 0 0 0 -0.75rem; width: auto; height: 4rem; }
+}
 
 /* While a file is dragged over the page. The result would keep the drop to itself. */
 [data-dropping] {
@@ -133,9 +144,11 @@
   /* While typing only that language has one: each costs the browser a little per key. */
   .code-sheet:focus-within section:not(:focus-within) { view-timeline: none; h2::before { display: none; } }
 
-  /* The divider spreads its dots. */
-  [role='separator']::after { transition: scale 0.3s var(--spring); }
-  [data-view='code'] [role='separator']:is(:hover, :active)::after { scale: 1.35; }
+  /* The arrow of the divider hops to where the code goes. */
+  [data-view='code'] [role='separator']:is(:hover, :focus-visible):not(:active) svg { animation: nudge 0.5s var(--spring); }
+  @keyframes nudge { 40% { translate: 0 2px; } }
+  [data-wide] [data-view='code'] [role='separator']:is(:hover, :focus-visible):not(:active) svg { animation-name: nudge-aside; }
+  @keyframes nudge-aside { 40% { translate: -2px; } }
   /* With the result alone its key hops once towards it: something is there to be pulled. */
   [data-view='result'] [role='separator'] { animation: peek 0.5s 0.3s var(--spring); }
   @keyframes peek { 40% { translate: 0 -0.3rem; } }
