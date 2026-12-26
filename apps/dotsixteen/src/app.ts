@@ -57,7 +57,10 @@ export function mount(host: HTMLElement, dot: Dot, foreign: boolean, notice: str
     if (name) tell(`Forked: this is now ${showTitle(name)}`)
   }
 
-  if (foreign) find('main').dataset.view = 'result'
+  if (foreign) {
+    find('main').dataset.view = 'result'
+    host.dataset.foreign = '' // The logo stays beside the way to the code.
+  }
   showTitle(dot.title)
   const layout = createLayout((place) => {
     for (const f of FIELDS) find(`#${f}-label`).ariaPressed = String(place === f)

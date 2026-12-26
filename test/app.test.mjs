@@ -419,32 +419,40 @@ describe('app', { concurrency: 6 }, () => {
     await page.waitForFunction(() => document.querySelector('[role=separator]').ariaValueNow === '20')
   })
 
-  for (const [viewport, hides, shows] of [[{ width: 1373, height: 733 }, 'left', 'right'], [{ width: 393, height: 851 }, 'down', 'up']]) scenario(`the arrow on the divider points to where the code goes, ${viewport.width}px wide`, async (page) => {
+  for (const [viewport, to] of [[{ width: 1373, height: 733 }, 'left'], [{ width: 393, height: 851 }, 'down']]) scenario(`the arrow on the divider points to where the code goes, ${viewport.width}px wide`, async (page) => {
     const divider = page.getByRole('separator')
-    /** By where its middle dot is, seen from the first and the last. */
-    const points = () => divider.locator('path').evaluate((path) => {
-      const [first, tip, last] = [[2, 2], [10, 8], [18, 2]].map(([x, y]) => new DOMPoint(x, y).matrixTransform(path.getScreenCTM()))
+    /** By where its tip is, seen from the two other corners. */
+    const points = await divider.locator('path').evaluate((path) => {
+      const [first, tip, last] = [[1, 1], [7, 7], [13, 1]].map(([x, y]) => new DOMPoint(x, y).matrixTransform(path.getScreenCTM()))
       const [x, y] = [tip.x - (first.x + last.x) / 2, tip.y - (first.y + last.y) / 2]
       return Math.abs(x) > Math.abs(y) ? (x < 0 ? 'left' : 'right') : y < 0 ? 'up' : 'down'
     })
-    assert.equal(await points(), hides)
-    const at = await divider.evaluate((e) => {
-      const [strip, arrow, key] = [e.getBoundingClientRect(), e.querySelector('svg').getBoundingClientRect(), getComputedStyle(e, '::before')]
-      const middle = (from, size) => parseFloat(from) + parseFloat(size) / 2
-      return {
-        arrow: [middle(arrow.x - strip.x, arrow.width), middle(arrow.y - strip.y, arrow.height)],
-        key: [middle(key.left, key.width) + parseFloat(key.marginLeft), middle(key.top, key.height) + parseFloat(key.marginTop)],
-        strip: [strip.x, strip.y],
-        cursor: getComputedStyle(e).cursor,
-      }
-    })
-    assert.deepEqual(at.arrow, at.key, 'in the middle of its key')
-    assert.ok(at.strip.every(Number.isInteger), 'on whole pixels')
-    assert.equal(at.cursor, hides === 'left' ? 'col-resize' : 'row-resize', 'the strip is to be dragged')
+    assert.equal(points, to)
+    const [strip, arrow] = await divider.evaluate((e) => [e, e.querySelector('svg')].map((e) => e.getBoundingClientRect().toJSON()))
+    const middle = ({ x, y, width, height }) => [x + width / 2, y + height / 2]
+    assert.ok(middle(arrow).every((at, i) => Math.abs(at - middle(strip)[i]) < 0.01), 'in the middle')
+    assert.ok(Number.isInteger(strip.x) && Number.isInteger(strip.y), 'on whole pixels')
     // Comes with knob.css.
     await page.waitForFunction(() => getComputedStyle(document.querySelector('[role=separator]'), '::before').cursor === 'pointer')
+    assert.equal(await divider.evaluate((e) => getComputedStyle(e).cursor), to === 'left' ? 'col-resize' : 'row-resize', 'beside the arrow it is to be dragged')
+  }, { viewport })
+
+  for (const viewport of [{ width: 1280, height: 720 }, { width: 390, height: 844 }]) scenario(`View source is at the bottom, with the logo only for a dot from a link, ${viewport.width}px wide`, async (page) => {
+    const [logo, key] = [page.getByRole('button', { name: 'dotsixteen, dots' }), page.getByRole('separator', { name: 'View source' })]
+    await makeDot(page, 'Mine', '<p>1</p>')
     await tapDivider(page)
-    assert.equal(await points(), shows)
+    const bottom = async (place) => place.boundingBox().then((b) => viewport.height - b.y - b.height)
+    assert.equal(await bottom(key), 16)
+    assert.equal(await logo.isVisible(), false)
+    await page.evaluate(() => localStorage.clear())
+    await page.reload()
+    await key.waitFor()
+    assert.deepEqual([await bottom(key), await bottom(logo)], [8, 8])
+    // The dots leave both in sight, with the key to close them in place of the logo.
+    const at = await logo.boundingBox()
+    await openDots(page)
+    assert.deepEqual(await dots(page).locator('.close').boundingBox(), at)
+    assert.ok((await dots(page).boundingBox()).y === 0)
   }, { viewport })
 
   scenario('showing all languages again does not cut off the first one', async (page) => {
@@ -533,7 +541,10 @@ describe('app', { concurrency: 6 }, () => {
   }, { viewport })
 
   const pressed = (page) => page.locator('.code-sheet [aria-pressed=true]').evaluateAll((all) => all.map((b) => b.textContent))
-  const languages = async (page) => (await page.locator('.code-sheet textarea:visible').evaluateAll((all) => all.map((a) => a.closest('section').id))).join()
+  const languages = async (page) => {
+    await settled(page) // One that folds away shows for a moment longer.
+    return (await page.locator('.code-sheet textarea:visible').evaluateAll((all) => all.map((a) => a.closest('section').id))).join()
+  }
 
   for (const [device, viewport] of [['a desktop', { width: 1280, height: 800 }], ['a phone', { width: 390, height: 844 }]]) scenario(`shows one language or all, on ${device}`, async (page) => {
     const lines = Array.from({ length: 60 }, (_, i) => `/* ${i} */`).join('\n')
@@ -560,6 +571,17 @@ describe('app', { concurrency: 6 }, () => {
     await tapDivider(page)
     assert.deepEqual(await at(), ['html', 'HTML'], 'it gives back what was there')
   }, { viewport })
+
+  scenario('only the name in a heading folds, not the rest of its row', async (page) => {
+    const row = await page.locator('#css h2').boundingBox()
+    const name = await page.locator('#css-label').boundingBox()
+    for (const x of [row.x + row.width / 2, row.x + row.width - 20, name.x - 6]) {
+      await page.mouse.click(x, row.y + row.height / 2)
+      assert.equal(await languages(page), 'html,css,js,md', `at ${x}`)
+    }
+    await page.mouse.click(name.x + name.width / 2, row.y + row.height / 2)
+    assert.equal(await languages(page), 'css')
+  })
 
   scenario('a language that is not shown comes back when it is needed', async (page) => {
     await editor(page, 'JS').fill('let a')
@@ -607,6 +629,7 @@ describe('app', { concurrency: 6 }, () => {
 
   for (const [device, width, height] of [['a phone', 390, 844], ['a tablet', 1180, 820]]) scenario(`on ${device} no field is so small that iOS zooms in, and the bar stays above the keyboard`, async (page) => {
     await editor(page, 'HTML').fill('<p>1</p>\n'.repeat(5))
+    await editor(page, 'HTML').blur() // While somebody types on a touch screen, the bar has no logo.
     await openDots(page)
     const small = await page.locator('input, textarea, select').evaluateAll((all) => all.filter((e) => parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => e.ariaLabel ?? e.outerHTML))
     assert.deepEqual(small, [])
@@ -1266,7 +1289,8 @@ describe('app', { concurrency: 6 }, () => {
     await list.getByRole('option', { name: 'date', exact: true }).tap()
     assert.equal(await editor(page, 'HTML').inputValue(), '<input type="date">')
     await list.waitFor({ state: 'hidden' })
-    assert.equal(await page.evaluate(() => document.activeElement.tagName), 'BODY')
+    // The browser tells the app a moment after the list is gone.
+    await page.waitForFunction(() => document.activeElement === document.body, null, { timeout: 2000 })
   }, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
   scenario('with a finger, a number goes on the knob and the keyboard stays closed', async (page) => {
@@ -1511,11 +1535,17 @@ describe('app', { concurrency: 6 }, () => {
       const other = await stranger.newPage()
       await other.goto(page.url())
       await result(other).getByText('look').waitFor()
-      await other.getByText('From a link').waitFor()
+      const [logo, key] = [other.getByRole('button', { name: 'dotsixteen, dots' }), other.getByRole('separator', { name: 'View source' })]
+      const place = await logo.boundingBox()
+      const { x, y } = await key.boundingBox()
+      assert.ok(y === place.y && x - place.x - place.width === 8, 'the logo, and the key beside it')
+      assert.equal(await other.locator('.status').isVisible(), false)
       assert.equal(await editor(other, 'HTML').count(), 0)
       assert.equal(await other.evaluate(() => document.activeElement.tagName), 'BODY')
       assert.equal(await other.evaluate(() => Object.keys(localStorage).join()), '', 'looking keeps nothing')
       await tapDivider(other)
+      assert.ok((await logo.boundingBox()).x === place.x && (await logo.boundingBox()).y < place.y, 'the logo is above the code')
+      await other.getByText('From a link').waitFor()
       await editor(other, 'HTML').fill('<p>mine</p>')
       await other.getByText('Your copy').waitFor()
       await saved(other)
@@ -1780,6 +1810,12 @@ describe('app', { concurrency: 6 }, () => {
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>two</p>')
     await undo(page)
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>one</p>')
+  })
+
+  scenario('the dots show the version of the app', async (page) => {
+    const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+    await openDots(page)
+    assert.equal(await dots(page).locator('.version').textContent(), `v${version.split('.').slice(0, 2).join('.')}`)
   })
 
   scenario('the theme follows the device, or is light or dark', async (page) => {

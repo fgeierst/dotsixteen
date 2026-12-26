@@ -20,7 +20,10 @@
   overscroll-behavior: contain;
   &[open] { display: flex; flex-direction: column; }
   &::backdrop { background: none; }
-  :where([data-wide]) & { inset: 4rem auto 0 0; width: max(var(--wide-min), var(--wide)); }
+  :where([data-wide]) & { inset: 4rem auto 0 0; }
+  /* With the result alone, what there is of the bar is at the bottom. */
+  :where([data-wide][data-alone]) & { inset: 0 auto 4rem 0; }
+  :where([data-wide]) & { width: max(var(--wide-min), var(--wide)); }
   @media (max-height: 26rem) { inset-block: 0; }
 }
 #dots h1 { position: absolute; clip-path: inset(50%); }
@@ -40,10 +43,10 @@
 /* In place of the logo, which cannot be pressed while the dialog is open. Where there is no logo in sight, it stays
    beside the search. */
 @media (min-height: 26.01rem) {
-  #dots:not(:has(~ main[data-view='result'])) {
+  :not([data-alone]:not([data-foreign])) > #dots {
     search { grid-template-columns: minmax(0, 1fr); label { grid-column: 1; } }
     .close { position: absolute; left: 0.5rem; bottom: -3.5rem; padding: 0; }
-    :where([data-wide]) & .close { top: -3.5rem; bottom: auto; }
+    :where([data-wide]:not([data-alone])) & .close { top: -3.5rem; bottom: auto; }
   }
 }
 /* A row: one of several. Its ring stays inside, because these clip. */
@@ -107,6 +110,7 @@
   select { border: 0; background: none; font: inherit; cursor: pointer; @media (any-pointer: coarse) { font-size: max(1rem, 16px); } }
   option { background: var(--panel); }
   .login { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .version { color: var(--muted); }
   .sync:empty { display: none; }
 }
 

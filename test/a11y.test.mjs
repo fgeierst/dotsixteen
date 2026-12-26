@@ -25,10 +25,9 @@ async function whereAmI(page) {
       const { outlineStyle, outlineWidth } = e ? getComputedStyle(e, part) : {}
       return outlineStyle && outlineStyle !== 'none' && parseFloat(outlineWidth) >= 1
     })
-    // An editor has no frame, but its text cursor and a bar at its side.
+    // An editor has no frame, but its text cursor.
     const cursor = el.matches('.code textarea, #dots input') && getComputedStyle(el).caretColor
-    const bar = !el.matches('.code textarea') || getComputedStyle(el.closest('section > div'), '::before').width === '4px'
-    const marked = outlined || (cursor && bar && !/^rgba\(.*, 0\)$/.test(cursor))
+    const marked = outlined || (cursor && !/^rgba\(.*, 0\)$/.test(cursor))
     if (!marked) problems.push('no focus indicator')
     return { name, problems }
   })
@@ -136,7 +135,7 @@ const VIEWS = {
     await makeDot(page, 'Shared', '<p>1</p>')
     await page.evaluate(() => localStorage.clear())
     await page.reload()
-    await page.getByText('From a link').waitFor()
+    await page.getByRole('separator', { name: 'View source' }).waitFor()
   },
   'the help for an on-screen keyboard': async (page) => {
     await editor(page, 'CSS').focus()
@@ -439,7 +438,7 @@ describe('accessibility', { concurrency: 4 }, () => {
       const divider = page.getByRole('separator')
       const says = () => divider.evaluate((e) => [document.querySelector('main').dataset.view, e.ariaValueNow, e.ariaValueText])
       await divider.focus()
-      assert.equal(await keys(page, 'Enter'), 'Show code', 'the focus stays')
+      assert.equal(await keys(page, 'Enter'), 'View source', 'the focus stays')
       assert.deepEqual(await says(), ['result', '0', 'Result alone'])
       assert.deepEqual(await spoken(page), [], 'the divider says it itself')
       await keys(page, 'ArrowLeft')
@@ -787,11 +786,10 @@ describe('accessibility', { concurrency: 4 }, () => {
       const style = (locator, name) => locator.evaluate((e, name) => getComputedStyle(e)[name], name)
       const [ground] = [await style(page.locator('body'), 'backgroundColor')]
       assert.notEqual(await style(page.getByRole('separator').locator('path'), 'stroke'), ground, 'the arrow')
-      assert.notEqual(await page.getByRole('separator').evaluate((e) => getComputedStyle(e, '::before').borderTopColor), ground, 'its key has an edge')
       // The colors come with knob.css.
       await page.locator('.readout').waitFor({ state: 'attached' })
       await tapDivider(page)
-      assert.notEqual(await style(page.getByRole('separator').locator('path'), 'stroke'), await style(page.getByRole('separator'), 'backgroundColor'), 'the arrow of Show code')
+      assert.notEqual(await style(page.getByRole('separator'), 'color'), await style(page.getByRole('separator'), 'backgroundColor'), 'View source')
       await tapDivider(page)
       await editor(page, 'HTML').focus()
       await keyboard(page, 200)

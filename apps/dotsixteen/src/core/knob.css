@@ -8,21 +8,25 @@
 /* The ring goes around the part that turns, or that is there to be grabbed. That one is over the code and the result:
    its halo keeps it apart from any dot. */
 .knob:focus-visible { outline: none; &::before { outline: 2px solid var(--text); outline-offset: 2px; } }
-[data-view='code'] [role='separator']:focus-visible {
-  outline: none;
-  z-index: 2;
-  &::before { outline: 2px solid var(--text); box-shadow: 0 0 0 4px var(--bg); }
+[data-view='code'] [role='separator'] {
+  svg { pointer-events: none; }
+  /* Around the arrow it is to be clicked. */
+  &::before { content: ''; position: absolute; inset: 0 -0.5rem; margin: auto; width: 2rem; height: 1rem; border-radius: 1rem; cursor: pointer; }
+  [data-wide] &::before { width: 1rem; height: 2rem; }
+  [data-pulled] &::before { cursor: inherit; }
+  &:focus-visible {
+    outline: none;
+    z-index: 2;
+    &::before { background: var(--case); outline: 2px solid var(--text); box-shadow: 0 0 0 4px var(--bg); }
+  }
 }
 [data-view='result'] [role='separator']:focus-visible { outline-offset: 2px; box-shadow: 0 0 0 2px var(--bg), 0 0 0 6px var(--bg); }
 
-/* The key on the divider goes down like the others. */
-[data-view='code'] [role='separator']:active { &::before, svg { translate: 0 2px; } &::before { box-shadow: 0 1px var(--edge); } }
-#app:not([data-pulled]) [role='separator']::before { cursor: pointer; }
 @media (forced-colors: active) { .app[data-view='result'] [role='separator'] { background: Canvas; } }
-/* Fingers may miss the key a little, on the side of the code: the other side belongs to the dot. */
+/* Fingers may miss the arrow a little, on the side of the code: the other side belongs to the dot. */
 @media (any-pointer: coarse) {
-  [data-view='code'] [role='separator']::after { content: ''; position: absolute; inset: 0 0 -0.5rem; margin: auto; width: 4rem; }
-  [data-wide] [data-view='code'] [role='separator']::after { inset: 0 0 0 -0.5rem; width: auto; height: 4rem; }
+  [data-view='code'] [role='separator']::after { content: ''; position: absolute; inset: 0 0 -0.75rem; margin: auto; width: 4rem; }
+  [data-wide] [data-view='code'] [role='separator']::after { inset: 0 0 0 -0.75rem; width: auto; height: 4rem; }
 }
 
 /* While a file is dragged over the page. The result would keep the drop to itself. */
@@ -71,7 +75,10 @@
 /* In the first row it reaches over the heading, which would cover it. */
 .patch[data-top] { z-index: 3; }
 [data-folded] + .patch { display: none; }
+.knob { user-select: none; touch-action: none; cursor: grab; }
+:where(.knob)::before { rotate: var(--turn, 0deg); }
 .knob:active { cursor: grabbing; }
+.key:not([aria-disabled='true']):active { translate: 0 2px; box-shadow: 0 1px var(--edge); }
 
 @media (hover: hover) {
   .key:not([aria-disabled='true']):hover { background: color-mix(in srgb, var(--key), var(--text) 8%); }
@@ -100,7 +107,7 @@
 @media (max-width: 40rem) { .readout { gap: 0.5rem; svg { height: 1rem; } } }
 
 @media (prefers-reduced-motion: no-preference) {
-  .key, .knob::before, .code-sheet button::before { transition: 0.3s var(--spring); transition-property: translate, box-shadow, rotate, scale, background-color, border-color; }
+  .key, .knob::before, .code-sheet h2::after { transition: 0.3s var(--spring); transition-property: translate, box-shadow, rotate, scale, background-color, border-color; }
   .key:active { transition-duration: 0.05s; }
   /* The first edit makes it available. It does not move then: that would be drawn while someone types. */
   .play:not(:hover, :focus-visible, :active) { transition-property: background-color; }

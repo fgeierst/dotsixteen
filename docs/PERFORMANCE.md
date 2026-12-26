@@ -36,7 +36,7 @@ What we tried, one at a time:
 - **Short edits are typed by the browser** (`packages/dot/src/editor/splice.ts`), with `execCommand`. After `setRangeText()` Chrome lays out all of the text again. The result is compared with what it should be, because browsers have their own ideas: Chrome deletes only whole emoji. The fuzz test found that.
 - **The height of an editor is set directly.** It was a custom property, which all of the text inherited, so each new line gave 8,000 nodes a new style.
 - **How old a dot is, without `Intl.RelativeTimeFormat`.** Its first use took about 45 ms. Keeping the formatter did not help, because it is the first one that is slow.
-- **The play key does not move when the first edit makes it available**, and the bar beside the language you type in does without `:has()`. Together they cost 19 style updates and 34 paints in the first 16 key presses.
+- **The play key does not move when the first edit makes it available**, and no `:has()` looks for the language you type in. Together they cost 19 style updates and 34 paints in the first 16 key presses.
 - **Not kept: adding the styles of the dots ahead of time.** -5%, but between -14 and +7%, so noise.
 
 What is left is mostly the browser's own work.

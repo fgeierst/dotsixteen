@@ -17,6 +17,7 @@ import { qrCode } from './qr'
 import { addReplay, canReplay, endReplay, playReplay } from './replay'
 import { applyTheme, currentTheme, type Theme } from './theme'
 import { watchSlowInteractions } from '@dotsixteen/dot/slow'
+import { version } from '../../../../package.json'
 
 /** All that the editors can do without at the start. */
 export function addExtras(app: App) {
@@ -215,11 +216,9 @@ const switchTheme = ({ transition, tintAsApp }: App, to: Theme) => transition('t
   tintAsApp()
 })
 
-/** To a new dot. A link, because the session saves the last edits before one is followed. */
-function leave({ session }: App) {
-  const a = element('a', { href: './' })
-  a.addEventListener('click', session.leave)
-  a.click()
+/** To a new dot. Saves the last edits first, and stays if they do not fit. */
+async function leave({ session }: App) {
+  if (await session.saveAll()) location.href = './'
 }
 
 /** Goes on in a new dot. Back returns to this one: its link is still in the history of the tab. */
@@ -596,7 +595,7 @@ function createEnd(app: () => App, close: () => void) {
     close()
     app().account()
   })
-  return element('div', { className: 'end' }, file, createThemeSelect(app), element('a', { href: GITHUB }, 'GitHub'), login, element('span', { className: 'sync', role: 'status' }))
+  return element('div', { className: 'end' }, file, createThemeSelect(app), element('a', { href: GITHUB }, 'GitHub'), element('span', { className: 'version' }, `v${version.replace(/\.0$/, '')}`), login, element('span', { className: 'sync', role: 'status' }))
 }
 
 function createThemeSelect(app: () => App) {

@@ -55,7 +55,7 @@ input, button {
 button { cursor: pointer; }
 svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
-/* It goes down when pressed. Its border shows where high contrast drops backgrounds. */
+/* It goes down when pressed, see knob.css. Its border shows where high contrast drops backgrounds. */
 .key {
   display: grid;
   place-items: center;
@@ -68,7 +68,6 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   box-shadow: 0 3px var(--edge);
   color: var(--text);
   text-decoration: none;
-  &:active { translate: 0 2px; box-shadow: 0 1px var(--edge); }
   /* Already down. */
   &[aria-disabled='true'] { translate: 0 3px; box-shadow: none; svg { opacity: 0.35; } }
   svg { width: 1.25rem; }
@@ -94,45 +93,27 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .app .preview[data-focused]::after { content: ''; position: absolute; inset: 0; z-index: 2; outline: 2px solid var(--text); outline-offset: -2px; box-shadow: inset 0 0 0 4px var(--bg); pointer-events: none; }
 .blank { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; color: var(--muted); color-scheme: light; pointer-events: none; }
 
-/* A strip to drag, with a key on it to click. The arrow on the key says where the code goes. */
+/* Dragged, it resizes. Clicked, it hides the code, to where its arrow points. */
 [role='separator'] {
-  flex: 0 0 1.25rem;
+  flex: 0 0 1rem;
   position: relative;
   background: var(--case);
   touch-action: none;
   cursor: row-resize;
-  /* Centered by margins because Safari does not stretch the row of a grid in here. Sizes are even, so that the dots are sharp. */
-  &::before, svg { position: absolute; inset: 1px 0 5px; margin: auto; }
-  &::before {
-    content: '';
-    box-sizing: border-box;
-    width: 3rem;
-    height: 0.875rem;
-    border: 1px solid #0000;
-    border-radius: 0.25rem;
-    background: var(--key);
-    box-shadow: 0 3px var(--edge);
-  }
-  svg { width: 1.25rem; stroke-width: 4; pointer-events: none; }
+  /* Centered by margins because Safari does not stretch the row of a grid in here. All even, so that it is sharp. */
+  svg { position: absolute; inset: 0 -0.5rem; margin: auto; width: 0.875rem; height: 0.5rem; fill: currentColor; }
 }
 
 /* `data-wide` is set by layout.ts: a media query would take the page above an on-screen keyboard for a wide window. */
-#app[data-wide] { display: grid; grid-template: auto minmax(0, 1fr) / max(var(--wide-min), var(--wide)) 1rem minmax(0, 1fr); }
+#app[data-wide] { display: grid; grid-template: auto minmax(0, 1fr) / max(var(--wide-min), var(--wide)) 0.75rem minmax(0, 1fr); }
 /* Pulled over the code, the result covers it, and nothing in there moves. */
-#app[data-wide][data-pulled] { grid-template-columns: var(--wide) 1rem minmax(0, 1fr); }
+#app[data-wide][data-pulled] { grid-template-columns: var(--wide) 0.75rem minmax(0, 1fr); }
 :where([data-wide]) {
   .sheet, .bar { min-width: var(--wide-min); }
   .preview, [role='separator'] { z-index: 1; }
   .app { grid-area: 1 / 1 / -1 / -1; display: grid; grid-template: subgrid / subgrid; }
   .sheet { grid-area: 2 / 1; }
-  [role='separator'] {
-    grid-area: 1 / 2 / -1;
-    cursor: col-resize;
-    /* The arrow is wider than the strip until it is turned: without room, margins do not center it. */
-    &::before, svg { inset: 0 -0.5rem; }
-    &::before { width: 0.875rem; height: 3rem; }
-    svg { rotate: 90deg; }
-  }
+  [role='separator'] { grid-area: 1 / 2 / -1; cursor: col-resize; svg { rotate: 90deg; } }
   .app .preview { grid-area: 1 / 3 / -1; }
   .bar { grid-area: 1 / 1; }
 }
@@ -142,36 +123,28 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   /* The way back to the code floats over the dot, which can have any color: hence the ring. */
   [role='separator'] {
     position: absolute;
-    right: 1rem;
-    bottom: 1rem;
-    z-index: 2;
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
+    inset: auto 1rem 1rem auto;
+    z-index: 3;
     padding: 0.8125rem 0.75rem;
     border: 1px solid #0000;
     border-radius: 0.5rem;
     background: var(--text);
     box-shadow: 0 0 0 2px var(--bg);
     color: var(--bg);
-    font-size: 0.875rem;
-    line-height: 1.25rem;
     white-space: nowrap;
     cursor: pointer;
-    &::before { content: none; }
-    &::after { content: 'Show code' / ''; }
-    /* Now the arrow says where the code comes from. */
-    svg { position: static; margin: 0; rotate: 180deg; }
+    &::after { content: attr(aria-label) / ''; }
+    svg { display: none; }
   }
   :where([data-wide]) & {
     grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     /* On the side that the code comes from. */
-    [role='separator'] { grid-area: auto; right: auto; left: 1rem; svg { rotate: -90deg; } }
+    [role='separator'] { grid-area: auto; inset: auto auto 1rem 1rem; }
     .preview { grid-area: 1 / 1; }
   }
 }
 /* The result has the page to itself, with the divider as a key on top to pull the code back.
-   The display stays if it has something to say, as that a dot is from a link: else a dot could pose as a site of its own.
+   The display stays if it has something to say.
    By an attribute on #app, because the bar can come before it or after it, see layout.ts. */
 #app[data-alone] > .bar {
   position: absolute;
@@ -180,8 +153,20 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   /* Beside the key. */
   width: min(100% - 10rem, 16rem);
   border-radius: 0 0.5rem 0 0;
-  &:has(.status[hidden]), .logo, .knob, .play, .copy { display: none; }
+  &:has(.status[hidden]):not([data-foreign] > *), .logo:not([data-foreign] *), .knob, .play, .copy { display: none; }
   :where([data-wide]) > & { inset: 0 auto auto 0; width: 16rem; min-width: 0; border-radius: 0 0 0.5rem; }
+}
+/* A dot from a link: the logo at the bottom, and the key beside it. They stay, else a dot could pose as a site of its own. */
+#app[data-alone][data-foreign] {
+  > .bar {
+    inset: auto auto 0 0;
+    /* Problems have a row of their own. */
+    flex-wrap: wrap-reverse;
+    width: 12rem;
+    border-radius: 0 0.5rem 0 0;
+    .screen { flex-basis: 100%; &:not(:has([data-problem])) { display: none; } }
+  }
+  [role='separator'] { inset: auto auto 0.5rem 4rem; }
 }
 
 /* One sheet, read from top to bottom. Each editor has a set height, so a key press never lays out the others. */
@@ -195,35 +180,31 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   scroll-padding: 3rem 0 1.5rem;
   section { position: relative; }
   section ~ section { border-top: 0.5rem solid var(--case); }
-  /* You type here. It is as high as the section, which is what it is placed in. Not with :has(): the browser would look again on each key press. */
-  section > div:focus-within::before { content: ''; position: absolute; inset: 0 auto 0 0; z-index: 3; width: 0.25rem; background: var(--text); @media (forced-colors: active) { background: Highlight; } }
   h2 {
     display: flex;
     align-items: center;
     position: sticky;
     top: 0;
     z-index: 2;
+    padding-left: 1rem;
     background: var(--bg);
     font-weight: 400;
+    /* Its lamp: on when its code shows. */
+    &::after { content: ''; order: -1; width: 0.5rem; height: 0.5rem; border: 2px solid var(--lamp); border-radius: 50%; background: var(--lamp); }
+    /* Only as wide as the name: the rest of the row does nothing. */
     button {
-      flex: 1;
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
       height: 3rem;
-      padding: 0 1rem;
+      padding: 0 0.75rem;
       border-radius: 0.75rem;
       text-transform: lowercase;
-      /* It shows 4px in from the edges, but can be pressed up to them. */
+      /* It shows in from the edges, but can be pressed up to them. */
       &:focus-visible { outline-offset: -0.375rem; }
-      /* Its lamp: on when its code shows. */
-      &::before { content: ''; width: 0.5rem; height: 0.5rem; border: 2px solid var(--lamp); border-radius: 50%; background: var(--lamp); }
     }
   }
   section > div { display: grid; grid-template-rows: minmax(0, 1fr); overflow: clip; }
   [data-folded] {
     > div { grid-template-rows: minmax(0, 0fr); visibility: hidden; }
-    button::before { border-color: var(--muted); background: none; }
+    h2::after { border-color: var(--muted); background: none; }
   }
   /* So that the last language can go up too. */
   &::after { content: ''; display: block; height: 45%; }
@@ -251,10 +232,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   height: 3rem;
   font-size: 0.75rem;
   line-height: 1rem;
-  user-select: none;
-  touch-action: none;
-  cursor: grab;
-  &::before { content: ''; width: 1.75rem; height: 1.75rem; border: 1px solid #0000; border-radius: 50%; background: radial-gradient(circle at 50% 18%, var(--text) 9%, #0000 11%) var(--key); rotate: var(--turn, 0deg); }
+  &::before { content: ''; width: 1.75rem; height: 1.75rem; border: 1px solid #0000; border-radius: 50%; background: radial-gradient(circle at 50% 18%, var(--text) 9%, #0000 11%) var(--key); }
 }
 /* Belongs to the knob. Without steps it keeps its place, so that the first edit moves nothing. */
 .play {
