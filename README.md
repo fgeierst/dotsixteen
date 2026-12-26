@@ -175,7 +175,7 @@ A failure prints the smallest case it found and the command that replays it (`SE
 
 ## How it works
 
-- **The code** is one sheet that scrolls from HTML to CSS to JS. A click on a heading folds the other two away, and a second one brings them back. Pull the divider all the way over the code, or tap it, and the result has the page to itself; the divider is then a key that floats over it, “Show code”: tap or pull it, and the code is back. With the keyboard, Enter on the divider does the same.
+- **The code** is one sheet that scrolls from HTML to CSS to JS. A click on the name of a language folds the other two away, and a second one brings them back. Pull the divider all the way over the code, or tap it, and the result has the page to itself; the divider is then a key that floats over it, “Show code”: tap or pull it, and the code is back. With the keyboard, Enter on the divider does the same.
 - **The arrow keys** go through the languages as if they were one text: ↓ in the last line leads to the first line of the next language, and from the very bottom back to the top. ↑ does the reverse. Languages that are folded away are left out.
 - **Long lines** go on in the next row, so the code never scrolls sideways.
 - **The time knob** is undo and redo: turn it left or right, or use the arrow keys. A click undoes one step.

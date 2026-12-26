@@ -543,6 +543,17 @@ describe('app', { concurrency: 6 }, () => {
     assert.deepEqual(await at(), ['html', 'HTML'], 'it gives back what was there')
   }, { viewport })
 
+  scenario('only the name in a heading folds, not the rest of its row', async (page) => {
+    const row = await page.locator('#css h2').boundingBox()
+    const name = await page.locator('#css-label').boundingBox()
+    for (const x of [row.x + row.width / 2, row.x + row.width - 20, name.x - 6]) {
+      await page.mouse.click(x, row.y + row.height / 2)
+      assert.equal(await languages(page), 'html,css,js,md', `at ${x}`)
+    }
+    await page.mouse.click(name.x + name.width / 2, row.y + row.height / 2)
+    assert.equal(await languages(page), 'css')
+  })
+
   scenario('a language that is not shown comes back when it is needed', async (page) => {
     await editor(page, 'JS').fill('let a')
     await editor(page, 'HTML').fill('<p>1</p>')
