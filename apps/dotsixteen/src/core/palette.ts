@@ -1,16 +1,14 @@
-// The dots: the recent ones and the recent commands, and one search through them, their code, all commands and MDN, or
-// only commands after a ">", or only MDN after a "?". In a modal dialog, so the browser keeps the page behind it as it is, takes
+// The dots: the recent ones and the recent commands, and one search through them, their code and all commands, or
+// only commands after a ">". In a modal dialog, so the browser keeps the page behind it as it is, takes
 // Escape and Back, and returns the focus. The search is a combobox: the focus stays in the field.
 // Also what is offered after copying the link, because those are commands too.
 import type { App } from './commands'
-import type { Dot, Field } from '@dotsixteen/dot/dot'
+import type { Dot } from '@dotsixteen/dot/dot'
 import { element, icon, style, text } from './element'
 import { showErrors } from './errors'
 import { copyMarkdown, openFile, pickFile, saveHtml } from './files'
 import { addFormatting, formatCode } from './formatting'
 import { helpTyping } from './keyboard'
-import { lookUp, type Word } from './lookup'
-import { areaOf, pageUrl, searchPages } from './mdn'
 import { addKnobs } from './knob'
 import { keepOffline } from './offline'
 import { addOptions } from './options'
@@ -28,7 +26,6 @@ export function addExtras(app: App) {
   addOptions(app)
   addFormatting(app, endReplay)
   helpTyping(app)
-  followCaret()
   showErrors(app)
   watchSlowInteractions()
   keepOffline()
@@ -44,10 +41,8 @@ type Item = {
   title: string
   /** Finds it again when the list changes. The title, if missing. */
   key?: string
-  /** Of a command or a page of MDN. Dots have a picture. */
+  /** Of a command. Dots have a picture. */
   icon?: string
-  /** Of MDN, so not one of the recent commands. */
-  page?: boolean
   /** For dots: their code, once it is unpacked. */
   code?: Code[]
   /** The line of code that matched. */
@@ -66,8 +61,6 @@ type Group = { name: string; items: Item[] }
 const KEEP_MS = 90_000
 const SNIPPET = 120
 const COUNT_DELAY = 800
-/** MDN is asked in a pause, not for every letter. */
-const ASK_DELAY = 150
 /** How many commands are above the dots, after New dot. */
 const RECENT = 3
 /** Until others have been used. */
@@ -94,7 +87,6 @@ const ICONS = {
   pencil: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',
   go: 'M5 12h14M13 6l6 6-6 6',
-  book: 'M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2zM12 6v14',
   lines: 'M4 5h16M9 10h11M9 15h11M4 20h16',
 }
 const THEMES: Record<Theme, { title: string; option: string; icon: string }> = {
@@ -296,41 +288,10 @@ function snippetOf({ title, code = [] }: Item, terms: string[]) {
   return `${found.label}: ${found.text.slice(start, start + SNIPPET).split('\n')[0].trim()}`
 }
 
-/** The editor that was typed in last. The logo takes the focus from it. */
-let editor: HTMLTextAreaElement | undefined
-const follow = (el: EventTarget | null) => {
-  if (el instanceof HTMLTextAreaElement && el.matches('.code textarea')) editor = el
-}
-const followCaret = () => {
-  follow(document.activeElement)
-  addEventListener('focusin', ({ target }) => follow(target))
-}
-/** What MDN has on the word at the caret. */
-function atCaret(): Word | undefined {
-  follow(document.activeElement)
-  if (!editor?.checkVisibility({ visibilityProperty: true })) return
-  return lookUp(editor.closest('section')!.id as Field, editor.value, editor.selectionStart)
-}
-const pageItem = (app: App, slug: string, title: string, name = title): Item => ({
-  key: `mdn:${slug}`,
-  title,
-  icon: ICONS.book,
-  page: true,
-  hint: areaOf(slug),
-  url: () => pageUrl(slug),
-  run: () => app.loadReference().then((m) => m.openPage(app, slug, name)).catch(() => app.session.report('Not loaded: MDN needs a connection')),
-})
-
-const termsOf = (value: string) => value.replace(/^\s*[>?]/, '').toLowerCase().split(/\s+/).filter(Boolean)
-/** The first letter can say where to search: `>` for commands, `?` for MDN. */
-const onlyIn = (value: string) => /^\s*([>?])/.exec(value)?.[1]
-
-/** The matching groups, best first. Equal ones stay in order, so newer dots come before older. MDN is last, because it comes later. */
-function find(app: App, value: string, pages: Item[]): { groups: Group[]; terms: string[] } {
-  const onlyCommands = onlyIn(value) === '>'
-  const terms = termsOf(value)
-  const mdn = pages.length ? [{ name: 'MDN', items: pages }] : []
-  if (onlyIn(value) === '?') return { terms, groups: mdn }
+/** The matching groups, best first. Equal ones stay in order, so newer dots come before older. */
+function find(app: App, value: string): { groups: Group[]; terms: string[] } {
+  const onlyCommands = value.trimStart().startsWith('>')
+  const terms = value.replace(/^\s*>/, '').toLowerCase().split(/\s+/).filter(Boolean)
   const commands = { name: 'Commands', items: commandsOf(app) }
   if (!terms.length) return { terms, groups: onlyCommands ? [commands] : [] }
   const groups = [...(onlyCommands ? [] : [{ name: 'Dots', items: dotsOf(app) }]), commands]
@@ -340,7 +301,7 @@ function find(app: App, value: string, pages: Item[]): { groups: Group[]; terms:
     })
     .filter((g) => g.items.length)
     .sort((a, b) => a.best - b.best)
-  return { terms, groups: onlyCommands ? groups : [...groups, ...mdn] }
+  return { terms, groups }
 }
 
 /** The title, with what was typed in bold. As text: titles come from links, which anyone can write. */
@@ -370,9 +331,7 @@ function createDots() {
   let items: Item[] = []
   let options: HTMLElement[] = []
   let active = 0
-  let left: { query: string; key: string; time: number; word?: string } = { query: '', key: '', time: 0 }
-  /** At the caret, when the dots were opened. */
-  let word: Word | undefined
+  let left = { query: '', key: '', time: 0 }
   try {
     left = JSON.parse(sessionStorage.palette)
   } catch {} // Nothing kept yet, or storage is blocked.
@@ -383,7 +342,7 @@ function createDots() {
   const input = element('input', { id: 'palette-search', type: 'text', autocomplete: 'off', spellcheck: false, role: 'combobox', ariaAutoComplete: 'list', ariaExpanded: 'false' })
   input.setAttribute('aria-controls', 'palette-list')
   input.setAttribute('aria-describedby', 'palette-hint')
-  const label = element('label', { htmlFor: input.id }, 'Search dots, commands and MDN')
+  const label = element('label', { htmlFor: input.id }, 'Search dots and commands')
   const keys = element('kbd')
   const list = element('div', { id: 'palette-list', role: 'listbox', ariaLabel: 'Results', tabIndex: -1 }) // Else Tab stops there, because it scrolls.
   const empty = element('p', { className: 'empty', role: 'status' })
@@ -443,7 +402,7 @@ function createDots() {
 
   /** Also in the session, because opening a dot reloads the page. */
   const remember = () => {
-    left = { query: input.value, key: keyOf(items[active]), time: Date.now(), word: word?.slug }
+    left = { query: input.value, key: keyOf(items[active]), time: Date.now() }
     try {
       sessionStorage.palette = JSON.stringify(left)
     } catch {} // Blocked or full: then only until the page is left.
@@ -457,7 +416,7 @@ function createDots() {
     remember()
     // Closing first gives the focus back, so that a command can move it.
     close()
-    if (item.icon && !item.page) rememberCommand(item.title)
+    if (item.icon) rememberCommand(item.title)
     if (url) open(url, '_blank', 'noopener')
     else void item.run()
   }
@@ -470,30 +429,6 @@ function createDots() {
       if (dialog.open && items.length) document.ariaNotify(`${items.length} ${items.length === 1 ? 'result' : 'results'}`)
     }, COUNT_DELAY)
   }
-
-  /** What MDN found, and for which words. Without items, it could not be asked. */
-  let mdn: { query: string; items?: Item[] } = { query: '', items: [] }
-  let asking = 0
-  /** Enter was pressed before there was anything to open. */
-  let eager = false
-  const pagesQuery = () => (onlyIn(input.value) === '>' ? '' : termsOf(input.value).join(' '))
-  const isAsking = () => pagesQuery().length > 1 && mdn.query !== pagesQuery()
-  const askMdn = () => {
-    clearTimeout(asking)
-    eager = false
-    if (!isAsking()) return
-    asking = window.setTimeout(async () => {
-      const query = pagesQuery()
-      const found = await searchPages(query).catch(() => undefined)
-      if (!dialog.open || query !== pagesQuery()) return
-      mdn = { query, items: found?.map(({ slug, title }) => pageItem(app, slug, title)) }
-      search(keyOf(items[active]))
-      if (eager && items.length) return choose(0, false)
-      if (found?.length) count()
-    }, ASK_DELAY)
-  }
-  /** Until MDN answers, those of the last answer that still match. */
-  const pages = () => (pagesQuery().length < 2 ? [] : mdn.items ?? []).filter(({ title }) => !isAsking() || termsOf(input.value).every((t) => title.toLowerCase().includes(t)))
 
   let unpacking = false
   /** Then shows what the code adds, without moving the selection. */
@@ -524,12 +459,12 @@ function createDots() {
 
   /** Selects the item with this key, or else the first. */
   const search = (key = '') => {
-    if (!unpacking && /^\s*[^\s>?]/.test(input.value) && app.recentDots().some(({ id }) => isStale(app, id))) void searchCode()
-    const { groups, terms } = input.value.trim() || !word ? find(app, input.value, pages()) : { terms: [], groups: [{ name: 'At the caret', items: [pageItem(app, word.slug, word.word)] }] }
+    if (!unpacking && /^\s*[^\s>]/.test(input.value) && app.recentDots().some(({ id }) => isStale(app, id))) void searchCode()
+    const { groups, terms } = find(app, input.value)
     items = groups.flatMap((g) => g.items)
     options = items.map(optionOf)
     arrange(list, groups.map(({ name, items }) => {
-      const id = `palette-group-${name.replaceAll(' ', '-')}`
+      const id = `palette-group-${name}`
       const group = document.getElementById(id) ?? element('div', { id, role: 'group', ariaLabel: name })
       group.firstChild ?? group.append(element('div', { className: 'heading', role: 'presentation' }, name))
       arrange(group, [group.firstChild as HTMLElement, ...items.map(optionOf)])
@@ -543,14 +478,7 @@ function createDots() {
     browse.hidden = searching
     list.hidden = !items.length
     input.ariaExpanded = String(!!items.length)
-    const typed = `“${input.value.trim().replace(/^\?\s*/, '')}”`
-    const only = onlyIn(input.value)
-    const none = items.length || !searching ? ''
-      : only === '?' && pagesQuery().length < 2 ? 'Type what to look up on MDN'
-      : unpacking || isAsking() ? 'Searching…'
-      : only === '>' ? `No dot or command matches ${typed}`
-      : !mdn.items ? `${only ? 'Not searched' : `No dot or command matches ${typed}`}: MDN does not answer`
-      : only ? `No page of MDN matches ${typed}` : `No dot, command or page of MDN matches ${typed}`
+    const none = items.length || !searching ? '' : unpacking ? 'Searching…' : `No dot or command matches “${input.value.trim()}”`
     if (empty.textContent !== none) empty.textContent = none
     active = 0
     activate(Math.max(0, items.findIndex((item) => keyOf(item) === key)))
@@ -636,7 +564,6 @@ function createDots() {
     if (!recent.rows.contains(document.activeElement) && !recent.rows.querySelector('.deleted')) showTiles()
   })
   input.addEventListener('input', () => {
-    askMdn()
     search()
     count()
   })
@@ -661,7 +588,6 @@ function createDots() {
     if (e.isComposing) return
     const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]
     if (step && options.length) activate((active + step + options.length) % options.length)
-    else if (e.key === 'Enter' && !items.length && isAsking()) eager = true
     else if (e.key === 'Enter') choose(active, e.ctrlKey || e.metaKey)
     else return
     e.preventDefault()
@@ -671,15 +597,12 @@ function createDots() {
     if (dialog.open) return close()
     endReplay()
     app = current
-    word = atCaret()
-    // Another word at the caret is another question.
-    const kept = byKey && !query && left.word === word?.slug && Date.now() - left.time < KEEP_MS
+    const kept = byKey && !query && Date.now() - left.time < KEEP_MS
     input.value = kept ? left.query : query
     showTiles()
     // Gives the focus back to its button, which can take it back from here.
     popover?.hidePopover()
     dialog.showModal()
-    askMdn()
     search(kept ? left.key : '')
     // On a touch screen the search would open the keyboard, over the pictures.
     ;(byKey || matchMedia('(pointer: fine)').matches ? input : dialog).focus()

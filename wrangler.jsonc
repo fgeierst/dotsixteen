@@ -1,8 +1,6 @@
 {
-  // Static files, and one bit of code for /mdn, see apps/dotsixteen/src/server.ts. `npm run deploy` builds and uploads both.
+  // Static files only, no Worker code. `npm run deploy` builds and uploads dist/.
   "name": "dotsixteen",
-  "main": "apps/dotsixteen/src/server.ts",
   "compatibility_date": "2026-12-01",
-  // All other addresses are files: they do not run the code, and cost nothing.
-  "assets": { "directory": "./dist", "run_worker_first": ["/mdn/*"] }
+  "assets": { "directory": "./dist" }
 }
