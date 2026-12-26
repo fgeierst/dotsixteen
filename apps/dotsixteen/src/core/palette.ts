@@ -10,6 +10,7 @@ import { copyMarkdown, openFile, pickFile, saveHtml } from './files'
 import { addFormatting, formatCode, FORMATTED } from './formatting'
 import { helpTyping } from './keyboard'
 import { addKnobs } from './knob'
+import { keepOffline } from './offline'
 import { addOptions } from './options'
 import css from './palette.css?inline'
 import { addReplay, canReplay, endReplay, playReplay } from './replay'
@@ -24,6 +25,7 @@ export function addExtras(app: App) {
   helpTyping(app)
   showErrors(app)
   watchSlowInteractions()
+  keepOffline()
   dispatchEvent(new Event('repaint'))
 }
 
