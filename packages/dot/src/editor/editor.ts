@@ -7,6 +7,7 @@ import type { MembersAt } from './complete'
 import { createHistory, type History } from './history'
 import { addKeys, replace, type Language } from './keys'
 import { most } from './most'
+import { typing } from './splice'
 import { GROUPS } from './grammars'
 import { createTokenizer } from './tokenize'
 
@@ -254,7 +255,8 @@ export function createEditor(host: HTMLElement, { scroller = host, language, val
   if (!prose) area.addEventListener('focus', () => {
     // Not before the first second is over: a page may open with the focus in here.
     setTimeout(async () => {
-      const { addCompletion } = await import('./complete')
+      const { addCompletion, type } = await import('./complete')
+      typing.type = type
       if (signal?.aborted) return
       addCompletion(area, language, { replace, announce, rectAt, membersAt, textOf: history.textOf })
     }, Math.max(0, 1000 - performance.now()))
