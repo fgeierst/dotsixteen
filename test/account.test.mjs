@@ -347,7 +347,7 @@ describe('the account', { concurrency: 4 }, () => {
     const p = result(page).getByText('theirs')
     await p.waitFor()
     assert.equal(await p.evaluate((e) => getComputedStyle(e).color), 'rgb(1, 2, 3)')
-    await page.getByText('From a link').waitFor()
+    await page.getByRole('separator', { name: 'View source' }).waitFor()
     assert.equal(await page.locator('[aria-label="README.md code"]').inputValue(), '# Hi') // Behind the result.
     const url = page.url()
     await catchCopies(page)

@@ -124,30 +124,27 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   /* The way back to the code floats over the dot, which can have any color: hence the ring. */
   [role='separator'] {
     position: absolute;
-    right: 1rem;
-    bottom: 1rem;
-    z-index: 2;
+    inset: auto 1rem 1rem auto;
+    z-index: 3;
     padding: 0.8125rem 0.75rem;
     border: 1px solid #0000;
     border-radius: 0.5rem;
     background: var(--text);
     box-shadow: 0 0 0 2px var(--bg);
     color: var(--bg);
-    font-size: 0.875rem;
-    line-height: 1.25rem;
     white-space: nowrap;
     cursor: pointer;
-    &::after { content: '↑ Show code' / ''; display: block; position: static; width: auto; height: auto; background: none; box-shadow: none; color: inherit; }
+    &::after { all: unset; content: '↑ ' attr(aria-label) / ''; }
   }
   :where([data-wide]) & {
     grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     /* On the side that the code comes from. */
-    [role='separator'] { grid-area: auto; right: auto; left: 1rem; &::after { content: '→ Show code' / ''; } }
+    [role='separator'] { grid-area: auto; inset: auto auto 1rem 1rem; &::after { content: '→ ' attr(aria-label) / ''; } }
     .preview { grid-area: 1 / 1; }
   }
 }
 /* The result has the page to itself, with the divider as a key on top to pull the code back.
-   The display stays if it has something to say, as that a dot is from a link: else a dot could pose as a site of its own.
+   The display stays if it has something to say.
    By an attribute on #app, because the bar can come before it or after it, see layout.ts. */
 #app[data-alone] > .bar {
   position: absolute;
@@ -156,8 +153,22 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   /* Beside the key. */
   width: min(100% - 10rem, 16rem);
   border-radius: 0 0.5rem 0 0;
-  &:has(.status[hidden]), .logo, .knob, .play, .copy { display: none; }
+  &:has(.status[hidden]):not([data-foreign] > *), .logo:not([data-foreign] *), .knob, .play, .copy { display: none; }
   :where([data-wide]) > & { inset: 0 auto auto 0; width: 16rem; min-width: 0; border-radius: 0 0 0.5rem; }
+}
+/* A dot from a link: the logo, where it always is, and the key beside it. They stay, else a dot could pose as a site of its own. */
+#app[data-alone][data-foreign] {
+  > .bar {
+    /* Problems have a row of their own. */
+    flex-wrap: wrap-reverse;
+    width: 12rem;
+    .screen { flex-basis: 100%; &:not(:has([data-problem])) { display: none; } }
+  }
+  [role='separator'] { inset: auto auto 0.5rem 4rem; &::after { content: attr(aria-label) / ''; } }
+  &[data-wide] {
+    > .bar { flex-wrap: wrap; }
+    [role='separator'] { inset: 0.5rem auto auto 4rem; }
+  }
 }
 
 /* One sheet, read from top to bottom. Each editor has a set height, so a key press never lays out the others. */
