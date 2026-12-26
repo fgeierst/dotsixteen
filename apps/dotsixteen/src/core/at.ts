@@ -17,7 +17,7 @@ const LINK = /^(did:[^/]+)\/([\w.~:-]{1,512})$/
 
 const FILES: Record<Field, string> = { html: 'index.html', css: 'style.css', js: 'script.js', md: 'README.md' }
 type File = { name: string; contents: string }
-export type DotRecord = { $type: string; title: string; files: File[]; /** Its history, packed, see docs/STEPS.md. */ steps?: string; forkedFrom?: Source; createdAt: string; updatedAt?: string }
+export type DotRecord = { $type: string; title: string; files: File[]; /** Its history, packed, see docs/STEPS.md. Empty if there is none, but it is shared. */ steps?: string; forkedFrom?: Source; createdAt: string; updatedAt?: string }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && !!value
 
@@ -93,6 +93,8 @@ export function stepsOf(value: unknown): string {
   const { steps } = value as DotRecord
   return typeof steps === 'string' && steps.length <= MAX_CODE ? steps : ''
 }
+
+export const hasReplay = (value: unknown) => (value as DotRecord).steps !== undefined
 
 /** Half a character, as a cut emoji leaves behind, would be refused. */
 export const toRecord = (dot: Dot, now: string): DotRecord => ({

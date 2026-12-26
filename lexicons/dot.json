@@ -19,7 +19,7 @@
           },
           "steps": {
             "type": "string",
-            "description": "How the files came about, for a replay: the undo steps that lead to them, packed. See docs/STEPS.md.",
+            "description": "How the files came about, for a replay: the undo steps that lead to them, packed. Empty if the replay is shared, but there are none. See docs/STEPS.md.",
             "maxLength": 1000000
           },
           "forkedFrom": { "type": "ref", "ref": "com.atproto.repo.strongRef" },

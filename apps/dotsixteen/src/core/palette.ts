@@ -15,7 +15,7 @@ import { addOptions } from './options'
 import css from './palette.css?inline'
 import { qrCode } from './qr'
 import { addReplay, canReplay, endReplay, playReplay, replayLink } from './replay'
-import { shareReplays, sharesReplays } from './sharing'
+import { isShared, share } from './sharing'
 import { applyTheme, currentTheme, type Theme } from './theme'
 import { watchSlowInteractions } from '@dotsixteen/dot/slow'
 import { version } from '../../../../package.json'
@@ -197,9 +197,9 @@ const commandsOf = (app: App): Item[] => {
     ...(history.can('undo') ? [{ title: 'Undo', icon: ICONS.undo, hint: MAC ? '⌘ Z' : 'Ctrl Z', run: () => move('undo') }] : []),
     ...(history.can('redo') ? [{ title: 'Redo', icon: ICONS.redo, hint: MAC ? '⇧ ⌘ Z' : 'Shift Ctrl Z', run: () => move('redo') }] : []),
     ...(canReplay() ? [{ title: 'Replay', icon: ICONS.play, words: 'play session time history', run: playReplay }] : []),
-    sharesReplays()
-      ? { title: 'Stop sharing replays', icon: ICONS.undo, words: 'undo steps history deleted text private privacy off disable link account atproto', run: () => setSharing(app, false) }
-      : { title: 'Share replays', icon: ICONS.undo, words: 'undo steps history on enable link account atproto', run: () => setSharing(app, true) },
+    ...(hasReplay(app) ? [isShared(app.currentDot())
+      ? { title: 'Stop sharing replay', icon: ICONS.undo, words: 'undo steps history deleted text private privacy off disable link account atproto', run: () => setSharing(app, false) }
+      : { title: 'Share replay', icon: ICONS.undo, words: 'undo steps history on enable link account atproto', run: () => setSharing(app, true) }] : []),
     { title: 'Format code', icon: ICONS.lines, hint: MAC ? '⇧ ⌥ F' : 'Shift Alt F', words: 'tidy beautify prettier indent clean', run: () => formatCode(app, FORMATTED) },
     { title: 'Rename this dot', icon: ICONS.pencil, words: 'title', run: () => find<HTMLInputElement>('.title').select() },
     ...(isKept(app) ? [{ title: 'Delete this dot', icon: ICONS.trash, words: 'remove trash', run: () => deleteThis(app) }] : []),
@@ -225,10 +225,18 @@ async function fork({ history, session, showTitle, tell }: App) {
   tell(`Forked: this is now ${showTitle(name)}`)
 }
 
-function setSharing({ savedAccount, session, tell }: App, on: boolean) {
-  if (!shareReplays(on, !!savedAccount())) session.report('Not changed: the browser does not allow storage')
-  else if (on) tell('Replays are shared with links, and show what you deleted. In your account, from the next edit of a dot')
-  else tell(savedAccount() ? 'Replays are no longer shared, and are taken out of your account' : 'Replays are no longer shared')
+/** Whether this dot has steps of one's own to share, or its record has some. */
+const hasReplay = ({ currentDot, history, loadSource }: App) => !!history.can('undo') || !!loadSource(currentDot())?.replay
+
+function setSharing(app: App, on: boolean) {
+  if (!share(app.currentDot(), on)) return app.session.report('Not changed: the browser does not allow storage'), false
+  app.tell(on ? `This dot is shared with its replay. ${watchers(app)}` : 'This dot is shared without its replay')
+  return true
+}
+/** Who sees what, for one who has to choose. */
+const watchers = ({ history, isSignedIn }: App) => {
+  const count = history.can('undo')
+  return `${isSignedIn() ? 'Everyone' : 'They'} can watch ${count ? `your ${count} ${count === 1 ? 'step' : 'steps'}` : 'how you made it'}, and see what you deleted`
 }
 
 const switchTheme = ({ transition, tintAsApp }: App, to: Theme) => transition('theme', () => {
@@ -640,10 +648,6 @@ function dress() {
 export const betterLink = async (app: App) =>
   (app.isSignedIn() && (await app.loadAccount().then((m) => m.linkTo(app)).catch(() => undefined))) || replayLink(app)
 
-/** Whether the link that was copied brings a replay. A short one does if its record has it. */
-const bringsReplay = (link: string, { linkedSteps }: App) =>
-  link.includes('&steps=') || (link.includes('#at=') && canReplay() && (sharesReplays() || !!linkedSteps()))
-
 /** After copying: says so, and offers other ways to share. */
 export function offerMore(app: App, done: string) {
   const { session, tell, previewLink } = app
@@ -651,7 +655,7 @@ export function offerMore(app: App, done: string) {
   // One of them was to copy something else. The focus stays where it is.
   if (!link && popover?.matches(':popover-open')) {
     popover.ariaLabel = popover.querySelector('h2')!.textContent = done
-    popover.querySelectorAll('p, .qr').forEach((el) => el.remove())
+    popover.querySelectorAll('.replays, p, .qr').forEach((el) => el.remove())
     return
   }
   dress()
@@ -666,7 +670,6 @@ export function offerMore(app: App, done: string) {
   // noopener: its own process, so a slow dot there does not slow down typing here.
   const result = element('a', { href: previewLink(), target: '_blank', rel: 'noopener', title: 'Follows your edits while this editor is open' }, icon(ICONS.out), 'Open result in a new tab')
   result.addEventListener('click', close)
-  const qr = link && qrCode(link)
   const ways = element('div', {},
     ...('share' in navigator ? [row(ICONS.send, 'Send with another app', async () => {
       close()
@@ -684,15 +687,26 @@ export function offerMore(app: App, done: string) {
       app.account()
     })]),
   )
-  popover = element('section', { className: 'more', popover: 'auto', ariaLabel: done },
-    element('div', {}, heading,
-      ...(link ? [element('p', {}, `Whoever opens it sees the result first${link.includes('#at=') ? ', always as you have it now' : ''}. What they change is their own copy.`)] : []),
-      ...(bringsReplay(link, app) ? [element('p', {}, 'They can also replay it, and see what was deleted. “Stop sharing replays” in the search leaves that out.')] : []),
-      ...(link && !qr ? [element('p', {}, `This link is too long for a QR code.${app.isSignedIn() ? '' : ' Log in for a short one, which fits.'}`)] : []),
-    ),
-    ...(qr ? [qr] : []),
-    ways,
-  )
+  const notes = element('div')
+  popover = element('section', { className: 'more', popover: 'auto', ariaLabel: done }, element('div', {}, heading, notes), ways)
+  const parts = popover
+  /** What there is to say about this link, and its code. */
+  const describe = (link: string) => {
+    const qr = qrCode(link)
+    const isLonger = !qr && qrCode(link.split('&steps=')[0])
+    notes.replaceChildren(...[
+      `Whoever opens it sees the result first${link.includes('#at=') ? ', always as you have it now' : ''}. What they change is their own copy.`,
+      app.linkedSteps() && !hasReplay(app) && 'They can also replay it.',
+      !qr && `This link is too long for a QR code${isLonger ? ' with the replay' : ''}.${isLonger || app.isSignedIn() ? '' : ' Log in for a short one, which fits.'}`,
+    ].filter((note) => !!note).map((note) => element('p', {}, note as string)))
+    parts.querySelector('.qr')?.remove()
+    if (qr) ways.before(qr)
+  }
+  if (link) describe(link)
+  if (link && hasReplay(app)) notes.after(createSwitch(app, (done, link) => {
+    parts.ariaLabel = heading.textContent = done
+    if (link) describe(link)
+  }))
   const button = document.querySelector<HTMLElement>('.copy')!
   // Tab moves on past its end. Then it would only be in the way.
   popover.addEventListener('focusout', ({ relatedTarget }) => relatedTarget && relatedTarget !== button && !popover!.contains(relatedTarget as Node) && close())
@@ -700,6 +714,24 @@ export function offerMore(app: App, done: string) {
   popover.addEventListener('beforetoggle', (e) => (button.ariaLabel = (e as ToggleEvent).newState === 'open' ? 'Copied' : 'Copy link'))
   button.after(popover)
   popover.showPopover()
+}
+
+/** Whether the replay goes along. Copies the link again, at once: Safari only allows that on the click. */
+function createSwitch(app: App, onCopy: (done: string, link: string) => void) {
+  const box = element('input', { id: 'share-replay', type: 'checkbox', role: 'switch', checked: isShared(app.currentDot()) })
+  box.setAttribute('aria-describedby', 'share-replay-note')
+  box.addEventListener('change', async () => {
+    const on = box.checked
+    if (!setSharing(app, on)) return void (box.checked = !on)
+    let link = ''
+    const done = await app.copyLink(app.session, async () => (link = (await betterLink(app)) || location.href))
+    // Not if it was changed again meanwhile.
+    if (box.checked !== on) return
+    // Else the old one would be taken for this.
+    onCopy(done ?? 'Link not copied', done ? link : '')
+    if (done) app.tell(done)
+  })
+  return element('div', { className: 'replays' }, element('label', { htmlFor: box.id }, 'Share replay'), box, element('p', { id: 'share-replay-note' }, watchers(app)))
 }
 
 async function markdown(app: App) {

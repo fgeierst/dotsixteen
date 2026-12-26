@@ -7,7 +7,7 @@ import type { App } from './commands'
 import type { Account as Saved } from './dots'
 import { element, style, text } from './element'
 import css from './account.css?inline'
-import { shareReplays, sharesReplays } from './sharing'
+import { shareAll, sharesAll } from './sharing'
 import { SCOPE, SITE } from './site'
 import { Changed, createSync, dropDots } from './sync'
 
@@ -60,13 +60,16 @@ export async function finishLogin(params: URLSearchParams): Promise<{ id: string
     if (before) localStorage.setItem('account-before', JSON.parse(before).did)
     localStorage.setItem('account', JSON.stringify({ did, handle } satisfies Saved))
     // Only now: a login that fails changes nothing.
-    if (share !== sharesReplays()) shareReplays(share, !!before)
+    // Of what was chosen for links nothing is left: they go to a few, a record goes to everyone.
+    const isSame = before && JSON.parse(before).did === did
+    if (!isSame || share !== sharesAll()) shareAll(share, share || !!isSame)
     return { id, link, problem: '' }
   } catch (error) {
     return { id, link, problem: params.get('error') === 'access_denied' ? 'You did not log in.' : `Logging in failed. ${explain(error)}` }
   }
 }
 
+const NOT_CHANGED = 'Not changed: the browser does not allow storage.'
 const SIGNED_OUT = 'Your login has ended. Log in again to go on syncing.'
 
 const agentOf = () => {
@@ -235,6 +238,7 @@ async function leave(app: App) {
   await alone(async () => {
     if (saved) dropDots(app, saved.did)
     localStorage.removeItem('account')
+    shareAll(false, false)
   })
   // Forgotten here either way, even if the server does not hear of it.
   await agentOf()?.signOut().catch(() => {})
@@ -283,20 +287,22 @@ export function openAccount(app: App, note = '') {
     busy = false
   }
 
-  /** Whether replays are shared, and what that means. */
+  /** Whether the replays of all dots are shared. If not, each can still be. */
   const createChoice = (on: boolean) => {
     const box = element('input', { type: 'checkbox', checked: on })
     box.setAttribute('aria-describedby', 'account-replays')
-    const el = element('div', { className: 'replays' }, element('label', {}, box, 'Share replays'),
-      element('p', { id: 'account-replays' }, 'Others can then watch how you made each dot. They also see what you deleted, such as a password that you pasted by mistake.'))
+    const el = element('div', { className: 'replays' }, element('label', {}, box, 'Share replays of all dots'),
+      element('div', { id: 'account-replays' },
+        element('p', {}, 'Everyone can then watch how you made your dots, and see what you deleted, such as a password that you pasted by mistake.'),
+        element('p', {}, 'If this is off, you can still share the replay of a single dot, when you copy its link.')))
     return { box, el }
   }
 
   const showLogin = () => {
     title.textContent = 'Log in with AT Protocol'
     const field = element('input', { id: 'account-handle', name: 'handle', autocomplete: 'username', autocapitalize: 'none', spellcheck: false, required: true, placeholder: 'you.bsky.social', value: app.savedAccount()?.handle ?? '' })
-    // Not taken over from links, which only go to those one sends them to. After a login that has ended it is as it was.
-    const { box, el: choice } = createChoice(!!app.savedAccount() && sharesReplays())
+    // After a login that has ended it is as it was.
+    const { box, el: choice } = createChoice(!!app.savedAccount() && sharesAll())
     const form = element('form', {}, element('label', { htmlFor: field.id }, 'Your handle'), field, choice, element('button', { className: 'key ink' }, 'Log in'))
     form.addEventListener('submit', (e) => {
       e.preventDefault()
@@ -314,11 +320,11 @@ export function openAccount(app: App, note = '') {
   }
 
   const showAccount = () => {
-    const { box, el: choice } = createChoice(sharesReplays())
+    const { box, el: choice } = createChoice(sharesAll())
     box.addEventListener('change', () => {
-      if (shareReplays(box.checked, true)) return say(box.checked ? 'On. Each dot gets its replay with its next edit.' : 'Off. Replays are taken out of your account.')
+      if (shareAll(box.checked)) return say(box.checked ? 'The replays of all dots are shared.' : 'All replays are taken out of your account.')
       box.checked = !box.checked
-      say('Not changed: the browser does not allow storage.', true)
+      say(NOT_CHANGED, true)
     })
     title.textContent = 'Your account'
     body.replaceChildren(

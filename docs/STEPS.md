@@ -54,31 +54,35 @@ All browsers must calculate the same. That is why there is no `Math.exp`, which 
 
 ## In a link
 
-If [replays are shared](#sharing-replays), Copy link gives `#dot=…&steps=…`, so whoever opens it can replay the dot. The address bar has no steps: they would have to be packed again after every edit.
+If [its replay is shared](#sharing-replays), Copy link gives `#dot=…&steps=…`, so whoever opens it can replay the dot. The address bar has no steps: they would have to be packed again after every edit.
 
 - **The steps come last.** An app that cuts off the link mostly takes the replay, and the dot is still there. Older versions ignore them.
 - **They are only there to be replayed.** The time knob has none of them, and a replay always ends at the last one.
 - **Everyone has their own history.** With the first edit, also of the title, the steps that came with the link are gone, and one's own begin. A fork begins with none, also of one's own dot; Back returns to the original with all of its steps.
 - **Passing it on** unchanged keeps the steps.
 - **If they do not fit**, or are damaged, it is a link without a replay.
-- **They show what was deleted**, such as a password that was pasted by mistake. What follows on Copy link says so.
+- **They show what was deleted**, such as a password that was pasted by mistake. The switch for it says so.
 
 ## In an account
 
-If replays are shared, the record of a dot has the steps too, as `steps` in `lexicons/dot.json`, so short links (`#at=…`) can be replayed the same way. One's own other devices get them back as undo steps.
+If its replay is shared, the record of a dot has the steps too, as `steps` in `lexicons/dot.json`, so short links (`#at=…`) can be replayed the same way. One's own other devices get them back as undo steps.
 
-- **Records are public, and dots are synced without anyone pressing Copy link.** So this publishes what was deleted from every dot. The login asks before anything is sent.
-- **Without steps** a record is as good as before: if they do not fit the text, or would make it larger than 1 MB, they are left out.
+- **Records are public, and dots are synced without anyone pressing Copy link.** So this publishes what was deleted, and what will be from here on.
+- **Without steps** a record is as good as before: if they do not fit the text, or would make it larger than 1 MB, `steps` is empty.
 
 ## Sharing replays
 
-**Off at first**, because the steps show what was deleted. The play key and undo work either way; this is only about links and records.
+**Each dot remembers whether its replay is shared, and it is off at first**, because the steps show what was deleted. The play key and undo work either way; this is only about links and records.
 
-- **Share replays**, in the search, turns it on for this browser, and **Stop sharing replays** off again.
-- **The login asks**, with a box that is not ticked, even if links already have replays: a link goes to a few people, a record to everyone. What is chosen there counts for links too.
-- **The account**, below the dots, has the same box, to change it later. When it is turned on, each dot gets its steps with its next edit. When it is turned off, they are taken out of all records.
+- **The switch** is in what follows on Copy link, because that is where one shares. It says who can watch: whoever gets the link, or with an account, everyone. Turning it copies the link again. The search has it too, as **Share replay** and **Stop sharing replay**.
+- **The record says it too:** it has `steps`, or not. So all devices of an account agree, without a setting of their own. If a dot is shared but there are no steps that fit, `steps` is empty.
+- **It reaches the account without an edit**, a few seconds later. If a device was offline, it is made up for. If two devices disagree, the one that has changed it wins.
+- **All dots at once:** the login has a box for that, which is not ticked, and the account has it too. Ticked, the replays of all dots are shared, unless one turns a single one off after that. Unticked, all are taken out of the account, also of dots that this browser does not have, and each can still be shared by its switch.
+- **What links have does not count at the login:** a link goes to a few people, a record to everyone.
+- **A fork** is a dot of its own.
 - **What cannot be taken back:** links that were copied before keep their steps, and others may have copied a record.
-- **Another device** has its own setting. If it still shares, it puts the steps of a dot back with its next edit there.
+
+It is in `sharing.ts`, and kept in `localStorage` under `replays`.
 
 ## Try it
 

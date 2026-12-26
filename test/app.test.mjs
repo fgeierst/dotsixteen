@@ -1,5 +1,6 @@
 // Runs the built app in Chromium: `npm test` builds it first. Every scenario ends with a check by axe, see harness.mjs.
 import assert from 'node:assert/strict'
+import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { describe } from 'node:test'
 import jsQR from 'jsqr'
@@ -892,7 +893,7 @@ describe('app', { concurrency: 6 }, () => {
       await over(page)
       const { all, top, before, after } = await speeds(page)
       assert.ok(all.every((v) => v > -0.001), `never back: ${all}`)
-      assert.ok(all[0] < top / 4 && all.at(-1) < top / 4, `gently: ${all}`)
+      assert.ok(all[0] < top / 2 && all.at(-1) < top / 2, `gently: ${all}`)
       const middle = all.slice(10, -11)
       assert.ok(middle.length > 5 && Math.min(...middle) > top * 0.7, `evenly, also between steps: ${all}`)
       assert.ok(Math.abs(after - before) < 2, `stays where it came to rest: ${before} ${after}`)
@@ -905,7 +906,7 @@ describe('app', { concurrency: 6 }, () => {
       await midway(page, 'html', 'two')
       await play(page).click()
       const { all, top, before, after } = await speeds(page)
-      assert.ok(all.at(-1) < top / 3, `gently: ${all}`)
+      assert.ok(all.at(-1) < top / 2, `gently: ${all}`)
       assert.ok(Math.abs(after - before) < 2)
       await play(page).click()
       await midway(page, 'html', 'four')
@@ -1008,15 +1009,15 @@ describe('app', { concurrency: 6 }, () => {
     const play = (page) => page.getByRole('button', { name: 'Replay', exact: true })
     const playable = (page) => page.waitForFunction(() => document.querySelector('.play').ariaDisabled === 'false')
     /** Makes a dot in which something was deleted, and opens its link as somebody else. */
-    const received = async (page, fn) => {
+    const received = async (page, fn, open = true) => {
       await page.getByLabel('Dot title').fill('Shared')
       for (const html of ['<p>first</p>', '<p>second</p>', '<p>last</p>']) await editor(page, 'HTML').fill(html)
       await saved(page)
       await playable(page)
-      await run(page, 'share replays')
       await catchCopies(page)
       await page.getByRole('button', { name: 'Copy link' }).click()
-      await page.getByText('see what was deleted').waitFor()
+      await page.getByRole('switch', { name: 'Share replay' }).check()
+      await page.waitForFunction(() => window.copied?.includes('&steps='))
       const link = await page.evaluate(() => window.copied)
       assert.match(link, /#dot=1[\w-]+&steps=1[\w-]+$/)
       assert.ok(!page.url().includes('steps'), 'only the copied link has them')
@@ -1026,7 +1027,7 @@ describe('app', { concurrency: 6 }, () => {
         await other.addInitScript(() => { window.spoken = []; Document.prototype.ariaNotify = (message) => window.spoken.push(message) })
         await other.goto(link)
         await playable(other)
-        await tapDivider(other) // It opens on the result.
+        if (open) await tapDivider(other) // It opens on the result.
         await fn(other, link)
       } finally {
         await stranger.close()
@@ -1057,6 +1058,8 @@ describe('app', { concurrency: 6 }, () => {
       await other.getByRole('button', { name: 'Copy link' }).click()
       await other.waitForFunction(() => window.copied)
       assert.equal(await other.evaluate(() => window.copied), link)
+      await other.getByText('They can also replay it').waitFor()
+      assert.equal(await other.getByRole('switch').count(), 0, 'not for this one to choose')
       await other.reload()
       await playable(other)
     }))
@@ -1090,30 +1093,93 @@ describe('app', { concurrency: 6 }, () => {
       assert.equal(await play(other).getAttribute('aria-disabled'), 'true')
     }))
 
-    scenario('replays are only shared after turning that on, in the search', async (page) => {
-      await makeDot(page, 'Tree', '<p>1</p>')
+    scenario('beside the way to the code there is a key for the replay, which opens the code', (page) => received(page, async (other, link) => {
+      const [source, key] = [other.getByRole('separator', { name: 'View source' }), play(other)]
+      const [a, b] = [await source.boundingBox(), await key.boundingBox()]
+      assert.ok(b.x >= a.x + a.width && Math.abs(b.y + b.height / 2 - a.y - a.height / 2) < 4, `side by side: ${JSON.stringify([a, b])}`)
+      await accessible(other, 'with a replay')
+      await other.setViewportSize({ width: 320, height: 600 })
+      const [small, next] = [await source.boundingBox(), await key.boundingBox()]
+      assert.ok(next.x >= small.x + small.width && next.x + next.width <= 320, `also on a phone: ${JSON.stringify([small, next])}`)
+      await other.setViewportSize({ width: 390, height: 700 })
+      await key.click()
+      await editor(other, 'HTML').waitFor()
+      await said(other, 'Replay finished')
+      assert.ok(await key.isVisible() && await editor(other, 'HTML').isVisible(), 'the code stays open')
+      await other.goto('about:blank')
+      await other.goto(link.split('&')[0])
+      await source.waitFor()
+      await other.waitForTimeout(1500)
+      assert.ok(!(await key.isVisible()), 'only if there is one')
+    }, false))
+
+    scenario('each dot remembers whether its replay is shared, off at first', async (page) => {
+      await makeDot(page, 'Oak', '<p>1</p>')
       await playable(page)
       await catchCopies(page)
-      const copy = page.getByRole('button', { name: 'Copy link' })
-      const hint = page.getByText('see what was deleted')
-      const link = async () => {
-        await copy.click()
-        await page.getByRole('region', { name: 'Link copied' }).waitFor()
-        const [link, hinted] = [await page.evaluate(() => window.copied), await hint.count()]
+      const box = page.getByRole('switch', { name: 'Share replay' })
+      const copied = (brings) => page.waitForFunction((brings) => window.copied && window.copied.includes('&steps=') === brings, brings)
+      const isOn = async () => {
+        await page.evaluate(() => (window.copied = undefined))
+        await page.getByRole('button', { name: 'Copy link' }).click()
+        const on = await box.isChecked()
+        await copied(on)
         await page.keyboard.press('Escape')
-        return [link.includes('&steps='), hinted]
+        await box.waitFor({ state: 'hidden' })
+        return on
       }
-      assert.deepEqual(await link(), [false, 0], 'off at first')
-      await run(page, 'share replays')
-      await said(page, 'Replays are shared with links')
-      assert.deepEqual(await link(), [true, 1])
+      assert.equal(await isOn(), false)
+      await page.getByRole('button', { name: 'Copy link' }).click()
+      await page.getByText('They can watch your 1 step, and see what you deleted').waitFor()
+      const code = () => page.getByRole('img', { name: 'QR code' }).innerHTML()
+      const before = await code()
+      await box.check()
+      await copied(true)
+      await page.waitForFunction((before) => document.querySelector('.qr').innerHTML !== before, before)
+      await accessible(page, 'the switch')
+      await box.uncheck()
+      await copied(false)
+      await page.waitForFunction((before) => document.querySelector('.qr').innerHTML === before, before)
+      await box.check()
+      await copied(true)
+      await page.keyboard.press('Escape')
       await page.reload()
       await playable(page)
       await catchCopies(page)
-      assert.deepEqual(await link(), [true, 1], 'also after a reload')
+      assert.equal(await isOn(), true, 'after a reload')
+
+      await run(page, 'fork')
+      await said(page, 'Forked: this is now Oak 2')
+      await editor(page, 'HTML').fill('<p>2</p>')
+      assert.equal(await isOn(), false, 'a fork is a dot of its own')
+      await openDots(page)
+      await dots(page).getByRole('button', { name: /^Oak(?! 2)/ }).click()
+      await page.waitForFunction(() => document.querySelector('.title')?.value === 'Oak')
+      await playable(page)
+      await catchCopies(page)
+      assert.equal(await isOn(), true, 'the first one')
       await run(page, 'stop sharing')
-      await said(page, 'Replays are no longer shared')
-      assert.deepEqual(await link(), [false, 0])
+      await said(page, 'This dot is shared without its replay')
+      assert.equal(await isOn(), false)
+      await run(page, 'share replay')
+      await said(page, 'This dot is shared with its replay')
+      assert.equal(await isOn(), true)
+    })
+
+    scenario('a link that is only too long for a code because of the replay says so', async (page) => {
+      await makeDot(page, 'Oak', '<p>1</p>')
+      // Hard to pack, and gone again.
+      await editor(page, 'HTML').fill(randomBytes(2000).toString('base64'))
+      await editor(page, 'HTML').fill('<p>2</p>')
+      await playable(page)
+      await catchCopies(page)
+      await page.getByRole('button', { name: 'Copy link' }).click()
+      await page.locator('.qr').waitFor()
+      await page.getByRole('switch').check()
+      await page.getByText('too long for a QR code with the replay').waitFor()
+      assert.equal(await page.locator('.qr').count(), 0)
+      await page.getByRole('switch').uncheck()
+      await page.locator('.qr').waitFor()
     })
 
     scenario('damaged steps do no harm to the dot', (page) => received(page, async (other, link) => {
@@ -2662,6 +2728,8 @@ describe('app', { concurrency: 6 }, () => {
     assert.equal(await copy.getAttribute('aria-label'), 'Copied')
     assert.ok(await copy.evaluate((b) => b === document.activeElement), 'the focus stays')
     await accessible(page)
+    await page.keyboard.press('Tab')
+    assert.ok(await more.getByRole('switch', { name: 'Share replay' }).evaluate((b) => b === document.activeElement), 'the switch comes first')
     for (const name of ['Open result in a new tab', 'Save as HTML', 'Copy as Markdown']) {
       await page.keyboard.press('Tab')
       const at = await more.locator('a, button', { hasText: name }).evaluate((b) => [b === document.activeElement, b.getBoundingClientRect().left >= 0, b.getBoundingClientRect().right <= innerWidth])

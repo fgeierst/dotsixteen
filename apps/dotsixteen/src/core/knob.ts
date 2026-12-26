@@ -76,6 +76,8 @@ function turnable(el: HTMLElement, pixels: () => number, hold: (on: boolean) => 
     if (to) frames.push(duration)
     const before = motor?.animation
     const animation = el.animate(frames.map((time) => ({ offset: time / duration, rotate: `${at(time).angle}deg` })), { duration, pseudoElement: '::before' })
+    // Else it waits for the next frame, and stands still for as long as the page is busy.
+    animation.startTime = document.timeline.currentTime
     motor = { animation, to, at }
     before?.cancel()
     el.dataset.driven = ''

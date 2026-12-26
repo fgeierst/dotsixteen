@@ -1,30 +1,49 @@
-// Whether replays are shared: if the undo steps of a dot go along with its links, and into the account. They show what
-// was deleted, so only if someone has asked for it. In localStorage: `on`, or `remove` while they are still to be taken
-// out of the account, see sync.ts.
-const KEY = 'history'
+// Whether the replay of a dot is shared: if its undo steps go along with its links, and into its record in the account.
+// They show what was deleted, so only if someone has asked for it. Each dot remembers it, in localStorage under
+// `replays`. With an account its record says so too, see sync.ts, and so one's other devices know it.
+const KEY = 'replays'
 
-const state = () => {
+type Choices = {
+  /** What was chosen for single ones, by id. */
+  dots: Record<string, boolean>
+  /** What was chosen for all, in the account. Holds for those that are not in there. */
+  all?: boolean
+  /** That is still to be done in the account, also for dots that this browser does not have. */
+  waiting?: boolean
+}
+
+const read = (): Choices => {
   try {
-    return localStorage.getItem(KEY)
+    return { dots: {}, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }
   } catch {
-    return null // Blocked.
+    return { dots: {} } // Blocked.
   }
 }
-export const sharesReplays = () => state() === 'on'
-export const isToRemove = () => state() === 'remove'
-
-/** False if storage is blocked. */
-export function shareReplays(on: boolean, hasAccount: boolean): boolean {
+/** False if storage is blocked or full. */
+const write = (choices: Choices): boolean => {
   try {
-    if (on || hasAccount) localStorage.setItem(KEY, on ? 'on' : 'remove')
-    else localStorage.removeItem(KEY)
+    localStorage.setItem(KEY, JSON.stringify(choices))
+    return true
   } catch {
     return false
   }
-  dispatchEvent(new Event('dots')) // So that it syncs.
-  return true
 }
-/** They are out of the account now. */
-export const setRemoved = () => {
-  if (isToRemove()) localStorage.removeItem(KEY) // If not, it was turned on again in the meantime.
+/** Tells sync.ts that there is something to do. */
+const changed = (done: boolean) => done && dispatchEvent(new Event('dots'))
+
+const isIn = ({ dots, all }: Choices, id: string) => (Object.hasOwn(dots, id) ? dots[id] : !!all)
+
+export const isShared = (id: string) => isIn(read(), id)
+export const sharesAll = () => !!read().all
+/** What is still to be done for all dots of the account, if there is something: share their replays, or take them out. */
+export const waiting = (): boolean | undefined => (read().waiting ? sharesAll() : undefined)
+export const setDone = (all: boolean) => waiting() === all && write({ ...read(), waiting: false })
+
+/** What its record says. Nobody has to hear of that. */
+export function setShared(id: string, on: boolean): boolean {
+  const choices = read()
+  return isIn(choices, id) === on || write({ ...choices, dots: { ...choices.dots, [id]: on } })
 }
+export const share = (id: string, on: boolean): boolean => changed(setShared(id, on))
+/** What was chosen for single dots is forgotten. `waiting`: also change what is in the account already. */
+export const shareAll = (all: boolean, waiting = true): boolean => changed(write({ dots: {}, all, waiting }))

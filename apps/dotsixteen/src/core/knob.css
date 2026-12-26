@@ -18,6 +18,22 @@
 }
 [data-view='result'] [role='separator']:focus-visible { outline-offset: 2px; box-shadow: 0 0 0 2px var(--bg), 0 0 0 6px var(--bg); }
 
+/* A dot from a link that brings a replay: a third key, beside the logo and the one to the code. */
+#app[data-alone][data-foreign][data-replay] > .bar {
+  width: 18.5rem;
+  .play {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: auto;
+    margin-left: auto;
+    padding: 0 0.75rem;
+    --key: var(--text);
+    color: var(--bg);
+    &::after { content: 'Replay' / ''; }
+  }
+}
+
 /* While a file is dragged over the page. The result would keep the drop to itself. */
 [data-dropping] {
   main { outline: 2px dashed var(--text); outline-offset: -4px; }

@@ -4,7 +4,7 @@
 import type { App } from './commands'
 import type { Field } from '@dotsixteen/dot/dot'
 import type { Dial } from './knob'
-import { sharesReplays } from './sharing'
+import { isShared } from './sharing'
 
 /** Milliseconds: for a letter, for a whole step at most, after a step, and for everything. */
 const [LETTER, TYPING, REST, TOTAL] = [30, 600, 250, 60_000]
@@ -29,9 +29,9 @@ export const [playReplay, endReplay, canReplay] = [() => play(), () => end(), ()
 const MAX_LINK = 1_000_000
 
 /** A link that also has the steps, see docs/STEPS.md. Nothing, if there are none of one's own: the address has those that came with it. */
-export async function replayLink({ dotUrl, history, packDot, run, session }: App) {
+export async function replayLink({ currentDot, dotUrl, history, packDot, run, session }: App) {
   const steps = history.steps()
-  if (!steps.done.length || !sharesReplays()) return
+  if (!steps.done.length || !isShared(currentDot())) return
   // Not what was undone: nobody sees it in the replay.
   const [link, packed] = await Promise.all([packDot({ ...session.dot }), run('encodeSteps', { ...steps, undone: [] })])
   if (link.length + packed.length < MAX_LINK) return `${location.origin}${dotUrl('', link)}&steps=${packed}`
@@ -39,6 +39,7 @@ export async function replayLink({ dotUrl, history, packDot, run, session }: App
 
 export function addReplay({ history, linkedSteps, run: work, session, layout, tell, transition, FIELDS, PLAY }: App, dial: Dial) {
   const key = document.querySelector<HTMLButtonElement>('.play')!
+  const main = document.querySelector<HTMLElement>('main')!
   const code = document.querySelector<HTMLElement>('.code-sheet')!
   const areas = Object.fromEntries(FIELDS.map((f) => [f, code.querySelector<HTMLTextAreaElement>(`#${f} textarea`)!])) as Record<Field, HTMLTextAreaElement>
 
@@ -214,8 +215,16 @@ export function addReplay({ history, linkedSteps, run: work, session, layout, te
   can = () => count() > 0
 
   label('Replay')
-  key.addEventListener('click', play)
-  const refresh = () => (key.ariaDisabled = String(!count()))
+  key.addEventListener('click', () => {
+    // Without the code, one would only see a page that jumps.
+    if (main.dataset.view === 'result') layout.toggle('result', false)
+    play()
+  })
+  const refresh = () => {
+    key.ariaDisabled = String(!count())
+    // Then the key is also there while only the result is, see knob.css.
+    main.parentElement!.toggleAttribute('data-replay', !!borrowed().length)
+  }
   history.watch(refresh)
   document.querySelector('.title')!.addEventListener('input', refresh)
   if (linkedSteps()) {

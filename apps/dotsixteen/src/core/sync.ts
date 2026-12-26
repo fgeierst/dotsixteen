@@ -1,10 +1,10 @@
 // Keeps the dots in this browser and those in the account the same. localStorage stays what the app works
 // with, so it starts at once and works offline; the account is what lasts. A dot has the same id in both.
 // What it needs of the app is passed in: importing it would split the app bundle.
-import { AtError, fromRecord, getRecord, listRecords, stepsOf, toRecord, uriOf, type DotRecord, type Listed } from './at'
+import { AtError, fromRecord, getRecord, hasReplay, listRecords, stepsOf, toRecord, uriOf, type DotRecord, type Listed } from './at'
 import type { App } from './commands'
 import type { Entry, Source } from './dots'
-import { isToRemove, setRemoved, sharesReplays } from './sharing'
+import { isShared, setDone, setShared, waiting } from './sharing'
 import { COLLECTION } from './site'
 import type { Dot } from '@dotsixteen/dot/dot'
 
@@ -63,7 +63,7 @@ function drop(id: string) {
 export function dropDots({ recentDots, loadSource }: App, did: string) {
   for (const { id, time } of recentDots()) {
     const source = loadSource(id)
-    if (source?.cid && !source.fork && source.time === time && source.uri.startsWith(uriOf(did, ''))) drop(id)
+    if (source?.cid && !source.fork && source.time === time && !!source.replay === isShared(id) && source.uri.startsWith(uriOf(did, ''))) drop(id)
   }
 }
 
@@ -75,9 +75,22 @@ export function createSync(app: App, { did, pds, call }: Remote) {
   const own = (source?: Source) => (source && !source.fork && source.uri.startsWith(uriOf(did, '')) ? source : undefined)
   /** It belongs to another account, which was signed in here before. Not to be put into this one. */
   const isOthers = (source?: Source) => !!source && source.time !== undefined && !own(source)
-  const isDirty = ({ id, time }: Entry) => {
+  const isEdited = ({ id, time }: Entry) => {
     const source = loadSource(id)
     return !isOthers(source) && !(own(source)?.cid && source!.time === time)
+  }
+  /** Its record is not as it should be. Also if only its replay is to be shared, or no longer. */
+  const isDirty = (entry: Entry) => {
+    const source = loadSource(entry.id)
+    return isEdited(entry) || (!isOthers(source) && !!source!.replay !== isShared(entry.id))
+  }
+  /** Shares its replay if the record does, unless that was changed here since the last time. Returns what the record does. */
+  const adopt = (id: string, value: unknown, before?: Source) => {
+    const replay = hasReplay(value)
+    const changed = before?.cid && !!before.replay !== isShared(id)
+    // Else it could become public with the next edit.
+    if (!changed && !setShared(id, waiting() ?? replay)) throw new Error('The browser does not allow storage')
+    return replay
   }
   const load = async (id: string) => {
     const url = dotUrl(id)
@@ -89,12 +102,11 @@ export function createSync(app: App, { did, pds, call }: Remote) {
     const steps = stepsOf(value)
     return steps && run('unpackSaved', { steps, dot }).catch(() => '')
   }
-  /** Of a dot that is about to go into the account. Only if replays are shared. */
+  /** Of a dot that is about to go into the account. */
   const packedSteps = async (id: string, dot: Dot) => {
-    if (!sharesReplays()) return
     const saved = id === currentDot() ? history.save() : localStorage.getItem(`undo:${id}`)
     // Those that do not lead to this text, for example because of an edit just now, are left out.
-    return saved ? run('packSaved', { saved, dot }).catch(() => undefined) : undefined
+    return (saved && await run('packSaved', { saved, dot }).catch(() => '')) || ''
   }
 
   /** Puts one dot into the account, as it is now. */
@@ -116,14 +128,16 @@ export function createSync(app: App, { did, pds, call }: Remote) {
       Object.assign(record, { createdAt }, forkedFrom && { forkedFrom })
     } else if (source?.cid) record.forkedFrom = { uri: source.uri, cid: source.cid }
     const isTooLarge = () => new TextEncoder().encode(JSON.stringify(record)).length > MAX_RECORD
-    const steps = await packedSteps(id, fromRecord(record))
-    if (steps) record.steps = steps
-    if (isTooLarge()) delete record.steps
+    const steps = isShared(id) ? await packedSteps(id, fromRecord(record)) : ''
+    // Asked again: it may have been turned off just now.
+    const replay = isShared(id)
+    if (replay) record.steps = steps
+    if (steps && isTooLarge()) record.steps = ''
     if (isTooLarge()) throw new TooLarge()
     // Without a version there must be no record yet.
     const { uri, cid } = await call('putRecord', { repo: did, collection: COLLECTION, rkey, record, swapRecord: mine?.cid || null })
     if (localStorage.getItem(`dot:${id}`) === null) setGone(String(uri), Date.now()) // Deleted while it was on its way.
-    else saveSource(id, { uri: String(uri), cid: String(cid), time })
+    else saveSource(id, { uri: String(uri), cid: String(cid), time, replay })
   }
 
   /** Deletes there what was deleted here, unless it was edited there after that. */
@@ -156,11 +170,18 @@ export function createSync(app: App, { did, pds, call }: Remote) {
       const older = copy && await packDot(copy.dot)
       const steps = await savedSteps(dot, value)
       if (!isStill(entry)) return
-      if (copy) put(crypto.randomUUID(), copy.dot.title, older!, copy.time)
-      put(entry.id, dot.title, link, timeOf(value), { uri, cid, time: timeOf(value) }, steps)
+      if (copy) putCopy(entry.id, copy.dot.title, older!, copy.time)
+      const replay = adopt(entry.id, value, own(loadSource(entry.id)))
+      put(entry.id, dot.title, link, timeOf(value), { uri, cid, time: timeOf(value), replay }, steps)
       // For other tabs with this dot. `storage` events do not reach this one.
       localStorage.setItem('taken', `${entry.id} ${cid}`)
       reload ||= entry.id === currentDot()
+    }
+    /** Shared as the dot that it is an older version of. */
+    const putCopy = (of: string, title: string, link: string, time: number) => {
+      const id = crypto.randomUUID()
+      setShared(id, isShared(of))
+      put(id, title, link, time)
     }
     const asOlder = (dot: Dot): Dot => ({ ...dot, title: `${dot.title || 'Untitled'} (older)` })
 
@@ -179,11 +200,15 @@ export function createSync(app: App, { did, pds, call }: Remote) {
           throw error
         })
         if (there || !isStill(entry)) continue
-        if (isDirty(entry)) saveSource(entry.id, { ...mine, cid: '', time: 0 })
+        if (isEdited(entry)) saveSource(entry.id, { ...mine, cid: '', time: 0 })
         else drop(entry.id)
         continue
       }
-      if (record.cid === mine?.cid) continue
+      if (record.cid === mine?.cid) {
+        // Opened from its link, and edited before we have looked.
+        if (mine.time === undefined && isStill(entry)) saveSource(entry.id, { ...mine, time: 0, replay: adopt(entry.id, record.value) })
+        continue
+      }
       let theirs: Dot
       try {
         theirs = fromRecord(record.value)
@@ -193,16 +218,16 @@ export function createSync(app: App, { did, pds, call }: Remote) {
       const ours = await load(entry.id).catch(() => undefined)
       const known = { uri: record.uri, cid: record.cid }
       if (ours && same(ours, theirs)) {
-        if (isStill(entry)) saveSource(entry.id, { ...known, time: entry.time })
-      } else if (!ours || !isDirty(entry)) await take(entry, record, theirs)
+        if (isStill(entry)) saveSource(entry.id, { ...known, time: entry.time, replay: adopt(entry.id, record.value, mine) })
+      } else if (!ours || !isEdited(entry)) await take(entry, record, theirs)
       // Edited in both places: the newer one wins, and the other one stays as a copy.
       else if (timeOf(record.value) > entry.time) await take(entry, record, theirs, { dot: asOlder(ours), time: entry.time })
       else {
         const older = asOlder(theirs)
         const link = await packDot(older)
         if (!isStill(entry)) continue
-        put(crypto.randomUUID(), older.title, link, timeOf(record.value))
-        saveSource(entry.id, { ...known, time: 0 })
+        putCopy(entry.id, older.title, link, timeOf(record.value))
+        saveSource(entry.id, { ...known, time: 0, replay: adopt(entry.id, record.value, mine) })
       }
     }
 
@@ -224,7 +249,7 @@ export function createSync(app: App, { did, pds, call }: Remote) {
       // Opened from a link meanwhile, and edited.
       if (!link || recentDots().some((e) => e.id === id)) continue
       try {
-        put(id, dot.title, link, timeOf(value), { uri, cid, time: timeOf(value) })
+        put(id, dot.title, link, timeOf(value), { uri, cid, time: timeOf(value), replay: adopt(id, value) })
         added.push({ id, link, dot, value })
       } catch {
         drop(id)
@@ -248,19 +273,17 @@ export function createSync(app: App, { did, pds, call }: Remote) {
     return reload
   }
 
-  /** After sharing it was turned off: takes the history out of all records, and leaves the rest as it is. */
+  /** After sharing was turned off for all dots: takes the history out of the records of those that are not here, and leaves the rest as it is. */
   async function removeHistory() {
-    if (!isToRemove()) return
-    for (const { uri, cid, value } of await listRecords(pds, did)) {
+    const all = waiting()
+    if (all === undefined) return
+    // Those that are here have been pushed. The others have no steps here that could be added.
+    if (!all) for (const { uri, cid, value } of await listRecords(pds, did)) {
       const { steps, ...record } = value as DotRecord
-      if (steps === undefined) continue
-      const known = await call('putRecord', { repo: did, collection: COLLECTION, rkey: keyOf({ uri }), record, swapRecord: cid })
-      for (const { id } of recentDots()) {
-        const source = loadSource(id)
-        if (source?.uri === uri && source.cid === cid && !source.fork) saveSource(id, { ...source, cid: String(known.cid) })
-      }
+      if (steps === undefined || recentDots().some(({ id }) => own(loadSource(id))?.uri === uri)) continue
+      await call('putRecord', { repo: did, collection: COLLECTION, rkey: keyOf({ uri }), record, swapRecord: cid })
     }
-    setRemoved()
+    setDone(all)
   }
 
   /** Puts all edits into the account. Resolves with whether some did not fit. */
