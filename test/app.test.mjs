@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe } from 'node:test'
+import jsQR from 'jsqr'
 import { accessible, catchCopies, closed, completing, createScenarios, dots, editor, keyboard, leaveClipboard, makeDot, newDot, openDots, press, remove, tapDivider, reopened, result, run, said, saved, search, settled, spoken, time, tile, write } from './harness.mjs'
 
 describe('app', { concurrency: 6 }, () => {
@@ -2426,6 +2427,69 @@ describe('app', { concurrency: 6 }, () => {
     await result(tab).getByText('1').waitFor()
   }, { viewport: { width: 320, height: 700 } })
 
+  /** What a scanner reads from the screen. */
+  const scan = async (page) => {
+    await settled(page)
+    const png = (await page.locator('.qr').screenshot()).toString('base64')
+    const { data, width, height } = await page.evaluate(async (png) => {
+      const image = await createImageBitmap(new Blob([Uint8Array.fromBase64(png)]))
+      const context = new OffscreenCanvas(image.width, image.height).getContext('2d')
+      context.drawImage(image, 0, 0)
+      const { data, width, height } = context.getImageData(0, 0, image.width, image.height)
+      return { data: [...data], width, height }
+    }, png)
+    return jsQR(new Uint8ClampedArray(data), width, height)?.data
+  }
+  /** Random, so that the link does not get shorter by packing. */
+  const fillBytes = async (page, bytes) => {
+    await editor(page, 'CSS').fill(await page.evaluate((n) => `/*${crypto.getRandomValues(new Uint8Array(n)).toBase64()}*/`, bytes))
+    await saved(page)
+  }
+
+  for (const [name, options] of Object.entries({
+    'a wide window': {},
+    'a small one, in the dark': { viewport: { width: 320, height: 700 }, deviceScaleFactor: 2, colorScheme: 'dark' },
+    'high contrast': { forcedColors: 'active', colorScheme: 'dark' },
+  })) scenario(`copying the link shows it as a QR code, in ${name}`, async (page) => {
+    await catchCopies(page)
+    await fillBytes(page, 20)
+    for (const bytes of [20, 1350]) {
+      await fillBytes(page, bytes)
+      await page.locator('.copy').click()
+      await page.getByRole('img', { name: 'QR code of the link' }).waitFor()
+      assert.equal(await scan(page), await page.evaluate(() => window.copied), `${bytes} bytes`)
+      await page.keyboard.press('Escape')
+    }
+    await fillBytes(page, 3000)
+    await page.locator('.copy').click()
+    await page.getByText('It is too long for a QR code').waitFor()
+    assert.equal(await page.locator('.qr').count(), 0)
+  }, options)
+
+  scenario('the QR code is only there for the link', async (page) => {
+    await catchCopies(page)
+    await page.locator('.copy').press('Enter')
+    await page.locator('.qr').waitFor()
+    await page.getByRole('button', { name: 'Copy as Markdown' }).click()
+    await page.getByRole('heading', { name: 'Copied as Markdown' }).waitFor()
+    assert.equal(await page.locator('.qr').count(), 0)
+    await page.locator('.copy').press('Enter')
+    await page.getByRole('heading', { name: 'Link copied' }).waitFor()
+    assert.equal(await page.locator('.qr').count(), 1)
+  })
+
+  scenario('all ways to share can be reached in the smallest window', async (page) => {
+    await leaveClipboard(page)
+    await page.locator('.copy').press('Enter')
+    const more = page.getByRole('region', { name: 'Link copied' })
+    await more.waitFor()
+    await settled(page)
+    for (const name of ['Open result in a new tab', 'Save as HTML', 'Copy as Markdown', 'Log in, for short links']) {
+      await page.keyboard.press('Tab')
+      const [focused, top, bottom, height] = await more.locator('a, button', { hasText: name }).evaluate((b) => [b === document.activeElement, b.getBoundingClientRect().top, b.getBoundingClientRect().bottom, innerHeight])
+      assert.ok(focused && top >= 0 && bottom <= height, `${name}: ${top} to ${bottom}`)
+    }
+  }, { viewport: { width: 320, height: 256 } })
 
   const openPreview = async (page, context) => {
     const [tab] = await Promise.all([context.waitForEvent('page'), run(page, 'open result')])
