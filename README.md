@@ -59,6 +59,7 @@ npm run build    # static site in dist/
 npm test         # in Chromium
 npm run fuzz     # only the fuzz tests, see below
 npm run perf     # check the performance budgets
+npm run inp      # measure how soon each interaction shows
 npm run deploy   # build and upload to Cloudflare
 ```
 

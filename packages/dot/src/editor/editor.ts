@@ -7,6 +7,7 @@ import type { MembersAt } from './complete'
 import { createHistory, type History } from './history'
 import { addKeys, replace, type Language } from './keys'
 import { most } from './most'
+import { typing } from './splice'
 import { GROUPS } from './grammars'
 import { createTokenizer } from './tokenize'
 
@@ -61,6 +62,7 @@ export function createEditor(host: HTMLElement, { scroller = host, language, val
   let starts: number[] = []
   /** The row that each line starts in, and how many there are. A long line has several. */
   let rows: number[] = [0]
+  let tall = 0
   /** How many characters surely fit in a row. Until it is known, all. */
   let columns = Infinity
   let ruled = ''
@@ -112,8 +114,8 @@ export function createEditor(host: HTMLElement, { scroller = host, language, val
     rows = [0]
     for (let i = 0; i < starts.length; i++) rows.push(rows[i] + (long.has(i) ? known.get(long.get(i)!) ?? 1 : 1))
     // Its height is set, not measured, so that a key press never lays out what is around it.
-    const all = String(rows.at(-1))
-    if (root.style.getPropertyValue('--rows') !== all) root.style.setProperty('--rows', all)
+    // Not by a custom property: all of the text would inherit it, and be laid out again.
+    if (rows.at(-1) !== tall) root.style.height = `calc(${(tall = rows.at(-1)!)} * 1lh + 1.5rem)`
   }
 
   const paint = () => {
@@ -253,7 +255,8 @@ export function createEditor(host: HTMLElement, { scroller = host, language, val
   if (!prose) area.addEventListener('focus', () => {
     // Not before the first second is over: a page may open with the focus in here.
     setTimeout(async () => {
-      const { addCompletion } = await import('./complete')
+      const { addCompletion, type } = await import('./complete')
+      typing.type = type
       if (signal?.aborted) return
       addCompletion(area, language, { replace, announce, rectAt, membersAt, textOf: history.textOf })
     }, Math.max(0, 1000 - performance.now()))
