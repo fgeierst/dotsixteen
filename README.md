@@ -5,7 +5,7 @@
 Most web editors bring their own text engine, compression, dialogs and layout, from a time when browsers had none.
 This one asks how far the platform itself gets us today, and measures every step.
 It is a small HTML/CSS/JS playground: one sheet with the code and a README, the live result, and one thin line of controls. In a wide window the two are side by side, in a tall one the result is on top.
-A "dot" is stored in its own link, so there is no server and no account. Those who want can keep their dots in an account of their own on AT Protocol, the one they have with Bluesky for example.
+A "dot" is stored in its own link, so there is no account, and no server that sees it. Those who want can keep their dots in an account of their own on AT Protocol, the one they have with Bluesky for example.
 
 The whole app is one 23 kB page (gzipped). On a CPU slowed down 4x and simulated 4G it paints in about 0.3 s, and typing costs about 27 ms per key.
 
@@ -25,6 +25,7 @@ The whole app is one 23 kB page (gzipped). On a CPU slowed down 4x and simulated
 | `<iframe sandbox>` as a picture | The recent dots show what they look like, without storing or making images. Their scripts do not run |
 | `BroadcastChannel` | The full-page result in another tab follows edits, without a server |
 | `import()` when needed | Suggestions and Emmet (37 kB), types for the JS (63 kB), formatting (24 kB), the dots and their search, with loading and saving files and the QR code (28 kB), and the account (13 kB) stay out of the startup |
+| MDN beside the code | A page about the word at the caret, with its examples, in a chunk of its own (5 kB) |
 | A service worker | After one visit the app opens without a connection, and paints in 88 ms instead of 152 with one |
 | View transitions | The result slides over the code, and a new theme opens like an eye, in a few lines and never while typing |
 | Scroll-driven animations | The line below a heading shows how far that language is read. No scroll listener |
@@ -63,7 +64,7 @@ npm run inp      # measure how soon each interaction shows
 npm run deploy   # build and upload to Cloudflare
 ```
 
-`dist/` works on any static host at the root of a domain.
+`dist/` works on any static host at the root of a domain. Only MDN needs more: MDN lets no other site read its pages, so `apps/dotsixteen/src/server.ts` passes them on under `/mdn`, as a Cloudflare Worker. `npm run dev` and `npm run preview` do the same. Without it all else works, and MDN says that it does not answer.
 
 ## Versions
 
@@ -122,6 +123,8 @@ It takes the part after `#` of any dot link.
 | `packages/dot/src/editor/arrows.ts` | The arrow keys lead from one editor to the next; loads when an editor is first focused |
 | `packages/dot/src/types` | What an object in the JS has, for the suggestions. Its table of the browser's types is made by `packages/dot/build/types.ts` |
 | `apps/dotsixteen/src/core/palette.ts` | The dots, the search, and what follows on Copy link; `commands.ts` opens them and hands them what the app can do |
+| `apps/dotsixteen/src/core/reference.ts` | The panel with a page of MDN. `lookup.ts` finds the page for the word at the caret, `mdn.ts` asks for it |
+| `apps/dotsixteen/src/server.ts` | The only code on a server: passes on pages, search and browser support from MDN |
 | `apps/dotsixteen/src/core/qr.ts` | The link as a QR code, on Copy link |
 | `apps/dotsixteen/src/core/session.ts` | Saving, copies, and moving between dots |
 | `packages/dot/src/preview.ts` | The sandboxed result: double buffered, with a spare frame |
@@ -186,6 +189,8 @@ A failure prints the smallest case it found and the command that replays it (`SE
 - **Modules:** JS that imports, exports or awaits at the top level runs as a module. As in any module, its functions are then unknown to `onclick="…"` in the HTML.
 - **Security:** dots run in an iframe with an opaque origin and cannot reach the app or its storage. Do not add `allow-same-origin` to it.
 - **Storage:** `localStorage` and the like throw an error in dots, see [known issues](docs/KNOWN-ISSUES.md).
+- **MDN:** its addresses for pages and search are not an official API, so they can change. Live examples show what their code makes, without files of MDN that they load.
+- **What you search for** goes to MDN by way of our server, once you type two letters or more, and not after `>`. Neither your dots nor who you are is sent along. A page is only asked for when you open it.
 - **Loops** in the JS stop after one second without a pause. Scripts written into the HTML are not guarded.
 - **Browsers:** we build for [Baseline](https://web.dev/baseline) Newly available: what the current versions of all major browsers have is used without fallbacks (`field-sizing`, `Uint8Array.toBase64`, and `interactive-widget`, which needs Safari 27.3). Only `ariaNotify` has one, because Safari lacks it.
 
@@ -215,15 +220,17 @@ The logo, or Ctrl K (⌘ K on a Mac), opens the dots over the code, and in a tal
 Each dot is a row with its picture, its title and when it was last edited, the same before a search as in its results. The one that is open says so.
 Above them are New dot and the three commands used last.
 Delete, below its title, deletes a dot, and Undo in its place brings it back, with its undo steps, until the dots are closed. Deleting the dot that is open leads to a new one; Back returns to it, because its link is still in the history of the tab.
-The search goes through the dots, by title and by code, and all commands. Start with `>` for commands only.
-Enter opens or runs the selected one; Ctrl or ⌘ Enter opens a dot in a new tab. Opened again with the keys within 90 seconds, also after switching dots, the search is as you left it. The shortcut does not work while the focus is inside the result, because that is a page of its own.
+The search goes through the dots, by title and by code, all commands, and [MDN](https://developer.mozilla.org). Start with `>` for commands only, or with `?` for MDN only.
+Before you type, the first row is what MDN has about the word at the caret, so Ctrl K and Enter look it up.
+A page of MDN opens beside the code, and you can go on typing. It takes the place of the result until you close it or ask for the result, so there are never more than two panes. Its links open there too, and Back returns.
+Enter opens or runs the selected one; Ctrl or ⌘ Enter opens a dot or a page of MDN in a new tab. Opened again with the keys within 90 seconds, also after switching dots, the search is as you left it. The shortcut does not work while the focus is inside the result, because that is a page of its own.
 Below the dots are the theme, which follows your device unless you choose one, and Open a file.
 
 ## Accessibility
 
 **By keyboard.** Tab accepts a suggestion, expands an Emmet abbreviation (HTML and CSS) or indents; press Escape and then Tab to leave an editor. Screen readers are told this, and when Tab is about to leave; it is not shown.
 The knobs turn with the arrow keys.
-The first Tab stops on the page are skip links to the editors and the result. Suggestions are an ARIA listbox: arrow keys choose, Escape closes. The search works the same way.
+The first Tab stops on the page are skip links to the editors, the result, and MDN while it is open. Escape in MDN closes it, and the focus goes back to where it was. Suggestions are an ARIA listbox: arrow keys choose, Escape closes. The search works the same way.
 The divider moves with the arrow keys, Home and End. The dots and what follows on Copy link are modal dialogs: Tab stays inside, and the focus goes back to where it was when they close.
 
 **By screen reader.** Editors are labelled native text fields. The app speaks (`ariaNotify`) when:
