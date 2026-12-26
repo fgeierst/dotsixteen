@@ -32,7 +32,8 @@ const attempt = <T>(fn: () => T): T | undefined => {
   } catch {}
 }
 
-const read = <T>(key: string): T | undefined => attempt(() => JSON.parse(localStorage.getItem(key) ?? 'null')) ?? undefined
+/** Nothing if there is none, or storage is blocked. */
+export const read = <T>(key: string): T | undefined => attempt(() => JSON.parse(localStorage.getItem(key) ?? 'null')) ?? undefined
 
 export const savedAccount = () => read<Account>('account')
 export function isSignedIn() {

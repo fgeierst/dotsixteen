@@ -2,7 +2,7 @@
 // with, so it starts at once and works offline; the account is what lasts. A dot has the same id in both.
 import { findRecord, fromRecord, hasReplay, listRecords, stepsOf, toRecord, uriOf, type DotRecord, type Listed } from './at'
 import type { App } from './commands'
-import { dotUrl, loadSource, recentDots, saveSource, type Entry, type Source } from './dots'
+import { dotUrl, loadSource, read, recentDots, saveSource, type Entry, type Source } from './dots'
 import { isShared, setDone, setShared, waiting } from './sharing'
 import { COLLECTION } from './site'
 import { FIELDS, type Dot } from '@dotsixteen/dot/dot'
@@ -24,13 +24,7 @@ export type Remote = { did: string; pds: string; call: (method: string, input: o
 
 const keyOf = ({ uri }: { uri: string }) => uri.slice(uri.lastIndexOf('/') + 1)
 
-const goneDots = (): Record<string, number> => {
-  try {
-    return JSON.parse(localStorage.getItem('gone') ?? '{}')
-  } catch {
-    return {}
-  }
-}
+const goneDots = () => read<Record<string, number>>('gone') ?? {}
 const setGone = (uri: string, time?: number) => {
   const { [uri]: _, ...rest } = goneDots()
   localStorage.setItem('gone', JSON.stringify(time ? { ...rest, [uri]: time } : rest))
@@ -44,7 +38,6 @@ function timeOf(value: unknown): number {
 
 /** These two write what dots.ts reads. They only keep what is in the account, so they never make room by deleting other dots. */
 function put(id: string, title: string, link: string, time: number, source?: Source, steps = '') {
-  const index: Entry[] = JSON.parse(localStorage.getItem('dots') ?? '[]')
   localStorage.setItem(`dot:${id}`, link)
   localStorage.removeItem(`undo:${id}`)
   if (steps) try {
@@ -52,12 +45,11 @@ function put(id: string, title: string, link: string, time: number, source?: Sou
   } catch {} // Full. The dot matters more.
   if (source) localStorage.setItem(`at:${id}`, JSON.stringify(source))
   else localStorage.removeItem(`at:${id}`)
-  const all = [{ id, title, time, size: link.length }, ...index.filter((e) => e.id !== id)]
+  const all = [{ id, title, time, size: link.length }, ...recentDots().filter((e) => e.id !== id)]
   localStorage.setItem('dots', JSON.stringify(all.sort((a, b) => b.time - a.time)))
 }
 function drop(id: string) {
-  const index: Entry[] = JSON.parse(localStorage.getItem('dots') ?? '[]')
-  localStorage.setItem('dots', JSON.stringify(index.filter((e) => e.id !== id)))
+  localStorage.setItem('dots', JSON.stringify(recentDots().filter((e) => e.id !== id)))
   for (const key of ['dot', 'undo', 'at']) localStorage.removeItem(`${key}:${id}`)
 }
 
