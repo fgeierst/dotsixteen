@@ -212,12 +212,20 @@ describe('accessibility', { concurrency: 4 }, () => {
   }
 
   describe('by keyboard', () => {
-    const STOPS = ['Skip to HTML', 'Skip to CSS', 'Skip to JS', 'Skip to README.md', 'Skip to Result', 'HTML', 'HTML code', 'CSS', 'CSS code', 'JS', 'JS code', 'README.md', 'README.md code', 'Resize code and result', 'Inside Result', 'dotsixteen, dots', 'Time', 'Replay', 'Dot title', 'Copy link']
+    const SKIP = ['Skip to HTML', 'Skip to CSS', 'Skip to JS', 'Skip to README.md', 'Skip to Result']
+    const BAR = ['dotsixteen, dots', 'Time', 'Replay', 'Dot title', 'Copy link']
+    const PAGE = ['HTML', 'HTML code', 'CSS', 'CSS code', 'JS', 'JS code', 'README.md', 'README.md code', 'Resize code and result', 'Inside Result']
+    // The bar comes where it is seen: above the code, or in a tall window at the bottom.
+    const WIDE = [...SKIP, ...BAR, ...PAGE]
+    const TALL = [...SKIP, ...PAGE, ...BAR]
 
-    // Too narrow for the replay key. The search has it.
-    const stops = (mode) => STOPS.filter((name) => name !== 'Replay' || mode !== 'zoomed to 400%')
-    for (const [mode, options] of Object.entries({ 'at normal size': {}, 'in high contrast': MODES['high contrast, dark'], 'zoomed to 400%': MODES['zoomed to 400%'] })) scenario(`Tab goes through everything and back, ${mode}`, async (page) => {
-      const STOPS = stops(mode)
+    for (const [mode, STOPS, options] of [
+      ['at normal size', WIDE, {}],
+      ['in high contrast', WIDE, MODES['high contrast, dark']],
+      ['in a tall window', TALL, { viewport: { width: 420, height: 800 } }],
+      // Too narrow for the replay key. The search has it.
+      ['zoomed to 400%', TALL.filter((name) => name !== 'Replay'), MODES['zoomed to 400%']],
+    ]) scenario(`Tab goes through everything and back, ${mode}`, async (page) => {
       const walk = async (key, count) => {
         const names = []
         for (let i = 0; i < count; i++) {
@@ -232,12 +240,25 @@ describe('accessibility', { concurrency: 4 }, () => {
       assert.deepEqual(await walk('Shift+Tab', STOPS.length - 1), STOPS.slice(0, -1).reverse())
     }, options)
 
+    scenario('the bar changes its place with the shape of the window, and keeps the focus', async (page) => {
+      const title = page.getByLabel('Dot title')
+      const isFirst = () => page.evaluate(() => Boolean(document.querySelector('header').compareDocumentPosition(document.querySelector('main')) & Node.DOCUMENT_POSITION_FOLLOWING))
+      await title.focus()
+      assert.equal(await isFirst(), true)
+      for (const [width, height, wide] of [[420, 800, false], [1280, 720, true]]) {
+        await page.setViewportSize({ width, height })
+        await page.waitForFunction((wide) => document.querySelector('#app').hasAttribute('data-wide') === wide, wide)
+        assert.equal(await isFirst(), wide)
+        assert.equal(await whereAmI(page), 'Dot title')
+      }
+    })
+
     scenario('write a dot, name it and copy its link', async (page) => {
       await catchCopies(page)
       assert.equal(await whereAmI(page), 'HTML code', 'ready to type')
       await page.keyboard.type('<b>hello')
       await page.keyboard.press('Escape')
-      await tabTo(page, 'Dot title')
+      await tabTo(page, 'Dot title', 'Shift+Tab')
       await page.keyboard.press('Control+a')
       await page.keyboard.type('By hand')
       await tabTo(page, 'Copy link')
@@ -283,10 +304,10 @@ describe('accessibility', { concurrency: 4 }, () => {
       await write(page, 'CSS', '|', 'one two three four five')
       await ready(page)
       await page.keyboard.press('Escape')
-      await tabTo(page, 'Replay')
+      await tabTo(page, 'Replay', 'Shift+Tab')
       await quiet(page)
       await page.keyboard.press('Enter')
-      await page.waitForFunction(() => /one/.test(document.querySelector('#css textarea').value) && document.querySelector('#css textarea').value.length < 12)
+      await page.waitForFunction(() => /one t/.test(document.querySelector('#css textarea').value) && document.querySelector('#css textarea').value.length < 12)
       assert.equal(await whereAmI(page), 'Pause')
       await page.keyboard.press('Enter')
       assert.equal(await whereAmI(page), 'Resume')

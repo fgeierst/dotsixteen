@@ -14,7 +14,7 @@ const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>
 
 /** `onShow` hears which language is shown alone, or that the result is. */
 export function createLayout(onShow: (place?: Place) => void) {
-  const [main, code, separator] = [$('main'), $('.code-sheet'), $('[role=separator]')]
+  const [main, code, separator, bar] = [$('main'), $('.code-sheet'), $('[role=separator]'), $('.bar')]
   const sections = FIELDS.map((f) => $(`#${f}`))
 
   /** Where the divider is, in percent, for each of the two arrangements. */
@@ -40,6 +40,7 @@ export function createLayout(onShow: (place?: Place) => void) {
     // On whole pixels, so that its dots are sharp and in the middle.
     for (const s of ['wide', 'tall'] as const) main.parentElement!.style.setProperty(`--${s}`, `round(${split[s]}%, 1px)`)
     main.parentElement!.toggleAttribute('data-wide', wide)
+    main.parentElement!.toggleAttribute('data-alone', isResult())
     separator.ariaLabel = isResult() ? 'Show code' : 'Resize code and result'
     separator.ariaOrientation = wide ? 'vertical' : 'horizontal'
     // Of 0 to 100, unless said otherwise.
@@ -51,6 +52,13 @@ export function createLayout(onShow: (place?: Place) => void) {
       localStorage.setItem(KEY, JSON.stringify({ ...JSON.parse(localStorage.getItem(KEY) ?? '{}'), ...split }))
     } catch {} // Storage may be blocked. Then it lasts until the page closes.
   }
+  /** The bar is above the code in a wide window, else at the bottom. Tab and screen readers go by the markup, so it moves there too. */
+  const order = () => {
+    const next = wide ? main : main.nextSibling
+    // Keeps the focus. Without it, a browser drops that when the window changes its shape.
+    if ('moveBefore' in Element.prototype) main.parentElement!.moveBefore(bar, next)
+    else main.parentElement!.insertBefore(bar, next)
+  }
   addEventListener('resize', () => {
     // With a mouse, somebody has only made the window smaller.
     if (!matchMedia('(pointer: coarse)').matches) covered = 0
@@ -59,8 +67,10 @@ export function createLayout(onShow: (place?: Place) => void) {
     ;[width, height] = [innerWidth, innerHeight]
     if (wide === isWide()) return
     wide = !wide
+    order()
     place()
   })
+  order()
   place()
 
   /** Where a pull began, how much of the code must be left to keep it, and whether it has moved: a tap has not. */

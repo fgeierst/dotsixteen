@@ -139,24 +139,25 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
     cursor: pointer;
     &::after { content: '↑ Show code' / ''; display: block; position: static; width: auto; height: auto; background: none; box-shadow: none; color: inherit; }
   }
-  /* The result has the page to itself, with the divider as a key on top to pull the code back.
-     The display stays if it has something to say, as that a dot is from a link: else a dot could pose as a site of its own. */
-  ~ .bar {
-    position: absolute;
-    bottom: 0;
-    z-index: 2;
-    /* Beside the key. */
-    width: min(100% - 10rem, 16rem);
-    border-radius: 0 0.5rem 0 0;
-    &:has(.status[hidden]), .logo, .knob, .play, .copy { display: none; }
-  }
   :where([data-wide]) & {
     grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     /* On the side that the code comes from. */
     [role='separator'] { grid-area: auto; right: auto; left: 1rem; &::after { content: '→ Show code' / ''; } }
     .preview { grid-area: 1 / 1; }
-    ~ .bar { inset: 0 auto auto 0; width: 16rem; min-width: 0; border-radius: 0 0 0.5rem; }
   }
+}
+/* The result has the page to itself, with the divider as a key on top to pull the code back.
+   The display stays if it has something to say, as that a dot is from a link: else a dot could pose as a site of its own.
+   By an attribute on #app, because the bar can come before it or after it, see layout.ts. */
+#app[data-alone] > .bar {
+  position: absolute;
+  bottom: 0;
+  z-index: 2;
+  /* Beside the key. */
+  width: min(100% - 10rem, 16rem);
+  border-radius: 0 0.5rem 0 0;
+  &:has(.status[hidden]), .logo, .knob, .play, .copy { display: none; }
+  :where([data-wide]) > & { inset: 0 auto auto 0; width: 16rem; min-width: 0; border-radius: 0 0 0.5rem; }
 }
 
 /* One sheet, read from top to bottom. Each editor has a set height, so a key press never lays out the others. */
