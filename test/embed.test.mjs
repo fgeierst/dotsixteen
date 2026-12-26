@@ -69,6 +69,17 @@ const accessible = async (page) => {
   assert.deepEqual(found, [])
 }
 
+scenario('is one file, and shows the dot before anything else has loaded', '/two', async (page) => {
+  const loaded = []
+  page.on('request', (r) => r.url().startsWith(`${ours.url}/embed/`) && loaded.push(r.url().split('/').at(-1)))
+  // Whatever else it loads does not come.
+  await page.route(`${ours.url}/embed/assets/*`, () => {})
+  await page.reload()
+  await result(page).getByRole('button').waitFor()
+  assert.equal(loaded[0], 'dot-sixteen.js')
+  assert.ok(loaded.slice(1).every((file) => file.startsWith('worker-')), loaded.join())
+})
+
 scenario('two dots on a page of another origin', '/two', async (page) => {
   await result(page).getByRole('button').click()
   await result(page).getByText('1', { exact: true }).waitFor()

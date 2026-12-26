@@ -15,9 +15,11 @@ export default defineConfig({
     modulePreload: false,
     rolldownOptions: {
       input: { index: 'apps/dotsixteen/embed/index.html', 'dot-sixteen': 'packages/dot/src/dot-sixteen.ts' },
-      preserveEntrySignatures: 'exports-only',
+      // The page shares code with the element. Export that too, or the element would become a small file that imports a second one.
+      preserveEntrySignatures: 'allow-extension',
       // Pages link to this one, so its name stays the same.
-      output: { entryFileNames: (chunk) => (chunk.name === 'dot-sixteen' ? '[name].js' : 'assets/[name]-[hash].js') },
+      // So do the names that it exports, also for a page of the version before.
+      output: { minifyInternalExports: false, entryFileNames: (chunk) => (chunk.name === 'dot-sixteen' ? '[name].js' : 'assets/[name]-[hash].js') },
     },
   },
   worker: { format: 'es', plugins: () => [types()] },
