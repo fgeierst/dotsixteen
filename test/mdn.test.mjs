@@ -170,10 +170,11 @@ describe('in the app', () => {
     await name(page).getByText('row-gap').waitFor()
     await panel(page).getByText('Not in all main browsers').waitFor()
 
-    state.asked.length = 0
     await search(page)
     await page.keyboard.press('Control+a')
-    await page.keyboard.type('>format')
+    await page.keyboard.type('>')
+    state.asked.length = 0 // The search that was kept may have been sent again.
+    await page.keyboard.type('format')
     await dots(page).getByRole('option', { name: 'Format code' }).waitFor()
     await page.waitForTimeout(400)
     assert.deepEqual(state.asked, [], 'commands are not sent to MDN')
