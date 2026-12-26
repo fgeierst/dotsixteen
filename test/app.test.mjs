@@ -1522,7 +1522,7 @@ describe('app', { concurrency: 6 }, () => {
     }
     await word.waitFor()
     await click()
-    assert.deepEqual(await list.getByRole('option').allTextContents(), ['auto', 'hidden', 'scroll', 'visible'])
+    assert.deepEqual(await list.getByRole('option').allTextContents(), ['auto', 'hidden', 'scroll', 'visible', 'overlay', 'clip'])
     assert.equal(await selected(), 'hidden')
     const [mark, box, at] = await Promise.all([page.locator('.choice').boundingBox(), list.boundingBox(), word.boundingBox()])
     assert.ok(Math.abs(mark.x - at.x) < 1.5 && Math.abs(mark.width - at.width) < 1.5, 'the mark is on the word')
@@ -1532,6 +1532,7 @@ describe('app', { concurrency: 6 }, () => {
     await page.keyboard.press('v')
     assert.match(await css.inputValue(), /overflow: visible;/, 'at once')
     await page.waitForFunction(() => document.querySelector('.choice').textContent === 'visible')
+    await page.keyboard.press('End')
     await page.keyboard.press('ArrowDown')
     assert.equal(await selected(), 'auto', 'around')
     await result(page).locator('p').evaluate(async (p) => { while (getComputedStyle(p).overflow !== 'auto') await new Promise(requestAnimationFrame) })
@@ -2429,6 +2430,13 @@ describe('app', { concurrency: 6 }, () => {
       ['|', 'a { display: fl', 'flex', '!flexbox'],
       ['a { &:hover { color: red }\n  display: |\n}', 'fl', 'flex'],
       ['a { color: |; }', 'reb', 'rebeccapurple'],
+      ['a { text-shadow: 0 0 |; }', 'reb', 'rebeccapurple'],
+      ['a { overflow: |; }', 'cl', 'clip'],
+      ['a { white-space: |; }', 'no', 'nowrap', '!none'],
+      ['a { align-items: |; }', 'sa', 'safe'],
+      ['a { transform: |; }', 'ro', 'rotate()', '!round'],
+      ['a { animation-name: |; }', 're', 'revert', '!red', '!repeat'],
+      ['@font-face { font-display: |; }', 'sw', 'swap'],
       ['a { font: 12px/1.5 |; }', 'sa', 'sans-serif'],
       ['a { grid-area: 1 / |; }', 'sp', 'span'],
       ['/* a; b */ a { constructor: |; }', 'de', '!default'],
@@ -2552,6 +2560,7 @@ describe('app', { concurrency: 6 }, () => {
     assert.equal(await after('HTML', '|', 'just words'), 'just words  |')
     assert.equal(await after('CSS', 'p {\n  |\n}', 'm10'), 'p {\n  margin: 10px;|\n}')
     assert.equal(await after('CSS', 'p {\n  |\n}', 'df'), 'p {\n  display: flex;|\n}')
+    assert.equal(await after('CSS', 'p {\n  |\n}', 'm10+nonsense5'), 'p {\n  m10+nonsense5  |\n}')
     assert.equal(await after('JS', '|', 'ul>li'), 'ul>li  |')
   })
 
