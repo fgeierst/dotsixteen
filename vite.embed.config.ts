@@ -15,7 +15,8 @@ export default defineConfig({
     modulePreload: false,
     rolldownOptions: {
       input: { index: 'apps/dotsixteen/embed/index.html', 'dot-sixteen': 'packages/dot/src/dot-sixteen.ts' },
-      preserveEntrySignatures: 'exports-only',
+      // So that <dot-sixteen> is one file, and not a small one that then loads the real one.
+      preserveEntrySignatures: 'allow-extension',
       // Pages link to this one, so its name stays the same.
       output: { entryFileNames: (chunk) => (chunk.name === 'dot-sixteen' ? '[name].js' : 'assets/[name]-[hash].js') },
     },
