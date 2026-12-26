@@ -51,3 +51,8 @@ export const grammars: Record<string, Grammar> = { html: reduce(html), css: redu
 const [cssRules, jsRules] = [grammars.css.repository!, grammars.js.repository!]
 cssRules['rule-set'].begin = cssRules['rule-set'].begin!.replace('[^@{};<]*?', '[^@{};<]{0,200}?')
 jsRules.properties.match = jsRules.properties.match!.replace('|', '|(?<![\\w$])')
+
+// A slash after a value divides, also with spaces between them. After a word like `return` it begins a regular expression.
+// In `if (a) /b/.test(c)` it would too, but nothing here tells that from a division, which is far more common.
+const REGEXP_AFTER = 'await|case|delete|do|else|in|instanceof|new|of|return|throw|typeof|void|yield'
+jsRules.regexp.match = jsRules.regexp.match!.replace('(?<![\\w)$\\]])', `(?:(?<![\\w)$\\]][ \\t]{0,99})|(?<=(?<![\\w$.])(?:${REGEXP_AFTER})[ \\t]{0,99}))`)

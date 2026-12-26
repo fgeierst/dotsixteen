@@ -73,6 +73,14 @@ test('tokenizes the three languages, nested ones included', () => {
   assert.ok(show('<script>let x</script>', 'html').includes('keyword:let'))
 })
 
+test('tells a division from a regular expression', () => {
+  const strings = (text) => tokenize(text, 'js').filter(([, , g]) => g === 'string').map(([a, b]) => text.slice(a, b))
+  // Taken for one, the first would open a string at its last backtick.
+  assert.deepEqual(strings('f((i * 3) / 11, `${(i) / 11}`, b)'), ['`${(i) / 11}`'])
+  for (const text of ['a / b / c', 'a[0] / 2 / 3', '(a)/2/3', 'a.return / 2 / 3']) assert.deepEqual(strings(text), [], text)
+  for (const text of ['x = /a/g', 'f(/a/g)', 'return /a/g', 'return/a/g', 'x => /a/g', '// a\n/a/g', 'f()\n/a/g']) assert.deepEqual(strings(text), ['/a/g'], text)
+})
+
 test('tokenizes Markdown', () => {
   assert.deepEqual(show('# Hi\n- a `b` [c](d)\n> e\n<!-- f -->', 'md'), ['tag:# Hi', 'keyword:-', 'string:`b`', 'property:[c](d)', 'comment:> e', 'comment:<!-- f -->'])
   assert.deepEqual(show('```js\n# no heading\n```\n#hash', 'md'), ['string:```js\n# no heading\n```'])
