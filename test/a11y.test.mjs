@@ -135,7 +135,7 @@ const VIEWS = {
     await makeDot(page, 'Shared', '<p>1</p>')
     await page.evaluate(() => localStorage.clear())
     await page.reload()
-    await page.getByText('From a link').waitFor()
+    await page.getByRole('separator', { name: 'View source' }).waitFor()
   },
   'the help for an on-screen keyboard': async (page) => {
     await editor(page, 'CSS').focus()

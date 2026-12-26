@@ -41,7 +41,7 @@ export function createLayout(onShow: (place?: Place) => void) {
     for (const s of ['wide', 'tall'] as const) main.parentElement!.style.setProperty(`--${s}`, `round(${split[s]}%, 1px)`)
     main.parentElement!.toggleAttribute('data-wide', wide)
     main.parentElement!.toggleAttribute('data-alone', isResult())
-    separator.ariaLabel = isResult() ? 'Show code' : 'Resize code and result'
+    separator.ariaLabel = isResult() ? (main.parentElement!.dataset.foreign ?? 'Show code') : 'Resize code and result'
     separator.ariaOrientation = wide ? 'vertical' : 'horizontal'
     // Of 0 to 100, unless said otherwise.
     separator.ariaValueNow = String(isResult() ? (wide ? 0 : 100) : Math.round(split[side()]))

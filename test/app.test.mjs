@@ -515,7 +515,10 @@ describe('app', { concurrency: 6 }, () => {
   }, { viewport })
 
   const pressed = (page) => page.locator('.code-sheet [aria-pressed=true]').evaluateAll((all) => all.map((b) => b.textContent))
-  const languages = async (page) => (await page.locator('.code-sheet textarea:visible').evaluateAll((all) => all.map((a) => a.closest('section').id))).join()
+  const languages = async (page) => {
+    await settled(page) // One that folds away shows for a moment longer.
+    return (await page.locator('.code-sheet textarea:visible').evaluateAll((all) => all.map((a) => a.closest('section').id))).join()
+  }
 
   for (const [device, viewport] of [['a desktop', { width: 1280, height: 800 }], ['a phone', { width: 390, height: 844 }]]) scenario(`shows one language or all, on ${device}`, async (page) => {
     const lines = Array.from({ length: 60 }, (_, i) => `/* ${i} */`).join('\n')
@@ -600,6 +603,7 @@ describe('app', { concurrency: 6 }, () => {
 
   for (const [device, width, height] of [['a phone', 390, 844], ['a tablet', 1180, 820]]) scenario(`on ${device} no field is so small that iOS zooms in, and the bar stays above the keyboard`, async (page) => {
     await editor(page, 'HTML').fill('<p>1</p>\n'.repeat(5))
+    await editor(page, 'HTML').blur() // While somebody types on a touch screen, the bar has no logo.
     await openDots(page)
     const small = await page.locator('input, textarea, select').evaluateAll((all) => all.filter((e) => parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => e.ariaLabel ?? e.outerHTML))
     assert.deepEqual(small, [])
@@ -1505,11 +1509,17 @@ describe('app', { concurrency: 6 }, () => {
       const other = await stranger.newPage()
       await other.goto(page.url())
       await result(other).getByText('look').waitFor()
-      await other.getByText('From a link').waitFor()
+      const [logo, key] = [other.getByRole('button', { name: 'dotsixteen, dots' }), other.getByRole('separator', { name: 'View source' })]
+      const place = await logo.boundingBox()
+      const { x, y } = await key.boundingBox()
+      assert.ok(y === place.y && x - place.x - place.width === 8, 'the logo, and the key beside it')
+      assert.equal(await other.locator('.status').isVisible(), false)
       assert.equal(await editor(other, 'HTML').count(), 0)
       assert.equal(await other.evaluate(() => document.activeElement.tagName), 'BODY')
       assert.equal(await other.evaluate(() => Object.keys(localStorage).join()), '', 'looking keeps nothing')
       await tapDivider(other)
+      assert.deepEqual(await logo.boundingBox(), place, 'the logo stays where it was')
+      await other.getByText('From a link').waitFor()
       await editor(other, 'HTML').fill('<p>mine</p>')
       await other.getByText('Your copy').waitFor()
       await saved(other)
