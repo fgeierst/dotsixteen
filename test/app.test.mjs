@@ -1795,22 +1795,91 @@ describe('app', { concurrency: 6 }, () => {
     await beside()
   })
 
-  scenario('pictures of dots run no scripts', async (page, context) => {
+  /** Puts these into the recent dots, and shows them. */
+  const showPictures = async (page, dots) => {
+    await page.evaluate(async (dots) => {
+      const index = []
+      for (const [title, ...code] of dots) {
+        const packed = new Blob([JSON.stringify([title, ...code])]).stream().pipeThrough(new CompressionStream('deflate-raw'))
+        const link = '1' + new Uint8Array(await new Response(packed).arrayBuffer()).toBase64({ alphabet: 'base64url', omitPadding: true })
+        localStorage.setItem(`dot:${title}`, link)
+        index.push({ id: title, title, time: Date.now(), size: link.length })
+      }
+      localStorage.dots = JSON.stringify(index)
+    }, dots)
+    await openDots(page)
+  }
+  const pictureOf = (page, title) => tile(page, title).locator('.picture')
+  /** The page of the dot in its picture, once it stands still. */
+  const drawn = async (page, title) => {
+    await pictureOf(page, title).scrollIntoViewIfNeeded() // Not drawn before.
+    await pictureOf(page, title).locator('iframe[style*="opacity: 1"]').waitFor()
+    return pictureOf(page, title).locator('iframe').contentFrame()
+  }
+
+  scenario('pictures of dots show what their scripts did in the first second, and stand still', async (page, context) => {
     let asked = 0
     await context.route('https://example.test/**', (route) => (asked++, route.fulfill({ body: '' })))
-    await makeDot(page, 'Loud', '<p>quiet</p><img src="x" onerror="document.body.append(\'ran\')"><script>document.body.append("ran")</script>')
-    await editor(page, 'JS').fill('document.body.append("ran"); new Image().src = "https://example.test/js"')
-    await saved(page)
-    await newDot(page)
-    await makeDot(page, 'Current', '<p>here</p>')
-    asked = 0
-    await openDots(page)
-    const picture = tile(page, 'Loud').locator('iframe')
-    await picture.contentFrame().getByText('quiet').waitFor()
+    await showPictures(page, [
+      ['Timers', '<p></p>', '', 'let n = 0\nsetInterval(() => document.querySelector("p").textContent = ++n, 100)'],
+      ['Frames', '<p></p>', '', 'const from = performance.now(), p = document.querySelector("p")\nrequestAnimationFrame(function f(t) { p.textContent = Math.round((t - from) / 100); requestAnimationFrame(f) })'],
+      ['Module', '<p></p>', '', 'for (const l of "abc") { await new Promise((r) => setTimeout(r, 200)); document.querySelector("p").append(l) }'],
+      ['Fades in', '<p>seen</p>', 'p { animation: in 1s both } @keyframes in { from { opacity: 0 } }', ''],
+      ['Asks', '<input>', '', 'fetch("https://example.test/", { method: "POST" }).catch(() => document.body.append("refused"))\nnavigator.sendBeacon("https://example.test/")\ndocument.querySelector("input").focus()'],
+      ['3D', '<canvas width="300" height="200" class="scene"></canvas>', '', 'const gl = document.querySelector("canvas").getContext("webgl")\ngl.clearColor(1, 0, 0, 1)\ngl.clear(gl.COLOR_BUFFER_BIT)'],
+    ])
+    const [timers, frames] = [await drawn(page, 'Timers'), await drawn(page, 'Frames')]
+    assert.equal(await timers.locator('p').textContent(), '15')
+    assert.equal(await frames.locator('p').textContent(), '15')
+    assert.equal(await (await drawn(page, 'Module')).locator('p').textContent(), 'abc')
+    assert.equal(await (await drawn(page, 'Fades in')).locator('p').evaluate((p) => getComputedStyle(p).opacity), '1')
+    await (await drawn(page, 'Asks')).getByText('refused').waitFor()
+    // Else the browser would take the context of the result, once there are many.
+    await (await drawn(page, '3D')).locator('img').waitFor({ state: 'attached' })
     await page.waitForTimeout(300)
-    assert.equal(await picture.getAttribute('sandbox'), '')
-    assert.equal(await picture.contentFrame().locator('body').innerText(), 'quiet')
+    assert.equal(await timers.locator('p').textContent(), '15', 'it has stopped')
     assert.equal(asked, 0)
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'palette-search')
+    assert.equal(await pictureOf(page, 'Asks').locator('iframe').getAttribute('sandbox'), 'allow-scripts')
+  })
+
+  scenario('pictures of dots show the part where something happens', async (page) => {
+    const button = '<button style="width: 100px; height: 40px">Go</button>'
+    await showPictures(page, [
+      ['Small', button, '', ''],
+      ['Far down', `<h1>Title</h1><div style="height: 2000px"></div>${button}`, '', 'document.querySelector("button").addEventListener("click", () => {})'],
+      ['Canvas', '<canvas width="600" height="400"></canvas>', '', 'const c = document.querySelector("canvas").getContext("2d")\nlet x = 300\nrequestAnimationFrame(function f() { c.clearRect(0, 0, 600, 400); c.fillRect(x++ % 500, 200, 60, 60); requestAnimationFrame(f) })'],
+      ['Everything', '<main>All</main>', 'body { margin: 0 } main { height: 100vh; background: teal }', ''],
+    ])
+    const scale = async (title) => {
+      await drawn(page, title)
+      return pictureOf(page, title).locator('iframe').evaluate((f) => new DOMMatrix(getComputedStyle(f).transform).a)
+    }
+    for (const title of ['Small', 'Far down']) {
+      assert.ok(await scale(title) > 0.3, `${title}: close up`)
+      const button = (await drawn(page, title)).getByRole('button')
+      const inSight = async () => {
+        const [outer, inner] = [await pictureOf(page, title).boundingBox(), await button.boundingBox()]
+        return inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height
+      }
+      // The rows may still move between the two.
+      for (let i = 0; i < 50 && !await inSight(); i++) await page.waitForTimeout(20)
+      assert.ok(await inSight(), `${title}: in sight`)
+    }
+    assert.ok(await scale('Canvas') > 0.3, 'what is drawn, not the empty canvas')
+  })
+
+  scenario('pictures of dots that never end, or show nothing, are their code', async (page) => {
+    await showPictures(page, [
+      ['Console', '', '', 'console.log("only this")'],
+      ['Reloads', '<p>1</p>', '', 'setTimeout(() => location.reload(), 10)'],
+      ['Endless', '<p>loop</p>', '', 'while (true) {}'],
+      ['Loop in HTML', '<p>tag</p><script>while (true) {}</script>', '', ''],
+    ])
+    await pictureOf(page, 'Console').and(page.locator('[data-code*="only this"]')).waitFor()
+    await pictureOf(page, 'Reloads').and(page.locator('[data-code*="reload"]')).waitFor()
+    await (await drawn(page, 'Endless')).getByText('loop').waitFor()
+    await (await drawn(page, 'Loop in HTML')).getByText('tag').waitFor()
   })
 
   scenario('a dot from a link opens on its result, and becomes a copy when edited', async (page, context) => {
