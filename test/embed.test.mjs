@@ -195,8 +195,9 @@ scenario('without eval, dots run the same', '/no-eval', async (page) => {
 })
 
 scenario('to see whether code parses does not run it', '/no-eval', async (page) => {
-  // Each closes whatever it might have been put into. `self` would be the page around the dot.
-  for (const js of ['}; top.ran = 1; {', '}); top.ran = 1; (() => {', '}; function onerror() { top.ran = 1 } {', 'await 0; top.ran = 1', 'import "x"; top.ran = 1', '</script><script>top.ran = 1']) {
+  // Each closes whatever it might have been put into. `top` is the page around the dot.
+  const run = 'try { top.ran = 1 } catch {}'
+  for (const js of [`}; ${run}; {`, `}); ${run}; (() => {`, `}; function onerror() { ${run} } {`, `await 0; ${run}`, `import "x"; ${run}`, `</script><script>${run}`]) {
     await replace(page, 'JS', js)
     await page.waitForTimeout(250)
   }
