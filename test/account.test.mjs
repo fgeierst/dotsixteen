@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
-import { accessible, catchCopies, createScenarios, dots, editor, makeDot, newDot, openDots, press, remove, result, run, said, saved, tapDivider, tile } from './harness.mjs'
+import { accessible, catchCopies, completing, createScenarios, dots, editor, makeDot, newDot, openDots, press, remove, result, run, said, saved, tapDivider, tile } from './harness.mjs'
 
 const source = readFileSync('apps/dotsixteen/src/core/site.ts', 'utf8')
 const COLLECTION = /COLLECTION = '(.*)'/.exec(source)[1]
@@ -291,6 +291,24 @@ describe('the account', { concurrency: 4 }, () => {
     await page.evaluate(() => dispatchEvent(new Event('online')))
     await until(() => htmlOf([...records.values()][0]) === '<p>2</p>', 'the edit')
     await page.locator('.status').waitFor({ state: 'hidden' })
+  })
+
+  scenario('being offline is no problem to report, and is made up for', async (page, context) => {
+    const { records, state } = await fakeServers(context)
+    await makeDot(page, 'Oak', '<p>1</p>')
+    await signIn(page)
+    await editor(page, 'HTML').focus()
+    await completing(editor(page, 'HTML')) // Without the service worker, nothing more loads from here on.
+    state.online = false
+    await context.setOffline(true)
+    await editor(page, 'HTML').fill('<p>2</p>')
+    await openDots(page)
+    await dots(page).locator('.sync').getByText('Not synced: You are offline.').waitFor({ timeout: 10_000 })
+    assert.equal(await page.locator('.status').isHidden(), true)
+    state.online = true
+    await context.setOffline(false) // The browser tells the page.
+    await until(() => htmlOf([...records.values()][0]) === '<p>2</p>', 'the edit')
+    await page.waitForFunction(() => !document.querySelector('.sync').textContent)
   })
 
   scenario('logging out takes the dots along, and the next account does not get them', async (page, context) => {
