@@ -12,7 +12,7 @@ import { FIELDS } from './dot.ts'
 import type { Edit } from './editor/history'
 
 const VERSION = '1'
-/** For each stack, as history.ts saves them. Also so that a short link cannot unpack to gigabytes. */
+/** For each stack, as app-history.ts saves them. Also so that a short link cannot unpack to gigabytes. */
 const [MAX_STEPS, MAX_SIZE, STEP_SIZE] = [10_000, 500_000, 24]
 /** Characters of the texts that the model learns from before the first deleted one. More take too long. */
 const MAX_LESSON = 200_000
@@ -395,7 +395,7 @@ function run(all: Texts, given?: Omit<Steps, 'texts'>, input?: Uint8Array) {
   return { done, undone, bytes: coder.end }
 }
 
-/** The latest steps, as many as history.ts would save. Throws if they do not lead to these texts. */
+/** The latest steps, as many as app-history.ts would save. Throws if they do not lead to these texts. */
 export function encodeSteps({ done, undone, texts }: Steps): string {
   return VERSION + run(texts, { done, undone }).bytes().toBase64({ alphabet: 'base64url', omitPadding: true })
 }

@@ -32,7 +32,7 @@ before(async () => {
     export { createSession, copyLink } from '/apps/dotsixteen/src/core/session.ts'
     export { currentDot, loadDot, previewLink } from '/apps/dotsixteen/src/core/store.ts'
     export { recentDots } from '/apps/dotsixteen/src/core/dots.ts'
-    export { createHistory } from '/packages/dot/src/editor/history.ts'
+    export { createAppHistory } from '/packages/dot/src/editor/app-history.ts'
     export { openChannel, VIEW } from '/apps/dotsixteen/src/core/mirror.ts'
     export { follow } from '/apps/dotsixteen/src/core/follow.ts'`, [{
     name: 'simulated',
@@ -132,7 +132,7 @@ async function simulate(actions, stats) {
       stats.forks++
     }
     page.contentEdits = 0
-    page.session = App.createSession(dot, false, host, App.createHistory(), ({ text, problem, saved: isSaved }) => {
+    page.session = App.createSession(dot, false, host, App.createAppHistory(), ({ text, problem, saved: isSaved }) => {
       if (problem) page.told = text
       if (!isSaved || !page.unsaid) return
       page.unsaid = false

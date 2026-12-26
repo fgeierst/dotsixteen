@@ -1,6 +1,6 @@
-// Between the two forms of the steps: as history.ts saves them in the browser, and packed. For the worker.
+// Between the two forms of the steps: as app-history.ts saves them in the browser, and packed. For the worker.
 import { FIELDS, type Dot } from './dot'
-import { checksum, newest, parse } from './editor/history'
+import { checksum, newest, parse } from './editor/app-history'
 import { decodeSteps, encodeSteps } from './steps'
 
 /** Without those that were undone. Nothing, if there are none. Throws if they do not lead to this dot. */

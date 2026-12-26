@@ -1,4 +1,4 @@
-import type { History } from '@dotsixteen/dot/editor/history'
+import type { AppHistory } from '@dotsixteen/dot/editor/app-history'
 import { FIELDS, type Field, type Dot } from '@dotsixteen/dot/dot'
 import { createMirror } from './mirror'
 import { createRunner } from '@dotsixteen/dot/runner'
@@ -23,7 +23,7 @@ export type Status = { text: string; problem?: boolean; saved?: boolean }
  * What happens after an edit: runner.ts shows it, and this saves it. The UI only reports edits and shows what comes back.
  * `foreign`: the dot came with a link, and this browser does not have it yet.
  */
-export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLElement, steps: History, onStatus: (status: Status) => void) {
+export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLElement, steps: AppHistory, onStatus: (status: Status) => void) {
   const dot = { ...initial }
   const mirror = createMirror(currentDot())
   let saveTimer = 0
