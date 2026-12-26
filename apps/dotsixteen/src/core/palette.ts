@@ -6,7 +6,7 @@ import type { App } from './commands'
 import type { Dot } from '@dotsixteen/dot/dot'
 import { element, icon, style, text } from './element'
 import { showErrors } from './errors'
-import { copyMarkdown, openFile, pickFile, saveHtml } from './files'
+import { copyMarkdown, openFile, openInCodePen, pickFile, saveHtml } from './files'
 import { addFormatting, formatCode } from './formatting'
 import { helpTyping } from './keyboard'
 import { addKnobs } from './knob'
@@ -224,6 +224,7 @@ const commandsOf = (app: App): Item[] => {
     { title: 'Open HTML file…', icon: ICONS.open, words: 'load import upload', run: () => pickFile(session) },
     { title: 'Copy link', icon: ICONS.link, words: 'share url', run: () => find('.copy').click() },
     { title: 'Open result in a new tab', icon: ICONS.out, words: 'preview', url: previewLink, run: () => open(previewLink(), '_blank', 'noopener') },
+    { title: 'Open in CodePen', icon: ICONS.out, words: 'switch export share pen', run: () => openInCodePen(session) },
     { title: 'Save as HTML', icon: ICONS.save, words: 'download export file', run: () => done(saveHtml(session)) },
     { title: 'Copy as Markdown', icon: ICONS.copy, words: 'export share', run: () => markdown(app) },
     ...(history.can('undo') ? [{ title: 'Undo', icon: ICONS.undo, hint: MAC ? '⌘ Z' : 'Ctrl Z', run: () => move('undo') }] : []),

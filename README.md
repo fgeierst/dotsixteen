@@ -282,6 +282,7 @@ Each dot is a row with its picture, its title, when it was last edited and its l
 Above them are New dot, a link that looks up the word at the cursor on [MDN](https://developer.mozilla.org) in a new tab, and the three commands used last.
 Delete, below its title, deletes a dot, and Undo in its place brings it back, with its undo steps, until the dots are closed. Deleting the dot that is open leads to a new one; Back returns to it, because its link is still in the history of the tab.
 The search goes through the dots, by title and by code, and all commands. Start with `>` for commands only.
+One of them, Open in CodePen, sends a copy of the dot to [CodePen](https://codepen.io) as a new pen in a new tab, with the README as its description. Nothing is sent before that.
 Enter opens or runs the selected one; Ctrl or ⌘ Enter opens a dot in a new tab. Opened again with the keys within 90 seconds, also after switching dots, the search is as you left it. The shortcut does not work while the focus is inside the result, because that is a page of its own.
 Below the dots are the theme, which follows your device unless you choose one, and Open a file.
 

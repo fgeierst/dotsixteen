@@ -2275,6 +2275,32 @@ describe('app', { concurrency: 6 }, () => {
     assert.equal(await dots(page).locator('.commands .tile', { hasText: 'MDN' }).count(), 1, 'not among those used last')
   })
 
+  scenario('a dot opens in CodePen as a new pen', async (page, context) => {
+    let sent
+    await context.route('https://codepen.io/**', (route) => {
+      sent = route.request()
+      return route.fulfill({ contentType: 'text/html', body: 'Pen' })
+    })
+    const pen = async () => {
+      const [tab] = await Promise.all([context.waitForEvent('page'), run(page, 'codepen')])
+      await tab.getByText('Pen').waitFor()
+      await tab.close()
+      assert.equal(sent.url(), 'https://codepen.io/pen/define')
+      assert.equal(sent.method(), 'POST')
+      return JSON.parse(new URLSearchParams(sent.postData()).get('data'))
+    }
+    const html = `<p title="a &amp; 'b'">Grüße 100% + 1</p>\n<p>2</p>`
+    await makeDot(page, 'Tree "9"', html)
+    await editor(page, 'CSS').fill('p { color: red }')
+    await editor(page, 'JS').fill('let a = "</script>"')
+    const { head, ...rest } = await pen()
+    assert.deepEqual(rest, { title: 'Tree "9"', description: '', html, css: 'p { color: red }', js: 'let a = "</script>"' })
+    assert.match(head, /viewport/)
+    await editor(page, 'JS').fill('await 1')
+    assert.equal((await pen()).js_module, true)
+    assert.equal(await editor(page, 'HTML').inputValue(), html, 'the dot stays open')
+  })
+
   scenario('a fork counts up the last number in the title', async (page) => {
     for (const [title, next] of [['Tree 9', 'Tree 10'], ['Level 3 of 7, hard', 'Level 3 of 8, hard'], ['Take 007', 'Take 008'], ['', 'Untitled 2']]) {
       await makeDot(page, title, `<p>${next}</p>`)
