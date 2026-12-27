@@ -165,6 +165,20 @@ function direct(guard: string) {
     return parts
   }
 
+  /**
+   * The color of the page, if it can go on beyond the edges, so that the part gets into the middle: nothing touches
+   * an edge, which would look cut off there.
+   */
+  const colorAround = (parts: ReturnType<typeof findParts>) => {
+    const [root, body] = [getComputedStyle(document.documentElement), getComputedStyle(document.body)]
+    if (parts.some(({ box: [l, t, r, b] }) => l < 1 || t < 1 || r > innerWidth - 1 || b > innerHeight - 1)) return
+    if (root.backgroundImage !== 'none' || body.backgroundImage !== 'none') return
+    const color = [root, body].map((css) => css.backgroundColor).find((color) => color !== 'rgba(0, 0, 0, 0)')
+    // The white of the browser, which is another color in a dark scheme.
+    if (!color) return /dark/.test(root.colorScheme) ? undefined : '#fff'
+    return /rgba|\//.test(color) ? undefined : color // Not if one can see through it.
+  }
+
   const choose = (parts: ReturnType<typeof findParts>): Box | undefined => {
     const isPage = ([l, t, r, b]: Box) => (r - l) * (b - t) > 0.8 * innerWidth * innerHeight
     const fits = ([l, t, r, b]: Box, [wide, high]: number[]) => r - l <= wide && b - t <= high
@@ -245,7 +259,9 @@ function direct(guard: string) {
     // What happens can be further down.
     const hottest = [...heat].filter(([el]) => el.isConnected).sort((a, b) => b[1] - a[1])[0]?.[0].getBoundingClientRect()
     if (hottest && (hottest.top >= innerHeight || hottest.bottom <= 0)) scrollTo({ top: scrollY + (hottest.top + hottest.bottom - innerHeight) / 2, behavior: 'instant' })
-    const part = choose(findParts(looks))
+    const parts = findParts(looks)
+    const part = choose(parts)
+    const color = colorAround(parts)
     for (const [el, context] of drawn) {
       try {
         // Not only behind an image: once its context is gone, a canvas in the page leaves the whole frame blank.
@@ -258,7 +274,7 @@ function direct(guard: string) {
         context.getExtension('WEBGL_lose_context')?.loseContext()
       } catch {} // Then it stays as it is.
     }
-    parent.postMessage({ part: part && [...part, innerWidth, innerHeight] }, '*')
+    parent.postMessage({ part: part && [...part, innerWidth, innerHeight], color }, '*')
   })
 }
 
@@ -281,7 +297,7 @@ export async function draw(app: App, el: HTMLElement, { html, css, js }: { html:
   frame.srcdoc = pageOf(html, css, guarded, module)
   await new Promise<void>((done) => {
     setTimeout(done, NEXT_AFTER)
-    const finish = (part: unknown) => {
+    const finish = (part?: unknown, color?: unknown) => {
       removeEventListener('message', listen)
       clearTimeout(timer)
       done()
@@ -292,21 +308,26 @@ export async function draw(app: App, el: HTMLElement, { html, css, js }: { html:
       if (!(shown > 0 && wide)) {
         // Nothing to see, such as a dot that only writes to the console. Its code says more.
         frame.remove()
+        el.removeAttribute('style') // It may have had a picture until now.
         el.dataset.code = (js || css || html).trim().slice(0, 500)
         return
       }
-      const at = (from: number, to: number, size: number, all: number) => Math.max(0, Math.min(all - size, (from + to - size) / 2))
+      if (color) el.style.backgroundColor = String(color)
+      const at = (from: number, to: number, size: number, all: number) => {
+        const middle = (from + to - size) / 2
+        return color ? middle : Math.max(0, Math.min(all - size, middle))
+      }
       frame.style.transform = `scale(${wide / shown}) translate(${-at(left, right, shown, width)}px, ${-at(top, bottom, (shown * high) / wide, height)}px)`
       frame.style.opacity = '1'
     }
     const listen = ({ source, data }: MessageEvent) => {
-      if (source && source === frame.contentWindow && data && 'part' in Object(data)) finish(data.part)
+      if (source && source === frame.contentWindow && data && 'part' in Object(data)) finish(data.part, data.color)
     }
-    const timer = setTimeout(finish, GIVE_UP_AFTER)
+    const timer = setTimeout(() => finish(), GIVE_UP_AFTER)
     addEventListener('message', listen)
     // Once more: it went to another page, or loads itself again and again.
     let loaded = false
-    frame.addEventListener('load', () => (loaded ? finish(undefined) : (loaded = true)))
+    frame.addEventListener('load', () => (loaded ? finish() : (loaded = true)))
     el.append(frame)
   })
 }

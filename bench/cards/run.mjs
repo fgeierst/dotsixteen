@@ -39,13 +39,7 @@ for (const [i, [title, html, css, js]] of samples.entries()) {
   const began = performance.now()
   await page.goto('https://card.test/')
   await page.addScriptTag({ content: code })
-  // The app would have the dot tell this along with the part.
-  await page.exposeFunction('colorOf', () => page.frames()[1].evaluate(() => {
-    const [root, body] = [document.documentElement, document.body].map((el) => getComputedStyle(el))
-    if (root.backgroundImage + body.backgroundImage !== 'nonenone') return ''
-    return [root, body].map((css) => css.backgroundColor).find((color) => color !== 'rgba(0, 0, 0, 0)') ?? '#fff'
-  }).catch(() => '')) // It went to another page.
-  const crop = await page.evaluate(([html, css, js]) => Card.showCard(html, css, js, colorOf), [html, css, js])
+  const crop = await page.evaluate(([html, css, js]) => Card.showCard(html, css, js), [html, css, js])
   const row = { title, crop: crop ? `${Math.round(crop.width)} px` : 'none' }
   rows.push(row)
   if (crop && page.frames()[1]) {

@@ -1850,6 +1850,7 @@ describe('app', { concurrency: 6 }, () => {
       ['Far down', `<h1>Title</h1><div style="height: 2000px"></div>${button}`, '', 'document.querySelector("button").addEventListener("click", () => {})'],
       ['Canvas', '<canvas width="600" height="400"></canvas>', '', 'const c = document.querySelector("canvas").getContext("2d")\nlet x = 300\nrequestAnimationFrame(function f() { c.clearRect(0, 0, 600, 400); c.fillRect(x++ % 500, 200, 60, 60); requestAnimationFrame(f) })'],
       ['Component', '<x-a></x-a>', '', 'customElements.define("x-a", class extends HTMLElement { constructor() { super(); this.attachShadow({ mode: "closed" }).innerHTML = "<b>In here</b>" } })'],
+      ['Blue', button, 'body { background: rgb(0, 0, 255) }', ''],
       ['Everything', '<main>All</main>', 'body { margin: 0 } main { height: 100vh; background: teal }', ''],
     ])
     const scale = async (title) => {
@@ -1868,6 +1869,16 @@ describe('app', { concurrency: 6 }, () => {
       for (let i = 0; i < 50 && !await inSight(); i++) await page.waitForTimeout(20)
       assert.ok(await inSight(), `${title}: in sight`)
     }
+    const [picture, blue] = [pictureOf(page, 'Blue'), (await drawn(page, 'Blue')).getByRole('button')]
+    const offCenter = async () => {
+      const [outer, inner] = [await picture.boundingBox(), await blue.boundingBox()]
+      return Math.max(Math.abs(outer.x + outer.width / 2 - inner.x - inner.width / 2), Math.abs(outer.y + outer.height / 2 - inner.y - inner.height / 2))
+    }
+    for (let i = 0; i < 50 && await offCenter() > 2; i++) await page.waitForTimeout(20)
+    assert.ok(await offCenter() <= 2, 'in the middle, although it is in a corner of the page')
+    assert.equal(await picture.evaluate((el) => getComputedStyle(el).backgroundColor), 'rgb(0, 0, 255)', 'the page goes on around it')
+    await drawn(page, 'Everything')
+    assert.equal(await pictureOf(page, 'Everything').evaluate((el) => el.style.backgroundColor), '', 'not where something would be cut off')
     assert.ok(await scale('Canvas') > 0.3, 'what is drawn, not the empty canvas')
   })
 
