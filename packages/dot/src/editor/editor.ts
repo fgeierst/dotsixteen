@@ -8,7 +8,7 @@ import { createHistory, type History } from './history'
 import { addKeys, replace, type Language } from './keys'
 import { most } from './most'
 import { typing } from './splice'
-import { GROUPS } from './grammars'
+import { GROUPS } from './languages'
 import { createTokenizer } from './tokenize'
 
 /** Lines rendered beyond each edge, so that scrolling does not outrun rendering. */

@@ -1,16 +1,15 @@
 // Reads an error of the dot: which language it is in, which line, and what it says. For errors.ts, which shows it.
 import type { Field } from './dot'
-import { CALL } from './guard.ts'
+import { CALLS } from './guard.ts'
 import type { Frame } from './preview'
 
+/** What the loop guard puts in, see loops.ts. */
+const GUARDS = new RegExp(CALLS.map((call) => call.replace(/[()]/g, '\\$&')).join('|'), 'g')
 /** From a column in a line that runs to the one in the line as it was written. */
 export function columnOf(runs: string, written: string, column: number) {
-  let at = 0
-  for (let i = 0; i < Math.min(column, runs.length); ) {
-    if (runs.startsWith(CALL, i)) i += CALL.length
-    else if (runs[i++] === written[at]) at++
-  }
-  return at
+  let at = column
+  for (const { index, 0: guard } of runs.matchAll(GUARDS)) if (index < column) at -= Math.min(guard.length, column - index)
+  return Math.min(at, written.length)
 }
 
 /** Where a line of the old text begins in the new one. Nothing if that line was edited. */

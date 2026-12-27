@@ -18,7 +18,7 @@ before(async () => {
   const { js, css } = await bundle('Fuzz', `
     import '/packages/dot/src/editor/editor.css'
     export { createEditor } from '/packages/dot/src/editor/editor.ts'
-    export { createHistory } from '/packages/dot/src/editor/history.ts'`)
+    export { createAppHistory } from '/packages/dot/src/editor/app-history.ts'`)
   browser = await chromium.launch()
   page = await browser.newPage()
   await page.setContent('<div class="host"></div><div class="host"></div><div class="host"></div><div id="fresh"></div>')
@@ -32,7 +32,7 @@ after(() => browser?.close())
 async function runCase(FIELDS, start, actions) {
   let now = 1e12
   Date.now = () => now
-  const { createEditor, createHistory } = window.Fuzz
+  const { createEditor, createAppHistory } = window.Fuzz
   const hosts = [...document.querySelectorAll('.host')]
   const stats = { undos: 0, redos: 0, replays: 0, accepted: 0, toggled: 0, painted: 0 }
   let history, areas
@@ -52,7 +52,7 @@ async function runCase(FIELDS, start, actions) {
   }
 
   const mount = async () => {
-    history = createHistory()
+    history = createAppHistory()
     areas = FIELDS.map((language, i) => {
       hosts[i].replaceChildren()
       return createEditor(hosts[i], { language, value: texts[i], label: language, onInput: (value) => (texts[i] = value), history, membersAt })

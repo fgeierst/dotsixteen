@@ -2,6 +2,8 @@
 
 **How it works now:** [the account](ATPROTO.md), [the replay](REPLAY.md), [packed steps](STEPS.md) and [known issues](KNOWN-ISSUES.md). These change with the code.
 
+**What was new:** the [changelog](../CHANGELOG.md), with a line for each version.
+
 **Why it is like that:** decisions (`d0001`) and research (`r0001`), below. These are a record of their day.
 
 ## Writing one
@@ -15,7 +17,7 @@
 - **Say so if a reason is not recorded.** Do not make one up.
 - **Add it to the list below.**
 
-Those up to [d0059](decisions/d0059-loops.md) and [r0027](research/r0027-webapp-prompt.md) were written afterwards, on 27 December 2026, from the older docs, the commits and the chats of that time.
+Those up to [d0060](decisions/d0060-embed.md) and [r0028](research/r0028-embed.md) were written afterwards, on 27 December 2026, from the older docs, the commits and the chats of that time.
 
 ## Decisions
 
@@ -69,7 +71,7 @@ Those up to [d0059](decisions/d0059-loops.md) and [r0027](research/r0027-webapp-
 | [d0046](decisions/d0046-splice.md) | perf(editor): the browser types short edits | Accepted |
 | [d0047](decisions/d0047-offline.md) | feat(app): a service worker that answers from its cache first | Accepted |
 | [d0048](decisions/d0048-arrows.md) | feat(editor): the arrow keys go through all languages | Accepted |
-| [d0049](decisions/d0049-versions.md) | build(release): each merge into main is a minor version | Accepted |
+| [d0049](decisions/d0049-versions.md) | build(release): each merge into main is a minor version | Accepted, with a changelog since 2026-12-27, see [d0061](decisions/d0061-changelog.md) |
 | [d0050](decisions/d0050-copy.md) | feat(share): a modal dialog after Copy link, with a QR code | Accepted |
 | [d0051](decisions/d0051-visitors.md) | feat(ui): an arrow hides the code, View source brings it back | Accepted |
 | [d0052](decisions/d0052-share-replay.md) | feat(share): a replay is only shared if someone asks for it | Accepted |
@@ -79,7 +81,9 @@ Those up to [d0059](decisions/d0059-loops.md) and [r0027](research/r0027-webapp-
 | [d0056](decisions/d0056-pictures.md) | feat(dots): the pictures run their scripts, and zoom in | Accepted |
 | [d0057](decisions/d0057-paint.md) | perf(app): the page shows before its script, and nothing fades in | Accepted |
 | [d0058](decisions/d0058-cards.md) | feat(share): the author's browser makes the image for social cards | Accepted, not built |
-| [d0059](decisions/d0059-loops.md) | build(worker): our own loop guard, and acorn as it is | Accepted, not merged: branch `claude/charming-mendel-ntt00x` |
+| [d0059](decisions/d0059-loops.md) | build(worker): our own loop guard, and acorn as it is | Accepted |
+| [d0060](decisions/d0060-embed.md) | perf(embed): one small file for `<dot-sixteen>`, and dots run when they are near view | Accepted |
+| [d0061](decisions/d0061-changelog.md) | docs(changelog): one line for each version | Accepted |
 
 ## Research
 
@@ -112,3 +116,4 @@ Those up to [d0059](decisions/d0059-loops.md) and [r0027](research/r0027-webapp-
 | [r0025](research/r0025-ideas.md) | perf(editor): ideas that did not pay off | Done |
 | [r0026](research/r0026-bloat.md) | chore(app): what could be cut | Open: a recommendation, nothing is decided |
 | [r0027](research/r0027-webapp-prompt.md) | chore(app): what to take from default-web-app-prompt | Open: nothing is built |
+| [r0028](research/r0028-embed.md) | perf(embed): `<dot-sixteen>` from 55 to 15 kB | Done |

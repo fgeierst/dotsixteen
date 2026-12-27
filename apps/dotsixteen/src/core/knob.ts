@@ -7,7 +7,7 @@ import { element, style } from './element'
 import css from './knob.css?inline'
 import { pieceAt, pieceAtCaret } from './pieces'
 import { splice } from '@dotsixteen/dot/editor/splice'
-import { learnColors } from '@dotsixteen/dot/editor/tokenize'
+import { learnColors } from '@dotsixteen/dot/editor/languages'
 
 /** Pixels per step. */
 const [VALUE, NAME, TIME] = [5, 10, 14]

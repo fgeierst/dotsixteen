@@ -30,13 +30,13 @@ What made the difference:
 
 - **Highlighting resumes at the changed line**, stops where the result is the same as before, and does not look below what is shown. In the app with a 50 KB dot this took typing from 76 to 56 ms per key.
 
-The table predates that last change and completion.
+The table predates that last change and completion. The patterns that say what gets which color began as MicroLighter's TextMate grammars. Since 0.30.0 each language is one regular expression (`languages.ts`), which is smaller and takes less time per key.
 
 ## Completion and Emmet
 
-About 37 kB (gz), mostly Emmet, in a chunk that loads when an editor is first focused, so startup pays under 1 kB.
+About 21 kB (gz), half of it Emmet, in a chunk that loads when an editor is first focused, so startup pays under 1 kB.
 CSS properties and the members of JS objects come from the browser itself (`CSS.supports`, the prototypes of DOM classes), and other names from the words in the dot.
-No browser API lists the rest: attributes and their values, CSS values, pseudo-classes and at-rules. For those the build makes a table of 9 kB (`packages/dot/build/plugins.ts`), and the browser drops the CSS names that it does not know.
+No browser API lists the rest: attributes and their values, CSS values, pseudo-classes and at-rules. For those the build makes a table of 7 kB (`packages/dot/build/plugins.ts`). The words that CSS properties can have are one list, and the browser says which of them fit.
 
 | | With | Without | |
 |:--|--:|--:|:--|

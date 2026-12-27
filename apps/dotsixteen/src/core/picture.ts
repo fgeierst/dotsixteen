@@ -1,8 +1,9 @@
 // What a dot looks like, small: the dot itself in an iframe, so that no pictures need to be made or kept. Its scripts
 // run on a clock of our own, which passes the first second and a half as fast as the machine can. Then all stands still,
 // and the dot tells where in it something happens. The picture shows only that part.
-import { run } from '@dotsixteen/dot/background'
 import { GUARD } from '@dotsixteen/dot/guard'
+import { guardLoops } from '@dotsixteen/dot/loops'
+import { isModule } from '@dotsixteen/dot/module'
 import { element } from './element'
 
 type Box = [left: number, top: number, right: number, bottom: number]
@@ -17,8 +18,6 @@ const CLOSEST = 150
 const LOOP_IN_HTML = /\b(for|while|do)\b(\s+await)?\s*[({]/
 /** Dots without loops skip the guard, as in runner.ts. */
 const HAS_LOOP = /\b(for|while)\b/
-/** As in module.ts, but the worker looks. */
-const MAY_BE_MODULE = /\b(import|export|await)\b/
 
 /**
  * Runs inside the dot, before all else. As text, so it can use nothing from outside of it.
@@ -286,13 +285,11 @@ const pageOf = (html: string, css: string, js: string, module: boolean) => {
 
 /** Puts the picture into `el`. Resolves when the next one can be drawn. */
 export async function draw(el: HTMLElement, { html, css, js }: { html: string; css: string; js: string }) {
-  // Without the guard rather not at all.
-  const guarded = HAS_LOOP.test(js) ? await run('guardLoops', js).catch(() => '') : js
-  const module = MAY_BE_MODULE.test(guarded) && !(await run('parsesScript', guarded).catch(() => true))
-  if (!el.isConnected) return
+  // In the rare case that the guard breaks the code, it does not run at all. Better than without the guard.
+  const guarded = HAS_LOOP.test(js) ? guardLoops(js) : js
   const frame = element('iframe', { tabIndex: -1, inert: true })
   frame.setAttribute('sandbox', 'allow-scripts')
-  frame.srcdoc = pageOf(html, css, guarded, module)
+  frame.srcdoc = pageOf(html, css, guarded, isModule(guarded))
   await new Promise<void>((done) => {
     setTimeout(done, NEXT_AFTER)
     const finish = (part?: unknown, color?: unknown) => {

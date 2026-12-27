@@ -20,7 +20,11 @@ Candidates were the dot's link compression (`bench/codec`). Brotli makes links 6
 
 ## Web worker
 
-It packs the link and parses the JS to guard loops. The parser is bigger than the whole app, and loads after startup.
+It packs the link and the undo steps, formats, and finds out types, none of which may block typing.
+
+It also guarded loops, with acorn, until December 2026. On the main thread, that and the packing took 65 ms for 100 KB of JS. The scanner in `loops.ts` is about four times faster than acorn, so it runs there, and nothing waits for the worker any more.
+
+Before that:
 
 | | Main thread blocked, without worker | With worker |
 |:--|--:|--:|

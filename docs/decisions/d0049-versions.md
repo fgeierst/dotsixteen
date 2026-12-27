@@ -1,6 +1,6 @@
 # d0049 build(release): each merge into main is a minor version
 
-- **Status:** Accepted
+- **Status:** Accepted, with a changelog in the repository since 2026-12-27, see [d0061](d0061-changelog.md)
 - **Date:** 2026-12-26
 - **Commits:** e3ba9d1, 5562909
 - **Research:** [r0021](../research/r0021-release.md)

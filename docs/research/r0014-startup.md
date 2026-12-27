@@ -32,7 +32,7 @@ Tried, and not kept:
 | | Saved |
 |:--|--:|
 | A UI framework, see [r0004](r0004-framework.md) | 9 kB, and before that 3.2 kB of it that the app never used |
-| Grammars reduced to our rules and colors in the build (`grammars.ts`) | 0.7 kB |
+| Highlighting with one pattern for each language, in place of an engine for TextMate grammars | 1.5 kB |
 | Files, Markdown and themes load with the dots drawer, a second after the start | 0.7 kB |
 
 Not done: telling the bundler that writing to properties has no side effects breaks the runner.

@@ -1,9 +1,9 @@
 # d0059 build(worker): our own loop guard, and acorn as it is
 
-- **Status:** Accepted, not merged: branch `claude/charming-mendel-ntt00x`
+- **Status:** Accepted
 - **Date:** 2026-12-27
 - **Commits:** 1f919b4, ba050df, ce48747
-- **Research:** [r0023](../research/r0023-parsers.md)
+- **Research:** [r0023](../research/r0023-parsers.md), [r0028](../research/r0028-embed.md)
 
 ## Context
 

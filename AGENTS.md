@@ -13,10 +13,11 @@ Run `npm run perf` on its own, after the others: anything else that uses the CPU
 Every merge into `main` is a version. Raise it only then, not on a branch, so that branches do not take the same number:
 
 1. Merge `origin/main` into your work, and run the checks above.
-2. `npm version minor -m "Version %s: <what is new, in a few words for users>"`. It raises the number, commits it and tags the commit. The checks need not run again for that.
-3. `git push origin HEAD:main`, and then `git push origin <tag>`. Cloud sessions may push no tags (403). The commit is enough then; say so to the user.
+2. Add a line for the new version on top of [CHANGELOG.md](CHANGELOG.md), very short and like a conventional commit, such as `feat(share): …`, and commit it.
+3. `npm version minor -m "Version %s: <what is new, in a few words for users>"`. It raises the number, commits it and tags the commit. The checks need not run again for that.
+4. `git push origin HEAD:main`, and then `git push origin <tag>`. Cloud sessions may push no tags (403). The commit is enough then; say so to the user.
 
-If the push to `main` is refused, it has moved on: take the version back with `git tag -d <tag>` and `git reset --hard HEAD~1`, and start again at 1. If a pull request was merged on GitHub, do step 2 and 3 on `main` after it.
+If the push to `main` is refused, it has moved on: take the version back with `git tag -d <tag>` and `git reset --hard HEAD~2`, which also drops the line of the changelog, and start again at 1. If a pull request was merged on GitHub, do steps 2 to 4 on `main` after it.
 
 ## Decisions and research
 

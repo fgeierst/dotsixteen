@@ -1,6 +1,6 @@
 // The editor page: connects the parts of the markup in index.html.
 import { createEditor } from '@dotsixteen/dot/editor/editor'
-import { createHistory } from '@dotsixteen/dot/editor/history'
+import { createAppHistory } from '@dotsixteen/dot/editor/app-history'
 import { run } from '@dotsixteen/dot/background'
 import { FIELDS, LABELS, type Field, type Dot } from '@dotsixteen/dot/dot'
 import { createCommands } from './core/commands'
@@ -20,7 +20,7 @@ const write = (el: HTMLElement, text: string) => {
 }
 
 export function mount(dot: Dot, foreign: boolean, notice: string, signedIn?: string) {
-  const history = createHistory()
+  const history = createAppHistory()
   let session!: Session
 
   const title = find<HTMLInputElement>('.title')

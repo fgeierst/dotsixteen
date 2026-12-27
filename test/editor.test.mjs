@@ -5,7 +5,8 @@ import { chromium } from 'playwright'
 import { serve } from '../bench/lib/serve.mjs'
 import { iterations, seed as firstSeed } from './fuzz.mjs'
 import { COLORS } from '../packages/dot/src/colors.ts'
-import { createTokenizer, learnColors, tokenize } from '../packages/dot/src/editor/tokenize.ts'
+import { learnColors } from '../packages/dot/src/editor/languages.ts'
+import { createTokenizer, tokenize } from '../packages/dot/src/editor/tokenize.ts'
 
 let browser, page, srv
 before(async () => {
@@ -63,7 +64,7 @@ for (const [name, language, start, keys, expected] of cases) test(name, async ()
 const show = (text, language) => tokenize(text, language).map(([a, b, g]) => `${g}:${text.slice(a, b)}`)
 
 test('tokenizes the three languages, nested ones included', () => {
-  assert.deepEqual(show('const a = `x${1}` // c', 'js'), ['keyword:const', 'property:a', 'string:`x${1}`', 'number:1', 'comment:// c'])
+  assert.deepEqual(show('const a = `x${1}` // c', 'js'), ['keyword:const', 'property:a', 'string:`x${', 'number:1', 'string:}`', 'comment:// c'])
   assert.deepEqual(show('i<n; let b', 'js'), ['keyword:let', 'property:b'])
   assert.deepEqual(show('p { color: red }', 'css'), ['tag:p', 'property:color'])
   learnColors(COLORS)
@@ -73,10 +74,35 @@ test('tokenizes the three languages, nested ones included', () => {
   assert.ok(show('<script>let x</script>', 'html').includes('keyword:let'))
 })
 
+test('colors by what a word is, not only by how it is spelled', () => {
+  // Names, although they are also keywords elsewhere.
+  assert.deepEqual(show('map.get(a.from, x.delete)', 'js'), ['property:get', 'property:from', 'property:delete'])
+  assert.deepEqual(show('get(set)', 'js'), [])
+  assert.deepEqual(show('for (const a of b) c', 'js'), ['keyword:for', 'keyword:const', 'property:a', 'keyword:of'])
+  // Templates in templates, with braces in them.
+  assert.deepEqual(show('`a${ { b: `c${1}` } }d` + 2', 'js'), ['string:`a${', 'property:b', 'keyword::', 'string:`c${', 'number:1', 'string:}`', 'string:}d`', 'keyword:+', 'number:2'])
+  assert.deepEqual(show('"open\nlet a', 'js'), ['string:"open', 'keyword:let', 'property:a'])
+  // Declarations right in an at-rule.
+  assert.deepEqual(show('a { @media (width > 1px) { top: -.5em } }', 'css'), ['tag:a', 'keyword:@media', 'property:top', 'number:-.5em'])
+  assert.deepEqual(show('a-1 b2 #12 #1234 1px-2', 'css'), ['number:12', 'color:#1234'])
+})
+
+test('tokenizes the attributes and elements that hold other languages', () => {
+  assert.deepEqual(show('<p style="top: 1px" onclick=\'let a\' title="a &amp; b" hidden>&lt;</p>', 'html'), [
+    'tag:p', 'property:style', 'string:"', 'property:top', 'number:1px', 'string:"', 'property:onclick', "string:'", 'keyword:let', 'property:a', "string:'",
+    'property:title', 'string:"a &amp; b"', 'constant:&amp;', 'property:hidden', 'constant:&lt;', 'tag:p',
+  ])
+  // One without content does not reach to the next end tag, and a > in quotes does not end a tag.
+  assert.deepEqual(show('<script src="a>b"></script><b>1</b><script>1</script>', 'html'), ['tag:script', 'property:src', 'string:"a>b"', 'tag:script', 'tag:b', 'tag:b', 'tag:script', 'number:1', 'tag:script'])
+  // As in browsers, the first end tag ends it.
+  assert.deepEqual(show('<style>/* </style><i>', 'html'), ['tag:style', 'comment:/* ', 'tag:style', 'tag:i'])
+  assert.deepEqual(show('<title><b></title>', 'html'), ['tag:title', 'tag:title'])
+})
+
 test('tells a division from a regular expression', () => {
   const strings = (text) => tokenize(text, 'js').filter(([, , g]) => g === 'string').map(([a, b]) => text.slice(a, b))
   // Taken for one, the first would open a string at its last backtick.
-  assert.deepEqual(strings('f((i * 3) / 11, `${(i) / 11}`, b)'), ['`${(i) / 11}`'])
+  assert.deepEqual(strings('f((i * 3) / 11, `${(i) / 11}`, b)'), ['`${', '}`'])
   for (const text of ['a / b / c', 'a[0] / 2 / 3', '(a)/2/3', 'a.return / 2 / 3']) assert.deepEqual(strings(text), [], text)
   for (const text of ['x = /a/g', 'f(/a/g)', 'return /a/g', 'return/a/g', 'x => /a/g', '// a\n/a/g', 'f()\n/a/g']) assert.deepEqual(strings(text), ['/a/g'], text)
 })

@@ -1,19 +1,20 @@
 // Values in CSS and HTML that are one of a few words, as in `display: flex` or `type="email"`. They are underlined,
 // and a click, or Alt and an arrow key, lists the others. Loads with the dots, a second after the start.
 import * as names from 'virtual:names'
-import { from, styleLists } from '@dotsixteen/dot/editor/list'
+import { from, isValue, styleLists, valuesOf } from '@dotsixteen/dot/editor/list'
 import type { App } from './commands'
 import { element, style } from './element'
 import css from './options.css?inline'
 import { pieceAt, pieceAtCaret } from './pieces'
 import { marking } from '@dotsixteen/dot/editor/editor'
-import { GROUPS } from '@dotsixteen/dot/editor/grammars'
+import { GROUPS } from '@dotsixteen/dot/editor/languages'
 import { splice } from '@dotsixteen/dot/editor/splice'
 
 /** What is used most comes first, where there are many. */
 const FIRST: Record<string, string> = {
   display: 'block flex grid none inline inline-block inline-flex contents',
   cursor: 'pointer default auto text grab grabbing move not-allowed wait none',
+  overflow: 'auto hidden scroll visible',
   'align-items': 'stretch center start end baseline',
   'justify-content': 'start center end space-between space-around space-evenly',
 }
@@ -24,36 +25,40 @@ const OPEN = /^(font|font-family|will-change|transition-property|animation(-name
 const DECLARATION = /(?<![\w-])([a-z-]{1,40})(\s*:\s*)([a-z][a-z-]{0,40})(?=\s*(?:!important\s*)?(?:[;}"']|$))/g
 const ATTRIBUTE = /(?<=\s)([a-z-]{1,40})(\s*=\s*["']?)([a-z_][^\s"'<>=]{0,40})(?=["'\s>])/gi
 
-const known = new Map<string, string[]>()
-const optionsOf = (key: string, find: () => string[]) => {
-  if (!known.has(key)) known.set(key, find())
-  return known.get(key)!
-}
-const cssOptions = (property: string) => optionsOf(property, () => {
-  if (OPEN.test(property)) return []
-  const all = from(names.propertyValues, property).filter((value) => CSS.supports(property, value))
+const cssOptions = (property: string) => {
+  const all = [...valuesOf(property)].filter((value) => CSS.supports(property, value))
   return [...new Set([...from(FIRST, property).filter((value) => all.includes(value)), ...all])]
-})
-const htmlOptions = (tag: string, attribute: string) => optionsOf(`<${tag} ${attribute}`, () => {
+}
+const htmlOptions = (tag: string, attribute: string) => {
   const own = from(names.attributeValues, `${tag} ${attribute}`)
   return own.length ? own : from(names.attributeValues, attribute)
-})
+}
+const known = new Map<string, boolean>()
+/** Asked for all that comes into view, so it does not collect the options. */
+const hasCssOptions = (property: string, value: string) => {
+  const key = `${property}:${value}`
+  if (!known.has(key)) known.set(key, !OPEN.test(property) && CSS.supports(property, value) && isValue(property, value) && valuesOf(property).some((other) => other !== value && CSS.supports(property, other)))
+  return known.get(key)!
+}
 
-type Value = { start: number; text: string; name: string; options: string[] }
+type Value = { start: number; text: string; name: string; options: () => string[] }
 
 /** The values with options in text[from, to). */
 function* valuesIn(text: string, from: number, to: number, html: boolean): Generator<Value & { nameAt: number }> {
   const part = text.slice(from, to)
   for (const pattern of html ? [DECLARATION, ATTRIBUTE] : [DECLARATION]) for (const { index, 1: name, 2: between, 3: value } of part.matchAll(pattern)) {
     const nameAt = from + index
-    let options: string[]
-    if (pattern === DECLARATION) options = cssOptions(name)
-    else {
+    let options = () => cssOptions(name)
+    if (pattern === DECLARATION) {
+      if (!hasCssOptions(name, value)) continue
+    } else {
       const before = text.slice(Math.max(0, nameAt - 2000), nameAt)
       const tag = /^<([\w-]+)/.exec(before.slice(before.lastIndexOf('<')))?.[1]
-      options = tag ? htmlOptions(tag.toLowerCase(), name.toLowerCase()) : []
+      const all = tag ? htmlOptions(tag.toLowerCase(), name.toLowerCase()) : []
+      if (all.length < 2 || !all.includes(value)) continue
+      options = () => all
     }
-    if (options.length > 1 && options.includes(value)) yield { nameAt, start: nameAt + name.length + between.length, text: value, name, options }
+    yield { nameAt, start: nameAt + name.length + between.length, text: value, name, options }
   }
 }
 
@@ -73,7 +78,7 @@ export function addOptions({ history }: App) {
   const mark = element('span', { className: 'choice', ariaHidden: 'true' })
   // Takes the focus, so that no on-screen keyboard opens. The browser closes it on a click elsewhere, and gives the focus back.
   const list = element('div', { className: 'code-suggestions options', role: 'listbox', popover: 'auto', tabIndex: 0 })
-  let on: (Value & { area: HTMLTextAreaElement; first: string }) | undefined
+  let on: (Omit<Value, 'options'> & { options: string[]; area: HTMLTextAreaElement; first: string }) | undefined
 
   const place = () => {
     const { area, start, text } = on!
@@ -105,7 +110,7 @@ export function addOptions({ history }: App) {
     // The line has it all, but for a tag or a value that began further up.
     const value = [...valuesIn(area.value, Math.max(0, start - 200), start + text.length + 50, area.closest('section')!.id === 'html')].find((v) => v.start === start)
     if (!value) return
-    on = { ...value, area, first: text }
+    on = { ...value, options: value.options(), area, first: text }
     list.ariaLabel = `Options for ${on.name}`
     list.replaceChildren(...on.options.map((word, i) => element('div', { role: 'option', id: `option-${i}` }, word)))
     area.parentElement!.append(mark, list)

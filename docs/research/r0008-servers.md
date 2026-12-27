@@ -8,11 +8,11 @@ What would language servers add to the editor, what do they cost, and how do Mon
 
 ## Recommendation
 
-**Ship the language servers' data before their code.** A 9 kB table of names and values, taken from Microsoft's HTML and CSS services, is enough for the 17 cases we tested. The services themselves cost 274 kB and add no further names in those cases.
+**Ship the language servers' data before their code.** A 7 kB table of names and values, taken from Microsoft's HTML and CSS services, is enough for the 17 cases we tested. The services themselves cost 274 kB and add no further names in those cases.
 
 1. **Built:** the table, a scan for custom properties, and better JS members, all in `packages/dot/src/editor/complete.ts`. It finds 17 of 17 expected suggestions, against 8 before.
 2. **If descriptions, hover or error checking are wanted:** run the HTML and CSS services in their own worker, loaded on first focus.
-3. **Built:** types in JS, with a small engine of our own instead of TypeScript. It is a 63 kB download, so it is on for everyone. See [Types in JS](#types-in-js).
+3. **Built:** types in JS, with a small engine of our own instead of TypeScript. It is a 70 kB download, so it is on for everyone. See [Types in JS](#types-in-js).
 
 Keep the list of words in the dot in every case. It completes classes and ids across HTML, CSS and JS, which none of the servers did in this setup.
 
@@ -111,7 +111,7 @@ TypeScript 7 was in the app for a day, as a setting with a 14 MB download and ab
 
 | Option | Download | Memory | Knows, of 132 | Wrong, of 168 | Per suggestion |
 |:--|--:|--:|--:|--:|--:|
-| **Our own engine** | **63 kB** | **17 MB** | **132** | **1** | **0.6 ms** |
+| **Our own engine** | **70 kB** | **17 MB** | **132** | **1** | **0.6 ms** |
 | [Tern](https://www.npmjs.com/package/tern) 0.24.3 | 77 kB | about 9 MB | 73 | 20 | |
 | TypeScript 6, cut down | 230 kB | 38 MB | 128 | 5 | 1.2 ms |
 | TypeScript 6 | 1,113 kB | 99 MB | | | 10 ms |
@@ -123,7 +123,7 @@ TypeScript 7 was in the app for a day, as a setting with a 14 MB download and ab
 - **On three programs written after the engine:** it knows 130 of 130, 129 with the same list, and is wrong at 2 of 142 dots.
 - **The two that are cut down** are our own experiments, which we stopped early: only what completion needs, with fewer of the browser's types. The numbers are what they had reached, not what is possible. Both were already larger than our own engine.
 - **The startup stays the same:** 82 rounds of `bench/perf.mjs` found no difference.
-- **In the app** the engine adds only 2.5 MB of memory, after a garbage collection: the worker and the parser are there anyway.
+- **In the app** the engine added only 2.5 MB of memory, after a garbage collection, when the parser was still there for the loop guard. Now both load together.
 - Memory was measured in different ways: our own, TypeScript 6 and TypeScript 7 as growth of the page's process, the cut-down TypeScript 7 as its WebAssembly memory alone, Tern and tsrs as memory in use.
 
 `node bench/types/run.mjs` repeats the comparison with TypeScript 7. The other rows were one-off tests.
@@ -131,7 +131,7 @@ TypeScript 7 was in the app for a day, as a setting with a 14 MB download and ab
 ### How it works
 
 1. At the dot, `complete.ts` sends the JS and the HTML to `worker.ts`. The answer is usually there before the first letter is typed.
-2. acorn parses the JS. The worker has it anyway, for the loop guard. Half-written code is patched first (`recover.ts`).
+2. acorn parses the JS. It loads with the types. Half-written code is patched first (`recover.ts`).
 3. The engine works back from the dot, and infers only what this one question needs. The HTML tells it what `getElementById` returns.
 4. If the type has names that fit, only those are listed. If not, the list is what it was without types: words of the dot, and members of common types.
 
@@ -157,7 +157,7 @@ Monaco and Zed run the same HTML and CSS engines, and both keep them off the thr
 ```mermaid
 flowchart TB
   subgraph dot [dotsixteen]
-    d1["Textarea, complete.ts<br>makes the suggestions itself"] <-->|postMessage| d2["worker.ts<br>packs links, guards loops, finds types"]
+    d1["Textarea, complete.ts<br>makes the suggestions itself"] <-->|postMessage| d2["worker.ts<br>packs links, finds types"]
   end
   subgraph monaco [Monaco: a web worker each]
     m1["Editor, main thread"] <-->|postMessage| m2["css.worker<br>stops after 2 idle minutes"]
@@ -207,7 +207,7 @@ flowchart LR
 
 **Step 2: HTML and CSS services**
 
-1. Add a second worker beside `worker.ts`, not inside it, so that a slow parse never delays the loop guard.
+1. Add a second worker beside `worker.ts`, not inside it, so that a slow parse never delays the types.
 2. Send the text with a number, and ignore answers to older text.
 3. Ask once per word and filter locally after that, as Zed does.
 4. Fetch the description of the selected row only.
