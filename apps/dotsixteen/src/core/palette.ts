@@ -14,6 +14,7 @@ import { addKnobs } from './knob'
 import { keepOffline } from './offline'
 import { addOptions } from './options'
 import css from './palette.css?inline'
+import { draw } from './picture'
 import { addReplay, canReplay, endReplay, playReplay } from './replay'
 import { isShared } from './sharing'
 import { applyTheme, currentTheme, type Theme } from './theme'
@@ -102,19 +103,6 @@ async function unpack(id: string): Promise<Code[]> {
   const code = dot ? codeOf(dot) : []
   unpacked.set(id, { url, code })
   return code
-}
-
-/**
- * What a dot looks like: its code, rendered small, so that no pictures need to be kept. The sandbox
- * allows nothing, so scripts do not run. A dot that a script makes has no HTML; that shows its code.
- */
-function draw([html, css, js]: Code[]) {
-  const style = css.text.replace(/<\/(style)/gi, '<\\/$1')
-  const code = (js.text || css.text).slice(0, 1000).replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))
-  const el = element('iframe', { tabIndex: -1, inert: true })
-  el.setAttribute('sandbox', '')
-  el.srcdoc = `<!doctype html><html lang="en"><meta charset="utf-8"><style>${style}</style><body>${html.text.trim() ? html.text : `<pre style="font: 1.5rem/1.5 monospace">${code}</pre>`}`
-  return el
 }
 
 const UNITS = [['day', 86_400_000], ['hour', 3_600_000], ['minute', 60_000]] as const
@@ -379,9 +367,9 @@ function createDots() {
       drawing = drawing.then(async () => {
         const found = await code.get(target)!()
         if (!found.length || !target.isConnected) return
-        target.append(draw(found))
         const [html, css, js] = found.map((c) => c.text)
         target.parentElement!.querySelector('.loc')!.textContent = locOf({ html, css, js })
+        await draw(target as HTMLElement, { html, css, js })
       })
     }
   }, { scrollMargin: '100px' } as IntersectionObserverInit)

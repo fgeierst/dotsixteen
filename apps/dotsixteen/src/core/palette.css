@@ -60,7 +60,10 @@
   border: 1px solid #0000;
   border-radius: 0.25rem;
   background: #fff;
-  iframe { width: 1200%; height: 1200%; border: 0; scale: 0.08333; transform-origin: 0 0; pointer-events: none; }
+  /* The page of the dot in full. picture.ts moves the part that matters into sight. */
+  iframe { width: 1200%; height: 1200%; border: 0; transform-origin: 0 0; pointer-events: none; opacity: 0; }
+  /* As an attribute, so that it is no text of the row. */
+  &[data-code]::before { content: attr(data-code); display: block; padding: 0.125rem; color: #222; font: 0.3rem/1.4 monospace; white-space: pre; }
 }
 .browse ul { margin: 0; padding: 0; list-style: none; }
 .browse li {

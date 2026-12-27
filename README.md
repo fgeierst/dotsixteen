@@ -23,9 +23,9 @@ The whole app is one 23 kB page (gzipped). On a CPU slowed down 4x and simulated
 | A sandboxed, double-buffered `<iframe>` | Isolation, and no white flash when the result reloads |
 | HTML and CSS edits patched into the running page | They show in about one frame (9 to 17 ms) at full CPU speed; HTML used to take 166 ms |
 | A spare iframe, ready before it is needed | JS edits show in about 55 ms, down from 166 |
-| `<iframe sandbox>` as a picture | The recent dots show what they look like, without storing or making images. Their scripts do not run |
+| `<iframe sandbox>` as a picture | The recent dots show what they look like, without storing or making images. Their scripts run on a clock of our own, which passes the first 1.5 seconds in a few ms and then stops. Each picture zooms in on what moves, changes or can be pressed, and puts it in the middle |
 | `BroadcastChannel` | The full-page result in another tab follows edits, without a server |
-| `import()` when needed | Suggestions and Emmet (39 kB), types for the JS (63 kB), formatting (24 kB), the dots and their search, with loading and saving files and the QR code (30 kB), and the account (12 kB) stay out of the startup, see [what loads when](#what-loads-when) |
+| `import()` when needed | Suggestions and Emmet (39 kB), types for the JS (63 kB), formatting (24 kB), the dots and their search, with loading and saving files and the QR code (33 kB), and the account (12 kB) stay out of the startup, see [what loads when](#what-loads-when) |
 | A service worker | After one visit the app opens without a connection, and paints about twice as fast as with one |
 | View transitions | The result slides over the code, and a new theme opens like an eye, in a few lines and never while typing |
 | Scroll-driven animations | The line below a heading shows how far that language is read. No scroll listener |
@@ -57,8 +57,9 @@ BY ITSELF, ONCE THE PAGE STANDS
 │     └─ our own            ~2.1  packs links and undo steps
 │
 ├─ after 1 s
-│  ├─ palette            30.0 kB  ███████████████
+│  ├─ palette            33.4 kB  ████████████████▌
 │  │  ├─ dots and search    ~7.4
+│  │  ├─ pictures of dots   ~3.1
 │  │  ├─ CSS, the rest      ~6.2  also all that moves
 │  │  ├─ knobs              ~4.1  with the names of colors
 │  │  ├─ QR code            ~4.1  uqr
@@ -95,9 +96,9 @@ WHEN IT IS NEEDED
    └─ follow              0.8 kB  ▍
 ```
 
-With a mouse, a new dot starts with the focus in the HTML editor, so there `complete` comes after 1 s too. On the first visit the service worker starts after that second and fetches all of these files for use without a connection, about 230 kB. Later visits take them from there.
+With a mouse, a new dot starts with the focus in the HTML editor, so there `complete` comes after 1 s too. On the first visit the service worker starts after that second and fetches all of these files for use without a connection, about 233 kB. Later visits take them from there.
 
-Measured in version 0.24.0. The files are exact, what is in them (~) is their share of the minified code.
+Measured in version 0.24.0, and the palette again with the pictures of 0.28.0. The files are exact, what is in them (~) is their share of the minified code.
 
 ## What we tried, and measured against
 
@@ -190,6 +191,7 @@ It takes the part after `#` of any dot link.
 | `packages/dot/src/types` | What an object in the JS has, for the suggestions. Its table of the browser's types is made by `packages/dot/build/types.ts` |
 | `apps/dotsixteen/src/core/palette.ts` | The dots and the search; `commands.ts` opens them |
 | `apps/dotsixteen/src/core/copied.ts` | What follows on Copy link |
+| `apps/dotsixteen/src/core/picture.ts` | The pictures of the dots: runs their scripts, stops them, and finds the part to show. The same could make images for social cards, see [the idea](docs/SOCIAL-CARDS.md) |
 | `apps/dotsixteen/src/core/qr.ts` | The link as a QR code, on Copy link |
 | `apps/dotsixteen/src/core/session.ts` | Saving, copies, and moving between dots |
 | `packages/dot/src/preview.ts` | The sandboxed result: double buffered, with a spare frame |
