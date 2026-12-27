@@ -325,11 +325,11 @@ describe('app', { concurrency: 6 }, () => {
     assert.equal(caret, 0, 'the painted lines sit exactly on the textarea')
   })
 
-  scenario('skip links lead to the editor, the result and the menu', async (page) => {
+  scenario('skip links lead to the editor and the result', async (page) => {
     await editor(page, 'HTML').fill('<p>x</p>')
     await saved(page)
     const url = page.url()
-    for (const [i, [name, place]] of [['editor', 'HTML code'], ['result', 'Result'], ['menu', 'dotsixteen, dots']].entries()) {
+    for (const [i, [name, place]] of [['editor', 'HTML code'], ['result', 'Result']].entries()) {
       await forget(page) // Then it opens on its result, without the editors.
       assert.equal(await editor(page, 'HTML').count(), 0)
       await result(page).getByText('x').waitFor()
@@ -341,18 +341,12 @@ describe('app', { concurrency: 6 }, () => {
       assert.equal(await page.evaluate(() => document.activeElement.ariaLabel ?? document.activeElement.title), place)
     }
     assert.equal(page.url(), url, 'the dot stays in the address')
-    // With one's own result alone there is no header. The code comes back with it.
-    await page.evaluate(() => localStorage.clear())
-    await editor(page, 'HTML').count() || await tapDivider(page)
-    await editor(page, 'HTML').fill('<p>y</p>')
-    await saved(page)
-    await page.reload()
+    // Beside the editors, the result gets the focus and they stay.
     await tapDivider(page)
-    assert.equal(await page.locator('.logo').isVisible(), false)
-    await page.getByRole('button', { name: 'Skip to menu' }).focus()
+    await page.getByRole('button', { name: 'Skip to result' }).focus()
     await page.keyboard.press('Enter')
     await settled(page)
-    assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'dotsixteen, dots')
+    assert.equal(await page.evaluate(() => document.activeElement.ariaLabel ?? document.activeElement.title), 'Result')
     assert.ok(await editor(page, 'HTML').isVisible())
   })
 
@@ -2059,7 +2053,8 @@ describe('app', { concurrency: 6 }, () => {
     await leave()
     await later(91_000)
     await search(page)
-    assert.deepEqual([await query(), await selected(page)], ['', undefined])
+    // Empty again, with the first row chosen.
+    assert.deepEqual([await query(), await selected(page)], ['', 'New dot'])
     // The logo leads to the pictures, whatever was searched for.
     await page.keyboard.type('pine')
     await page.keyboard.press('Escape')
@@ -3019,6 +3014,29 @@ describe('app', { concurrency: 6 }, () => {
     await page.locator('.copy').press('Enter')
     await page.getByRole('heading', { name: 'Link copied' }).waitFor()
     assert.equal(await page.locator('.qr').count(), 1)
+  })
+
+  // Too wide with its code for either side of the button, and above it there is no room.
+  scenario('the ways to share are in sight where they fit on neither side of the button', async (page) => {
+    await catchCopies(page)
+    await page.locator('.copy').click()
+    await page.locator('.more .qr').waitFor()
+    const { top, bottom, height } = await page.locator('.more').evaluate((e) => ({ ...e.getBoundingClientRect().toJSON(), bottom: e.getBoundingClientRect().bottom }))
+    assert.ok(top >= 0 && bottom <= 824 && height > 300, `from ${top} to ${bottom}`)
+  }, { viewport: { width: 938, height: 824 } })
+
+  scenario('the dots have their first row chosen, and the arrow keys move through them', async (page) => {
+    await page.keyboard.press('ControlOrMeta+k')
+    await page.locator('#dots[open] .tile').first().waitFor()
+    const chosen = () => page.locator('#dots [data-selected]').evaluateAll((all) => all.map((e) => [...document.querySelectorAll('#dots .tile')].indexOf(e)))
+    assert.deepEqual(await chosen(), [0])
+    await page.keyboard.press('ArrowDown')
+    assert.deepEqual(await chosen(), [1])
+    await page.keyboard.press('ArrowUp')
+    await page.keyboard.press('ArrowUp')
+    assert.deepEqual(await chosen(), [await page.locator('#dots .tile').count() - 1], 'around')
+    await page.keyboard.type('new')
+    assert.deepEqual(await chosen(), [])
   })
 
   scenario('all ways to share can be reached in the smallest window', async (page) => {

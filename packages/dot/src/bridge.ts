@@ -35,6 +35,11 @@ export function bridge(id: number, top: number, applyPatch: typeof patch) {
     tellPaint()
   })
   addEventListener('scroll', () => tell({ scroll: scrollY }))
+  // Whether something in the page has the focus, and shows it: then the app draws no ring around the result.
+  // Later, because between two elements the focus is on none for a moment.
+  const tellFocus = () => setTimeout(() => tell({ inner: !!document.activeElement && document.activeElement !== document.body }))
+  addEventListener('focusin', tellFocus)
+  addEventListener('focusout', tellFocus)
   addEventListener('message', (e: MessageEvent<Change>) => {
     if (e.source !== parent) return
     e.stopImmediatePropagation()

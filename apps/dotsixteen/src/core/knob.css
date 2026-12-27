@@ -76,10 +76,31 @@
   [data-wide] [data-view='code'] [role='separator']::after { inset: 0 0 0 -0.75rem; width: auto; height: 4rem; }
 }
 
-/* While a file is dragged over the page. The result would keep the drop to itself. */
+/* While a file is dragged over the page: in place of the editors, what to do with it. Its name a browser tells only when
+   it is dropped. The result would keep the drop to itself. */
 [data-dropping] {
-  main { outline: 2px dashed var(--text); outline-offset: -4px; }
-  main > * { opacity: 0.5; }
+  .sheet { position: relative; > * { opacity: 0; } }
+  /* With the result alone the editors are not there: then over all of it. */
+  [data-alone] > main { position: relative; }
+  :is(.sheet, [data-alone] > main)::after {
+    content: 'Drop an HTML file to open it';
+    position: absolute;
+    inset: 0.5rem 1rem 0.5rem 0.5rem;
+    z-index: 4;
+    display: grid;
+    place-content: center;
+    padding: 1rem;
+    border: 3px dashed var(--text);
+    border-radius: 0.5rem;
+    background: var(--bg);
+    color: var(--muted);
+    text-align: center;
+    pointer-events: none;
+  }
+  /* The name and the lines are those of the dot that is about to be left. */
+  .screen > * { opacity: 0; }
+  /* Beside the result, at the height of what that says: it has the room of the bar too. */
+  [data-wide]:not([data-alone]) .sheet::after { padding-bottom: 5rem; }
   iframe { pointer-events: none; }
 }
 
@@ -154,8 +175,6 @@
   .knob[data-driven]::before { transition-property: none; }
   .key, .knob::before { transition: 0.3s var(--spring); transition-property: translate, box-shadow, rotate, scale, background-color, border-color; }
   .key:active { transition-duration: 0.05s; }
-  /* The first edit makes it available. It does not move then: that would be drawn while someone types. */
-  .play:not(:hover, :focus-visible, :active) { transition-property: background-color; }
   .readout:not([data-on]) { transition: opacity 0.2s, visibility 0.2s; }
 
   /* The dot of the logo hops. */

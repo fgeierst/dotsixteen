@@ -320,7 +320,7 @@ function createDots() {
   const dialog = element('dialog', { id: 'dots', ariaLabel: 'Dots', tabIndex: -1 })
   closeOutside(dialog)
   const input = element('input', { id: 'palette-search', type: 'text', autocomplete: 'off', spellcheck: false, role: 'combobox', ariaAutoComplete: 'list', ariaExpanded: 'false' })
-  input.setAttribute('aria-controls', 'palette-list')
+  input.setAttribute('aria-controls', 'palette-list palette-browse')
   input.setAttribute('aria-describedby', 'palette-hint')
   const label = element('label', { htmlFor: input.id }, 'Search dots and commands')
   const keys = element('kbd')
@@ -336,7 +336,7 @@ function createDots() {
   const where = element('span')
   const recent = section('Dots', where)
   const none = element('p', {}, 'Dots you edit show up here.')
-  const browse = element('div', { className: 'browse' }, commands.el, recent.el, none, createEnd(() => app, () => close()))
+  const browse = element('div', { id: 'palette-browse', className: 'browse' }, commands.el, recent.el, none, createEnd(() => app, () => close()))
   const exit = element('button', { type: 'button', className: 'key close', ariaLabel: 'Close dots', title: 'Close' }, icon(ICONS.close))
   const close = () => dialog.close()
   exit.addEventListener('click', close)
@@ -383,6 +383,16 @@ function createDots() {
     if (option && input.getAttribute('aria-activedescendant') === option.id) return
     if (option) input.setAttribute('aria-activedescendant', option.id)
     else input.removeAttribute('aria-activedescendant')
+  }
+
+  /** Before anything is typed, the rows take the place of the options: the arrow keys go through them, and Enter takes one. */
+  const tiles = () => [...browse.querySelectorAll<HTMLElement>('.tile')]
+  let tileIds = 0
+  const selectTile = (tile?: HTMLElement) => {
+    browse.querySelector('[data-selected]')?.removeAttribute('data-selected')
+    if (!tile) return
+    tile.toggleAttribute('data-selected', true)
+    input.setAttribute('aria-activedescendant', (tile.id ||= `palette-tile-${++tileIds}`))
   }
 
   const keyOf = (item?: Item) => item?.key ?? item?.title ?? ''
@@ -469,6 +479,7 @@ function createDots() {
     if (empty.textContent !== none) empty.textContent = none
     active = 0
     activate(Math.max(0, items.findIndex((item) => keyOf(item) === key)))
+    selectTile(searching ? undefined : tiles()[0])
   }
 
   /** The recent commands, this dot, and the others. They look like the results of the search. */
@@ -548,7 +559,9 @@ function createDots() {
   addEventListener('synced', () => {
     if (!dialog.open) return
     // Not under the finger of someone who is about to delete one, or to bring it back.
-    if (!recent.rows.contains(document.activeElement) && !recent.rows.querySelector('.deleted')) showTiles()
+    if (recent.rows.contains(document.activeElement) || recent.rows.querySelector('.deleted')) return
+    showTiles()
+    if (!browse.hidden) selectTile(tiles()[0])
   })
   input.addEventListener('input', () => {
     search()
@@ -568,7 +581,17 @@ function createDots() {
   input.addEventListener('keydown', (e) => {
     if (e.isComposing) return
     const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]
-    if (step && options.length) activate((active + step + options.length) % options.length)
+    const rows = browse.hidden ? [] : tiles()
+    const at = rows.findIndex((tile) => tile.hasAttribute('data-selected'))
+    if (step && rows.length) {
+      const to = rows[at < 0 ? 0 : (at + step + rows.length) % rows.length]
+      selectTile(to)
+      // The first one brings its heading along.
+      if (to === rows[0]) browse.scrollTop = 0
+      else to.scrollIntoView({ block: 'nearest' })
+    } else if (step && options.length) activate((active + step + options.length) % options.length)
+    // As a click, so that Ctrl opens a dot in a new tab here too.
+    else if (e.key === 'Enter' && rows[at]) rows[at].dispatchEvent(new MouseEvent('click', { ctrlKey: e.ctrlKey, metaKey: e.metaKey }))
     else if (e.key === 'Enter') choose(active, e.ctrlKey || e.metaKey)
     else return
     e.preventDefault()

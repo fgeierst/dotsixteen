@@ -3,8 +3,9 @@
   /* By its button, or in the middle if that is not in sight. */
   position-anchor: --copy;
   position-area: block-start span-inline-start;
-  /* Where there is more room. If that is still too little, it scrolls. */
-  position-try: most-height flip-block, flip-inline, flip-block flip-inline;
+  /* Where there is more room. If that is still too little, it scrolls. With the code it can be too wide for either side of
+     the button: then across the page. Without that it would stay above, where the bar leaves no height at all. */
+  position-try: most-height flip-block, flip-inline, flip-block flip-inline, --below, --above;
   inset: 0.5rem 0;
   width: min(22rem, 100vw - 1rem);
   max-width: none;
@@ -76,6 +77,8 @@
   .close { position: absolute; top: 0.25rem; right: 0.25rem; justify-content: center; width: 3rem; padding: 0; }
 }
 .copy { anchor-name: --copy; }
+@position-try --below { position-area: block-end span-all; }
+@position-try --above { position-area: block-start span-all; }
 
 @media (prefers-reduced-motion: no-preference) {
   .more { transition: translate 0.3s var(--spring); @starting-style { &[open] { translate: 0 0.5rem; } } }

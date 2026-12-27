@@ -149,8 +149,10 @@
   @media (hover: hover) { &[role='option']:hover { background: var(--on); } }
   &:active { background: linear-gradient(var(--on), var(--on)) var(--on); }
   /* Chosen: Enter takes it. */
-  &[aria-selected='true'] { background: var(--text); color: var(--bg); > svg, .hint, .snippet { color: inherit; } }
-  @media (forced-colors: active) { &[aria-selected='true'] { outline: 2px solid Highlight; outline-offset: -2px; } }
+  /* Also under the pointer. A row before the search is only marked while the field has the focus: there Enter takes it. */
+  &[aria-selected='true'], &[aria-selected='true']:hover, #dots:has(input:focus) &[data-selected] { background: var(--text); color: var(--bg); > svg, .hint, .snippet { color: inherit; } }
+  /* High contrast mode would put a plate of the background behind the text. The system has colors for what is chosen. */
+  @media (forced-colors: active) { &[aria-selected='true'], &[aria-selected='true']:hover, #dots:has(input:focus) &[data-selected] { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
 }
 .hit, .snippet { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A phone at 200%: names go on in the next line, and what is beside them goes below. */

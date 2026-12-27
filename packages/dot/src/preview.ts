@@ -26,8 +26,8 @@ export function buildDocument({ title, html, css, js }: Dot, id: number, top = 0
   return `<!doctype html><html lang="${langOf(html) ?? lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title.replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</title><style>${style}</style><script>${before}(${bridge})(${id},${top},${patch})</script></head>${buildBody(html, script, isModule(js) ? ' type="module"' : '')}</html>`
 }
 
-/** `id` is when it began to load. For errors.ts: the JS as it was written, what runs, `page` if it was loaded and not written, how far down it is scrolled, its background, and the first error, with where it happened. */
-export type Frame = { id: number; el: HTMLIFrameElement; css: string; html: string; js: string; dot: Dot; page: string; scroll: number; background?: string; error?: [message: string, stack: string] }
+/** `id` is when it began to load. For errors.ts: the JS as it was written, what runs, `page` if it was loaded and not written, how far down it is scrolled, whether something in it has the focus, its background, and the first error, with where it happened. */
+export type Frame = { id: number; el: HTMLIFrameElement; css: string; html: string; js: string; dot: Dot; page: string; scroll: number; inner?: boolean; background?: string; error?: [message: string, stack: string] }
 
 export type PreviewOptions = {
   /** The language that the dot is written in, for screen readers, unless its own <html> has one. A language tag, which is not checked here. */
@@ -100,6 +100,10 @@ export function createPreview(host: HTMLElement, onStale: () => void, { lang, fr
       onError?.(from)
     }
     if (data?.scroll >= 0) from.scroll = +data.scroll
+    if (typeof data?.inner === 'boolean') {
+      from.inner = data.inner
+      showFocus()
+    }
     if (data?.background) {
       from.background = String(data.background)
       if (from === live) onBackground?.(from.background)
@@ -115,8 +119,8 @@ export function createPreview(host: HTMLElement, onStale: () => void, { lang, fr
   }
   addEventListener('message', onMessage, { signal })
 
-  // An iframe does not match :focus while its page has the focus.
-  const showFocus = () => host.toggleAttribute('data-focused', root.activeElement === live?.el)
+  // An iframe does not match :focus while its page has the focus. Not if an element in there has its own.
+  const showFocus = () => host.toggleAttribute('data-focused', !!live && root.activeElement === live.el && !live.inner)
   for (const event of ['blur', 'focus', 'focusin']) addEventListener(event, showFocus, { signal })
 
   // Some browsers let a page take the focus although its iframe is inert. Give it back.

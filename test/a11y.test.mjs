@@ -31,6 +31,8 @@ async function whereAmI(page) {
     if (!marked) problems.push('no focus indicator')
     return { name, problems }
   })
+  // In the result, what has the focus shows it itself, and there is no ring around all.
+  if (name?.startsWith('Inside ') && problems.includes('no focus indicator') && await result(page).locator(':focus').evaluate((e) => getComputedStyle(e).outlineStyle !== 'none')) problems.splice(problems.indexOf('no focus indicator'), 1)
   assert.deepEqual(problems, [], `at ${name}`)
   return name
 }
@@ -213,7 +215,7 @@ describe('accessibility', { concurrency: 4 }, () => {
   }
 
   describe('by keyboard', () => {
-    const SKIP = ['Skip to editor', 'Skip to result', 'Skip to menu']
+    const SKIP = ['Skip to editor', 'Skip to result']
     const BAR = ['dotsixteen, dots', 'Time', 'Replay', 'Dot title', 'Copy link']
     const CODE = ['HTML code', 'CSS code', 'JS code', 'README.md code']
     // All comes where it is seen: from left to right, or in a tall window from top to bottom.
@@ -547,6 +549,11 @@ describe('accessibility', { concurrency: 4 }, () => {
       await editor(page, 'JS').evaluate((a) => { a.value += ';'; a.dispatchEvent(new InputEvent('input')) })
       await result(page).locator(`[data-ran]:not([data-ran="${ran}"])`).waitFor()
       assert.equal(await whereAmI(page), 'Inside Result')
+      // The reload has left the focus on the result itself. On a button, that has its own ring, and there is no other.
+      await keys(page, 'Tab')
+      await page.locator('[data-focused]').waitFor({ state: 'detached' })
+      await result(page).locator('body').evaluate(() => document.activeElement.blur())
+      await page.locator('[data-focused]').waitFor()
       // In pixels, because an iframe covers most outlines: the frame must show at the bottom edge too, on top of the dot.
       const { x, y, width, height } = await page.getByRole('region', { name: 'Result', exact: true }).boundingBox()
       const edge = () => page.screenshot({ clip: { x: x + width / 2, y: y + height - 2, width: 20, height: 2 } }).then((png) => png.toString('base64'))

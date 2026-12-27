@@ -72,12 +72,14 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   box-shadow: 0 3px var(--edge);
   color: var(--text);
   text-decoration: none;
-  /* Already down. */
-  &[aria-disabled='true'] { translate: 0 3px; box-shadow: none; svg { opacity: 0.35; } }
+  /* Only the sign is faint: the key stays in line with the others. */
+  &[aria-disabled='true'] svg { opacity: 0.35; }
   svg { width: 1.25rem; }
 }
 /* The one main action in view. */
 .ink { background: var(--text); color: var(--bg); @media (forced-colors: active) { --bg: Canvas; forced-color-adjust: none; } }
+/* High contrast has its own colors for keys: the link is one like the others. */
+@media (forced-colors: active) { .copy.ink { background: var(--key); color: var(--text); forced-color-adjust: auto; } }
 
 /* The code, and the result: side by side, or in a tall window one above the other. */
 /* `page` stands in for the window in queries: rem in a media query would ignore the text size of an iPhone, see index.html. */
@@ -219,14 +221,11 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 
 /* Only here, and not in <dot-sixteen>, which has no knob. At least 3:1 on --bg. */
 .code-lines {
-  /* Something to hold on to: a click puts it on the knob. */
-  :is(.number, .color) { box-shadow: inset 0 -2px var(--muted); }
-  /* A thinner one: a click shows what else there is. */
-  .option { box-shadow: inset 0 -1px var(--muted); }
+  /* What a click can change: on the knob, or from a list. */
+  :is(.number, .color, .option) { box-shadow: inset 0 -1px var(--muted); }
   /* High contrast mode drops shadows, and the text is that of the textarea. */
   @media (forced-colors: active) {
-    :is(.number, .color, .option) { visibility: visible; forced-color-adjust: none; color: #0000; border-bottom: 2px solid CanvasText; }
-    .option { border-width: 1px; }
+    :is(.number, .color, .option) { visibility: visible; forced-color-adjust: none; color: #0000; border-bottom: 1px solid CanvasText; }
   }
 }
 
@@ -290,6 +289,14 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .title { display: block; width: 100%; height: 1.75rem; font-size: 1rem; text-overflow: ellipsis; outline: none; }
 .status, .loc { color: var(--muted); font-size: 0.75rem; }
 .status { line-height: 1rem; &[data-problem] { color: var(--error); } }
+
+/* High contrast drops the backgrounds that set the areas apart: lines, as thick as between the editors, do it then. */
+@media (forced-colors: active) {
+  [role='separator'] { background: CanvasText; color: Canvas; }
+  .bar { border: 0 solid CanvasText; border-top-width: 0.5rem; }
+  #app[data-wide] > .bar { border-width: 0 0 0.5rem; }
+  .screen { border: 1px solid CanvasText; }
+}
 
 /* The name goes first. */
 @container (max-width: 14rem) { .loc { display: none; } }

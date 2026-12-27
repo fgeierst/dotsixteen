@@ -82,10 +82,9 @@ export function mount(dot: Dot, foreign: boolean, notice: string, signedIn?: str
   const logo = find('.logo')
   title.addEventListener('input', () => edit('title', showTitle(title.value)))
   for (const key of document.querySelectorAll<HTMLElement>('.skip .key')) key.addEventListener('click', () => {
-    if (key.dataset.to) return layout.go(key.dataset.to as Place, true)
-    // The menu, by its key. With the result alone that may be hidden, then the code comes back with it.
-    if (find('main').dataset.view === 'result' && !logo.checkVisibility()) layout.toggle(() => logo.focus())
-    else logo.focus()
+    // The result is always in sight: going to it leaves the editors where they are.
+    if (key.dataset.to === 'result') find('#result iframe:not([inert])').focus()
+    else layout.go(key.dataset.to as Place, true)
   })
   logo.addEventListener('click', () => commands.openDots())
   find('.copy').addEventListener('click', () => commands.share())
