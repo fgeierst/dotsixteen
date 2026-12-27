@@ -1,6 +1,6 @@
 # d0047 feat(app): a service worker that answers from its cache first
 
-- **Status:** Accepted
+- **Status:** Accepted, installable since 2026-12-27, see [d0062](d0062-from-prompt.md)
 - **Date:** 2026-12-26
 - **Commits:** f4bc3ef
 - **Research:** [r0014](../research/r0014-startup.md)

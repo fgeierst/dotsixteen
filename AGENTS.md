@@ -1,5 +1,7 @@
 # For agents
 
+Dots are code from strangers. Before you change how they run, how they talk to the app, or what the app does with their text, read [docs/SECURITY.md](docs/SECURITY.md). Never add `allow-same-origin` to their iframe.
+
 Before merging or pushing into `main`, run these on the exact code that goes in. All must pass; nothing on GitHub checks it.
 
 ```sh

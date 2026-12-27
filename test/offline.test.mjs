@@ -100,6 +100,45 @@ describe('offline', { concurrency: 4 }, () => {
     }
   }, { offline: true })
 
+  scenario('a 404 that the browser has kept does not keep the app from being installed', async (page, context) => {
+    const dir = mkdtempSync(join(tmpdir(), 'dotsixteen-'))
+    cpSync('dist', dir, { recursive: true })
+    const types = readdirSync(join(dir, 'assets')).find((f) => f.startsWith('types-'))
+    rmSync(join(dir, 'assets', types))
+    const site = await serve(dir)
+    try {
+      const tab = await context.newPage()
+      await tab.goto(`${site.url}/icon.svg`) // On the site, but without the app.
+      const ask = () => tab.evaluate((f) => fetch(`/assets/${f}`).then((r) => r.status), types)
+      assert.equal(await ask(), 404)
+      site.deploy('dist')
+      assert.equal(await ask(), 404, 'the browser has kept it')
+      await tab.goto(site.url)
+      await controlled(tab)
+      assert.ok((await kept(tab)).includes(`/assets/${types}`))
+      assert.equal(await ask(), 200)
+    } finally {
+      site.close()
+      rmSync(dir, { recursive: true })
+    }
+  }, { offline: true })
+
+  scenario('can be installed', async (page, context) => {
+    const cdp = await context.newCDPSession(page)
+    const { url, errors, data } = await cdp.send('Page.getAppManifest')
+    assert.equal(new URL(url).pathname, '/manifest.webmanifest')
+    assert.deepEqual(errors, [])
+    assert.deepEqual((await cdp.send('Page.getInstallabilityErrors')).installabilityErrors, [])
+    const sizes = await page.evaluate((icons) => Promise.all(icons.map(async ({ src }) => {
+      const image = new Image()
+      image.src = src
+      await image.decode()
+      return image.naturalWidth === image.naturalHeight && image.naturalWidth
+    })), JSON.parse(data).icons)
+    assert.ok(sizes[0])
+    assert.equal(sizes[1], 512)
+  }, { offline: true })
+
   scenario('only answers for the app', async (page) => {
     await controlled(page)
     const answers = await page.evaluate(() => Promise.all(['/licenses.txt', '/embed/', '/client-metadata.json'].map((f) => fetch(f).then((r) => r.status))))

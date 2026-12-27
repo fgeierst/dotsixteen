@@ -1,6 +1,6 @@
 # d0009 test(perf): speed budgets, and builds compared with each other
 
-- **Status:** Accepted
+- **Status:** Accepted, also for files that load later since 2026-12-27, see [d0062](d0062-from-prompt.md)
 - **Date:** 2026-12-22
 - **Commits:** 1af6580, d124dfa
 

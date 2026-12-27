@@ -1,6 +1,6 @@
 # Docs
 
-**How it works now:** [the account](ATPROTO.md), [the replay](REPLAY.md), [packed steps](STEPS.md) and [known issues](KNOWN-ISSUES.md). These change with the code.
+**How it works now:** [the account](ATPROTO.md), [the replay](REPLAY.md), [packed steps](STEPS.md), [security](SECURITY.md) and [known issues](KNOWN-ISSUES.md). These change with the code.
 
 **What was new:** the [changelog](../CHANGELOG.md), with a line for each version.
 
@@ -31,7 +31,7 @@ Those up to [d0060](decisions/d0060-embed.md) and [r0028](research/r0028-embed.m
 | [d0006](decisions/d0006-completion.md) | feat(editor): suggestions and Emmet on Tab, loaded on first focus | Accepted |
 | [d0007](decisions/d0007-inline.md) | perf(app): one HTML file, a worker, and no WebAssembly | Accepted |
 | [d0008](decisions/d0008-sandbox.md) | feat(preview): dots run in a sandboxed iframe with a loop guard | Accepted |
-| [d0009](decisions/d0009-budgets.md) | test(perf): speed budgets, and builds compared with each other | Accepted |
+| [d0009](decisions/d0009-budgets.md) | test(perf): speed budgets, and builds compared with each other | Accepted, also for files that load later since 2026-12-27 |
 | [d0010](decisions/d0010-recent.md) | feat(storage): the last 50 dots stay in the browser | Accepted |
 | [d0011](decisions/d0011-solid.md) | build(ui): Solid, after writing the UI in Solid and Svelte | Superseded by [d0040](decisions/d0040-no-solid.md) |
 | [d0012](decisions/d0012-patching.md) | perf(preview): patch HTML and CSS in place, and run JS in a spare iframe | Accepted |
@@ -69,7 +69,7 @@ Those up to [d0060](decisions/d0060-embed.md) and [r0028](research/r0028-embed.m
 | [d0044](decisions/d0044-account.md) | feat(account): all dots in an AT Protocol account, after a login | Accepted |
 | [d0045](decisions/d0045-domain.md) | chore(deploy): dotsixteen.de, deployed by Cloudflare | Accepted |
 | [d0046](decisions/d0046-splice.md) | perf(editor): the browser types short edits | Accepted |
-| [d0047](decisions/d0047-offline.md) | feat(app): a service worker that answers from its cache first | Accepted |
+| [d0047](decisions/d0047-offline.md) | feat(app): a service worker that answers from its cache first | Accepted, installable since 2026-12-27 |
 | [d0048](decisions/d0048-arrows.md) | feat(editor): the arrow keys go through all languages | Accepted |
 | [d0049](decisions/d0049-versions.md) | build(release): each merge into main is a minor version | Accepted, with a changelog since 2026-12-27, see [d0061](decisions/d0061-changelog.md) |
 | [d0050](decisions/d0050-copy.md) | feat(share): a modal dialog after Copy link, with a QR code | Accepted |
@@ -84,6 +84,7 @@ Those up to [d0060](decisions/d0060-embed.md) and [r0028](research/r0028-embed.m
 | [d0059](decisions/d0059-loops.md) | build(worker): our own loop guard, and acorn as it is | Accepted |
 | [d0060](decisions/d0060-embed.md) | perf(embed): one small file for `<dot-sixteen>`, and dots run when they are near view | Accepted |
 | [d0061](decisions/d0061-changelog.md) | docs(changelog): one line for each version | Accepted |
+| [d0062](decisions/d0062-from-prompt.md) | feat(app): survive a 404, budgets for every file, a manifest, and the rules for security | Accepted |
 
 ## Research
 
@@ -115,6 +116,6 @@ Those up to [d0060](decisions/d0060-embed.md) and [r0028](research/r0028-embed.m
 | [r0024](research/r0024-social.md) | feat(share): images for social cards | Prototype in `bench/cards`, nothing in the app |
 | [r0025](research/r0025-ideas.md) | perf(editor): ideas that did not pay off | Done |
 | [r0026](research/r0026-bloat.md) | chore(app): what could be cut | Open: a recommendation, nothing is decided |
-| [r0027](research/r0027-webapp-prompt.md) | chore(app): what to take from default-web-app-prompt | Open: nothing is built |
+| [r0027](research/r0027-webapp-prompt.md) | chore(app): what to take from default-web-app-prompt | Done: built, see [d0062](decisions/d0062-from-prompt.md) |
 | [r0028](research/r0028-embed.md) | perf(embed): `<dot-sixteen>` from 55 to 15 kB | Done |
 | [r0029](research/r0029-text-size.md) | feat(a11y): zoom and larger text on desktops, tablets and phones | Done in Chromium and WebKit, open on real devices |

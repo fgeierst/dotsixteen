@@ -25,7 +25,8 @@ const pathOf = ({ url }: Request) => new URL(url).pathname
 async function install() {
   const cache = await openCache()
   const kept = (await cache.keys()).map(pathOf)
-  await cache.addAll(FILES.filter((file) => !kept.includes(file)))
+  // `no-cache` asks the server: the browser may have kept a 404 from a deployment, and with one of those nothing is installed.
+  await cache.addAll(FILES.filter((file) => !kept.includes(file)).map((file) => new Request(file, { cache: 'no-cache' })))
   // Last, so that there is never a page without its files.
   await cache.add(new Request(PAGE, { cache: 'no-cache' }))
   await worker.skipWaiting()
