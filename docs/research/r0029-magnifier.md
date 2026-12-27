@@ -10,7 +10,12 @@ What does someone see of the app who enlarges the screen four times, as with Zoo
 
 A script used the built app in Chromium, at 1920 by 1080 in the light theme. It moved a lens of 480 by 270 px like a magnifier: after the mouse pointer, the text cursor or the focus, whichever moved last, as soon as that comes within 15% of the edge. It measured how much of each part was in the lens.
 
-**Not checked:** ZoomText itself was not used, and nobody with low vision was asked. The 15% and what it follows by default are assumptions. It may also follow the chosen row of a list (`aria-activedescendant`).
+The 15%, and following the pointer, the text cursor and focused controls, are what the [manual of ZoomText](https://support.freedomscientific.com/content/documents/manuals/ZoomText/ZoomText_User_Guide_English_US.pdf) shows in its pictures of the settings (pages 144 to 148). In a [survey by WebAIM](https://webaim.org/projects/lowvisionsurvey2/), 17.9% enlarge by 400% or more, and 19.3% use mainly ZoomText.
+
+**Not checked:** ZoomText itself was not used, and nobody with low vision was asked.
+
+- For a focused control, ZoomText also shows as much as it can of the window around it (“smart alignment”). The script did not do that. By calculation, “Link copied” would still be 56 px outside, but the switch for the replay may come into view with its name.
+- It may also follow the chosen row of a list (`aria-activedescendant`).
 
 ## Found
 
