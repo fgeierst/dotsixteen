@@ -4,6 +4,7 @@ One line for each version, the newest first. Why things are as they are: [decisi
 
 ## 2026-12-27
 
+- **0.35.0** feat(app): a simpler menu and editors, Ctrl/⌘ U for the source, Tab through the editors, and clearer high contrast
 - **0.34.0** fix(a11y): what an audit against WCAG 2.2 AA found: the way out of editors, values, languages, labels and contrast
 - **0.33.0** feat(a11y): text follows the size set in the phone, all fits at 200%, and code has its own size
 - **0.32.0** feat(app): can be installed, and a file missing for a moment no longer breaks it
