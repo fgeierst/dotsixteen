@@ -4,6 +4,7 @@ One line for each version, the newest first. Why things are as they are: [decisi
 
 ## 2026-12-27
 
+- **0.31.0** docs: decisions, research and a changelog
 - **0.30.0** perf(embed): dots on other pages load a third less and run sooner
 - **0.29.0** perf(app): the page shows before its script has arrived
 - **0.28.0** feat(dots): pictures show what scripts did, close up
