@@ -213,12 +213,12 @@ describe('accessibility', { concurrency: 4 }, () => {
   }
 
   describe('by keyboard', () => {
-    const SKIP = ['Skip to HTML', 'Skip to CSS', 'Skip to JS', 'Skip to README.md', 'Skip to Result']
+    const SKIP = ['Skip to editor', 'Skip to result', 'Skip to menu']
     const BAR = ['dotsixteen, dots', 'Time', 'Replay', 'Dot title', 'Copy link']
-    const PAGE = ['HTML', 'HTML code', 'CSS', 'CSS code', 'JS', 'JS code', 'README.md', 'README.md code', 'Resize code and result', 'Inside Result']
-    // The bar comes where it is seen: above the code, or in a tall window at the bottom.
-    const WIDE = [...SKIP, ...BAR, ...PAGE]
-    const TALL = [...SKIP, ...PAGE, ...BAR]
+    const CODE = ['HTML code', 'CSS code', 'JS code', 'README.md code']
+    // All comes where it is seen: from left to right, or in a tall window from top to bottom.
+    const WIDE = [...SKIP, ...BAR, ...CODE, 'Resize code and result', 'Inside Result']
+    const TALL = [...SKIP, 'Inside Result', 'Resize code and result', ...CODE, ...BAR]
 
     for (const [mode, STOPS, options] of [
       ['at normal size', WIDE, {}],
@@ -274,9 +274,13 @@ describe('accessibility', { concurrency: 4 }, () => {
       await result(page).getByText('hello').waitFor()
     })
 
-    scenario('an editor says how to leave it, and shows it once Tab has indented', async (page) => {
+    scenario('an editor says how to leave it, and shows it while it has the focus', async (page) => {
       const tip = page.locator('#js .tip')
+      const ring = () => editor(page, 'JS').evaluate((e) => getComputedStyle(e.closest('section'), '::after').borderStyle || 'none')
+      assert.equal(await tip.isVisible(), false)
       await editor(page, 'JS').focus()
+      assert.ok(await tip.isVisible())
+      assert.deepEqual(await page.locator('.tip:visible').allTextContents(), ['Press Escape, then Tab to leave the editor'], 'only there')
       assert.equal(await editor(page, 'JS').evaluate((e) => document.getElementById(e.getAttribute('aria-describedby')).textContent), 'Press Escape, then Tab to leave the editor')
       // Someone who only wanted to pass by.
       await keys(page, 'Shift+Tab')
@@ -287,13 +291,21 @@ describe('accessibility', { concurrency: 4 }, () => {
       assert.ok(await tip.isVisible())
       assert.equal(await tip.textContent(), 'Press Escape, then Tab to leave the editor')
       await keys(page, 'Escape')
-      assert.equal(await tip.textContent(), 'Tab now leaves the editor')
-      assert.equal(await lastSpoken(page), 'Tab now leaves the editor')
-      await page.keyboard.type('x')
       assert.equal(await tip.textContent(), '')
+      assert.equal(await ring(), 'solid')
+      assert.equal(await lastSpoken(page), 'Tab now leaves the editor')
+      await page.keyboard.type('1') // No error: its key would be one more stop.
+      assert.equal(await tip.textContent(), 'Press Escape, then Tab to leave the editor')
+      assert.equal(await ring(), 'none')
       assert.equal(await keys(page, 'Tab'), 'JS code', 'no longer')
-      assert.equal(await keys(page, 'Escape', 'Tab'), 'README.md')
+      assert.equal(await keys(page, 'Escape', 'Tab'), 'README.md code')
       assert.equal(await tip.isVisible(), false)
+      assert.equal(await ring(), 'none')
+      // On the way through, Tab goes on without Escape, and the ring shows it.
+      assert.equal(await keys(page, 'Shift+Tab'), 'JS code')
+      assert.equal(await ring(), 'solid')
+      assert.equal(await tip.textContent(), '')
+      assert.equal(await keys(page, 'Shift+Tab', 'Shift+Tab'), 'HTML code')
     })
 
     scenario('the result has the language that the dot gives itself', async (page) => {
@@ -568,15 +580,19 @@ describe('accessibility', { concurrency: 4 }, () => {
     scenario('commands take the code away and bring it back without losing the focus', async (page) => {
       const at = async (query) => (await run(page, query), whereAmI(page))
       await editor(page, 'CSS').focus()
-      assert.equal(await at('go to result'), 'Inside Result')
-      await page.getByRole('separator').focus()
-      assert.equal(await keys(page, 'Enter'), 'Resize code and result')
-      await page.getByRole('button', { name: 'JS', exact: true }).focus()
-      assert.equal(await keys(page, 'Enter'), 'JS')
-      assert.equal(await at('go to css'), 'CSS code')
-      await page.getByRole('separator').focus()
-      assert.equal(await at('enlarge code'), 'Resize code and result')
-      assert.equal(await lastSpoken(page), 'code enlarged')
+      assert.equal(await at('hide source'), 'View source')
+      assert.equal(await at('view source'), 'CSS code')
+      for (let i = 0; i < 2; i++) {
+        assert.equal(await keys(page, 'Control+u'), 'View source')
+        assert.equal(await editor(page, 'CSS').count(), 0)
+        assert.equal(await keys(page, 'Control+u'), 'CSS code', 'back where it was')
+      }
+      // Not behind the dots.
+      await search(page)
+      await page.keyboard.press('Control+u')
+      await page.keyboard.press('Escape')
+      await closed(page)
+      assert.equal(await whereAmI(page), 'CSS code')
     })
 
     scenario('open a dot in a new tab from the search', async (page, context) => {
@@ -765,31 +781,6 @@ describe('accessibility', { concurrency: 4 }, () => {
       assert.equal(await css.inputValue(), 'p {\n  backg\n}')
     })
 
-    scenario('the code and the result resize without dragging', async (page) => {
-      const width = () => page.getByRole('region', { name: 'Result', exact: true }).evaluate((e) => e.offsetWidth)
-      for (const [name, sign] of [['result', 1], ['code', -1]]) {
-        const before = await width()
-        await say(page, 'dotsixteen, dots')
-        await dots(page).waitFor()
-        await page.keyboard.type('enlarge') // Dictated.
-        await say(page, `Enlarge ${name}`, 'option')
-        await closed(page)
-        assert.ok(sign * (await width() - before) > before * 0.1, name)
-        assert.equal(await lastSpoken(page), `${name} enlarged`)
-      }
-      // Not offered when it could not do anything.
-      await tapDivider(page)
-      await search(page, '>enlarge')
-      assert.equal(await dots(page).getByRole('option').count(), 0)
-    })
-
-    scenario('the result resizes without dragging when it is above the code, too', async (page) => {
-      const height = () => page.getByRole('region', { name: 'Result', exact: true }).evaluate((e) => e.offsetHeight)
-      const before = await height()
-      await run(page, 'enlarge result')
-      assert.ok(await height() > before * 1.1)
-    }, { viewport: { width: 700, height: 1000 } })
-
     scenario('the dots and what follows on copying', async (page) => {
       await makeDot(page, 'Tree', '<p>1</p>')
       await leaveClipboard(page)
@@ -853,28 +844,6 @@ describe('accessibility', { concurrency: 4 }, () => {
       assert.equal(link > logo + 10, size === 32)
       await fits(page)
     }, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
-
-    scenario('the code can be larger than the rest, and stays so', async (page) => {
-      const area = editor(page, 'HTML')
-      const look = () => page.evaluate(() => {
-        const [area, line, title] = ['#html textarea', '#html .code-lines > div:last-child', '.title'].map((s) => document.querySelector(s))
-        // Both layers break the lines at the same places, else the cursor is beside its letter.
-        return [parseFloat(getComputedStyle(area).fontSize), Math.round(line.getBoundingClientRect().bottom - area.getBoundingClientRect().top) === area.offsetHeight, parseFloat(getComputedStyle(title).fontSize)]
-      })
-      await area.fill('<p>' + 'some words '.repeat(12) + '</p>\n<p>2</p>')
-      await saved(page)
-      assert.deepEqual(await look(), [14, true, 16])
-      await openDots(page)
-      await page.getByLabel('Code size').selectOption('200%')
-      await page.keyboard.press('Escape')
-      await closed(page)
-      assert.deepEqual(await look(), [28, true, 16])
-      await page.reload()
-      assert.deepEqual(await look(), [28, true, 16])
-      await run(page, 'smaller code')
-      await said(page, 'Code at 150%')
-      assert.deepEqual(await look(), [21, true, 16])
-    })
 
     scenario('names of dots and commands are not cut off on a phone at 200%', async (page) => {
       await makeDot(page, 'A name that is rather long', '<p>1</p>')

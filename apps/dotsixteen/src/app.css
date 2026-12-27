@@ -34,8 +34,9 @@ body {
   z-index: 4;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem;
-  padding: 0.5rem;
+  /* Room for the ring around the one with the focus. */
+  gap: 0.75rem;
+  padding: 0.75rem;
   background: var(--case);
   &:not(:focus-within) { clip-path: inset(50%); pointer-events: none; }
 }
@@ -54,10 +55,7 @@ input, button {
   font: inherit;
 }
 /* An iPhone zooms into fields with smaller text, and stays there. */
-@media (any-pointer: coarse) {
-  input { font-size: max(1rem, 16px) !important; }
-  .code { font-size: calc(max(1rem, 16px) * var(--code, 1)) !important; }
-}
+@media (any-pointer: coarse) { input, .code { font-size: max(1rem, 16px) !important; } }
 button { cursor: pointer; }
 svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
@@ -89,8 +87,12 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   /* Zoomed in this far, the page scrolls. */
   min-height: 14rem;
   display: flex;
-  flex-direction: column-reverse;
+  flex-direction: column;
 }
+/* As layout.ts puts them into the markup, but from the first frame. */
+.app .preview { order: 1; }
+[role='separator'] { order: 2; }
+.sheet { order: 3; }
 .sheet { flex: 1 1 0; isolation: isolate; min-width: 0; min-height: 0; background: var(--bg); }
 .preview { position: relative; isolation: isolate; overflow: hidden; background: #fff; }
 .preview iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; z-index: 1; }
@@ -130,7 +132,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   /* The way back to the code floats over the dot, which can have any color: hence the ring. */
   [role='separator'] {
     position: absolute;
-    inset: auto 1rem 1rem auto;
+    inset: auto auto 1rem 1rem;
     z-index: 3;
     padding: 0.8125rem 0.75rem;
     border: 1px solid #0000;
@@ -145,8 +147,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   }
   :where([data-wide]) & {
     grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-    /* On the side that the code comes from. */
-    [role='separator'] { grid-area: auto; inset: auto auto 1rem 1rem; }
+    [role='separator'] { grid-area: auto; }
     .preview { grid-area: 1 / 1; }
   }
 }
@@ -155,11 +156,12 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
    By an attribute on #app, because the bar can come before it or after it, see layout.ts. */
 #app[data-alone] > .bar {
   position: absolute;
+  right: 0;
   bottom: 0;
   z-index: 2;
   /* Beside the key. */
   width: min(100% - 10rem, 16rem);
-  border-radius: 0 0.5rem 0 0;
+  border-radius: 0.5rem 0 0;
   &:has(.status[hidden]):not([data-foreign] > *), .logo:not([data-foreign] *), .knob, .play, .copy { display: none; }
   :where([data-wide]) > & { inset: 0 auto auto 0; width: 16rem; min-width: 0; border-radius: 0 0 0.5rem; }
 }
@@ -196,23 +198,18 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
     padding-left: 1rem;
     background: var(--bg);
     font-weight: 400;
-    /* Its lamp: on when its code shows. */
+    /* Its lamp. */
     &::after { content: ''; order: -1; width: 0.5rem; height: 0.5rem; border: 2px solid var(--lamp); border-radius: 50%; background: var(--lamp); }
     .tip { flex: 1 1 60%; padding-right: 1rem; color: var(--muted); font-size: 0.75rem; line-height: 1rem; text-align: right; &:empty { display: none; } }
-    /* Only as wide as the name: the rest of the row does nothing. */
-    button {
-      height: 3rem;
-      padding: 0 0.75rem;
-      border-radius: 0.75rem;
-      text-transform: lowercase;
-      /* It shows in from the edges, but can be pressed up to them. */
-      &:focus-visible { outline-offset: -0.375rem; }
-    }
+    [id] { padding: 0 0.75rem; line-height: 3rem; text-transform: lowercase; }
   }
   section > div { display: grid; grid-template-rows: minmax(0, 1fr); overflow: clip; }
-  [data-folded] {
-    > div { grid-template-rows: minmax(0, 0fr); visibility: hidden; }
-    h2::after { border-color: var(--muted); background: none; }
+  /* The ring of an editor that Tab goes on from, see keys.ts. With room around the code, so it begins in the heading: that
+     lets it show, and still covers what scrolls below. */
+  section:has([data-leaving]) {
+    textarea { outline: none; }
+    h2 { background: linear-gradient(var(--bg) 2.625rem, #0000 0); &::before { bottom: 0.375rem; } }
+    &::after { content: ''; position: absolute; inset: 2.625rem 0.5rem 1.125rem; z-index: 1; border: 2px solid var(--text); border-radius: 0.5rem; pointer-events: none; }
   }
   /* Until the code is here, only the first heading knows its place. */
   section:has(> :empty) ~ section { visibility: hidden; }

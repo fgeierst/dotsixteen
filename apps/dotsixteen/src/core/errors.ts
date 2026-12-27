@@ -12,7 +12,7 @@ const QUIET = 500
 /** An error that comes late, as after a fetch, is gone for a moment whenever the script runs again. */
 const GONE = 1000
 
-export function showErrors({ session, layout, tell }: App) {
+export function showErrors({ session, tell }: App) {
   style(css)
   const sheet = document.querySelector<HTMLElement>('.code-sheet')!
   const area = sheet.querySelector<HTMLTextAreaElement>('#js textarea')!
@@ -105,8 +105,7 @@ export function showErrors({ session, layout, tell }: App) {
 
   button.addEventListener('click', () => {
     const cut = words.scrollWidth > words.clientWidth
-    const { field, line, short, full } = shown!
-    layout.reveal(field)
+    const { line, short, full } = shown!
     const at = start()
     if (line && at !== undefined) {
       area.setSelectionRange(at + line.column, at + line.column)

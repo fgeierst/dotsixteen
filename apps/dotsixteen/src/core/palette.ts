@@ -17,7 +17,6 @@ import css from './palette.css?inline'
 import { draw } from './picture'
 import { addReplay, canReplay, endReplay, playReplay } from './replay'
 import { isShared } from './sharing'
-import { CODE_SIZES, codeSize, inPercent, setCodeSize } from './code-size'
 import { applyTheme, currentTheme, type Theme } from './theme'
 import { watchSlowInteractions } from '@dotsixteen/dot/slow'
 import { version } from '../../../../package.json'
@@ -184,21 +183,7 @@ const commandsOf = (app: App): Item[] => {
   const { history, session, layout, tell, move } = app
   const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!
   const done = (message: string | void) => message && tell(message)
-  /** Moves the divider by keys: it knows its limits, and saves. Without dragging: for voice control, and for hands that cannot. */
-  const enlarge = (name: string, wide: string, tall: string) => {
-    const divider = find('[role=separator]')
-    if (!divider.checkVisibility() || find('main').dataset.view === 'result') return []
-    const key = divider.ariaOrientation === 'vertical' ? wide : tall
-    return [{ title: `Enlarge ${name}`, icon: ICONS.size, words: 'resize bigger wider taller grow', run: () => {
-      for (let i = 0; i < 2; i++) divider.dispatchEvent(new KeyboardEvent('keydown', { key }))
-      tell(`${name} enlarged`)
-    } }]
-  }
   const theme = (to: Theme) => ({ title: THEMES[to].title, icon: THEMES[to].icon, words: 'theme: switch appearance color mode', run: () => (switchTheme(to), tell(`Theme: ${to}`)) })
-  const resize = (title: string, step: number) => {
-    const size = CODE_SIZES[CODE_SIZES.findIndex((s) => s === codeSize()) + step]
-    return size ? [{ title, icon: ICONS.lines, words: 'font text size zoom', run: () => (setCodeSize(size), tell(`Code at ${inPercent(size)}`)) }] : []
-  }
   return [
     { title: 'New dot', icon: ICONS.plus, words: 'create', url: () => './', run: () => leave(app) },
     ...lookUp(),
@@ -218,12 +203,7 @@ const commandsOf = (app: App): Item[] => {
     { title: 'Format code', icon: ICONS.lines, hint: MAC ? '⌘ S' : 'Ctrl S', words: 'tidy beautify prettier indent clean', run: () => formatCode(app) },
     { title: 'Rename this dot', icon: ICONS.pencil, words: 'title', run: () => find<HTMLInputElement>('.title').select() },
     ...(isKept() ? [{ title: 'Delete this dot', icon: ICONS.trash, words: 'remove trash', run: () => deleteThis(app) }] : []),
-    ...FIELDS.map((f) => ({ title: `Go to ${LABELS[f]}`, icon: ICONS.go, words: 'focus', run: () => layout.go(f, true) })),
-    { title: 'Go to Result', icon: ICONS.go, words: 'focus', run: () => layout.go('result', true) },
-    ...enlarge('code', 'ArrowRight', 'ArrowUp'),
-    ...enlarge('result', 'ArrowLeft', 'ArrowDown'),
-    ...resize('Larger code', 1),
-    ...resize('Smaller code', -1),
+    { title: find('main').dataset.view === 'result' ? 'View source' : 'Hide source', icon: ICONS.go, hint: MAC ? '⌘ U' : 'Ctrl U', words: 'view code result enlarge full alone toggle', run: layout.viewSource },
     theme('system'),
     theme('light'),
     theme('dark'),
@@ -351,7 +331,8 @@ function createDots() {
     const rows = element('ul')
     return { rows, el: element('section', { className: name.toLowerCase(), ariaLabel: name }, element('div', { className: 'heading' }, element('h2', {}, name), ...note), rows) }
   }
-  const commands = section('Commands')
+  // What to type for commands alone.
+  const commands = section('Commands', element('span', { ariaHidden: 'true', title: 'Type > to search only commands' }, '>'))
   const where = element('span')
   const recent = section('Dots', where)
   const none = element('p', {}, 'Dots you edit show up here.')
@@ -555,8 +536,7 @@ function createDots() {
     }
     recent.rows.replaceChildren(...rows)
     none.hidden = !!dots.length
-    browse.querySelector<HTMLSelectElement>('.theme')!.value = currentTheme()
-    browse.querySelector<HTMLSelectElement>('.size')!.value = codeSize()
+    browse.querySelector('select')!.value = currentTheme()
     where.textContent = isSignedIn() ? 'Public, in your account' : 'Kept only in this browser'
     browse.querySelector('.login')!.textContent = isSignedIn() ? nameOf() : LOGIN
     browse.querySelector('.sync')!.textContent = app.syncing
@@ -627,19 +607,13 @@ function createEnd(app: () => App, close: () => void) {
     close()
     app().account()
   })
-  return element('div', { className: 'end' }, file, createThemeSelect(), createSizeSelect(), element('a', { href: GITHUB }, 'GitHub'), element('span', { className: 'version' }, `v${version.replace(/\.0$/, '')}`), login, element('span', { className: 'sync', role: 'status' }))
+  return element('div', { className: 'end' }, file, createThemeSelect(), element('a', { href: GITHUB }, 'GitHub'), element('span', { className: 'version' }, `v${version.replace(/\.0$/, '')}`), login, element('span', { className: 'sync', role: 'status' }))
 }
 
 function createThemeSelect() {
-  const select = element('select', { className: 'theme' }, ...Object.entries(THEMES).map(([value, { option }]) => element('option', { value }, option)))
+  const select = element('select', {}, ...Object.entries(THEMES).map(([value, { option }]) => element('option', { value }, option)))
   select.addEventListener('change', () => switchTheme(select.value as Theme))
   return element('label', {}, 'Theme', select)
-}
-
-function createSizeSelect() {
-  const select = element('select', { className: 'size' }, ...CODE_SIZES.map((value) => element('option', { value }, inPercent(value))))
-  select.addEventListener('change', () => setCodeSize(select.value))
-  return element('label', {}, 'Code size', select)
 }
 
 let toggle: ReturnType<typeof createDots> | undefined

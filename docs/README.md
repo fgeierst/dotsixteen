@@ -43,7 +43,7 @@ Those up to [d0060](decisions/d0060-embed.md) and [r0028](research/r0028-embed.m
 | [d0018](decisions/d0018-a11y-tests.md) | test(a11y): every view and every keyboard flow | Accepted |
 | [d0019](decisions/d0019-announce.md) | feat(a11y): only say what a screen reader would miss | Accepted |
 | [d0020](decisions/d0020-sheet.md) | feat(ui): one sheet of code beside its result | Accepted |
-| [d0021](decisions/d0021-one-or-all.md) | feat(editor): show one language or all, never two | Accepted, folds by the name only since 2026-12-26 |
+| [d0021](decisions/d0021-one-or-all.md) | feat(editor): show one language or all, never two | Superseded by d0065 |
 | [d0022](decisions/d0022-keyboard.md) | feat(mobile): the browser makes room for the on-screen keyboard | Accepted |
 | [d0023](decisions/d0023-name-table.md) | feat(editor): the data of the language servers, not their code | Accepted |
 | [d0024](decisions/d0024-line.md) | feat(ui): one thin line of controls, with two knobs | Accepted |
@@ -86,6 +86,9 @@ Those up to [d0060](decisions/d0060-embed.md) and [r0028](research/r0028-embed.m
 | [d0061](decisions/d0061-changelog.md) | docs(changelog): one line for each version | Accepted |
 | [d0062](decisions/d0062-from-prompt.md) | feat(app): survive a 404, budgets for every file, a manifest, and the rules for security | Accepted |
 | [d0063](decisions/d0063-text-size.md) | feat(a11y): the text follows the phone, and all fits at 200% | Accepted, not yet tried on a real iPhone |
+| [d0064](decisions/d0064-no-code-size.md) | feat(a11y): no size of its own for the code | Accepted |
+| [d0065](decisions/d0065-no-folding.md) | feat(editor): all languages always show | Accepted |
+| [d0066](decisions/d0066-tab-through.md) | feat(a11y): Tab goes through the editors until something is typed | Accepted |
 
 ## Research
 

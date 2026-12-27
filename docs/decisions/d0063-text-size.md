@@ -1,6 +1,6 @@
 # d0063 feat(a11y): the text follows the phone, and all fits at 200%
 
-- **Status:** Accepted, not yet tried on a real iPhone
+- **Status:** Accepted, not yet tried on a real iPhone. The code has no size of its own any more since 2026-12-27, see [d0064](d0064-no-code-size.md)
 - **Date:** 2026-12-27
 - **Research:** [r0029](../research/r0029-text-size.md)
 
