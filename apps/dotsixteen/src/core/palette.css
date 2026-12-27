@@ -24,7 +24,7 @@
   /* With the result alone, what there is of the bar is at the bottom. */
   :where([data-wide][data-alone]) & { inset: 0 auto 4rem 0; }
   :where([data-wide]) & { width: max(var(--wide-min), var(--wide)); }
-  @media (max-height: 26rem) { inset-block: 0; }
+  @media (max-height: 26rem), (max-width: 19rem) { inset-block: 0; }
 }
 #dots h1 { position: absolute; clip-path: inset(50%); }
 #dots svg { flex: none; width: 1.25rem; }
@@ -42,7 +42,7 @@
 }
 /* In place of the logo, which cannot be pressed while the dialog is open. Where there is no logo in sight, it stays
    beside the search. */
-@media (min-height: 26.01rem) {
+@media (min-height: 26.01rem) and (min-width: 19.01rem) {
   :not([data-alone]:not([data-foreign])) > #dots {
     search { grid-template-columns: minmax(0, 1fr); label { grid-column: 1; } }
     .close { position: absolute; left: 0.5rem; bottom: -3.5rem; padding: 0; }
@@ -152,6 +152,18 @@
   @media (forced-colors: active) { &[aria-selected='true'] { outline: 2px solid Highlight; outline-offset: -2px; } }
 }
 .hit, .snippet { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A phone at 200%: names go on in the next line, and what is beside them goes below. */
+@container (max-width: 18rem) {
+  #dots kbd, .hint:not(.facts) { display: none; }
+  .hit { white-space: normal; overflow-wrap: anywhere; }
+  :is([role='option'], .tile):has(.facts) { flex-wrap: wrap; .facts { display: flex; justify-content: space-between; flex: 1 0 100%; .loc { line-height: inherit; } } }
+  .actions { margin: 0 0 0.25rem 0.75rem; }
+  .end {
+    label { flex-wrap: wrap; }
+    select { max-width: 100%; }
+    .login { padding-block: 0.875rem; line-height: 1.25rem; white-space: normal; text-align: start; }
+  }
+}
 .empty { color: var(--muted); &:not(:empty) { padding: 0.75rem; } }
 
 @media (prefers-reduced-motion: no-preference) {

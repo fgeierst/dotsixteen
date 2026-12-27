@@ -173,6 +173,8 @@ const SIZES = {
   // What a window of 1280 by 1024 has left.
   'zoomed to 200%': { viewport: { width: 640, height: 512 } },
   'zoomed to 400%': { viewport: { width: 320, height: 256 } },
+  // The same as a phone of 360 by 640 with its text at 200%.
+  'a phone at 200%': { viewport: { width: 180, height: 320 }, hasTouch: true, isMobile: true },
 }
 const MODES = { ...COLORS, ...SIZES }
 
@@ -764,6 +766,54 @@ describe('accessibility', { concurrency: 4 }, () => {
   })
 
   describe('zoomed in', () => {
+    const PHONE = MODES['a phone at 200%']
+    /** While an editor has the focus, the bar has other keys. */
+    const away = (page) => page.evaluate(() => document.activeElement.blur()).then(() => page.locator('.logo').waitFor())
+    const inside = async (page, ...locators) => {
+      for (const locator of locators) assert.ok(await isWithin(page, locator), `${locator} is in sight`)
+    }
+
+    scenario('everything in the bar has room on a phone at 200%', async (page) => {
+      // The page scrolls a little here.
+      await page.getByRole('button', { name: 'Copy link' }).scrollIntoViewIfNeeded()
+      await inside(page, page.locator('.logo'), time(page), page.getByLabel('Dot title'), page.getByRole('button', { name: 'Copy link' }))
+      assert.ok(await page.getByLabel('Dot title').evaluate((e) => e.clientWidth) >= 60, 'the name can be read')
+    }, PHONE)
+
+    scenario('names of dots and commands are not cut off on a phone at 200%', async (page) => {
+      await makeDot(page, 'A name that is rather long', '<p>1</p>')
+      await away(page)
+      await openDots(page)
+      const cut = () => dots(page).evaluate((d) => [...d.querySelectorAll('.hit, select, .login')].filter((e) => e.checkVisibility() && (e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > innerWidth)).map((e) => e.outerHTML.slice(0, 80)))
+      assert.deepEqual(await cut(), [])
+      await page.getByRole('button', { name: 'Close dots' }).click()
+      await closed(page)
+      await search(page, '>')
+      assert.deepEqual(await cut(), [])
+    }, PHONE)
+
+    scenario('the keyboard can be hidden, and the cursor is in sight, on a phone at 200%', async (page) => {
+      await editor(page, 'CSS').fill('p {\n}\n'.repeat(20))
+      await keyboard(page, 130)
+      await page.keyboard.press('Control+End')
+      await page.keyboard.type('a')
+      await inside(page, page.getByRole('button', { name: 'Hide the keyboard' }))
+      // The last painted line, which has the cursor. Not under the heading, nor under the bar.
+      const [line, heading, bar] = await page.evaluate(() => [[...document.querySelectorAll('#css .code-lines > div')].at(-1), document.querySelector('#css h2'), document.querySelector('.bar')].map((e) => e.getBoundingClientRect().toJSON()))
+      assert.ok(line.top >= heading.bottom - 1 && line.bottom <= bar.top + 1, JSON.stringify({ line, heading, bar }))
+    }, PHONE)
+
+    scenario('the way to the code and the replay fit side by side or not at all, on a phone at 200%', async (page) => {
+      await editor(page, 'HTML').fill('<p>1</p>')
+      await away(page)
+      await ready(page)
+      await page.getByRole('separator').press('Enter')
+      await settled(page)
+      await inside(page, page.getByRole('separator'), page.getByRole('button', { name: 'Replay' }))
+      await page.evaluate(() => document.querySelector('#app').setAttribute('data-foreign', ''))
+      await inside(page, page.getByRole('separator'), page.getByRole('button', { name: 'Replay' }), page.locator('.logo'))
+    }, PHONE)
+
     for (const height of [256, 300, 420, 500, 560, 700]) scenario(`the search fits a window ${height}px high`, async (page) => {
       await search(page, '>')
       await settled(page)
