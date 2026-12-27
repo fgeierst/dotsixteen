@@ -11,7 +11,8 @@ const BORDER = 4
 export function qrCode(link: string): SVGSVGElement | undefined {
   let code
   try {
-    code = encode(link, { maxVersion: MAX_VERSION, border: BORDER })
+    // Any of the eight patterns can be scanned. Looking for the best one takes about six times as long, and in packed text they differ little.
+    code = encode(link, { maxVersion: MAX_VERSION, border: BORDER, maskPattern: 0 })
   } catch {
     return
   }

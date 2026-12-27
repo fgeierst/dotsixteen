@@ -1,31 +1,32 @@
 // The dots: the recent ones and the recent commands, and one search through them, their code and all commands, or
 // only commands after a ">". In a modal dialog, so the browser keeps the page behind it as it is, takes
 // Escape and Back, and returns the focus. The search is a combobox: the focus stays in the field.
-// Also what is offered after copying the link, because those are commands too.
 import type { App } from './commands'
 import { FIELDS, LABELS, type Dot } from '@dotsixteen/dot/dot'
+import { closeMore, hasReplay, markdown, setSharing } from './copied'
 import { closeOutside, element, icon, style, text } from './element'
 import { showErrors } from './errors'
-import { copyMarkdown, openFile, openInCodePen, pickFile, saveHtml } from './files'
+import { openFile, openInCodePen, pickFile, saveHtml } from './files'
 import { addFormatting, formatCode } from './formatting'
+import { ICONS } from './icons'
 import { helpTyping } from './keyboard'
 import { addKnobs } from './knob'
 import { keepOffline } from './offline'
 import { addOptions } from './options'
 import css from './palette.css?inline'
-import { qrCode } from './qr'
-import { addReplay, canReplay, endReplay, playReplay, replayLink } from './replay'
-import { isShared, share } from './sharing'
+import { addReplay, canReplay, endReplay, playReplay } from './replay'
+import { isShared } from './sharing'
 import { applyTheme, currentTheme, type Theme } from './theme'
 import { watchSlowInteractions } from '@dotsixteen/dot/slow'
 import { version } from '../../../../package.json'
-import { deleteDot, dotUrl, isSignedIn, loadSource, recentDots, savedAccount } from './dots'
-import { copiedLink, copyLink } from './session'
-import { currentDot, linkedSteps, previewLink } from './store'
+import { deleteDot, dotUrl, isSignedIn, recentDots, savedAccount } from './dots'
+import { currentDot, previewLink } from './store'
 import { tintAsApp } from './tint'
 import { transition } from './transition'
 import { MAC, locOf } from './ui'
 import { decodeDot } from '@dotsixteen/dot/codec'
+
+export { betterLink, offerMore } from './copied'
 
 /** All that the editors can do without at the start. */
 export function addExtras(app: App) {
@@ -80,25 +81,6 @@ const LOGIN = 'Log in with AT Protocol'
 const GITHUB = 'https://github.com/fgeierst/dotsixteen'
 const MDN = 'https://developer.mozilla.org/en-US/search?q='
 
-const ICONS = {
-  close: 'M6 6l12 12M18 6L6 18',
-  plus: 'M12 5v14M5 12h14',
-  copy: 'M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2',
-  open: 'M12 15V3M7 8l5-5 5 5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4',
-  link: 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7',
-  out: 'M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6',
-  account: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18',
-  save: 'M12 3v12M7 10l5 5 5-5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4',
-  send: 'M12 15V3M8 6l4-4 4 4M6 10H5v11h14V10h-1',
-  size: 'M12 4v16M8 8l-4 4 4 4M16 8l4 4-4 4',
-  undo: 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
-  redo: 'm15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',
-  play: 'M7 4v16l13-8z',
-  pencil: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
-  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',
-  go: 'M5 12h14M13 6l6 6-6 6',
-  lines: 'M4 5h16M9 10h11M9 15h11M4 20h16',
-}
 const THEMES: Record<Theme, { title: string; option: string; icon: string }> = {
   system: { title: 'Theme like my device', option: 'Like my device', icon: 'M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M8 21h8M12 17v4' },
   light: { title: 'Light theme', option: 'Light', icon: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4' },
@@ -265,23 +247,6 @@ async function fork({ history, session, showTitle, tell }: App) {
   tell(`Forked: this is now ${showTitle(name)}`)
 }
 
-/** Whether this dot has steps of one's own to share, or its record has some. */
-const hasReplay = ({ history }: App) => !!history.can('undo') || !!loadSource(currentDot())?.replay
-
-function setSharing(app: App, on: boolean) {
-  if (!share(currentDot(), on)) return app.session.report('Not changed: the browser does not allow storage'), false
-  app.tell(on ? 'This dot is shared with its replay' : 'This dot is shared without its replay')
-  return true
-}
-/** What sharing the replay means. The same whether it is on or off. */
-const meaning = ({ history }: App) => {
-  const count = history.can('undo')
-  const steps = count ? `your ${count} ${count === 1 ? 'step' : 'steps'}` : 'how you made it'
-  return isSignedIn()
-    ? `Stores ${steps} in your AT Protocol account. Everyone can then watch, not only those with the link.`
-    : `Whoever has the link can then watch ${steps}.`
-}
-
 const switchTheme = (to: Theme) => transition('theme', () => {
   applyTheme(to)
   tintAsApp()
@@ -365,7 +330,7 @@ function arrange(parent: HTMLElement, children: HTMLElement[]) {
 }
 
 function createDots() {
-  dress()
+  style(css)
 
   let app!: App
   let items: Item[] = []
@@ -641,7 +606,7 @@ function createDots() {
     input.value = kept ? left.query : query
     showTiles()
     // Gives the focus back to its button, which can take it back from here.
-    more?.close()
+    closeMore()
     dialog.showModal()
     search(kept ? left.key : '')
     // On a touch screen the search would open the keyboard, over the pictures.
@@ -678,113 +643,3 @@ function createThemeSelect() {
 let toggle: ReturnType<typeof createDots> | undefined
 /** Opens the dots, or closes them if they are open. */
 export const toggleDots = (app: App, query: string, byKey: boolean) => (toggle ??= createDots())(app, query, byKey)
-
-let more: HTMLDialogElement | undefined
-let dressed = false
-/** Styles for the dots and what follows on copying, whichever is needed first. */
-function dress() {
-  if (!dressed) style(css)
-  dressed = true
-}
-
-/** The short link, or one with the steps. Nothing, if the address is the best there is. */
-export const betterLink = async (app: App) =>
-  (isSignedIn() && (await import('./account').then((m) => m.linkTo(app)).catch(() => undefined))) || replayLink(app)
-
-/** After copying: says so, and offers other ways to share. */
-export function offerMore(app: App, done: string) {
-  const { session, tell } = app
-  const link = done.startsWith('Link') ? copiedLink() : ''
-  // One of them was to copy something else. The focus stays where it is.
-  if (!link && more?.open) {
-    more.ariaLabel = more.querySelector('h2')!.textContent = done
-    more.querySelectorAll('.replays, .notes, .qr').forEach((el) => el.remove())
-    return
-  }
-  dress()
-  // Closed first, so that the focus is back where the next one is to return it to.
-  more?.close()
-  more?.remove()
-  const heading = element('h2', {}, done)
-  const row = (path: string, title: string, run: () => unknown) => {
-    const button = element('button', { type: 'button' }, icon(path), title)
-    button.addEventListener('click', run)
-    return button
-  }
-  const dialog = more = element('dialog', { className: 'more', ariaLabel: done })
-  closeOutside(dialog)
-  const close = () => dialog.close()
-  // First, so that it gets the focus: a second Enter does no harm there, unlike on the switch.
-  const exit = element('button', { type: 'button', className: 'close', ariaLabel: 'Close', title: 'Close' }, icon(ICONS.close))
-  exit.addEventListener('click', close)
-  // noopener: its own process, so a slow dot there does not slow down typing here.
-  const result = element('a', { href: previewLink(), target: '_blank', rel: 'noopener', title: 'Follows your edits while this editor is open' }, icon(ICONS.out), 'Open result in a new tab')
-  result.addEventListener('click', close)
-  const ways = element('div', {},
-    ...('share' in navigator ? [row(ICONS.send, 'Send with another app', async () => {
-      close()
-      await navigator.share({ title: session.dot.title, url: link || location.href }).catch(() => {}) // Canceled.
-    })] : []),
-    result,
-    row(ICONS.save, 'Save as HTML', () => {
-      close()
-      const saved = saveHtml(session)
-      if (saved) tell(saved)
-    }),
-    row(ICONS.copy, 'Copy as Markdown', () => markdown(app)),
-    ...(isSignedIn() ? [] : [row(ICONS.account, 'Log in, for short links', () => {
-      close()
-      app.account()
-    })]),
-  )
-  const notes = element('div', { className: 'notes' })
-  dialog.append(element('div', {}, heading, exit, notes), ways)
-  /** What there is to say about this link, and its code. */
-  const describe = (link: string) => {
-    const qr = qrCode(link)
-    const isLonger = !qr && qrCode(link.split('&steps=')[0])
-    notes.replaceChildren(...[
-      `Whoever opens it sees the result first${link.includes('#at=') ? ', always as you have it now' : ''}. What they change is their own copy.`,
-      linkedSteps() && !hasReplay(app) && 'They can also replay it.',
-      !qr && `This link is too long for a QR code${isLonger ? ' with the replay' : ''}.${isLonger || isSignedIn() ? '' : ' Log in for a short one, which fits.'}`,
-    ].filter((note) => !!note).map((note) => element('p', {}, note as string)))
-    dialog.querySelector('.qr')?.remove()
-    if (qr) ways.before(qr)
-  }
-  if (link) describe(link)
-  if (link && hasReplay(app)) notes.after(createSwitch(app, (done, link) => {
-    dialog.ariaLabel = heading.textContent = done
-    if (link) describe(link)
-  }))
-  const button = document.querySelector<HTMLElement>('.copy')!
-  // Not `close`: that comes after the focus is back on the button, which would be read out with the old name.
-  dialog.addEventListener('beforetoggle', (e) => (button.ariaLabel = (e as ToggleEvent).newState === 'open' ? 'Copied' : 'Copy link'))
-  // Not beside the button: with the result alone, the bar is not shown, and nothing in it.
-  document.querySelector('main')!.before(dialog)
-  dialog.showModal()
-}
-
-/** Whether the replay goes along. Copies the link again, at once: Safari only allows that on the click. */
-function createSwitch(app: App, onCopy: (done: string, link: string) => void) {
-  const box = element('input', { id: 'share-replay', type: 'checkbox', role: 'switch', checked: isShared(currentDot()) })
-  box.setAttribute('aria-describedby', 'share-replay-note')
-  box.addEventListener('change', async () => {
-    const on = box.checked
-    if (!setSharing(app, on)) return void (box.checked = !on)
-    let link = ''
-    const done = await copyLink(app.session, async () => (link = (await betterLink(app)) || location.href))
-    // Not if it was changed again meanwhile.
-    if (box.checked !== on) return
-    // Else the old one would be taken for this.
-    onCopy(done ?? 'Link not copied', done ? link : '')
-    if (done) app.tell(done)
-  })
-  return element('div', { className: 'replays' }, element('label', { htmlFor: box.id }, 'Share replay'), box, element('p', { id: 'share-replay-note' }, meaning(app)))
-}
-
-async function markdown(app: App) {
-  const done = await copyMarkdown(app.session)
-  if (!done) return
-  app.tell(done)
-  offerMore(app, done)
-}
