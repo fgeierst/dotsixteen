@@ -15,7 +15,7 @@ Modeled on Zed's [`tooling/perf`](https://github.com/zed-industries/zed/tree/mai
 | Regressions "shouldn't be accepted without good reason" | `node bench/perf.mjs <new> <old> --gate` fails if a critical metric is 5% worse (important: 10%) and clear of the noise |
 | `warn_if_gt` around slow code | A console warning for any real interaction over 100 ms (`packages/dot/src/slow.ts`) |
 
-`npm run perf` checks absolute budgets. Comparing a build with itself reports "noise" on every row, as it should.
+`npm run perf` checks absolute budgets: for times, for the size of the start, and for the size of each file that loads later. Comparing a build with itself reports "noise" on every row, as it should.
 
 ## Interaction to Next Paint
 
@@ -235,6 +235,7 @@ Tried, and not kept:
 Since the script comes last in the page, see above, a repeat visit paints after 60 ms instead of 130 (8 rounds, another day and machine than the table).
 
 - **The first visit does not wait for it.** It is registered a second after the start, from the chunk with the dots, so it adds nothing to the startup. Then it fetches all files, about 200 kB, also those that not everyone needs.
+- **Not even a 404 gets in the way.** `_headers` goes by the address, so a file that is missing for a moment during a deployment gets the same `Cache-Control` as others. With a year and `immutable`, browsers went on without that file after it was back. Now it is a day, and the service worker asks the server for each file it installs.
 - **A new version** only fetches the files that changed. It shows one visit later: the price for not asking the server first.
 - **Files of the old version stay** until no page is open that may load them. Before, a page that was open during a deployment could no longer load what it had not loaded yet.
 - **Not kept: letting the browser answer without starting the worker** (Static Routing API). The page arrives 7 ms sooner, but paints no sooner, and the worker would not learn when to delete old files.
