@@ -79,6 +79,8 @@ export function tokenize(text: string, language: string, limit = text.length, re
   const base = grammars[language]
   // What the last lines are can depend on what follows, as a selector on its brace.
   limit = Math.min(text.length, limit + REACH)
+  // Without the rest: a pattern that does not come again would be looked for in all of it.
+  text = text.slice(0, limit)
   const tokens: Token[] = []
   // Per pattern, its next match: most patterns match rarely, so most lookups are free.
   const next = new Map<string, Match>()
