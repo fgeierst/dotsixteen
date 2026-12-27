@@ -3,6 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
+    <!-- rem follows the text size that is set in the phone. In Chromium since 146, others ignore it. -->
+    <meta name="text-scale" content="scale" />
     <meta name="description" content="A fast HTML, CSS and JavaScript playground. Your dot lives in the link." />
     <meta name="theme-color" />
     <title>dotsixteen</title>
@@ -16,13 +18,23 @@
         // What the first frame has to know: it shows while main.ts is still on its way. That goes on from here.
         {
           const app = document.currentScript.parentElement
+          const root = document.documentElement
+          // iPhones and iPads tell the text size that is set in them only by this font. It is 17px if nobody has changed it.
+          if (CSS.supports('font: -apple-system-body') && CSS.supports('-webkit-touch-callout: none')) {
+            root.style.font = '-apple-system-body'
+            const size = parseFloat(getComputedStyle(root).fontSize) / 17
+            root.style.font = ''
+            // Up to 200%, which is tested. Page zoom goes further.
+            if (size !== 1) root.style.fontSize = Math.min(2, size) * 100 + '%'
+          }
           const [, link] = /[#?&](?:dot|at)=([^&]+)/.exec(location) ?? []
           let mine = !link
           // A preview tab shows nothing of the app.
           app.hidden = location.hash.startsWith('#view=')
-          app.toggleAttribute('data-wide', !app.hidden && matchMedia('(min-width: 40rem)').matches && innerWidth >= innerHeight)
+          app.toggleAttribute('data-wide', !app.hidden && innerWidth >= Math.max(innerHeight, 40 * parseFloat(getComputedStyle(root).fontSize)))
           try {
-            document.documentElement.style.colorScheme = localStorage.theme ?? ''
+            root.style.colorScheme = localStorage.theme ?? ''
+            root.style.setProperty('--code', localStorage.code ?? '')
             mine ||= localStorage['dot:' + history.state?.id] ?? Object.values(localStorage).includes(link)
             for (const [side, percent] of Object.entries(JSON.parse(localStorage.layout))) app.style.setProperty(`--${side}`, `round(${percent}%, 1px)`)
           } catch {} // Blocked, or the divider was never moved.

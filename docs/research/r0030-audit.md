@@ -1,4 +1,4 @@
-# r0029 fix(a11y): an audit against WCAG 2.2 AA, BITV and EN 301 549
+# r0030 fix(a11y): an audit against WCAG 2.2 AA, BITV and EN 301 549
 
 - **Status:** Done: what it found is fixed, a test with real screen readers is open
 - **Date:** 2026-12-27

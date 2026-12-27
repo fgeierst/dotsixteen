@@ -4,6 +4,7 @@ One line for each version, the newest first. Why things are as they are: [decisi
 
 ## 2026-12-27
 
+- **0.33.0** feat(a11y): text follows the size set in the phone, all fits at 200%, and code has its own size
 - **0.32.0** feat(app): can be installed, and a file missing for a moment no longer breaks it
 - **0.31.0** docs: decisions, research and a changelog
 - **0.30.0** perf(embed): dots on other pages load a third less and run sooner

@@ -25,7 +25,7 @@
   /* Black on white in every theme, for the scanners. */
   .qr { display: block; max-width: calc(100% - 1rem); margin: 0.5rem auto; border-radius: 0.25rem; background: #fff; fill: #000; stroke: none; forced-color-adjust: none; }
   /* Beside the rest, so that all is in sight at once. */
-  @media (min-width: 48rem) {
+  @container page (min-width: 48rem) {
     &[open]:has(.qr) { display: grid; grid-template: auto 1fr / 21.5rem auto; width: fit-content; }
     .qr { grid-area: 1 / 2 / 3; align-self: center; margin: 3rem 0.5rem 0.5rem; max-width: none; }
   }

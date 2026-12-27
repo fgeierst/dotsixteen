@@ -189,7 +189,9 @@ export function createEditor(host: HTMLElement, { scroller = host, language, val
   /** Brings the caret into view. The browser only does that after its own edits. */
   const follow = () => {
     const y = top + rowOf(area.selectionEnd) * lineHeight
-    const to = Math.max(0, Math.min(scrollTop, y - MARGIN * lineHeight), y + MARGIN * lineHeight - height)
+    // Where only a few lines fit, less below it: else the caret itself would go out at the top, or under the heading.
+    const below = Math.max(1, Math.min(MARGIN, height / lineHeight - 2)) * lineHeight
+    const to = Math.max(0, Math.min(scrollTop, y - MARGIN * lineHeight), y + below - height)
     if (to !== scrollTop) scroller.scrollTop = to
   }
 

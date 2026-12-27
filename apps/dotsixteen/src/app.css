@@ -54,7 +54,10 @@ input, button {
   font: inherit;
 }
 /* An iPhone zooms into fields with smaller text, and stays there. */
-@media (any-pointer: coarse) { input, .code { font-size: max(1rem, 16px) !important; } }
+@media (any-pointer: coarse) {
+  input { font-size: max(1rem, 16px) !important; }
+  .code { font-size: calc(max(1rem, 16px) * var(--code, 1)) !important; }
+}
 button { cursor: pointer; }
 svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
@@ -79,7 +82,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .ink { background: var(--text); color: var(--bg); @media (forced-colors: active) { --bg: Canvas; forced-color-adjust: none; } }
 
 /* The code, and the result: side by side, or in a tall window one above the other. */
-#app { position: relative; display: flex; flex-direction: column; background: var(--case); }
+/* `page` stands in for the window in queries: rem in a media query would ignore the text size of an iPhone, see index.html. */
+#app { container: page / size; position: relative; display: flex; flex-direction: column; background: var(--case); }
 .app {
   flex: 1;
   /* Zoomed in this far, the page scrolls. */
@@ -94,7 +98,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .app .preview { flex: 0 0 var(--tall); }
 /* Inside, and in two colors: it lies on the dot, which can have any. */
 .app .preview[data-focused]::after { content: ''; position: absolute; inset: 0; z-index: 2; outline: 2px solid var(--text); outline-offset: -2px; box-shadow: inset 0 0 0 4px var(--bg); pointer-events: none; }
-.blank { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; color: var(--muted); color-scheme: light; pointer-events: none; }
+.blank { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; text-align: center; color: var(--muted); color-scheme: light; pointer-events: none; }
 
 /* Dragged, it resizes. Clicked, it hides the code, to where its arrow points. */
 [role='separator'] {
@@ -233,6 +237,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .bar {
   position: relative;
   display: flex;
+  /* On a phone at 200% the name goes into a second row, else it would have no room at all. */
+  flex-wrap: wrap;
   gap: 0.5rem;
   padding: 0.5rem;
   /* Its own, for when the page scrolls and it is below #app. */
@@ -260,12 +266,13 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   svg { width: 0.75rem; fill: currentColor; stroke: none; }
 }
 /* The name of the dot needs the room more. During a replay there is no name. */
-@media (max-width: 22rem) { .play:not([data-on]) { display: none; } }
+@container page (max-width: 22rem) { .play:not([data-on]) { display: none; } }
 .screen {
   /* Its text changes with every edit, and moves nothing else. */
   contain: layout paint;
   container-type: inline-size;
-  flex: 1;
+  /* With less than this it wraps, in a window below 18rem. Beside the last key it fits 10.5rem. */
+  flex: 1 1 6.5rem;
   display: flex;
   align-items: center;
   gap: 0.75rem;

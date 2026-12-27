@@ -85,6 +85,7 @@ Those up to [d0060](decisions/d0060-embed.md) and [r0028](research/r0028-embed.m
 | [d0060](decisions/d0060-embed.md) | perf(embed): one small file for `<dot-sixteen>`, and dots run when they are near view | Accepted |
 | [d0061](decisions/d0061-changelog.md) | docs(changelog): one line for each version | Accepted |
 | [d0062](decisions/d0062-from-prompt.md) | feat(app): survive a 404, budgets for every file, a manifest, and the rules for security | Accepted |
+| [d0063](decisions/d0063-text-size.md) | feat(a11y): the text follows the phone, and all fits at 200% | Accepted, not yet tried on a real iPhone |
 
 ## Research
 
@@ -118,4 +119,5 @@ Those up to [d0060](decisions/d0060-embed.md) and [r0028](research/r0028-embed.m
 | [r0026](research/r0026-bloat.md) | chore(app): what could be cut | Open: a recommendation, nothing is decided |
 | [r0027](research/r0027-webapp-prompt.md) | chore(app): what to take from default-web-app-prompt | Done: built, see [d0062](decisions/d0062-from-prompt.md) |
 | [r0028](research/r0028-embed.md) | perf(embed): `<dot-sixteen>` from 55 to 15 kB | Done |
-| [r0029](research/r0029-audit.md) | fix(a11y): an audit against WCAG 2.2 AA, BITV and EN 301 549 | Done: what it found is fixed, a test with real screen readers is open |
+| [r0029](research/r0029-text-size.md) | feat(a11y): zoom and larger text on desktops, tablets and phones | Done, open on real devices |
+| [r0030](research/r0030-audit.md) | fix(a11y): an audit against WCAG 2.2 AA, BITV and EN 301 549 | Done: what it found is fixed, a test with real screen readers is open |
