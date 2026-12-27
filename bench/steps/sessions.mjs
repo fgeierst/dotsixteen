@@ -20,8 +20,8 @@ function write({ code, person, seed }) {
   const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32)
   const chance = (p) => random() < p
   const pick = (n) => Math.floor(random() * n)
-  const { createHistory, addKeys } = window.Steps
-  const history = createHistory()
+  const { createAppHistory, addKeys } = window.Steps
+  const history = createAppHistory()
   document.body.replaceChildren()
   const areas = Object.fromEntries(Object.keys(code).map((field) => {
     const area = document.body.appendChild(document.createElement('textarea'))
@@ -187,7 +187,7 @@ const PEOPLE = {
 /** `name`, and what history.steps() gives, with `saved`, as the browser stores it now. */
 export async function sessions(set) {
   const { js } = await bundle('Steps', `
-    export { createHistory } from '/packages/dot/src/editor/history.ts'
+    export { createAppHistory } from '/packages/dot/src/editor/app-history.ts'
     export { addKeys } from '/packages/dot/src/editor/keys.ts'`)
   const browser = await launch()
   const page = await browser.newPage()

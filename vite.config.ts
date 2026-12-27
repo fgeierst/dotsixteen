@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto'
 import { defineConfig, type Plugin } from 'vite'
 import { SCOPE, SITE } from './apps/dotsixteen/src/core/site.ts'
-import { licenses, names, noPreload, reducedGrammars, TARGET, types } from './packages/dot/build/plugins.ts'
+import { abbreviations, licenses, names, noPreload, TARGET, types } from './packages/dot/build/plugins.ts'
 
 /** Put the entry JS and CSS into index.html: one request instead of a chain of two. */
 const inlineEntry = (): Plugin => ({
@@ -76,7 +76,7 @@ const clientMetadata = (): Plugin => ({
 
 export default defineConfig({
   root: 'apps/dotsixteen',
-  plugins: [clientMetadata(), noPreload(), names(), types(), reducedGrammars(), licenses('uqr'), process.env.NO_INLINE ? null : inlineEntry(), offlineFiles()],
+  plugins: [clientMetadata(), noPreload(), names(), abbreviations(), types(), licenses('uqr'), process.env.NO_INLINE ? null : inlineEntry(), offlineFiles()],
   build: {
     outDir: '../../dist',
     emptyOutDir: true,

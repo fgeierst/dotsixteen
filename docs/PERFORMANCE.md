@@ -79,7 +79,7 @@ The UI was written in both, with the same DOM and the same core, until December 
 Typing is a tie because the editor, not the framework, does that work. For an app of this size the choice is not a performance decision:
 size was the only difference that mattered, and not worth writing every change to the UI twice. An older, smaller version of the app painted 6% later with Svelte; that is now within the noise.
 
-## Editor: our own, on MicroLighter's tokenizer
+## Editor: our own
 
 Three editors on a page (`cd bench/editors && npm install && npm run bench`). Main-thread time per key press, by document size:
 
@@ -105,13 +105,13 @@ What made the difference:
 
 - **Highlighting resumes at the changed line** and stops where the result is the same as before. In the app with a 50 KB dot this took typing from 76 to 56 ms per key.
 
-The table predates that last change and completion.
+The table predates that last change and completion. The patterns that say what gets which color began as MicroLighter's TextMate grammars. Now each language is one regular expression (`languages.ts`), which is smaller and takes less time per key.
 
 ### Completion and Emmet
 
-About 37 kB (gz), mostly Emmet, in a chunk that loads when an editor is first focused, so startup pays under 1 kB.
+About 21 kB (gz), half of it Emmet, in a chunk that loads when an editor is first focused, so startup pays under 1 kB.
 CSS properties and the members of JS objects come from the browser itself (`CSS.supports`, the prototypes of DOM classes), and other names from the words in the dot.
-No browser API lists the rest: attributes and their values, CSS values, pseudo-classes and at-rules. For those the build makes a table of 9 kB (`packages/dot/build/plugins.ts`), and the browser drops the CSS names that it does not know.
+No browser API lists the rest: attributes and their values, CSS values, pseudo-classes and at-rules. For those the build makes a table of 7 kB (`packages/dot/build/plugins.ts`). The words that CSS properties can have are one list, and the browser says which of them fit.
 
 | | With | Without | |
 |:--|--:|--:|:--|
@@ -129,7 +129,7 @@ What VS Code uses for HTML, CSS and JS also runs in a browser (`npm run build`, 
 
 | | Download (gz) | First suggestion | Later visits | Per suggestion, 10 KB | Memory |
 |:--|--:|--:|--:|--:|--:|
-| **The table, in `complete.ts`** | **9 kB** | | | | |
+| **The table, in `complete.ts`** | **7 kB** | | | | |
 | HTML and CSS services | 274 kB | 0.28 s | 0.06 s | 2 ms HTML, 19 ms CSS | 39 MB |
 | TypeScript 6 | 1,113 kB | 1.2 s | 0.37 s | 32 ms | 99 MB |
 | TypeScript 7, WebAssembly | 13,630 kB | 10.3 s | 1.0 s | 67 ms | 158 MB |
@@ -153,11 +153,11 @@ After a dot, the JS editor lists what the object has. TypeScript can do that too
 
 | | Download (gz) | Memory | Knows the type, of 132 that TypeScript 7 knows | Per suggestion |
 |:--|--:|--:|--:|--:|
-| **`packages/dot/src/types`, in the worker** | **63 kB** | **17 MB** | **132** | **0.6 ms** |
+| **`packages/dot/src/types`, in the worker** | **70 kB** | **17 MB** | **132** | **0.6 ms** |
 | TypeScript 6 | 1,113 kB | 99 MB | | 10 ms |
 | TypeScript 7, WebAssembly | 13,630 kB | 158 MB | 132 | 19 ms |
 
-In the app it adds only 2.5 MB, because the worker and the parser are there anyway. It loads when the JS editor is first focused, and the startup stays the same: 82 rounds of `bench/perf.mjs` found no difference to the version before. The question goes to the worker at the dot, so the answer is usually there at the first letter.
+The 70 kB include acorn, the parser. Another 21 kB, about what few dots use, such as WebGL, only load when an answer needs them. It loads when the JS editor is first focused, and the startup stays the same: 82 rounds of `bench/perf.mjs` found no difference to the version before. The question goes to the worker at the dot, so the answer is usually there at the first letter.
 
 `node bench/types/run.mjs` compares it with TypeScript 7. How the others were measured, and what ours cannot do: [LANGUAGE-SERVERS.md](LANGUAGE-SERVERS.md#types-in-js).
 
@@ -192,15 +192,50 @@ Candidates were the dot's link compression (`bench/codec`). Brotli makes links 6
 
 ## Web worker: yes
 
-It packs the link and parses the JS to guard loops. The parser is bigger than the whole app, and loads after startup.
+It packs the link and the undo steps, formats, and finds out types, none of which may block typing.
 
-| | Main thread blocked, without worker | With worker |
-|:--|--:|--:|
-| 2 KB of JS | 7.5 ms | 1.2 ms |
-| 20 KB | 18.3 ms | 1.2 ms |
-| 100 KB | 65.2 ms | 3.0 ms |
+It also guarded loops, with acorn, until December 2026. On the main thread, that and the packing took 65 ms for 100 KB of JS. The scanner in `loops.ts` is about four times faster than acorn, so it runs there, and nothing waits for the worker any more.
 
 The loop guard is needed because sandboxed iframes can share our process: an endless loop in a dot, such as a half-typed `while`, froze the editor in testing.
+
+## `<dot-sixteen>`: from 55 to 15 kB
+
+What a dot on another page loads, gzipped, before and after December 2026:
+
+| | Before | Now |
+|:--|--:|--:|
+| At the start | 16.2 kB, in two requests one after the other | **14.8 kB, in one** |
+| Half a second later, without anyone touching it | 38.8 kB | **0** |
+| When an editor gets the focus | 38.1 kB | **20.6 kB** |
+| When the JS editor gets it | 63.3 kB | 74.1 kB, with the parser and the worker that it had before |
+| **All of that** | **156.3 kB** | **109.5 kB**, and 21.4 kB for rare types |
+
+A page with 15 dots, on 4G with the CPU slowed down 4x, median of 7:
+
+| | Before | Now |
+|:--|--:|--:|
+| First result | 968 ms | **516 ms** |
+| Main thread | 923 ms | **424 ms** |
+| Memory | 8.5 MB | **3.4 MB** |
+
+With a single dot, the first result comes after 337 ms instead of 397. In the app, typing in a 50 KB dot takes 67 ms per key instead of 77 (27 rounds of `bench/perf.mjs`), and its other times are the same.
+
+- **The loop guard needs no parser.** `while (x)` becomes `while (__loop(),x)`, and a `for` gets its guard in front of the body, so nobody has to know where a body ends. What is left is to tell strings, comments and regular expressions from code. Compared with acorn on 2,554 files with 21,504 loops: none missed, none broken. The browser checks the result, and if it does not parse, the script runs as it was written.
+- **The browser says whether code parses**, also where a page forbids `new Function`: as an event handler, which it parses when that is read, or as a module whose first import cannot work.
+- **Our own Emmet**, with the abbreviations of the real one, which the tests compare it with. The price is about 400 lines to maintain.
+- **The types of rare objects** are a file of their own. CSS properties and the constants of WebGL come from the browser.
+- **Dots far from view do not run**, and `view="result"` has no editors.
+
+Not kept:
+
+| | |
+|:--|:--|
+| The highlighter in place of a parser | About four times slower, and far too slow in minified code |
+| No loop guard | A sandboxed frame still froze the page |
+| The editor as a file of its own | 8 kB for a dot that only shows its result, but one more round trip for all others |
+| Nothing at all until a dot is near view | Its editors would be missing from the tab order |
+| Types and names in columns, or in another order | Smaller with gzip, larger with Brotli |
+| Shorter names for properties | 95 bytes |
 
 ## One HTML file
 
@@ -225,7 +260,7 @@ Inlining the entry JS and CSS saves a round trip: first paint at 282 ms instead 
 | | Saved |
 |:--|--:|
 | A UI framework, see [above](#ui-framework-none) | 9 kB, and before that 3.2 kB of it that the app never used |
-| Grammars reduced to our rules and colors in the build (`grammars.ts`) | 0.7 kB |
+| Highlighting with one pattern for each language, in place of an engine for TextMate grammars | 1.5 kB |
 | Files, Markdown and themes load with the dots drawer, a second after the start | 0.7 kB |
 
 Not done: telling the bundler that writing to properties has no side effects breaks the runner.

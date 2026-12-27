@@ -4,8 +4,8 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
-import * as grammars from '../src/editor/grammars.ts'
-import { makeTypes } from './types.ts'
+import { makeAbbreviations } from './abbreviations.ts'
+import { makeTypes, splitTypes } from './types.ts'
 
 const MODULES = fileURLToPath(new URL('../../../node_modules', import.meta.url))
 // These are CommonJS, and Node does not see all their exports with `import`.
@@ -17,10 +17,10 @@ const htmlData: typeof import('vscode-html-languageservice') = require('vscode-h
 export const licenses = (...packages: string[]): Plugin => ({
   name: 'licenses',
   generateBundle() {
-    const names = readFileSync(new URL('../src/editor/LICENSE-vscode-languageservices', import.meta.url), 'utf8')
-    const others = ['acorn', 'emmet', 'js-beautify', 'microlighter', ...packages].map((name) => `${name}\n\n${readFileSync(join(MODULES, name, 'LICENSE'), 'utf8')}`)
+    const [microlighter, names] = ['microlighter', 'vscode-languageservices'].map((name) => readFileSync(new URL(`../src/editor/LICENSE-${name}`, import.meta.url), 'utf8'))
+    const others = ['acorn', 'emmet', 'js-beautify', ...packages].map((name) => `${name}\n\n${readFileSync(join(MODULES, name, 'LICENSE'), 'utf8')}`)
     const dotsixteen = readFileSync(new URL('../../../LICENSE', import.meta.url), 'utf8')
-    this.emitFile({ type: 'asset', fileName: 'licenses.txt', source: [`dotsixteen\n\n${dotsixteen}`, ...others, names, 'The types of the browser are made from the lib files of TypeScript, (c) Microsoft Corporation, Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0'].join(`\n${'-'.repeat(72)}\n\n`) })
+    this.emitFile({ type: 'asset', fileName: 'licenses.txt', source: [`dotsixteen\n\n${dotsixteen}`, ...others, `microlighter\n\n${microlighter}`, names, 'The types of the browser are made from the lib files of TypeScript, (c) Microsoft Corporation, Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0'].join(`\n${'-'.repeat(72)}\n\n`) })
   },
 })
 
@@ -39,10 +39,15 @@ export const noPreload = (): Plugin => ({
 /** Tags and attributes that the data still lists, but nobody should start using. */
 const OBSOLETE = /^(rb|param|fencedframe|selectedcontent|align|alink|archive|axis|background|bgcolor|border|classid|clear|codebase|codetype|compact|contextmenu|declare|dropzone|importance|intrinsicsize|manifest|mediagroup|moz-opaque|noshade|nowrap|profile|scheme|scoped|seamless|standby|typemustmatch|version|vlink|(bottom|left|right|top)margin)$/
 
+/** Properties whose values the browser cannot tell from others: it takes any name, or they belong to an at-rule. In `font`, few stand alone. */
+const LISTED = /^(font|font-family|will-change|transition(-property)?|animation(-name)?|counter-(reset|increment)|list-style(-type)?|grid-(area|row|column).*|font-display|inherits|navigation|range|src|system)$/
+/** Alone, these are no value, but they are part of one. */
+const PART = /^(safe|unsafe|inset|fill|mandatory|proximity|min-content|max-content)$/
+
 /**
  * The names and values of HTML and CSS that no browser API lists, as `virtual:names`.
  * From the data of VS Code's language services, without their code and descriptions:
- * 9 kB instead of 274. See docs/PERFORMANCE.md.
+ * 7 kB instead of 274. See docs/PERFORMANCE.md.
  */
 export const names = (): Plugin => ({
   name: 'names',
@@ -54,14 +59,14 @@ export const names = (): Plugin => ({
     const html = htmlData.getDefaultHTMLDataProvider()
     const common = html.provideAttributes('any-tag')
     const tags: Record<string, string> = { svg: 'height viewBox width xmlns' }
-    const values: Record<string, string> = {}
+    const attributeValues: Record<string, string> = {}
     for (const { name: tag, attributes } of html.provideTags()) {
       if (OBSOLETE.test(tag)) continue
       tags[tag] = join(attributes)
       for (const { name } of [...attributes, ...common]) {
         const list = join(html.provideValues(tag, name))
         // The first tag speaks for all; the others only where they differ.
-        if (list && (values[name] ??= list) !== list) values[`${tag} ${name}`] = list
+        if (list && (attributeValues[name] ??= list) !== list) attributeValues[`${tag} ${name}`] = list
       }
     }
 
@@ -74,17 +79,24 @@ export const names = (): Plugin => ({
       .filter((i) => /^[a-z][a-z-]*$/i.test(i.label) && !/^(inherit|initial|unset)$/.test(i.label))
       // Functions come as snippets.
       .map((i) => ({ name: i.insertTextFormat === cssData.InsertTextFormat.Snippet ? `${i.label}()` : i.label }))
+    const words = new Set<string>()
+    const propertyValues: Record<string, string> = {}
+    for (const { name: property, values = [] } of properties) {
+      // Fonts come as whole lists: `Arial, Helvetica, sans-serif`.
+      const all = values.flatMap((v) => v.name.split(/,\s*/)).filter((name) => /^[a-z][\w-]*(\(\))?$/i.test(name))
+      // Without its arguments, the browser takes no function.
+      const listed = all.filter((name) => LISTED.test(property) || PART.test(name) || name.endsWith('()'))
+      if (listed.length) propertyValues[property] = [...new Set(listed)].join(' ')
+      for (const name of all) if (!listed.includes(name)) words.add(name)
+    }
+    words.delete('inherit') // Any property can have it.
+    words.delete('overlay') // An old name for `auto`, which browsers still take.
     const data = {
       tags,
       attributes: join(common),
-      attributeValues: values,
-      propertyValues: Object.fromEntries(properties.flatMap((p) => {
-        // Fonts come as whole lists: `Arial, Helvetica, sans-serif`.
-        const words = (p.values ?? []).flatMap((v) => v.name.split(/,\s*/)).map((name) => ({ name }))
-        const list = join(words.filter((w) => /^[a-z][\w-]*(\(\))?$/i.test(w.name)))
-        return list ? [[p.name, list]] : []
-      })),
-      colorProperties: join(properties.filter((p) => p.restrictions?.includes('color'))),
+      attributeValues,
+      words: [...words].join(' '),
+      propertyValues,
       colors: join(colors),
       atRules: join(own(css.provideAtDirectives()).map((r) => ({ name: r.name.slice(1) }))),
       pseudoClasses: join(own(css.providePseudoClasses()).map((c) => ({ name: c.name.slice(1) }))),
@@ -94,15 +106,20 @@ export const names = (): Plugin => ({
   },
 })
 
-/** What the browser's own types are, as `virtual:types`, for the suggestions in JS. */
+/** What the browser's own types are, as `virtual:types` and `virtual:types-rare`, for the suggestions in JS. */
 export const types = (): Plugin => ({
   name: 'types',
-  resolveId: (id) => (id === 'virtual:types' ? '\0types' : null),
-  load: (id) => (id === '\0types' ? `/*! From the lib files of TypeScript, (c) Microsoft Corporation, Apache-2.0 */\nexport default ${JSON.stringify(makeTypes())}` : null),
+  resolveId: (id) => (/^virtual:types(-rare)?$/.test(id) ? id.replace('virtual:', '\0virtual/') : null),
+  load(id) {
+    if (!/^\0virtual\/types(-rare)?$/.test(id)) return null
+    const { common, rare } = splitTypes(makeTypes())
+    return `/*! From the lib files of TypeScript, (c) Microsoft Corporation, Apache-2.0 */\nexport default ${JSON.stringify(id === '\0virtual/types' ? common : rare)}`
+  },
 })
 
-/** Runs grammars.ts now, so that the app gets what that makes, and not the grammars that it starts from. */
-export const reducedGrammars = (): Plugin => ({
-  name: 'reduced-grammars',
-  load: (id) => (id.endsWith('/src/editor/grammars.ts') ? Object.entries(grammars).map(([name, value]) => `export const ${name} = ${JSON.stringify(value)}`).join('\n') : null),
+/** The abbreviations of Emmet, as `virtual:abbreviations`. */
+export const abbreviations = (): Plugin => ({
+  name: 'abbreviations',
+  resolveId: (id) => (id === 'virtual:abbreviations' ? '\0abbreviations' : null),
+  load: (id) => (id === '\0abbreviations' ? `export default ${JSON.stringify(makeAbbreviations())}` : null),
 })

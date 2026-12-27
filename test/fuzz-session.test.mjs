@@ -11,6 +11,7 @@ import assert from 'node:assert/strict'
 import { before, test } from 'node:test'
 import vm from 'node:vm'
 import * as fc from 'fast-check'
+import { guardLoops } from '../packages/dot/src/loops.ts'
 import { createBrowser } from './browser-sim.mjs'
 import { bundle, check, mostlyChecked } from './fuzz.mjs'
 
@@ -21,8 +22,6 @@ const encodeDot = ({ title, html, css, js, md }) => {
   return html.includes(HUGE) ? link.padEnd(1_000_001, '_') : link
 }
 const decode = (link) => JSON.parse(Buffer.from(link.slice(1), 'base64url'))
-const guardLoops = (js) => `guarded ${js}`
-const HAS_LOOP = /\b(for|while)\b/
 const list = ({ title, html, css, js, md }) => [title, html, css, js, md]
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
@@ -32,7 +31,7 @@ before(async () => {
     export { createSession, copyLink } from '/apps/dotsixteen/src/core/session.ts'
     export { currentDot, loadDot, previewLink } from '/apps/dotsixteen/src/core/store.ts'
     export { recentDots } from '/apps/dotsixteen/src/core/dots.ts'
-    export { createHistory } from '/packages/dot/src/editor/history.ts'
+    export { createAppHistory } from '/packages/dot/src/editor/app-history.ts'
     export { openChannel, VIEW } from '/apps/dotsixteen/src/core/mirror.ts'
     export { follow } from '/apps/dotsixteen/src/core/follow.ts'`, [{
     name: 'simulated',
@@ -132,7 +131,7 @@ async function simulate(actions, stats) {
       stats.forks++
     }
     page.contentEdits = 0
-    page.session = App.createSession(dot, false, host, App.createHistory(), ({ text, problem, saved: isSaved }) => {
+    page.session = App.createSession(dot, false, host, App.createAppHistory(), ({ text, problem, saved: isSaved }) => {
       if (problem) page.told = text
       if (!isSaved || !page.unsaid) return
       page.unsaid = false
@@ -145,7 +144,7 @@ async function simulate(actions, stats) {
     page.ready = true
   }
 
-  const browser = createBrowser({ script, boot, jobs: { encodeDot, guardLoops } })
+  const browser = createBrowser({ script, boot, jobs: { encodeDot } })
   const stored = (id) => (browser.storage.has(`dot:${id}`) ? decode(browser.storage.get(`dot:${id}`)) : null)
   const linkOf = (page) => /#dot=(.*)/.exec(page.scope.location.href)?.[1]
   const pages = (kind) => browser.tabs.map((t) => t.page).filter((p) => p.kind === kind && p.ready !== false)
@@ -271,7 +270,6 @@ async function simulate(actions, stats) {
       }
     } else if (a.do === 'worker fails') {
       if (!page.worker) return
-      page.workerFailed = true
       if (a.which % 2) page.worker.failNext = true
       else { const { worker } = page; page.worker = null; worker.onerror() }
     }
@@ -302,10 +300,7 @@ async function simulate(actions, stats) {
     if (next) problem(`${who} never finished loading`)
     if (!live) return problem(`${who} shows nothing`)
     if (live.gone && live.goneAt === editor.contentEdits) return // Stays on the other page until the next edit.
-    // Without its worker the app runs loops unguarded, on purpose.
-    const unguarded = editor.workerFailed && live.js === typed.js
-    const js = HAS_LOOP.test(typed.js) && !unguarded ? guardLoops(typed.js) : typed.js
-    const should = [typed.html, typed.css, js]
+    const should = [typed.html, typed.css, guardLoops(typed.js)]
     if (live.gone || !same([live.html, live.css, live.js], should)) return problem(`${who} is not up to date: ${live.gone ? 'on another page' : JSON.stringify([live.html, live.css, live.js])} instead of ${JSON.stringify(should)}`)
     if ((typed.js.trim() || /<(script|template)/i.test(typed.html)) && live.ran.html !== typed.html) problem(`${who} did not run its script again for ${typed.html}`)
     if (page !== editor && page.scope.document.title !== `${typed.title || 'Untitled'} · Preview`) problem(`the title of ${who} is ${page.scope.document.title}`)
@@ -355,7 +350,6 @@ const VALUES = {
   html: ['', '<p>#</p>', '<p>#</p>', '<p>#</p', '<p>#</p><scr', '<script>#</script>', '<template>#</template>', `${HUGE}#`],
   css: ['', 'p { top: #px }', '/* # */'],
   md: ['', '# #', '#'],
-  // Loops go through the worker, so that an old result can come after a new one.
   js: ['', ' ', 'log("#")', 'for (const x of []) log("#")', 'for (;0;) "#"', 'while (0) "#"', 'while (0) log("#")', 'alert("#")', 'log("#"', '// #'],
 }
 const edit = fc.constantFrom('html', 'html', 'js', 'js', 'css', 'md', 'title').chain((field) => fc.record({ do: fc.constant('edit'), tab: fc.nat(3), field: fc.constant(field), value: fc.constantFrom(...VALUES[field]) }))

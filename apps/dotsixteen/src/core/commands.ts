@@ -6,12 +6,11 @@ import { decodeDot } from '@dotsixteen/dot/codec'
 import { FIELDS, LABELS } from '@dotsixteen/dot/dot'
 import { deleteDot, dotUrl, isSignedIn, loadSource, recentDots, savedAccount, saveSource } from './dots'
 import { acceptDrops } from './drops'
-import type { History } from '@dotsixteen/dot/editor/history'
+import type { AppHistory } from '@dotsixteen/dot/editor/app-history'
 import { replace } from '@dotsixteen/dot/editor/keys'
 import { splice } from '@dotsixteen/dot/editor/splice'
 import { marking } from '@dotsixteen/dot/editor/editor'
-import { GROUPS } from '@dotsixteen/dot/editor/grammars'
-import { learnColors } from '@dotsixteen/dot/editor/tokenize'
+import { GROUPS, learnColors } from '@dotsixteen/dot/editor/languages'
 import { locOf, PLAY } from './ui'
 import type { Layout } from './layout'
 import { copiedLink, copyLink, type Session } from './session'
@@ -22,7 +21,7 @@ import { transition } from './transition'
 const MAC = /Mac|iP/.test(navigator.platform)
 
 type Shell = {
-  history: History
+  history: AppHistory
   session: Session
   layout: Layout
   tell: (message: string) => void
