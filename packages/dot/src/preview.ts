@@ -1,7 +1,6 @@
 // Dots are untrusted code (anyone can send a link), so they run in a sandboxed,
 // opaque-origin iframe: no access to our DOM, storage or cookies.
 import { bridge, type Change } from './bridge'
-import { GUARD } from './guard.ts'
 import type { Dot } from './dot'
 import { isModule } from './module'
 import { patch } from './patch'
@@ -11,24 +10,21 @@ const SANDBOX = 'allow-scripts allow-forms allow-modals allow-popups'
 /** Show a slow dot anyway after this long, e.g. when it waits for a CDN. */
 const SWAP_TIMEOUT = 1000
 
-/** Loops that hog one task for longer than this are stopped: they may freeze the editor as well. */
-const LOOP_LIMIT = 1000
-
 /** A page that waits to become the next result: writing into it is much faster than a new iframe. */
 const SPARE = `<script>addEventListener('message',e=>{if(e.source===parent){document.open();document.write(e.data);document.close()}});parent.postMessage('ready','*')</script>`
 
 /** The script comes last in the body, wherever half-typed HTML puts that. */
 const buildBody = (html: string, script = '', type = '') => `<body>${html}\n<script${type}>${script}</script></body>`
 
-export function buildDocument({ title, html, css, js }: Dot, id: number, lang = 'en', module = isModule(js), before = ''): string {
+export function buildDocument({ title, html, css, js }: Dot, id: number, top = 0, lang = 'en', module = isModule(js), before = ''): string {
   const style = css.replace(/<\/(style)/gi, '<\\/$1')
   // Errors are found by the name, see errors.ts.
   const script = `//# sourceURL=dot.js\n${js}`.replace(/<\/(script)/gi, '<\\/$1').replaceAll('<!--', '\\x3C!--') // `\\!` is an error in /…/u.
-  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title.replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</title><style>${style}</style><script>${before}(${bridge})(${id},${patch},'${GUARD}',${LOOP_LIMIT})</script></head>${buildBody(html, script, module ? ' type="module"' : '')}</html>`
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title.replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</title><style>${style}</style><script>${before}(${bridge})(${id},${top},${patch})</script></head>${buildBody(html, script, module ? ' type="module"' : '')}</html>`
 }
 
-/** `id` is when it began to load. For errors.ts: the JS as it was written, what runs, `page` if it was loaded and not written, its background, and the first error, with where it happened. */
-export type Frame = { id: number; el: HTMLIFrameElement; css: string; html: string; js: string; dot: Dot; page: string; background?: string; error?: [message: string, stack: string] }
+/** `id` is when it began to load. For errors.ts: the JS as it was written, what runs, `page` if it was loaded and not written, how far down it is scrolled, its background, and the first error, with where it happened. */
+export type Frame = { id: number; el: HTMLIFrameElement; css: string; html: string; js: string; dot: Dot; page: string; scroll: number; background?: string; error?: [message: string, stack: string] }
 
 export type PreviewOptions = {
   /** The language that the dot is written in, for screen readers. A language tag, which is not checked here. */
@@ -91,25 +87,28 @@ export function createPreview(host: HTMLElement, onStale: () => void, { lang, fr
     if (spareWanted) setTimeout(prepare, 100)
   }
 
-  const onMessage = (e: MessageEvent) => {
-    const from = [next, live].find((f) => f?.el.contentWindow === e.source)
-    if (from && e.data?.error && !from.error) {
-      from.error = e.data.error
+  const onMessage = ({ data, source }: MessageEvent) => {
+    if (data === 'ready' && spare && source === spare.el.contentWindow) spare.ready = true
+    gone.add(data?.gone)
+    const from = [next, live].find((f) => f?.el.contentWindow === source)
+    if (!from) return
+    if (data?.error && !from.error) {
+      from.error = data.error
       onError?.(from)
     }
-    if (from && e.data?.background) {
-      from.background = String(e.data.background)
+    if (data?.scroll >= 0) from.scroll = +data.scroll
+    if (data?.background) {
+      from.background = String(data.background)
       if (from === live) onBackground?.(from.background)
     }
-    if (e.data === 'ready' && spare && e.source === spare.el.contentWindow) spare.ready = true
-    gone.add(e.data?.gone)
-    if (e.data === 'stale' && patching && from && from === live) {
+    if (data === 'stale' && patching && from === live) {
       patching = false
       onStale()
     }
-    if (e.data !== 'painted') return
-    if (from && from === next) swap()
-    else if (from) mark('patch-painted')
+    if (data === 'painted') {
+      if (from === next) swap()
+      else mark('patch-painted')
+    }
   }
   addEventListener('message', onMessage, { signal })
 
@@ -139,13 +138,14 @@ export function createPreview(host: HTMLElement, onStale: () => void, { lang, fr
       clearTimeout(timer)
       next?.el.remove()
       started = performance.now()
-      const page = buildDocument(dot, started, lang, module, before)
+      const scroll = live?.scroll || 0
+      const page = buildDocument(dot, started, scroll, lang, module, before)
       const waiting = spare?.ready && spare.el
       if (waiting) {
         spare = null
         waiting.contentWindow!.postMessage(page, '*')
       }
-      next = { id: started, el: waiting || createFrame(page), css: dot.css, html: dot.html, js, dot, page: waiting ? '' : page }
+      next = { id: started, el: waiting || createFrame(page), css: dot.css, html: dot.html, js, dot, page: waiting ? '' : page, scroll }
       timer = window.setTimeout(swap, SWAP_TIMEOUT)
     },
     /** Fast path: changes the running page, keeping its state. False if a render is needed. */

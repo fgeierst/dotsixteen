@@ -52,6 +52,22 @@ describe('app', { concurrency: 6 }, () => {
     assert.equal(await result(page).locator('details').evaluate((d) => d.open), true, 'nothing to run, so no reload')
   })
 
+  scenario('stays where the result was scrolled to when the JS runs again', async (page) => {
+    await editor(page, 'HTML').fill('<h1>Top</h1><div style="height: 3000px"></div>')
+    await editor(page, 'JS').fill('document.body.dataset.run = 1')
+    const body = result(page).locator('body[data-run="1"]')
+    await body.waitFor()
+    await body.evaluate(() => new Promise((done) => {
+      addEventListener('scroll', done)
+      scrollTo(0, 1200)
+    }))
+    await editor(page, 'JS').fill('document.body.dataset.run = 2')
+    assert.equal(await result(page).locator('body[data-run="2"]').evaluate(() => scrollY), 1200)
+    // Unless it goes somewhere itself.
+    await editor(page, 'JS').fill('document.body.dataset.run = 3; scrollTo(0, 500)')
+    assert.equal(await result(page).locator('body[data-run="3"]').evaluate(() => scrollY), 500)
+  })
+
   scenario('links and forms that point into the dot stay in it', async (page) => {
     await editor(page, 'HTML').fill(`<a href="#there">Go</a> <a href="">Nowhere</a> <form action="#"><button>Send</button></form>
 <form><button>Plain</button></form> <dialog open><form method="dialog"><button>Close</button></form></dialog>

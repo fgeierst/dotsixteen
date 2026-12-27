@@ -6,9 +6,9 @@ export type Change = { css?: string; html?: [old: string, now: string] }
 /**
  * Runs first inside the dot, and connects it to the app: applies edits without a reload, and reports what happens.
  * Like `patch`, it is sent there as its source text, so it must not use anything from outside itself.
- * `id`: of this run. `guard`: how the loop guard is called. `limit`: loops that hog one task for longer are stopped.
+ * `id`: of this run. `top`: how far down the page before it was scrolled.
  */
-export function bridge(id: number, applyPatch: typeof patch, guard: string, limit: number) {
+export function bridge(id: number, top: number, applyPatch: typeof patch) {
   const script = document.currentScript!
   const style = script.previousElementSibling!
   script.remove()
@@ -29,7 +29,12 @@ export function bridge(id: number, applyPatch: typeof patch, guard: string, limi
     tellBackground()
     tell('painted')
   }))
-  addEventListener('DOMContentLoaded', tellPaint)
+  addEventListener('DOMContentLoaded', () => {
+    // Stays where it was, unless the dot goes somewhere itself.
+    if (top && !scrollY) scrollTo({ top, behavior: 'instant' })
+    tellPaint()
+  })
+  addEventListener('scroll', () => tell({ scroll: scrollY }))
   addEventListener('message', (e: MessageEvent<Change>) => {
     if (e.source !== parent) return
     e.stopImmediatePropagation()
@@ -64,16 +69,17 @@ export function bridge(id: number, applyPatch: typeof patch, guard: string, limi
     if (/^(#[^,]*)?,(?!dialog)[^,]*,(?!_blank)/i.test('' + goal)) e.preventDefault()
   })
 
-  // The loop guard. Its clock restarts whenever a loop lets other tasks run.
+  // What loops.ts calls in every loop. Stops those that hog one task for longer than a second: they may freeze the editor too.
+  // The clock restarts whenever a loop lets other tasks run.
   let calls = 0
   let since = 0
-  Object.assign(self, { [guard]: () => {
+  Object.assign(self, { __loop() {
     if (calls++ % 16) return
     const now = performance.now()
     if (!since) {
       since = now
       setTimeout(() => (since = 0))
-    } else if (now - since > limit) {
+    } else if (now - since > 1000) {
       const error = Error('Stopped a loop that ran too long')
       tellError(error.message, error)
       throw error
