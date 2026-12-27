@@ -1,7 +1,6 @@
 // Builds <dot-sixteen> for other pages, and the page that an <iframe> can show, into dist/embed.
 // Apart from the app, whose entry goes into its page and can share no file with another.
 import { defineConfig } from 'vite'
-import { slimAcorn } from './packages/dot/build/acorn.ts'
 import { licenses, names, noPreload, reducedGrammars, TARGET, types } from './packages/dot/build/plugins.ts'
 
 export default defineConfig({
@@ -21,5 +20,5 @@ export default defineConfig({
       output: { entryFileNames: (chunk) => (chunk.name === 'dot-sixteen' ? '[name].js' : 'assets/[name]-[hash].js') },
     },
   },
-  worker: { format: 'es', plugins: () => [types(), slimAcorn()] },
+  worker: { format: 'es', plugins: () => [types()] },
 })
