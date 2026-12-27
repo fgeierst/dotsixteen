@@ -24,13 +24,12 @@ export const licenses = (...packages: string[]): Plugin => ({
   },
 })
 
-export const TARGET = ['chrome150', 'firefox150', 'safari26.5']
+const TARGET = ['chrome150', 'firefox150', 'safari26.5']
 
 /**
  * Vite wraps every import() to preload what it needs. Ours need nothing, so leave the helper out.
- * Only the entry may use import(): with a second user the helper becomes a file of its own, and the entry no longer fits in the page.
  */
-export const noPreload = (): Plugin => ({
+const noPreload = (): Plugin => ({
   name: 'no-preload',
   enforce: 'pre',
   load: { order: 'pre', handler: (id) => (id === '\0vite/preload-helper.js' ? 'export const __vitePreload = (load) => load()' : null) },
@@ -49,7 +48,7 @@ const PART = /^(safe|unsafe|inset|fill|mandatory|proximity|min-content|max-conte
  * From the data of VS Code's language services, without their code and descriptions:
  * 7 kB instead of 274. See docs/PERFORMANCE.md.
  */
-export const names = (): Plugin => ({
+const names = (): Plugin => ({
   name: 'names',
   resolveId: (id) => (id === 'virtual:names' ? '\0names' : null),
   load(id) {
@@ -107,7 +106,7 @@ export const names = (): Plugin => ({
 })
 
 /** What the browser's own types are, as `virtual:types` and `virtual:types-rare`, for the suggestions in JS. */
-export const types = (): Plugin => ({
+const types = (): Plugin => ({
   name: 'types',
   resolveId: (id) => (/^virtual:types(-rare)?$/.test(id) ? id.replace('virtual:', '\0virtual/') : null),
   load(id) {
@@ -118,8 +117,14 @@ export const types = (): Plugin => ({
 })
 
 /** The abbreviations of Emmet, as `virtual:abbreviations`. */
-export const abbreviations = (): Plugin => ({
+const abbreviations = (): Plugin => ({
   name: 'abbreviations',
   resolveId: (id) => (id === 'virtual:abbreviations' ? '\0abbreviations' : null),
   load: (id) => (id === '\0abbreviations' ? `export default ${JSON.stringify(makeAbbreviations())}` : null),
 })
+
+/** All that the code of this package needs, also in its worker. */
+export const dot = (): Plugin[] => [
+  noPreload(), names(), abbreviations(), types(),
+  { name: 'dot', config: () => ({ build: { target: TARGET }, worker: { format: 'es', plugins: () => [types()] } }) },
+]

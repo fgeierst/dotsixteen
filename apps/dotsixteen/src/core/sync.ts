@@ -1,12 +1,14 @@
 // Keeps the dots in this browser and those in the account the same. localStorage stays what the app works
 // with, so it starts at once and works offline; the account is what lasts. A dot has the same id in both.
-// What it needs of the app is passed in: importing it would split the app bundle.
-import { AtError, fromRecord, getRecord, hasReplay, listRecords, stepsOf, toRecord, uriOf, type DotRecord, type Listed } from './at'
+import { findRecord, fromRecord, hasReplay, listRecords, stepsOf, toRecord, uriOf, type DotRecord, type Listed } from './at'
 import type { App } from './commands'
-import type { Entry, Source } from './dots'
+import { dotUrl, loadSource, read, recentDots, saveSource, type Entry, type Source } from './dots'
 import { isShared, setDone, setShared, waiting } from './sharing'
 import { COLLECTION } from './site'
-import type { Dot } from '@dotsixteen/dot/dot'
+import { FIELDS, type Dot } from '@dotsixteen/dot/dot'
+import { currentDot, packDot } from './store'
+import { run } from '@dotsixteen/dot/background'
+import { decodeDot } from '@dotsixteen/dot/codec'
 
 /** Servers take records of up to 1 MB. */
 const MAX_RECORD = 1_000_000
@@ -22,13 +24,7 @@ export type Remote = { did: string; pds: string; call: (method: string, input: o
 
 const keyOf = ({ uri }: { uri: string }) => uri.slice(uri.lastIndexOf('/') + 1)
 
-const goneDots = (): Record<string, number> => {
-  try {
-    return JSON.parse(localStorage.getItem('gone') ?? '{}')
-  } catch {
-    return {}
-  }
-}
+const goneDots = () => read<Record<string, number>>('gone') ?? {}
 const setGone = (uri: string, time?: number) => {
   const { [uri]: _, ...rest } = goneDots()
   localStorage.setItem('gone', JSON.stringify(time ? { ...rest, [uri]: time } : rest))
@@ -42,7 +38,6 @@ function timeOf(value: unknown): number {
 
 /** These two write what dots.ts reads. They only keep what is in the account, so they never make room by deleting other dots. */
 function put(id: string, title: string, link: string, time: number, source?: Source, steps = '') {
-  const index: Entry[] = JSON.parse(localStorage.getItem('dots') ?? '[]')
   localStorage.setItem(`dot:${id}`, link)
   localStorage.removeItem(`undo:${id}`)
   if (steps) try {
@@ -50,25 +45,23 @@ function put(id: string, title: string, link: string, time: number, source?: Sou
   } catch {} // Full. The dot matters more.
   if (source) localStorage.setItem(`at:${id}`, JSON.stringify(source))
   else localStorage.removeItem(`at:${id}`)
-  const all = [{ id, title, time, size: link.length }, ...index.filter((e) => e.id !== id)]
+  const all = [{ id, title, time, size: link.length }, ...recentDots().filter((e) => e.id !== id)]
   localStorage.setItem('dots', JSON.stringify(all.sort((a, b) => b.time - a.time)))
 }
 function drop(id: string) {
-  const index: Entry[] = JSON.parse(localStorage.getItem('dots') ?? '[]')
-  localStorage.setItem('dots', JSON.stringify(index.filter((e) => e.id !== id)))
+  localStorage.setItem('dots', JSON.stringify(recentDots().filter((e) => e.id !== id)))
   for (const key of ['dot', 'undo', 'at']) localStorage.removeItem(`${key}:${id}`)
 }
 
 /** Signing out, or into another account: its dots stay there, and leave this browser. Those with edits that are not there yet stay here too. */
-export function dropDots({ recentDots, loadSource }: App, did: string) {
+export function dropDots(did: string) {
   for (const { id, time } of recentDots()) {
     const source = loadSource(id)
     if (source?.cid && !source.fork && source.time === time && !!source.replay === isShared(id) && source.uri.startsWith(uriOf(did, ''))) drop(id)
   }
 }
 
-export function createSync(app: App, { did, pds, call }: Remote) {
-  const { recentDots, loadSource, saveSource, currentDot, session, dotUrl, decodeDot, packDot, history, run, FIELDS } = app
+export function createSync({ session, history }: App, { did, pds, call }: Remote) {
   const same = (a: Dot, b: Dot) => a.title === b.title && FIELDS.every((f) => a[f] === b[f])
 
   /** Its record in this account. */
@@ -119,11 +112,8 @@ export function createSync(app: App, { did, pds, call }: Remote) {
     const rkey = mine ? keyOf(mine) : id
     const record = toRecord(dot, new Date(time).toISOString())
     if (mine?.cid) {
-      const old = await getRecord(pds, did, rkey).catch((error) => {
-        if (error instanceof AtError && error.code === 'RecordNotFound') throw new Changed()
-        throw error
-      })
-      if (old.cid !== mine.cid) throw new Changed()
+      const old = await findRecord(pds, did, rkey)
+      if (old?.cid !== mine.cid) throw new Changed()
       const { createdAt, forkedFrom } = old.value as DotRecord
       Object.assign(record, { createdAt }, forkedFrom && { forkedFrom })
     } else if (source?.cid) record.forkedFrom = { uri: source.uri, cid: source.cid }
@@ -145,10 +135,7 @@ export function createSync(app: App, { did, pds, call }: Remote) {
     for (const [uri, time] of Object.entries(goneDots())) {
       if (!uri.startsWith(uriOf(did, ''))) continue
       const rkey = keyOf({ uri })
-      const found = await getRecord(pds, did, rkey).catch((error) => {
-        if (error instanceof AtError && error.code === 'RecordNotFound') return
-        throw error
-      })
+      const found = await findRecord(pds, did, rkey)
       // Brought back in the meantime.
       if (goneDots()[uri] !== time) continue
       if (found && timeOf(found.value) <= time) await call('deleteRecord', { repo: did, collection: COLLECTION, rkey, swapRecord: found.cid })
@@ -195,11 +182,7 @@ export function createSync(app: App, { did, pds, call }: Remote) {
       if (!record) {
         if (!mine?.cid) continue
         // Deleted elsewhere. Asked once more, because the list may have been made before the last save.
-        const there = await getRecord(pds, did, key).then(() => true, (error) => {
-          if (error instanceof AtError && error.code === 'RecordNotFound') return false
-          throw error
-        })
-        if (there || !isStill(entry)) continue
+        if (await findRecord(pds, did, key) || !isStill(entry)) continue
         if (isEdited(entry)) saveSource(entry.id, { ...mine, cid: '', time: 0 })
         else drop(entry.id)
         continue

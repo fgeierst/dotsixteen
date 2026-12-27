@@ -1,27 +1,13 @@
 // Opens the dots, on Ctrl/⌘ K and behind the logo, and what follows on copying the link. Both
-// are in a chunk of their own, which must not import code that the app uses: that would split
-// the app bundle. So it is passed in.
-import { run } from '@dotsixteen/dot/background'
-import { guardLoops } from '@dotsixteen/dot/loops'
-import { isModule } from '@dotsixteen/dot/module'
-import { decodeDot } from '@dotsixteen/dot/codec'
-import { FIELDS, LABELS } from '@dotsixteen/dot/dot'
-import { deleteDot, dotUrl, isSignedIn, loadSource, recentDots, savedAccount, saveSource } from './dots'
+// are in a chunk of their own.
+import { isSignedIn } from './dots'
 import { acceptDrops } from './drops'
 import type { AppHistory } from '@dotsixteen/dot/editor/app-history'
-import { replace } from '@dotsixteen/dot/editor/keys'
-import { splice } from '@dotsixteen/dot/editor/splice'
-import { marking } from '@dotsixteen/dot/editor/editor'
-import { GROUPS, learnColors } from '@dotsixteen/dot/editor/languages'
-import { locOf, PLAY } from './ui'
 import type { Layout } from './layout'
-import { copiedLink, copyLink, type Session } from './session'
-import { atLink, currentDot, linkedSteps, packDot, previewLink } from './store'
-import { tintAsApp } from './tint'
-import { transition } from './transition'
+import { copyLink, type Session } from './session'
+import { MAC } from './ui'
 
-const MAC = /Mac|iP/.test(navigator.platform)
-
+/** What this page is made of, for all that loads later. */
 type Shell = {
   history: AppHistory
   session: Session
@@ -31,12 +17,9 @@ type Shell = {
   /** Puts it into the bar and the window, and returns it. */
   showTitle: (title: string) => string
 }
-const shared = { splice, PLAY, locOf, transition, tintAsApp, atLink, isSignedIn, linkedSteps, loadSource, packDot, savedAccount, saveSource, copiedLink: () => copiedLink, learnColors, marking, GROUPS, FIELDS, LABELS, MAC, copyLink, currentDot, decodeDot, deleteDot, dotUrl, previewLink, recentDots, replace, run, guardLoops, isModule }
-export type App = Shell & typeof shared & {
+export type App = Shell & {
   /** Opens the login, or the account. */
   account: (note?: string) => void
-  /** For the palette, which cannot import it: that would split the app bundle. */
-  loadAccount: typeof loadAccount
   /** What there is to say about the account. The event `sync` tells when it changes, and `synced` when the dots may have. */
   syncing: string
 }
@@ -45,7 +28,7 @@ const load = () => import('./palette')
 const loadAccount = () => import('./account')
 
 export function createCommands(shell: Shell) {
-  const app: App = { ...shell, ...shared, syncing: '', loadAccount, account: (note) => void loadAccount().then((m) => m.openAccount(app, note)).catch(failed) }
+  const app: App = { ...shell, syncing: '', account: (note) => void loadAccount().then((m) => m.openAccount(app, note)).catch(failed) }
   /** Said, not swallowed: on a tablet nobody can look into the console. */
   const failed = (error: unknown) => shell.session.report(`Not opened: ${error}`)
   const sync = () => loadAccount().then((m) => m.start(app)).catch(() => {}) // Offline. The next page tries again.

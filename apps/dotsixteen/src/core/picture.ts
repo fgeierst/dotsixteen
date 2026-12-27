@@ -1,8 +1,9 @@
 // What a dot looks like, small: the dot itself in an iframe, so that no pictures need to be made or kept. Its scripts
 // run on a clock of our own, which passes the first second and a half as fast as the machine can. Then all stands still,
 // and the dot tells where in it something happens. The picture shows only that part.
-import type { GUARD } from '@dotsixteen/dot/guard'
-import type { App } from './commands'
+import { GUARD } from '@dotsixteen/dot/guard'
+import { guardLoops } from '@dotsixteen/dot/loops'
+import { isModule } from '@dotsixteen/dot/module'
 import { element } from './element'
 
 type Box = [left: number, top: number, right: number, bottom: number]
@@ -17,8 +18,6 @@ const CLOSEST = 150
 const LOOP_IN_HTML = /\b(for|while|do)\b(\s+await)?\s*[({]/
 /** Dots without loops skip the guard, as in runner.ts. */
 const HAS_LOOP = /\b(for|while)\b/
-/** Not imported: the app uses it too, so that would split its bundle. */
-const GUARD_NAME: typeof GUARD = '__loop'
 
 /**
  * Runs inside the dot, before all else. As text, so it can use nothing from outside of it.
@@ -281,16 +280,16 @@ const pageOf = (html: string, css: string, js: string, module: boolean) => {
   const style = css.replace(/<\/(style)/gi, '<\\/$1')
   const script = js.replace(/<\/(script)/gi, '<\\/$1').replaceAll('<!--', '\\x3C!--')
   const policy = `connect-src 'none'; worker-src 'none'${LOOP_IN_HTML.test(html) ? "; script-src 'nonce-dot' https:" : ''}`
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><style>${style}</style><script nonce="dot">(${direct})('${GUARD_NAME}');document.currentScript.remove()</script></head><body>${html}\n<script nonce="dot"${module ? ' type="module"' : ''}>${script}</script></body></html>`
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><style>${style}</style><script nonce="dot">(${direct})('${GUARD}');document.currentScript.remove()</script></head><body>${html}\n<script nonce="dot"${module ? ' type="module"' : ''}>${script}</script></body></html>`
 }
 
 /** Puts the picture into `el`. Resolves when the next one can be drawn. */
-export async function draw(app: App, el: HTMLElement, { html, css, js }: { html: string; css: string; js: string }) {
+export async function draw(el: HTMLElement, { html, css, js }: { html: string; css: string; js: string }) {
   // In the rare case that the guard breaks the code, it does not run at all. Better than without the guard.
-  const guarded = HAS_LOOP.test(js) ? app.guardLoops(js) : js
+  const guarded = HAS_LOOP.test(js) ? guardLoops(js) : js
   const frame = element('iframe', { tabIndex: -1, inert: true })
   frame.setAttribute('sandbox', 'allow-scripts')
-  frame.srcdoc = pageOf(html, css, guarded, app.isModule(guarded))
+  frame.srcdoc = pageOf(html, css, guarded, isModule(guarded))
   await new Promise<void>((done) => {
     setTimeout(done, NEXT_AFTER)
     const finish = (part?: unknown, color?: unknown) => {

@@ -1,9 +1,10 @@
 // Reads an error of the dot: which language it is in, which line, and what it says. For errors.ts, which shows it.
 import type { Field } from './dot'
+import { CALLS } from './guard.ts'
 import type { Frame } from './preview'
 
 /** What the loop guard puts in, see loops.ts. */
-const GUARDS = /__loop\(\),|if\(__loop\(\)\);else /g
+const GUARDS = new RegExp(CALLS.map((call) => call.replace(/[()]/g, '\\$&')).join('|'), 'g')
 /** From a column in a line that runs to the one in the line as it was written. */
 export function columnOf(runs: string, written: string, column: number) {
   let at = column

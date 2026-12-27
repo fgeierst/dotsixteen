@@ -26,3 +26,12 @@ export const style = (css: string) => {
   sheet.replaceSync(css)
   document.adoptedStyleSheets.push(sheet)
 }
+
+/** A click outside closes it, also where the browser does not know closedby. The page behind gets no clicks either way. */
+export function closeOutside(dialog: HTMLDialogElement) {
+  dialog.setAttribute('closedby', 'any')
+  if (!('closedBy' in HTMLDialogElement.prototype)) dialog.addEventListener('click', ({ target, clientX, clientY }) => {
+    const { left, right, top, bottom } = dialog.getBoundingClientRect()
+    if (target === dialog && (clientX < left || clientX > right || clientY < top || clientY > bottom)) dialog.close()
+  })
+}

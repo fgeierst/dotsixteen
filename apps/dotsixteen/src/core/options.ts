@@ -6,6 +6,9 @@ import type { App } from './commands'
 import { element, style } from './element'
 import css from './options.css?inline'
 import { pieceAt, pieceAtCaret } from './pieces'
+import { marking } from '@dotsixteen/dot/editor/editor'
+import { GROUPS } from '@dotsixteen/dot/editor/languages'
+import { splice } from '@dotsixteen/dot/editor/splice'
 
 /** What is used most comes first, where there are many. */
 const FIRST: Record<string, string> = {
@@ -59,7 +62,7 @@ function* valuesIn(text: string, from: number, to: number, html: boolean): Gener
   }
 }
 
-export function addOptions({ splice, history, marking, GROUPS }: App) {
+export function addOptions({ history }: App) {
   styleLists()
   style(css)
   const NAME = GROUPS.indexOf('property') + 1

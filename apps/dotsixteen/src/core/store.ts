@@ -24,7 +24,7 @@ const publishedDot = () => linked(AT)
 export const atLink = (link: string) => `${location.origin}/#${AT}=${link}`
 
 /** The address we last wrote. If it is another one now, this page is about to be replaced. */
-let address = location.href
+let address = ''
 
 /** Puts a dot in the address, and when: see latestLink(). */
 function show(link: string) {
@@ -58,6 +58,7 @@ export function forkDot(): boolean {
 }
 
 export async function loadDot(): Promise<Dot | null> {
+  address = location.href
   let text = latestLink(linkedDot())
   const at = !text && publishedDot()
   const [did, key] = at ? at.split('/') : []
@@ -84,12 +85,6 @@ export async function loadDot(): Promise<Dot | null> {
     show(text)
   }
   return decodeDot(text)
-}
-
-/** After a login elsewhere: this page is that dot again, or the one that link is to. */
-export function resumeDot(id: string | null, link = '') {
-  history.replaceState(id && { id }, '', location.pathname + link)
-  address = location.href
 }
 
 /** What the link holds. Throws if the dot does not fit. */

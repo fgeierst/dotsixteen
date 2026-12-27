@@ -1,11 +1,13 @@
 // The two knobs. Time is always there: left is undo, right is redo. The other one takes a number or a color of the code
 // that was clicked, or that the cursor is at with Alt and an arrow key. Loads with the dots, a second after the start.
 import type { App } from './commands'
-import type { Field } from '@dotsixteen/dot/dot'
+import { LABELS, type Field } from '@dotsixteen/dot/dot'
 import { COLORS } from '@dotsixteen/dot/colors'
 import { element, style } from './element'
 import css from './knob.css?inline'
 import { pieceAt, pieceAtCaret } from './pieces'
+import { splice } from '@dotsixteen/dot/editor/splice'
+import { learnColors } from '@dotsixteen/dot/editor/languages'
 
 /** Pixels per step. */
 const [VALUE, NAME, TIME] = [5, 10, 14]
@@ -224,7 +226,7 @@ function turnColor(text: string) {
   }
 }
 
-export function addKnobs({ splice, history, move, learnColors, LABELS }: App): Dial {
+export function addKnobs({ history, move }: App): Dial {
   style(css)
   const read = createReadout()
   learnColors(COLORS)

@@ -1,6 +1,6 @@
 // Puts the loop guard into code. It reads only as much of JavaScript as that needs: what is a string, a comment, a template
 // or a regular expression, and which brackets belong together. A parser that knows all of it weighs 36 kB, for the same result.
-import { GUARD } from './guard.ts'
+import { CALLS } from './guard.ts'
 
 const SPACE = /(?:\s|\/\/.*|\/\*[^]*?(?:\*\/|$))+/y
 /** A property goes together with its dot, so it is no keyword: `Symbol.for`, `a. for`, `this.#for`. The dot of `1.` belongs to the number. */
@@ -52,11 +52,11 @@ export function guardLoops(code: string): string {
     const token = take(TOKEN)
     if ('([{'.includes(token)) {
       open.push(head || token)
-      if (head === 'while') insert(`${GUARD}(),`)
+      if (head === 'while') insert(CALLS[0])
     }
     if (open.at(-1) === 'for' && /^(;|in|of)$/.test(token)) open.splice(-1, 1, 'loop')
     const closed = ')]}'.includes(token) ? open.pop() : ''
-    if (closed === 'loop') insert(`if(${GUARD}());else `)
+    if (closed === 'loop') insert(CALLS[1])
     if (token === '`' || closed === '${') {
       wantsValue = take(TEMPLATE).endsWith('{')
       if (wantsValue) open.push('${')

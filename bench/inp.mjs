@@ -72,6 +72,9 @@ const tap = (selector) => async (page) => {
   await (args.phone ? page.touchscreen : page.mouse)[args.phone ? 'tap' : 'click'](x + width / 2, y + height / 2)
 }
 
+/** The first dot can be read: not only there, but still faded out. */
+const dotsShow = () => [...document.querySelectorAll('#dots[open] li:has(.tile)')].some((row) => getComputedStyle(row).opacity > 0.5)
+
 /** In this order. `before` is not measured. `shows`: when what was asked for is on screen. INP does not wait for that, if it comes in a later frame. */
 const SESSION = [
   { name: 'type in HTML', before: (p) => caretIn(p, 'html'), run: keys(' <p>word') },
@@ -81,7 +84,7 @@ const SESSION = [
   { name: 'Tab', run: press('Tab') },
   { name: 'undo by key', run: press('Control+z') },
   { name: 'undo by knob', run: tap('.bar .knob') },
-  { name: 'format code', shows: () => document.querySelector('#js textarea').value !== before, before: (p) => caretIn(p, 'js'), run: press('Shift+Alt+F'), settle: 800 },
+  { name: 'format code', shows: () => document.querySelector('#js textarea').value !== before, before: (p) => caretIn(p, 'js'), run: press('Control+s'), settle: 800 },
   { name: 'tap a number', before: (p) => area(p, 'css').evaluate((a) => { a.closest('.code-sheet').scrollTop = a.closest('section').offsetTop }), run: tap('#css .code-lines .number') },
   { name: 'turn its knob', before: (p) => p.locator('.patch .knob').focus(), run: press('ArrowUp') },
   { name: 'type the title', before: (p) => p.locator('.title').focus(), run: keys('abc') },
@@ -90,9 +93,9 @@ const SESSION = [
   { name: 'all languages', run: tap('#css-label') },
   { name: 'result alone', before: leave, shows: () => document.querySelector('main').dataset.view === 'result', run: tap('[role=separator]') },
   { name: 'code again', run: tap('[role=separator]') },
-  { name: 'open the dots, first', shows: () => !!document.querySelector('#dots[open] .tile'), run: tap('.logo'), settle: 1000 },
+  { name: 'open the dots, first', shows: dotsShow, run: tap('.logo'), settle: 1000 },
   { name: 'close the dots', shows: () => !document.querySelector('#dots[open]'), run: press('Escape') },
-  { name: 'open the dots, again', shows: () => !!document.querySelector('#dots[open] .tile'), run: press('Control+k'), settle: 1000 },
+  { name: 'open the dots, again', shows: dotsShow, run: press('Control+k'), settle: 1000 },
   { name: 'search the dots', run: keys('card') },
   { name: 'next result', run: press('ArrowDown') },
   { name: 'theme', shows: () => document.documentElement.style.colorScheme === 'dark', before: async (p) => { await p.locator('#palette-search').fill('>dark'); await p.waitForTimeout(500) }, run: press('Enter'), settle: 1000 },
@@ -104,7 +107,7 @@ const SESSION = [
   { name: 'type in CSS, 50 KB', open: LARGE, before: (p) => caretIn(p, 'css'), run: keys(' .a{gap:1') },
   { name: 'result alone, 50 KB', before: leave, shows: () => document.querySelector('main').dataset.view === 'result', open: LARGE, run: tap('[role=separator]') },
   { name: 'code again, 50 KB', open: LARGE, run: tap('[role=separator]') },
-  { name: 'open the dots, 50 KB', shows: () => !!document.querySelector('#dots[open] .tile'), open: LARGE, run: tap('.logo'), settle: 1000 },
+  { name: 'open the dots, 50 KB', shows: dotsShow, open: LARGE, run: tap('.logo'), settle: 1000 },
 ]
 
 const blame = {}

@@ -5,14 +5,30 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
     <meta name="description" content="A fast HTML, CSS and JavaScript playground. Your dot lives in the link." />
     <meta name="theme-color" />
-    <script>try { document.documentElement.style.colorScheme = localStorage.theme ?? '' } catch {}</script>
     <title>dotsixteen</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-1 -2.5 10 10'><rect x='-1' y='-2.5' width='10' height='10' rx='2' fill='%230b0c0c'/><path stroke='%23fff' stroke-width='.9' stroke-linecap='round' d='M3.5.5h0M2.5 1.5h0M3.5 1.5h0M3.5 2.5h0M3.5 3.5h0M3.5 4.5h0M6.5.5h0M7.5.5h0M5.5 1.5h0M5.5 2.5h0M6.5 2.5h0M5.5 3.5h0M7.5 3.5h0M6.5 4.5h0'/><path stroke='%23ff5a1f' stroke-width='.9' stroke-linecap='round' d='M.5 4.5h0'/></svg>" />
   </head>
   <body>
-    <div id="app"></div>
-    <!-- What main.ts puts into the page, unless this is a preview tab. -->
-    <template>
+    <noscript>dotsixteen needs JavaScript.</noscript>
+    <div id="app">
+      <script>
+        // What the first frame has to know: it shows while main.ts is still on its way. That goes on from here.
+        {
+          const app = document.currentScript.parentElement
+          const [, link] = /[#?&](?:dot|at)=([^&]+)/.exec(location) ?? []
+          let mine = !link
+          // A preview tab shows nothing of the app.
+          app.hidden = location.hash.startsWith('#view=')
+          app.toggleAttribute('data-wide', !app.hidden && matchMedia('(min-width: 40rem)').matches && innerWidth >= innerHeight)
+          try {
+            document.documentElement.style.colorScheme = localStorage.theme ?? ''
+            mine ||= localStorage['dot:' + history.state?.id] ?? Object.values(localStorage).includes(link)
+            for (const [side, percent] of Object.entries(JSON.parse(localStorage.layout))) app.style.setProperty(`--${side}`, `round(${percent}%, 1px)`)
+          } catch {} // Blocked, or the divider was never moved.
+          // Someone else's dot shows only its result.
+          if (!mine) app.dataset.alone = app.dataset.foreign = ''
+        }
+      </script>
       <nav class="skip" aria-label="Skip to">
         <button type="button" class="key" data-to="html">Skip to HTML</button>
         <button type="button" class="key" data-to="css">Skip to CSS</button>
@@ -21,7 +37,7 @@
         <button type="button" class="key" data-to="result">Skip to Result</button>
       </nav>
       <p id="hint" hidden>Press Escape, then Tab to leave the editor</p>
-      <main class="app" data-view="code">
+      <main class="app">
         <h1 class="spoken">dotsixteen</h1>
         <div class="sheet" id="sheet">
           <div class="code-sheet">
@@ -48,7 +64,7 @@
           <svg viewBox="0 0 14 8" aria-hidden="true"><path d="M1 1h12L7 7z" /></svg>
         </div>
         <section class="preview" id="result" aria-label="Result">
-          <p class="blank" hidden>Your page shows up here</p>
+          <p class="blank" hidden>Loading…</p>
         </section>
       </main>
       <header class="bar">
@@ -70,8 +86,7 @@
         <button type="button" class="key ink copy" aria-label="Copy link" title="Copy link"><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" /></svg></button>
         <!-- keyboard.ts adds the help for on-screen keyboards. -->
       </header>
-    </template>
-    <noscript>dotsixteen needs JavaScript.</noscript>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -27,7 +27,7 @@
   @media (max-height: 26rem) { inset-block: 0; }
 }
 #dots h1 { position: absolute; clip-path: inset(50%); }
-#dots svg, .more svg { flex: none; width: 1.25rem; }
+#dots svg { flex: none; width: 1.25rem; }
 
 #dots search {
   flex: none;
@@ -154,86 +154,8 @@
 .hit, .snippet { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .empty { color: var(--muted); &:not(:empty) { padding: 0.75rem; } }
 
-.more {
-  /* By its button, or in the middle if that is not in sight. */
-  position-anchor: --copy;
-  position-area: block-start span-inline-start;
-  /* Where there is more room. If that is still too little, it scrolls. */
-  position-try: most-height flip-block, flip-inline, flip-block flip-inline;
-  inset: 0.5rem 0;
-  width: min(22rem, 100vw - 1rem);
-  max-width: none;
-  max-height: calc(100% - 1rem);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--muted) transparent;
-  margin: auto;
-  padding: 0.25rem;
-  border: 1px solid var(--line);
-  border-radius: 0.5rem;
-  background: var(--panel);
-  color: var(--text);
-  color-scheme: dark;
-  &::backdrop { background: #0008; }
-  /* Black on white in every theme, for the scanners. */
-  .qr { display: block; max-width: calc(100% - 1rem); margin: 0.5rem auto; border-radius: 0.25rem; background: #fff; fill: #000; stroke: none; forced-color-adjust: none; }
-  /* Beside the rest, so that all is in sight at once. */
-  @media (min-width: 48rem) {
-    &[open]:has(.qr) { display: grid; grid-template: auto 1fr / 21.5rem auto; width: fit-content; }
-    .qr { grid-area: 1 / 2 / 3; align-self: center; margin: 3rem 0.5rem 0.5rem; max-width: none; }
-  }
-  h2 { padding: 0 3rem 0 0.5rem; line-height: 3rem; }
-  p { padding: 0 0.5rem 0.25rem; color: var(--muted); text-wrap: pretty; }
-  .replays {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    column-gap: 0.5rem;
-    align-items: center;
-    margin: 0.25rem 0;
-    padding: 0.25rem 0.5rem 0.25rem 0;
-    border-block: 1px solid var(--line);
-    label { padding: 0.5rem 0.5rem 0.25rem; cursor: pointer; }
-    p { grid-row: 2; }
-  }
-  /* High contrast has no gradients. There it is an ordinary box. */
-  [role='switch'] {
-    grid-area: 1 / 2 / 3;
-    width: 2.75rem;
-    height: 1.5rem;
-    margin: 0;
-    cursor: pointer;
-    @media not (forced-colors: active) {
-      appearance: none;
-      border: 1px solid var(--muted);
-      border-radius: 1rem;
-      background: radial-gradient(circle at 0.6875rem, var(--muted) 0.4375rem, #0000 0.5rem);
-      &:checked { border-color: var(--md-lamp); background: radial-gradient(circle at calc(100% - 0.6875rem), var(--panel) 0.4375rem, #0000 0.5rem) var(--md-lamp); }
-    }
-  }
-  :is(button, a) {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    width: 100%;
-    height: 3rem;
-    padding: 0 0.5rem;
-    border-radius: 0.25rem;
-    color: inherit;
-    text-align: start;
-    text-decoration: none;
-    svg { color: var(--muted); }
-    &:hover { background: var(--on); }
-    &:active { background: linear-gradient(var(--on), var(--on)) var(--on); }
-    &:focus-visible { outline-offset: -2px; }
-  }
-  .close { position: absolute; top: 0.25rem; right: 0.25rem; justify-content: center; width: 3rem; padding: 0; }
-}
-.copy { anchor-name: --copy; }
-
 @media (prefers-reduced-motion: no-preference) {
-  .more { transition: 0.3s var(--spring); transition-property: opacity, translate; @starting-style { &[open] { opacity: 0; translate: 0 0.5rem; } } }
-  /* The dots drop in one after the other. */
+  /* The dots drop in one after the other. No fading: it would hide for longer what is there already. */
   .browse li { animation: drop 0.3s calc(min(sibling-index(), 12) * 25ms) var(--spring) backwards; }
-  @keyframes drop { from { translate: 0 0.75rem; opacity: 0; } }
+  @keyframes drop { from { translate: 0 0.75rem; } }
 }

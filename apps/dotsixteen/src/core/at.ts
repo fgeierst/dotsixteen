@@ -1,5 +1,5 @@
 // Reads published dots from AT Protocol: whose server has it, and what is in it. No login, no library.
-// Loaded when a link needs it. It must not import from the entry, which is inlined in the page.
+// Loaded when a link needs it.
 import type { Dot, Field } from '@dotsixteen/dot/dot'
 import type { Source } from './dots'
 import { COLLECTION } from './site'
@@ -56,10 +56,15 @@ export const uriOf = (did: string, key: string) => `at://${did}/${COLLECTION}/${
 /** What follows on `#at=`: whose, and which. */
 export const linkOf = (uri: string) => uri.slice(5).replace(`/${COLLECTION}/`, '/')
 
-export async function getRecord(pds: string, did: string, key: string) {
+async function getRecord(pds: string, did: string, key: string) {
   const { cid, value } = await getJson(`${pds}/xrpc/com.atproto.repo.getRecord?${new URLSearchParams({ repo: did, collection: COLLECTION, rkey: key })}`)
   return { cid: String(cid), value }
 }
+/** Nothing, if it has been deleted. */
+export const findRecord = (pds: string, did: string, key: string) => getRecord(pds, did, key).catch((error) => {
+  if (error instanceof AtError && error.code === 'RecordNotFound') return
+  throw error
+})
 
 export type Listed = { uri: string; cid: string; value: unknown }
 

@@ -2,9 +2,14 @@
 // It only shows. The steps and the dot stay as they are, so nothing can get lost, and a saved link is never an old one.
 // Turning the knob ends it at the step that it shows, and then that is an undo like any other.
 import type { App } from './commands'
-import type { Field } from '@dotsixteen/dot/dot'
+import { FIELDS, type Field } from '@dotsixteen/dot/dot'
 import type { Dial } from './knob'
 import { isShared } from './sharing'
+import { dotUrl } from './dots'
+import { currentDot, linkedSteps, packDot } from './store'
+import { transition } from './transition'
+import { PLAY } from './ui'
+import { run as work } from '@dotsixteen/dot/background'
 
 /** Milliseconds: for a letter, for a whole step at most, after a step, and for everything. */
 const [LETTER, TYPING, REST, TOTAL] = [30, 600, 250, 60_000]
@@ -29,15 +34,15 @@ export const [playReplay, endReplay, canReplay] = [() => play(), () => end(), ()
 const MAX_LINK = 1_000_000
 
 /** A link that also has the steps, see docs/STEPS.md. Nothing, if there are none of one's own: the address has those that came with it. */
-export async function replayLink({ currentDot, dotUrl, history, packDot, run, session }: App) {
+export async function replayLink({ history, session }: App) {
   const steps = history.steps()
   if (!steps.done.length || !isShared(currentDot())) return
   // Not what was undone: nobody sees it in the replay.
-  const [link, packed] = await Promise.all([packDot({ ...session.dot }), run('encodeSteps', { ...steps, undone: [] })])
+  const [link, packed] = await Promise.all([packDot({ ...session.dot }), work('encodeSteps', { ...steps, undone: [] })])
   if (link.length + packed.length < MAX_LINK) return `${location.origin}${dotUrl('', link)}&steps=${packed}`
 }
 
-export function addReplay({ history, linkedSteps, run: work, session, layout, tell, transition, FIELDS, PLAY }: App, dial: Dial) {
+export function addReplay({ history, session, layout, tell }: App, dial: Dial) {
   const key = document.querySelector<HTMLButtonElement>('.play')!
   const main = document.querySelector<HTMLElement>('main')!
   const code = document.querySelector<HTMLElement>('.code-sheet')!

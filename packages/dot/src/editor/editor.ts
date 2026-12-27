@@ -87,13 +87,15 @@ export function createEditor(host: HTMLElement, { scroller = host, language, val
   }
   /** The line that has this row, or the nearest one. */
   const lineAt = (row: number) => most(starts.length - 1, (line) => rows[line] <= row)
+  /** Where a line ends, without its line break. */
+  const endOf = (line: number) => (starts[line + 1] ?? text.length + 1) - 1
 
   /** Counts the rows. Only lines that may not fit in one are measured, once each: that forces a layout. */
   const count = () => {
     const plain = !/[^\x20-\x7e\n]/.test(text)
     const long = new Map<number, string>()
     for (let i = 0; i < starts.length; i++) {
-      const end = i + 1 < starts.length ? starts[i + 1] - 1 : text.length
+      const end = endOf(i)
       if (end - starts[i] <= columns && (plain || columns === Infinity)) continue
       const line = text.slice(starts[i], end)
       if (line.length > columns || /[^\x20-\x7e]/.test(line)) long.set(i, line)
@@ -121,7 +123,7 @@ export function createEditor(host: HTMLElement, { scroller = host, language, val
   const paint = () => {
     ;[first, last] = window(OVERSCAN)
     const from = starts[first] ?? text.length
-    const to = last < starts.length ? starts[last] : text.length
+    const to = starts[last] ?? text.length
     // The color of each visible character. Nested tokens come after their parent and win.
     const colors = new Uint8Array(to - from)
     for (const [start, end, group] of tokenize(text, from, to)) {
@@ -132,7 +134,7 @@ export function createEditor(host: HTMLElement, { scroller = host, language, val
 
     const next: string[] = []
     for (let i = first; i < last; i++) {
-      const end = i + 1 < starts.length ? starts[i + 1] - 1 : text.length
+      const end = endOf(i)
       let html = ''
       for (let at = starts[i]; at < end; ) {
         const color = colors[at - from]

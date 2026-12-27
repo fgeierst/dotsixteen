@@ -1,6 +1,6 @@
-// Dots as files and as Markdown. Loaded when first used, so it must not import code
-// that the app itself uses: that would split the app bundle.
+// Dots as files and as Markdown.
 import type { Dot } from './dot'
+import { isModule, parses } from './module'
 
 const ATTRS = `(?:"[^"]*"|'[^']*'|[^>"'])*`
 /**
@@ -22,18 +22,6 @@ const IMPORT = /\/\*[^]*?\*\/|@import\s+(?:url\((?:"[^"]*"|'[^']*'|[^)]*)\)|"[^"
 
 const element = (attrs: string) => new DOMParser().parseFromString(`<i ${attrs}>`, 'text/html').querySelector('i')!
 const decode = (text: string) => new DOMParser().parseFromString(`<title>${text}</title>`, 'text/html').title
-
-const parses = (js: string) => {
-  try {
-    new Function(js)
-    return true
-  } catch {
-    return false
-  }
-}
-
-/** As in module.ts. */
-const isModule = (js: string) => /\b(import|export|await)\b/.test(js) && !parses(js)
 
 /** Where spaces and blank lines may be part of a text. */
 const EXACT = /`|\\\n|<pre|<textarea/i
