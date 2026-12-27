@@ -29,7 +29,7 @@ Modeled on Zed's [`tooling/perf`](https://github.com/zed-industries/zed/tree/mai
 | The dots, from the first tap on the logo until they show | 147 ms | **88 ms** |
 | **INP of the session** | **184 ms** | **80 ms** |
 
-INP ends with the next frame, also if that does not show yet what was asked for: it gave the dots 16 ms, because they come after an `import()`. So for such steps the benchmark also measures until it shows.
+INP ends with the next frame, also if that does not show yet what was asked for: it gave the dots 16 ms, because they come after an `import()`. So for such steps the benchmark also measures until it shows. At first it took dots that were still faded out as shown, so the 147 and 88 ms above are about 100 too low. They no longer fade, see [perceived speed](#perceived-speed).
 
 What we tried, one at a time:
 
@@ -43,7 +43,7 @@ What is left is mostly the browser's own work.
 
 ## UI framework: none
 
-Since the end of December 2026 the page around the editors and the result is plain: its markup is a template in `index.html`, and `app.ts` connects it.
+Since the end of December 2026 the page around the editors and the result is plain: its markup is in `index.html`, and `app.ts` connects it.
 After the start only a few texts and attributes in it change. The editors, the dots drawer and all else never used a framework.
 
 33 rounds of startup, against the last version with Solid and before [what is left out](#what-is-left-out-of-the-startup). Of the 13.9 kB, 9 are Solid itself.
@@ -103,7 +103,7 @@ What made the difference:
 - **Spans instead of CSS custom highlights.** With the highlight API every change repainted all lines it touched: 24 ms per key instead of 14 at 1 KB, in the same editor.
 - **Own undo history.** Chrome splits native undo into single characters when other DOM changes while typing, and its scripted `insertText` takes 3.5 s for 2,000 lines.
 
-- **Highlighting resumes at the changed line** and stops where the result is the same as before. In the app with a 50 KB dot this took typing from 76 to 56 ms per key.
+- **Highlighting resumes at the changed line**, stops where the result is the same as before, and does not look below what is shown. In the app with a 50 KB dot this took typing from 76 to 56 ms per key.
 
 The table predates that last change and completion.
 
@@ -206,6 +206,23 @@ The loop guard is needed because sandboxed iframes can share our process: an end
 
 Inlining the entry JS and CSS saves a round trip: first paint at 282 ms instead of 340 (-17%), for the same bytes.
 
+**The page shows before its script has arrived.** In the file come first the CSS, then the markup, and the script last, so the first 4.5 kB are enough for the first frame. A few lines in `index.html` give it the theme, the divider, and whether the dot is someone else's; `test/first-frame.test.mjs` checks that nothing moves after that.
+
+| 48 rounds, 4G, CPU 4x slower | Script first | Script last | |
+|:--|--:|--:|:--|
+| First paint | 208 ms | **128 ms** | -38% (-40 to -37%) |
+| Editors ready | 218 ms | 221 ms | noise |
+| Result painted | 236 ms | 238 ms | noise |
+
+The price: for about 90 ms, longer on a slow network, the page can be seen but does not react yet.
+
+**What loads later imports from the entry** like from any file, although that has no address in the page: the build turns these imports into reads of a global, see `shareEntry()` in `vite.config.ts`. This needs two things of the code that the entry reaches: no `await` at the top level, with which the bundler splits it into several files, and no exported `let`, because the reads are copies.
+
+Tried, and not kept:
+
+- **The script as a file of its own**, for the browser's cache of compiled code: the result came 55 to 67% later on a fast CPU, and repeat visits were no faster.
+- **The result before the editors**, for someone else's dot: 206 to 185 ms, but until the editors are there, nothing around the result works.
+
 ## Service worker: the page from the cache
 
 `apps/dotsixteen/src/sw.ts` answers with the page it has kept, and looks for a new one after that. Opening the app again, on 4G with the CPU slowed down 4x, 16 rounds each:
@@ -215,9 +232,12 @@ Inlining the entry JS and CSS saves a round trip: first paint at 282 ms instead 
 | From the server | 152 ms |
 | From the service worker | **88 ms** |
 
+Since the script comes last in the page, see above, a repeat visit paints after 60 ms instead of 130 (8 rounds, another day and machine than the table).
+
 - **The first visit does not wait for it.** It is registered a second after the start, from the chunk with the dots, so it adds nothing to the startup. Then it fetches all files, about 200 kB, also those that not everyone needs.
 - **A new version** only fetches the files that changed. It shows one visit later: the price for not asking the server first.
 - **Files of the old version stay** until no page is open that may load them. Before, a page that was open during a deployment could no longer load what it had not loaded yet.
+- **Not kept: letting the browser answer without starting the worker** (Static Routing API). The page arrives 7 ms sooner, but paints no sooner, and the worker would not learn when to delete old files.
 - **To get rid of it**, deploy a `sw.js` that calls `registration.unregister()`. Without the file, browsers go on with the last one.
 
 ## What is left out of the startup
@@ -235,6 +255,23 @@ Not done: telling the bundler that writing to properties has no side effects bre
 - The result loads in a hidden frame and swaps in once painted, so edits never flash white.
 - HTML and CSS edits apply in place at once. Only a script needs a reload.
 - An editor shows its text and colors in the same frame as the key press.
+- The result stays where it was scrolled to when its script runs again.
+- The dots and what follows on Copy link only move in, they do not fade in. What is there can be read at once.
+
+From pressing the mouse until it can be read, with 80 ms until the button is released, CPU 4x slower:
+
+| | Before | Now | |
+|:--|--:|--:|:--|
+| The dots, first time | 279 ms | **173 ms** | -40 to -32% |
+| The dots, again | 262 ms | **147 ms** | -49 to -44% |
+| Copy link | 252 ms | **160 ms** | -40 to -33% |
+
+The first two are the fading alone. For Copy link it is also the QR code: it took most of the script, because it tried all eight patterns to find the best. Now it has a set one, and scans as well (157 of 160 links with either).
+
+Tried, and not kept:
+
+- **Building the dots on press, showing them on release:** noise.
+- **Another dot by a real navigation or with a view transition**, in place of a reload: noise.
 
 ## From key press to result
 
@@ -268,5 +305,11 @@ What we built on this:
 The spare iframe is made after the first key press has painted. Within it, it made that key the slowest: without, the typing latency (p95) is 24 to 32% lower.
 
 `test/patch.test.mjs` makes random edits and checks that patching gives the same page as a reload.
+
+Tried in December 2026, and not kept:
+
+- **No pause for JS that ran in under 50 ms:** a single edit shows after 56 ms instead of 91, but while typing the time jumps between fast and slow.
+- **HTML and CSS without waiting for the next frame:** the result is no sooner, and the frame of the key takes 32 ms instead of 17.
+- **The page before the worker has guarded its loops:** 343 to 268 ms on the first visit, but CSS animations start twice.
 
 In this Chromium the sandboxed iframe shares our process, so a slow dot also slows typing down.

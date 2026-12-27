@@ -7,7 +7,7 @@ This one asks how far the platform itself gets us today, and measures every step
 It is a small HTML/CSS/JS playground: one sheet with the code and a README, the live result, and one thin line of controls. In a wide window the two are side by side, in a tall one the result is on top.
 A "dot" is stored in its own link, so there is no server and no account. Those who want can keep their dots in an account of their own on AT Protocol, the one they have with Bluesky for example.
 
-The whole app is one 23 kB page (gzipped). On a CPU slowed down 4x and simulated 4G it paints in about 0.3 s, and typing costs about 27 ms per key.
+The whole app is one 23 kB page (gzipped). On a CPU slowed down 4x and simulated 4G it paints in about 0.13 s, the result is there after 0.24, and typing costs about 27 ms per key.
 
 ## The building blocks that make it fast
 
@@ -17,6 +17,7 @@ The whole app is one 23 kB page (gzipped). On a CPU slowed down 4x and simulated
 | Only visible lines in the DOM, only changed lines rewritten | Typing stays quick in long code: 27 ms per key in a small dot, 65 in one of 50 KB |
 | A tokenizer that resumes at the changed line | 76 to 56 ms per key in a 50 KB dot |
 | JS and CSS inlined in the page | One request instead of a chain: first paint 17% sooner |
+| The script last in the page | The page shows while the script is still on its way: first paint 38% sooner |
 | `CompressionStream` and `Uint8Array.toBase64` | Dots fit in links without a compression library |
 | A web worker | Compressing and checking for endless loops never block typing |
 | A sandboxed, double-buffered `<iframe>` | Isolation, and no white flash when the result reloads |
@@ -25,7 +26,7 @@ The whole app is one 23 kB page (gzipped). On a CPU slowed down 4x and simulated
 | `<iframe sandbox>` as a picture | The recent dots show what they look like, without storing or making images. Their scripts do not run |
 | `BroadcastChannel` | The full-page result in another tab follows edits, without a server |
 | `import()` when needed | Suggestions and Emmet (39 kB), types for the JS (63 kB), formatting (24 kB), the dots and their search, with loading and saving files and the QR code (30 kB), and the account (12 kB) stay out of the startup, see [what loads when](#what-loads-when) |
-| A service worker | After one visit the app opens without a connection, and paints in 88 ms instead of 152 with one |
+| A service worker | After one visit the app opens without a connection, and paints about twice as fast as with one |
 | View transitions | The result slides over the code, and a new theme opens like an eye, in a few lines and never while typing |
 | Scroll-driven animations | The line below a heading shows how far that language is read. No scroll listener |
 | `@starting-style`, `linear()`, `sibling-index()` | All that springs, drops in or folds away is CSS. It loads a second after the start, and nothing moves for people who prefer that |
@@ -39,7 +40,7 @@ Gzipped. One █ is 2 kB.
 
 AT THE START
 │
-└─ index.html            22.8 kB  ███████████▍      the only request before the first paint
+└─ index.html            22.8 kB  ███████████▍      the only request at the start; its first 4.5 kB paint
    ├─ the editors           ~4.7  typing, keys, undo and redo
    ├─ highlighting          ~4.2  tokenizer and grammars
    ├─ the page              ~3.6  layout, divider, bar, commands
@@ -187,13 +188,15 @@ It takes the part after `#` of any dot link.
 | `packages/dot/src/editor/complete.ts` | Suggestions and [Emmet](https://docs.emmet.io) on Tab; loads when an editor is first focused |
 | `packages/dot/src/editor/arrows.ts` | The arrow keys lead from one editor to the next; loads when an editor is first focused |
 | `packages/dot/src/types` | What an object in the JS has, for the suggestions. Its table of the browser's types is made by `packages/dot/build/types.ts` |
-| `apps/dotsixteen/src/core/palette.ts` | The dots, the search, and what follows on Copy link; `commands.ts` opens them and hands them what the app can do |
+| `apps/dotsixteen/src/core/palette.ts` | The dots and the search; `commands.ts` opens them |
+| `apps/dotsixteen/src/core/copied.ts` | What follows on Copy link |
 | `apps/dotsixteen/src/core/qr.ts` | The link as a QR code, on Copy link |
 | `apps/dotsixteen/src/core/session.ts` | Saving, copies, and moving between dots |
 | `packages/dot/src/preview.ts` | The sandboxed result: double buffered, with a spare frame |
+| `packages/dot/src/bridge.ts` | What runs first inside each dot: applies edits, reports errors, stops endless loops |
 | `apps/dotsixteen/src/core/errors.ts`, `packages/dot/src/fault.ts` | Errors of the dot: showing them, and finding their line |
 | `apps/dotsixteen/src/core/mirror.ts`, `apps/dotsixteen/src/core/follow.ts` | The result in a tab of its own: how the editor sends the dot, and the tab that shows it |
-| `apps/dotsixteen/src/core/tint.ts` | Gives the browser's bars the color of the app, or in a preview tab the background of the dot |
+| `apps/dotsixteen/src/core/tint.ts` | Gives the browser's bars the color of the app; in a preview tab `follow.ts` gives them the background of the dot |
 | `packages/dot/src/patch.ts` | Applies HTML edits to the running page |
 | `packages/dot/src/worker.ts` | Off the main thread: packing the link, stopping endless loops, finding out types, and formatting |
 | `packages/dot/src/format.ts`, `apps/dotsixteen/src/core/formatting.ts` | Format code: the work, in the worker, and the command and key for it |
