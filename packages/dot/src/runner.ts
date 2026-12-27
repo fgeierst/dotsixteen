@@ -18,12 +18,6 @@ const HALF_TYPED = /<[a-z!/][^<>]*(<|$)/i
 /** HTML that needs a new page to work, or whose changes inside patching does not see. */
 const NEEDS_RUN = /<(script|template)/i
 const HAS_LOOP = /\b(for|while)\b/
-/** With the loop guard in it. Not if that breaks the code: the browser knows more of the language than loops.ts. */
-const guard = (js: string) => {
-  if (!HAS_LOOP.test(js)) return js
-  const guarded = guardLoops(js)
-  return parses(guarded) || !parses(js) ? guarded : js
-}
 
 /**
  * How long a replay waits between changes of the result, and between runs of its scripts. So there are at most four and
@@ -55,6 +49,15 @@ export function createRunner(host: HTMLElement, dot: Readonly<Dot>, { onRender, 
   let htmlEdited = false
   /** Whether the page shown has run scripts of its HTML. Taking them out does not undo what they did. */
   let scripted = false
+  /** The last module that the loop guard would break. Only `runs` can tell, because the browser takes a moment to parse a module. */
+  let unguarded: string | undefined
+
+  /** With the loop guard in it. Not if that breaks the code: the browser knows more of the language than loops.ts. */
+  const guard = (js: string) => {
+    if (!HAS_LOOP.test(js) || js === unguarded) return js
+    const guarded = guardLoops(js)
+    return parses(guarded) || !parses(js) ? guarded : js
+  }
 
   /** `quiet`: what to show in place of code that acts on the outside world. */
   const render = (quiet?: Partial<Dot>) => {
@@ -67,7 +70,13 @@ export function createRunner(host: HTMLElement, dot: Readonly<Dot>, { onRender, 
     onRender?.({ ...page, js })
   }
   /** Whether it is more than half-typed. */
-  const runs = async (js: string) => parses(js) || (isModule(js) && (await parsesModule(js)))
+  const runs = async (js: string) => {
+    if (parses(js)) return true
+    if (!isModule(js)) return false
+    const [good, guarded] = await Promise.all([parsesModule(js), !HAS_LOOP.test(js) || parsesModule(guardLoops(js))])
+    if (good && !guarded) unguarded = js
+    return good
+  }
   const queueRender = (delay = RENDER_DELAY) => {
     clearTimeout(renderTimer)
     preview.prepare()
@@ -122,6 +131,9 @@ export function createRunner(host: HTMLElement, dot: Readonly<Dot>, { onRender, 
   }
 
   render()
+  // The first time nothing waits for the answer. In the rare case that the guard broke a module, it runs again without.
+  const { js } = dot
+  if (HAS_LOOP.test(js) && isModule(js)) void runs(js).then(() => { if (js === unguarded && js === dot.js && !replay && !renderTimer) queueRender(0) })
 
   return {
     live: preview.live,

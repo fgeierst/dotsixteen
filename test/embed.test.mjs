@@ -5,7 +5,7 @@ import { createServer } from 'node:http'
 import { createRequire } from 'node:module'
 import { after, before, test } from 'node:test'
 import { deflateRawSync } from 'node:zlib'
-import { chromium } from 'playwright'
+import * as playwright from 'playwright'
 import { serve } from '../bench/lib/serve.mjs'
 
 const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
@@ -19,7 +19,7 @@ button { color: rgb(1, 2, 3) }</pre>
 
 let browser, ours, theirs, pages
 before(async () => {
-  browser = await chromium.launch()
+  browser = await playwright[process.env.BROWSER ?? 'chromium'].launch() // Or firefox, or webkit.
   ours = await serve('dist')
   const server = createServer((req, res) => {
     const { body, csp } = pages[req.url] ?? {}
@@ -202,6 +202,30 @@ scenario('to see whether code parses does not run it', '/no-eval', async (page) 
     await page.waitForTimeout(250)
   }
   assert.equal(await page.evaluate(() => window.ran), undefined)
+})
+
+// `while` is a method here, which loops.ts takes for a loop.
+const METHOD = `document.querySelector('p').textContent = new (class { while(a) { return a } })().while('ran')`
+for (const path of ['/two', '/no-eval']) scenario(`code that the loop guard would break runs without it, on ${path}`, path, async (page) => {
+  for (const [i, js] of [METHOD, `${METHOD}; await 0`, `${METHOD}; export {}`].entries()) {
+    await replace(page, 'HTML', `<p>${i}</p>`)
+    await replace(page, 'JS', js)
+    await result(page).getByText('ran', { exact: true }).waitFor()
+    // Also from the start, when nothing has been typed.
+    await page.evaluate((js) => {
+      const el = document.createElement('dot-sixteen')
+      el.setAttribute('label', 'First')
+      el.dot = { html: '<p>', js }
+      document.querySelector('[label=First]')?.remove()
+      document.querySelector('main').prepend(el)
+      el.scrollIntoView()
+    }, js)
+    await result(page, 'First').getByText('ran', { exact: true }).waitFor()
+    await page.evaluate(() => document.querySelector('[label=First]').remove())
+  }
+  // And a module that it does not break has it.
+  await replace(page, 'JS', `await 0; document.querySelector('p').textContent = 'module'; while (true);`)
+  await page.getByText('Stopped a loop that ran too long').waitFor()
 })
 
 scenario('without eval and the worker, dots still run, and loops are stopped', '/no-worker', async (page) => {

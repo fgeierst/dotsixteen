@@ -27,7 +27,7 @@ test('stops endless loops, even around a try/catch', () => {
 })
 
 test('leaves strings, comments and names alone', () => {
-  for (const code of ['"while (true) {}"', "'\\'while (1)'", '// for (;;)', '/* for (;;) */', '`for (;;) ${1}`', '`${`while (1)`}while (1)`', 'Symbol.for("a")', 'a?.while(1)', 'this.#for(1)', 'class A { for(a, b) { return a } }']) assert.equal(guardLoops(code), code)
+  for (const code of ['"while (true) {}"', "'\\'while (1)'", '// for (;;)', '/* for (;;) */', '`for (;;) ${1}`', '`${`while (1)`}while (1)`', 'Symbol.for("a")', 'a?.while(1)', 'a. while(1)', 'a\n  .\n  for(1)', 'a?. while(1)', '1..while(1)', '1.5.while(1)', 'this.#for(1)', 'class A { for(a, b) { return a } }']) assert.equal(guardLoops(code), code)
 })
 
 test('tells a regular expression from a division', () => {
@@ -40,6 +40,10 @@ test('tells a regular expression from a division', () => {
   for (const value of ['a', '1', '1.', 'a[0]', 'f(1)', '"a"', '`a`', '`${1}`', 'i++', 'this', 'o.return', 'é', '({}).a']) {
     assert.equal(guardLoops(`x = ${value} / 2; while (b); x / 2`), `x = ${value} / 2; while (__loop(),b); x / 2`, value)
   }
+})
+
+test('does not take the dot of a number for that of a property', () => {
+  for (const number of ['1.', '.5', '1.5', '1e3', '0x1f', '1_000']) assert.equal(guardLoops(`x = ${number}\nwhile (b);`), `x = ${number}\nwhile (__loop(),b);`)
 })
 
 test('guards modules too', () => {
