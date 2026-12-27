@@ -780,6 +780,16 @@ describe('accessibility', { concurrency: 4 }, () => {
       assert.ok(await page.getByLabel('Dot title').evaluate((e) => e.clientWidth) >= 60, 'the name can be read')
     }, PHONE)
 
+    scenario('the text follows the size that is set in the phone', async (page, context) => {
+      const cdp = await context.newCDPSession(page)
+      const size = () => editor(page, 'HTML').evaluate((e) => parseFloat(getComputedStyle(e).fontSize))
+      assert.equal(await size(), 16)
+      await cdp.send('Emulation.setEmulatedOSTextScale', { scale: 2 })
+      await page.waitForFunction(() => matchMedia('(max-width: 19rem)').matches)
+      assert.equal(await size(), 32)
+      await fits(page)
+    }, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
     scenario('names of dots and commands are not cut off on a phone at 200%', async (page) => {
       await makeDot(page, 'A name that is rather long', '<p>1</p>')
       await away(page)
