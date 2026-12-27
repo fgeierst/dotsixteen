@@ -39,8 +39,8 @@ const explain = (error: unknown) => {
   return error instanceof Error ? error.message : String(error)
 }
 
-/** Comes back from the server of the account. `id` and `link` are the dot from before; `problem` is empty if all went well. */
-export async function finishLogin(params: URLSearchParams): Promise<{ id: string | null; link: string; problem: string }> {
+/** Comes back from the server of the account, to the dot from before. Returns what went wrong: nothing, if all went well. */
+export async function finishLogin(params: URLSearchParams): Promise<string> {
   // The code in the address works once, but need not stay in the history either way.
   history.replaceState(history.state, '', location.pathname)
   let id: string | null = null
@@ -50,6 +50,7 @@ export async function finishLogin(params: URLSearchParams): Promise<{ id: string
     ;({ id, link, share } = JSON.parse(sessionStorage.getItem(PENDING) ?? '{"id":null,"link":""}'))
     sessionStorage.removeItem(PENDING)
   } catch {} // Blocked. The dot is still in the recent ones.
+  history.replaceState(id && { id }, '', location.pathname + link)
   try {
     const { session } = await finalizeAuthorization(params)
     const did = session.info.sub
@@ -63,9 +64,9 @@ export async function finishLogin(params: URLSearchParams): Promise<{ id: string
     // Of what was chosen for links nothing is left: they go to a few, a record goes to everyone.
     const isSame = before && JSON.parse(before).did === did
     if (!isSame || share !== sharesAll()) shareAll(share, share || !!isSame)
-    return { id, link, problem: '' }
+    return ''
   } catch (error) {
-    return { id, link, problem: params.get('error') === 'access_denied' ? 'You did not log in.' : `Logging in failed. ${explain(error)}` }
+    return params.get('error') === 'access_denied' ? 'You did not log in.' : `Logging in failed. ${explain(error)}`
   }
 }
 

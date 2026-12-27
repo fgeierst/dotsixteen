@@ -7,7 +7,7 @@ import { afterPaint, mark } from '@dotsixteen/dot/perf'
 import type { Dot } from '@dotsixteen/dot/dot'
 import { VIEW } from './core/mirror'
 import { randomName } from './core/name'
-import { isKnown, isPublishedLink, loadDot, resumeDot } from './core/store'
+import { isKnown, isPublishedLink, loadDot } from './core/store'
 import { tintAsApp } from './core/tint'
 
 const app = document.getElementById('app')!
@@ -23,11 +23,9 @@ async function edit() {
   let notice = ''
   /** What came of signing in: nothing, or what went wrong. */
   let signedIn: string | undefined
-  if (params.has('state') && (params.has('code') || params.has('error'))) {
+  if (params.has('state')) {
     const { finishLogin } = await import('./core/account')
-    const login = await finishLogin(params)
-    signedIn = login.problem
-    resumeDot(login.id, login.link)
+    signedIn = await finishLogin(params)
   }
   if (isPublishedLink()) app.textContent = 'Loading…'
   try {
