@@ -1,9 +1,11 @@
 // How the app holds up when people zoom in or make their text larger: desktop, tablet and phone, in each view.
-//   npm run build && node bench/text-size/audit.mjs dist <folder for pictures and results.json>
+//   npm run build && node bench/text-size/audit.mjs dist <folder for pictures and results.json> [part of a device and mode]
+//   ENGINE=webkit takes WebKit, if it is installed. It has page zoom, and `ios-200`: the setting of an iPhone, played by
+//   this script, because only Apple's own WebKit knows `-apple-system-body`.
 // Page zoom is a smaller window with more device pixels, as browsers do it. Larger text is the browser's default font
 // size, set through Chromium's own setting (Page.setFontSizes), so rem and media queries follow it as they do for people.
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { chromium } from 'playwright'
+import * as playwright from 'playwright'
 import { serve } from '../lib/serve.mjs'
 
 const [dist = 'dist', out = 'text-size'] = process.argv.slice(2)
@@ -24,6 +26,7 @@ const MODES = {
   'zoom-400': { zoom: 4, text: 16, on: ['desktop'] },
   'text-130': { zoom: 1, text: 21 },
   'text-200': { zoom: 1, text: 32 },
+  'ios-200': { zoom: 1, text: 16, ios: 34 },
 }
 const editor = (page, name) => page.getByRole('textbox', { name: `${name} code` })
 const VIEWS = {
@@ -68,6 +71,14 @@ const VIEWS = {
   result: async (page) => { await page.getByRole('separator').press('Enter') },
 }
 
+/** Knows the font of the system, at this size. It is 17px if nobody has changed it. */
+const playIphone = (size) => {
+  const supports = CSS.supports.bind(CSS)
+  CSS.supports = (...query) => /-apple-system-body|touch-callout/.test(query.join()) || supports(...query)
+  const native = window.getComputedStyle.bind(window)
+  window.getComputedStyle = (el, ...rest) => el === document.documentElement && document.currentScript ? { fontSize: `${size}px` } : native(el, ...rest)
+}
+
 /** What a person would miss: measured in the page. */
 const measure = () => {
   const shown = (e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true })
@@ -106,17 +117,19 @@ const measure = () => {
 }
 
 const server = await serve(dist)
-const browser = await chromium.launch()
+const browser = await playwright[process.env.ENGINE ?? 'chromium'].launch()
+const how = (mode) => MODES[mode]
+const engine = process.env.ENGINE ?? 'chromium'
 const jobs = Object.entries(DEVICES).flatMap(([device, size]) => Object.entries(MODES)
-  .filter(([mode, { on }]) => (!on || on.includes(device)) && (!only || `${device} ${mode}`.includes(only)))
+  .filter(([mode, { on }]) => (!on || on.includes(device)) && (engine === 'chromium' ? !how(mode).ios : how(mode).text === 16) && (!only || `${device} ${mode}`.includes(only)))
   .flatMap(([mode, how]) => Object.keys(VIEWS).map((view) => ({ device, mode, view, ...size, ...how }))))
 
-const run = async ({ device, mode, view, width, height, touch, zoom, text }) => {
+const run = async ({ device, mode, view, width, height, touch, zoom, text, ios }) => {
   const context = await browser.newContext({ viewport: { width: Math.round(width / zoom), height: Math.round(height / zoom) }, deviceScaleFactor: zoom, hasTouch: !!touch, isMobile: !!touch, serviceWorkers: 'block' })
   const page = await context.newPage()
   page.setDefaultTimeout(4000)
-  const cdp = await context.newCDPSession(page)
-  await cdp.send('Page.setFontSizes', { fontSizes: { standard: text, fixed: Math.round(text * 13 / 16) } })
+  if (text !== 16) await (await context.newCDPSession(page)).send('Page.setFontSizes', { fontSizes: { standard: text, fixed: Math.round(text * 13 / 16) } })
+  if (ios) await context.addInitScript(playIphone, ios)
   const row = { device, mode, view }
   try {
     await page.goto(server.url)

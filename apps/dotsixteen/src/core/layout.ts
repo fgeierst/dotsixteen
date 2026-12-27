@@ -23,7 +23,7 @@ export function createLayout() {
   let covered = 0
   let [width, height] = [innerWidth, innerHeight]
   /** The one rule: in a wide window the sheet is beside the result, in others below it. A keyboard does not change that. */
-  const isWide = () => matchMedia('(min-width: 40rem)').matches && innerWidth >= innerHeight + covered
+  const isWide = () => innerWidth >= Math.max(innerHeight + covered, 40 * parseFloat(getComputedStyle(document.documentElement).fontSize))
   let wide = isWide()
 
   const side = () => (wide ? 'wide' : 'tall')

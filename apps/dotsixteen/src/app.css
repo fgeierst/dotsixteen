@@ -82,7 +82,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .ink { background: var(--text); color: var(--bg); }
 
 /* The code, and the result: side by side, or in a tall window one above the other. */
-#app { position: relative; display: flex; flex-direction: column; background: var(--case); }
+/* `page` stands in for the window in queries: rem in a media query would ignore the text size of an iPhone, see index.html. */
+#app { container: page / size; position: relative; display: flex; flex-direction: column; background: var(--case); }
 .app {
   flex: 1;
   /* Zoomed in this far, the page scrolls. */
@@ -251,7 +252,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   svg { width: 0.75rem; fill: currentColor; stroke: none; }
 }
 /* The name of the dot needs the room more. During a replay there is no name. */
-@media (max-width: 22rem) { .play:not([data-on]) { display: none; } }
+@container page (max-width: 22rem) { .play:not([data-on]) { display: none; } }
 .screen {
   /* Its text changes with every edit, and moves nothing else. */
   contain: layout paint;

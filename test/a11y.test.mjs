@@ -790,6 +790,22 @@ describe('accessibility', { concurrency: 4 }, () => {
       await fits(page)
     }, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
+    // Only Apple's browsers know the font that tells the setting, so this plays it.
+    for (const [px, expected] of [[17, 16], [23, 21.6], [34, 32], [53, 32]]) scenario(`the text follows an iPhone whose own text has ${px}px`, async (page) => {
+      await page.addInitScript((px) => {
+        const [supports, style] = [CSS.supports.bind(CSS), window.getComputedStyle.bind(window)]
+        CSS.supports = (...query) => /-apple-system-body|touch-callout/.test(query.join()) || supports(...query)
+        window.getComputedStyle = (el, ...rest) => (el === document.documentElement && document.currentScript ? { fontSize: `${px}px` } : style(el, ...rest))
+      }, px)
+      await page.reload()
+      const size = await editor(page, 'HTML').evaluate((e) => parseFloat(getComputedStyle(e).fontSize))
+      assert.ok(Math.abs(size - expected) < 0.1, `${size}px`)
+      // The layout for little room comes too.
+      const [logo, link] = await Promise.all(['.logo', '.copy'].map((s) => page.locator(s).evaluate((e) => e.getBoundingClientRect().top)))
+      assert.equal(link > logo + 10, size === 32)
+      await fits(page)
+    }, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
     scenario('the code can be larger than the rest, and stays so', async (page) => {
       const area = editor(page, 'HTML')
       const look = () => page.evaluate(() => {

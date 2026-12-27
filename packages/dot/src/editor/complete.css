@@ -40,7 +40,7 @@
   }
 }
 /* On a phone it takes the place of the symbols above the keyboard, where it covers no code. */
-@media (max-width: 40rem) {
+@container page (max-width: 40rem) {
   [data-typing] .code-suggestions {
     position-anchor: --keys;
     position-area: none;

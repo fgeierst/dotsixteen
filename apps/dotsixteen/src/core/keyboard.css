@@ -16,19 +16,19 @@
 }
 
 /* A phone at 200%: as many symbols as fit, the others are on the keyboard. The key that hides it always shows. */
-@media (max-width: 19rem) {
+@container page (max-width: 19rem) {
   [data-typing] .bar .knob { display: none; }
   /* The rest wraps out of sight. */
   .keys { position: relative; flex-wrap: wrap; height: calc(3rem + 3px); padding-right: 2.75rem; overflow: hidden; .ink { position: absolute; right: 0; width: 2.5rem; } }
 }
 
 /* A phone on its side at 200%, with its keyboard: a line or two are left, and the heading would cover them. */
-@media (max-height: 10rem) { [data-keyboard] .code-sheet h2 { position: static; } }
+@container page (max-height: 10rem) { [data-keyboard] .code-sheet h2 { position: static; } }
 
 [data-keyboard] .app { min-height: 0; }
 [data-keyboard]:not([data-wide]) .app {
   [role='separator'] { display: none; }
-  .preview { flex-basis: 26%; @media (max-height: 18rem) { flex-basis: 0; } }
+  .preview { flex-basis: 26%; @container page (max-height: 18rem) { flex-basis: 0; } }
 }
 /* Beside the result, the line goes to the keyboard too. */
 #app[data-wide][data-typing] { grid-template-rows: minmax(0, 1fr) auto; .sheet { grid-row: 1; } .bar { grid-row: 2; } }
