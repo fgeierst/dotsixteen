@@ -10,9 +10,10 @@
 .knob:focus-visible { outline: none; &::before { outline: 2px solid var(--text); outline-offset: 2px; } }
 [data-view='code'] [role='separator'] {
   svg { pointer-events: none; }
-  /* Around the arrow it is to be clicked. */
-  &::before { content: ''; position: absolute; inset: 0 -0.5rem; margin: auto; width: 2rem; height: 1rem; border-radius: 1rem; cursor: pointer; }
-  [data-wide] &::before { width: 1rem; height: 2rem; }
+  /* Around the arrow it is to be clicked: 24 pixels at least, for those who cannot aim well. */
+  z-index: 1;
+  &::before { content: ''; position: absolute; inset: -0.5rem; margin: auto; width: 2rem; height: 1.5rem; border-radius: 1rem; cursor: pointer; }
+  [data-wide] &::before { width: 1.5rem; height: 2rem; }
   [data-pulled] &::before { cursor: inherit; }
   &:focus-visible {
     outline: none;
@@ -48,7 +49,12 @@
   &[data-wide] > .bar .play { inset: auto auto 1rem 9rem; }
 }
 
-@media (forced-colors: active) { .app[data-view='result'] [role='separator'] { background: Canvas; } }
+@media (forced-colors: active) {
+  .app[data-view='result'] [role='separator'] { background: Canvas; }
+  /* How far it is turned is a gradient, and the colors around it are shadows: both would go. */
+  .knob::before { --key: Canvas; --lamp: Canvas; --panel: CanvasText; border-color: CanvasText !important; forced-color-adjust: none; }
+  .patch[data-ring] .knob::after { forced-color-adjust: none; }
+}
 /* Fingers may miss the arrow a little, on the side of the code: the other side belongs to the dot. */
 @media (any-pointer: coarse) {
   [data-view='code'] [role='separator']::after { content: ''; position: absolute; inset: 0 0 -0.75rem; margin: auto; width: 4rem; }
@@ -86,7 +92,7 @@
   pointer-events: none;
   /* The cable. */
   &::before { content: ''; flex: 1; height: 0.25rem; background: radial-gradient(circle, var(--lamp) 0.125rem, #0000 0.14rem) right / 0.75rem 100%; }
-  .knob { flex: none; pointer-events: auto; place-content: center; &::before { width: 3rem; height: 3rem; background: radial-gradient(circle at 50% 18%, var(--panel) 8%, #0000 10%) var(--lamp); } }
+  .knob { flex: none; pointer-events: auto; place-content: center; &::before { width: 3rem; height: 3rem; border-color: light-dark(var(--muted), #0000); background: radial-gradient(circle at 50% 18%, var(--panel) 8%, #0000 10%) var(--lamp); } }
 }
 #html + .patch { --lamp: var(--html-lamp); }
 #css + .patch { --lamp: var(--css-lamp); }

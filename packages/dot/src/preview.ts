@@ -16,18 +16,21 @@ const SPARE = `<script>addEventListener('message',e=>{if(e.source===parent){docu
 /** The script comes last in the body, wherever half-typed HTML puts that. */
 const buildBody = (html: string, script = '', type = '') => `<body>${html}\n<script${type}>${script}</script></body>`
 
+/** The language that the dot gives itself. The page around it has one already, so the browser would ignore it. */
+const langOf = (html: string) => /<html(?=\s)(?:"[^"]*"|'[^']*'|[^>"'])*?\slang\s*=\s*["']?([\w-]+)/i.exec(html.replace(/<!--[^]*?-->/g, ''))?.[1]
+
 export function buildDocument({ title, html, css, js }: Dot, id: number, top = 0, lang = 'en', before = ''): string {
   const style = css.replace(/<\/(style)/gi, '<\\/$1')
   // Errors are found by the name, see errors.ts.
   const script = `//# sourceURL=dot.js\n${js}`.replace(/<\/(script)/gi, '<\\/$1').replaceAll('<!--', '\\x3C!--') // `\\!` is an error in /…/u.
-  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title.replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</title><style>${style}</style><script>${before}(${bridge})(${id},${top},${patch})</script></head>${buildBody(html, script, isModule(js) ? ' type="module"' : '')}</html>`
+  return `<!doctype html><html lang="${langOf(html) ?? lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title.replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</title><style>${style}</style><script>${before}(${bridge})(${id},${top},${patch})</script></head>${buildBody(html, script, isModule(js) ? ' type="module"' : '')}</html>`
 }
 
 /** `id` is when it began to load. For errors.ts: the JS as it was written, what runs, `page` if it was loaded and not written, how far down it is scrolled, its background, and the first error, with where it happened. */
 export type Frame = { id: number; el: HTMLIFrameElement; css: string; html: string; js: string; dot: Dot; page: string; scroll: number; background?: string; error?: [message: string, stack: string] }
 
 export type PreviewOptions = {
-  /** The language that the dot is written in, for screen readers. A language tag, which is not checked here. */
+  /** The language that the dot is written in, for screen readers, unless its own <html> has one. A language tag, which is not checked here. */
   lang?: string
   /** What screen readers call the result. */
   frameTitle?: string
@@ -152,6 +155,8 @@ export function createPreview(host: HTMLElement, onStale: () => void, { lang, fr
     update(css: string, html?: string): boolean {
       // Another page would not apply the edit, and must not get to see it.
       if (!live || gone.has(live.id)) return false
+      // An edit only reaches the body.
+      if (html !== undefined && langOf(live.html) !== langOf(html)) return false
       const message: Change = {}
       if (live.css !== css) live.css = message.css = css
       if (html !== undefined && live.html !== html) {

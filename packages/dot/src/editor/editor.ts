@@ -25,9 +25,9 @@ const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;' }
 const escape = (s: string) => s.replace(/[&<]/g, (c) => ESCAPES[c])
 
 /** `scroller` is what the lines scroll in. Several editors can share one. */
-type Options = { scroller?: HTMLElement; language: Language; value: string; label: string; placeholder?: string; describedBy?: string; onInput: (value: string) => void; history?: History; onMove?: (action: 'undo' | 'redo') => void; membersAt?: MembersAt; signal?: AbortSignal }
+type Options = { scroller?: HTMLElement; language: Language; value: string; label: string; placeholder?: string; describedBy?: string; /** Where to show how to leave with the keyboard. */ tip?: HTMLElement; onInput: (value: string) => void; history?: History; onMove?: (action: 'undo' | 'redo') => void; membersAt?: MembersAt; signal?: AbortSignal }
 
-export function createEditor(host: HTMLElement, { scroller = host, language, value, label, placeholder = '', describedBy, onInput, history = createHistory(), onMove, membersAt, signal }: Options) {
+export function createEditor(host: HTMLElement, { scroller = host, language, value, label, placeholder = '', describedBy, tip, onInput, history = createHistory(), onMove, membersAt, signal }: Options) {
   const area = document.createElement('textarea')
   area.value = value
   area.setSelectionRange(0, 0)
@@ -256,7 +256,7 @@ export function createEditor(host: HTMLElement, { scroller = host, language, val
   addEventListener('repaint', paint, { signal })
   signal?.addEventListener('abort', () => resized.disconnect())
   history.add(area, language, onMove)
-  addKeys(area, language)
+  addKeys(area, language, tip)
   // Not before the first second is over: a page may open with the focus in here.
   const later = (load: () => void) => setTimeout(load, 1000 - performance.now())
   // On the scroller: the arrow keys lead to editors that never had the focus.

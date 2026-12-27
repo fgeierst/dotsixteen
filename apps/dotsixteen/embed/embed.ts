@@ -17,7 +17,7 @@ async function show() {
   const name = dot ? dot.title || 'Untitled' : 'This link holds no dot'
   const open = element('a', { target: '_blank', href: `../${dot ? location.hash : ''}` }, 'Open in dotsixteen')
   const main = element('main')
-  document.body.replaceChildren(main, element('footer', {}, element('p', {}, name), open))
+  document.body.replaceChildren(main, element('footer', {}, element('h1', {}, name), open))
   if (!dot) return
   document.title = `${name} · dotsixteen`
   const el = element('dot-sixteen', { dot })

@@ -262,7 +262,7 @@ export function openAccount(app: App, note = '') {
   }
   const box = dialog
   const title = element('h1', { id: 'account-title' })
-  const status = element('p', { className: 'news', role: 'status' })
+  const status = element('p', { id: 'account-news', className: 'news', role: 'status' })
   const body = element('div')
   const say = (message: string, problem = false) => {
     status.textContent = message
@@ -301,6 +301,7 @@ export function openAccount(app: App, note = '') {
   const showLogin = () => {
     title.textContent = 'Log in with AT Protocol'
     const field = element('input', { id: 'account-handle', name: 'handle', autocomplete: 'username', autocapitalize: 'none', spellcheck: false, required: true, placeholder: 'you.bsky.social', value: savedAccount()?.handle ?? '' })
+    field.setAttribute('aria-describedby', status.id)
     // After a login that has ended it is as it was.
     const { box, el: choice } = createChoice(!!savedAccount() && sharesAll())
     const form = element('form', {}, element('label', { htmlFor: field.id }, 'Your handle'), field, choice, element('button', { className: 'key ink' }, 'Log in'))
@@ -309,7 +310,11 @@ export function openAccount(app: App, note = '') {
       void during('Looking for your account…', async () => {
         await signIn(app, field.value, box.checked)
         say('Going to the server of your account…')
-      }).then(() => status.classList.contains('problem') && field.focus())
+      }).then(() => {
+        const wrong = status.classList.contains('problem')
+        field.ariaInvalid = wrong ? 'true' : null
+        if (wrong) field.focus()
+      })
     })
     const count = recentDots().filter(({ id }) => loadSource(id)?.time === undefined).length
     body.replaceChildren(

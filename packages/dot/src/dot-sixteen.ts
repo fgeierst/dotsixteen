@@ -178,7 +178,8 @@ export class DotSixteen extends HTMLElement {
       if (this.getAttribute('view') === 'result' || sheet.hasChildNodes()) return
       for (const field of used.length ? used : CODE) {
         const host = element('div', field)
-        const name = element('p', 'language', LABELS[field])
+        const tip = element('span', 'tip')
+        const name = element('p', 'language', LABELS[field], tip)
         name.ariaHidden = 'true' // The editor has it in its name.
         sheet.append(element('div', `editor ${field}`, name, host))
         createEditor(host, {
@@ -187,6 +188,7 @@ export class DotSixteen extends HTMLElement {
           value: dot[field],
           label: `${LABELS[field]} code, ${label}`,
           describedBy: 'hint',
+          tip,
           history,
           signal,
           membersAt: (at) => run('membersAt', at),

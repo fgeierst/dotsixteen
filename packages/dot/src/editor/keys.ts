@@ -23,6 +23,7 @@ export function replace(area: HTMLTextAreaElement, start: number, end: number, t
 }
 
 const WAY_OUT = 'Press Escape, then Tab to leave the editor'
+const LEAVING = 'Tab now leaves the editor'
 
 /** Rewrites each selected line, and says which way it went, if given words for it. */
 function mapLines(area: HTMLTextAreaElement, change: (lines: string[]) => string[], longer = '', shorter = '') {
@@ -97,21 +98,30 @@ function typed(area: HTMLTextAreaElement, char: string, language: Language): boo
   return false
 }
 
-export function addKeys(area: HTMLTextAreaElement, language: Language) {
+/** `tip`: where the way out is shown once Tab has indented. Screen readers are told, so it is hidden from them. */
+export function addKeys(area: HTMLTextAreaElement, language: Language, tip?: HTMLElement) {
   // Tab indents, so keyboard users need a way out (WCAG 2.1.2): Escape, then Tab.
-  // Said to screen readers, but not shown.
+  const show = (text = '') => tip && tip.textContent !== text && (tip.textContent = text)
   let leaving = false
-  area.addEventListener('blur', () => (leaving = false))
+  area.addEventListener('blur', () => {
+    leaving = false
+    show()
+  })
   /** Nothing typed yet: Tab may have been meant to pass by. */
   let passing = false
   area.addEventListener('focus', () => (passing = true))
-  area.addEventListener('input', () => (passing = false))
+  area.addEventListener('input', () => {
+    passing = false
+    show()
+  })
 
   area.addEventListener('keydown', (e) => {
     if (e.isComposing || e.defaultPrevented || e.key === 'Shift') return
     const wasLeaving = leaving
     leaving = e.key === 'Escape'
-    if (e.key === 'Escape' && !wasLeaving) say('Tab now leaves the editor')
+    if (e.key === 'Escape' && !wasLeaving) say(LEAVING)
+    // Others press Escape for the suggestions, and need not know.
+    if (e.key !== 'Tab') show(leaving && tip?.textContent ? LEAVING : '')
     const mod = e.ctrlKey || e.metaKey
     const { value, selectionStart: a, selectionEnd: b } = area
     if (e.key === 'Tab' && !mod && !e.altKey && !wasLeaving) {
@@ -121,6 +131,7 @@ export function addKeys(area: HTMLTextAreaElement, language: Language) {
         if (passing) say(WAY_OUT) // Indenting itself is not announced.
         replace(area, a, b, INDENT)
       }
+      show(WAY_OUT)
     } else if (e.key === 'Enter' && !mod && !e.altKey) newLine(area)
     else if (e.key === '/' && mod) mapLines(area, toggleComment(language), 'Commented out', 'Uncommented')
     else if (e.key === 'Backspace' && !mod && !e.altKey && a === b && a > 0 && PAIRS[value[a - 1]] === value[a] && value[a]) {

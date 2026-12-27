@@ -11,7 +11,7 @@
 }
 [data-typing] {
   .keys { display: flex; }
-  .logo, .copy { display: none; }
+  .logo, .copy, .tip { display: none; }
   .screen { display: none; }
 }
 

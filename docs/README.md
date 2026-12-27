@@ -118,3 +118,4 @@ Those up to [d0060](decisions/d0060-embed.md) and [r0028](research/r0028-embed.m
 | [r0026](research/r0026-bloat.md) | chore(app): what could be cut | Open: a recommendation, nothing is decided |
 | [r0027](research/r0027-webapp-prompt.md) | chore(app): what to take from default-web-app-prompt | Done: built, see [d0062](decisions/d0062-from-prompt.md) |
 | [r0028](research/r0028-embed.md) | perf(embed): `<dot-sixteen>` from 55 to 15 kB | Done |
+| [r0029](research/r0029-audit.md) | fix(a11y): an audit against WCAG 2.2 AA, BITV and EN 301 549 | Done: what it found is fixed, a test with real screen readers is open |

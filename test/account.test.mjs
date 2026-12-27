@@ -597,6 +597,7 @@ describe('the account', { concurrency: 4 }, () => {
     await field.fill('fern')
     await page.keyboard.press('Enter')
     await news(page, 'Enter your whole handle')
+    assert.equal(await page.getByLabel('Your handle').getAttribute('aria-invalid'), 'true')
     await field.fill('nobody.example')
     await page.keyboard.press('Enter')
     await news(page, 'There is no account with this handle')

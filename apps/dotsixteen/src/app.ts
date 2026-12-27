@@ -69,6 +69,7 @@ export function mount(dot: Dot, foreign: boolean, notice: string, signedIn?: str
       label: `${LABELS[f]} code`,
       placeholder: PLACEHOLDERS[f],
       describedBy: 'hint',
+      tip: find(`#${f} .tip`),
       onInput: (value) => edit(f, value),
       history,
       onMove: move,

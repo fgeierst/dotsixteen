@@ -272,7 +272,8 @@ describe('accessibility', { concurrency: 4 }, () => {
       await result(page).getByText('hello').waitFor()
     })
 
-    scenario('an editor says how to leave it, to screen readers', async (page) => {
+    scenario('an editor says how to leave it, and shows it once Tab has indented', async (page) => {
+      const tip = page.locator('#js .tip')
       await editor(page, 'JS').focus()
       assert.equal(await editor(page, 'JS').evaluate((e) => document.getElementById(e.getAttribute('aria-describedby')).textContent), 'Press Escape, then Tab to leave the editor')
       // Someone who only wanted to pass by.
@@ -281,11 +282,58 @@ describe('accessibility', { concurrency: 4 }, () => {
       await quiet(page)
       await keys(page, 'Tab', 'Tab')
       assert.deepEqual(await spoken(page), ['Press Escape, then Tab to leave the editor'], 'once is enough')
+      assert.ok(await tip.isVisible())
+      assert.equal(await tip.textContent(), 'Press Escape, then Tab to leave the editor')
       await keys(page, 'Escape')
+      assert.equal(await tip.textContent(), 'Tab now leaves the editor')
       assert.equal(await lastSpoken(page), 'Tab now leaves the editor')
       await page.keyboard.type('x')
+      assert.equal(await tip.textContent(), '')
       assert.equal(await keys(page, 'Tab'), 'JS code', 'no longer')
       assert.equal(await keys(page, 'Escape', 'Tab'), 'README.md')
+      assert.equal(await tip.isVisible(), false)
+    })
+
+    scenario('the result has the language that the dot gives itself', async (page) => {
+      const speaks = (lang) => result(page).locator(`html[lang="${lang}"] p`).waitFor()
+      await editor(page, 'HTML').fill('<!-- <html lang="fr"> --><html title="a>b" lang="de"><p>Tee')
+      await speaks('de')
+      await editor(page, 'HTML').fill('<html lang=fr><p>Tee')
+      await speaks('fr')
+      await editor(page, 'HTML').fill('<html data-lang="de"><p>Tee')
+      await speaks('en')
+    })
+
+    scenario('what can be clicked stands out, also in high contrast', async (page) => {
+      const css = await write(page, 'CSS', '|', 'p { width: 640px; display: grid }')
+      await page.locator('#css .option').waitFor()
+      // Against --bg, as in WCAG.
+      const contrast = () => page.evaluate(() => {
+        const channels = (color) => {
+          const context = document.createElement('canvas').getContext('2d')
+          context.fillStyle = color
+          context.fillRect(0, 0, 1, 1)
+          return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3)
+        }
+        const light = (color) => channels(color).map((c) => c / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
+        const ground = light(getComputedStyle(document.querySelector('.sheet')).backgroundColor)
+        return ['.number', '.option'].map((s) => light(/^rgba?\([^)]*\)/.exec(getComputedStyle(document.querySelector(`#css ${s}`)).boxShadow)[0]))
+          .map((line) => (Math.max(line, ground) + 0.05) / (Math.min(line, ground) + 0.05))
+      })
+      for (const colorScheme of ['light', 'dark']) {
+        await page.emulateMedia({ colorScheme })
+        for (const ratio of await contrast()) assert.ok(ratio >= 3, `${ratio} in ${colorScheme}`)
+      }
+      await page.emulateMedia({ forcedColors: 'active' })
+      const [ground, icon] = await page.locator('.copy').evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e.querySelector('path')).stroke])
+      assert.notEqual(icon, ground)
+      assert.equal(await page.locator('#css .number').evaluate((e) => getComputedStyle(e).visibility), 'visible')
+      await page.emulateMedia({ forcedColors: 'none' })
+      // The number beyond 100, for which a slider needs a range.
+      await css.evaluate((a) => (a.focus(), a.setSelectionRange(a.value.indexOf('40px'), a.value.indexOf('40px'))))
+      await page.keyboard.press('Alt+ArrowUp')
+      const knob = page.getByRole('slider', { name: 'width, on the knob' })
+      assert.deepEqual(await knob.evaluate((e) => [e.ariaValueNow, e.ariaValueMin, e.ariaValueMax, e.ariaValueText]), ['641', '0', '641', '641px'])
     })
 
     scenario('undo and redo, up to the last step', async (page) => {

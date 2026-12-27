@@ -259,7 +259,7 @@ export function addKnobs({ history, move }: App): Dial {
   const mark = element('b')
   /** Lies on the number and reaches to the end of its line. The cable starts there: see knob.css. */
   const value = element('span', { className: 'value', ariaHidden: 'true' }, mark)
-  const knob = element('div', { className: 'knob', role: 'slider', tabIndex: 0, title: 'Turn to change the value. With Shift ten times as fast.' })
+  const knob = element('div', { className: 'knob', role: 'slider', tabIndex: 0, title: 'Turn to change the value. With Shift ten times as fast. In the code: Alt ↑ and ↓.' })
   const patch = element('div', { className: 'patch', hidden: true }, knob)
   let on: { area: HTMLTextAreaElement; start: number; text: string; field: Field; name: string; isName: boolean; turn: (by: number) => Turned } | undefined
   let turning = false
@@ -305,9 +305,12 @@ export function addKnobs({ history, move }: App): Dial {
   }
   const describeValue = ({ shown, said, max, ring, at }: Turned) => {
     knob.ariaLabel = `${on!.name}, on the knob`
+    const { area, start, text } = on!
     knob.ariaValueNow = shown
-    knob.ariaValueMax = max ? String(max) : null
-    knob.ariaValueText = max ? said : null
+    // Without a range it is 0 to 100, and browsers cut off what is outside.
+    knob.ariaValueMin = String(Math.min(0, Number(shown)))
+    knob.ariaValueMax = String(max ?? Math.max(100, Number(shown)))
+    knob.ariaValueText = max ? said : said + /^[a-z%]*/i.exec(area.value.slice(start + text.length))![0]
     // The names have a knob like the numbers.
     patch.toggleAttribute('data-ring', !!ring)
     patch.style.setProperty('--ring', ring ?? '')
