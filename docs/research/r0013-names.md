@@ -1,6 +1,8 @@
-# The name
+# r0013 chore(name): names for the project
 
-The editor is called **dotsixteen**. It was dotfive before. This file says why, and what else was considered.
+- **Status:** Open: see what is still to do
+- **Date:** 2026-12-25
+- **Decisions:** [d0036](../decisions/d0036-name.md)
 
 Checked on 25 December 2026. Finding no match is not legal clearance: a trademark lawyer still has to run a similarity search.
 
@@ -72,6 +74,7 @@ The dot means something too:
 - [ ] Say the name aloud to a few pupils and teachers
 - [ ] Trademark lawyer: similarity search in classes 9, 41 and 42
 - [x] Register dotsixteen.de, where the app is
-- [ ] Register dotsixteen.dev and .app, and the names on GitHub and npm
+- [ ] Register dotsixteen.dev and .app, and the names on GitHub and npm. npm reserves a name only by publishing
+- [ ] Choose a handle for Bluesky. With the domain, `dotsixteen.de` can be one, by a `_atproto` TXT record
 
 Not checked: similar-sounding marks, the trademark registers of the US and the UK, and the German company register.

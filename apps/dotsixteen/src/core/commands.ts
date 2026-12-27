@@ -2,14 +2,14 @@
 // are in a chunk of their own.
 import { isSignedIn } from './dots'
 import { acceptDrops } from './drops'
-import type { History } from '@dotsixteen/dot/editor/history'
+import type { AppHistory } from '@dotsixteen/dot/editor/app-history'
 import type { Layout } from './layout'
 import { copyLink, type Session } from './session'
 import { MAC } from './ui'
 
 /** What this page is made of, for all that loads later. */
 type Shell = {
-  history: History
+  history: AppHistory
   session: Session
   layout: Layout
   tell: (message: string) => void

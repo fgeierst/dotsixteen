@@ -265,7 +265,7 @@ export const engine = (table: string, parse: typeof Parse) => {
       const get = (a: Node) => { const m = new RegExp(`\\s${a}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]*))`, 'i').exec(attributes); return m ? m[1] ?? m[2] ?? m[3] : '' }
       return { tag: name.toLowerCase(), id: get('id'), classes: get('class').split(/\s+/) }
     }))
-    const tag = (name: string) => libMember('HTMLElementTagNameMap', [], name) ?? libMember('SVGElementTagNameMap', [], name) ?? (name.includes('-') ? custom(name) : undefined)
+    const tag = (name: string) => name.includes('-') ? custom(name) : libMember('HTMLElementTagNameMap', [], name) ?? libMember('SVGElementTagNameMap', [], name) ?? undefined
     const custom = (name: string) => { for (const m of props.get('define') ?? []) if (m.parent.type === 'CallExpression' && m.parent.arguments[0]?.value === name) return instance(type(m.parent.arguments[1])) }
     /** The element for a selector: by its tag, or by its id or class in the HTML. */
     const bySelector = (selector: any) => {
@@ -663,8 +663,13 @@ export const engine = (table: string, parse: typeof Parse) => {
   }
   return {
     analyse,
+    /** Adds to the table. */
+    add: lib.add,
+    /** What the last answer would have needed, and the table does not have. */
+    missing: lib.missing,
     /** The names that can follow the dot before `offset`; [] when not known. */
     names: (text: string, offset: number, options: Options = {}): string[] => {
+      lib.missing.clear()
       let start = offset
       while (/[\w$]/.test(text[start - 1] ?? '')) start--
       if (text[start - 1] === '#') start--

@@ -1,8 +1,8 @@
 // Decides what an edit does to the result: patch the running page, or run the dot again, and when.
 // It knows nothing about where dots are kept, see session.ts for that.
-import { run, warmUp } from './background'
 import type { Dot, Field } from './dot'
-import { isModule, parses } from './module'
+import { guardLoops } from './loops'
+import { isModule, parses, parsesModule } from './module'
 import { createPreview, type PreviewOptions } from './preview'
 
 /** Running the dot's script again resets its state, so wait for a short pause. */
@@ -17,7 +17,6 @@ const EFFECTS = /\b(alert|confirm|prompt|print|fetch|open)\b/
 const HALF_TYPED = /<[a-z!/][^<>]*(<|$)/i
 /** HTML that needs a new page to work, or whose changes inside patching does not see. */
 const NEEDS_RUN = /<(script|template)/i
-/** Dots without loops skip the guard, and with it the wait for the worker. */
 const HAS_LOOP = /\b(for|while)\b/
 
 /**
@@ -26,11 +25,7 @@ const HAS_LOOP = /\b(for|while)\b/
  */
 const [REPLAY_DELAY, REPLAY_RUN_DELAY] = [250, 500]
 
-export type Parsing = { isGood: (js: string) => Promise<boolean>; isModule: (js: string) => Promise<boolean> }
-
 export type RunnerOptions = PreviewOptions & {
-  /** In place of `new Function`, which is quicker, but forbidden on some pages. */
-  parsing?: Parsing
   /** What runs now, with the loop guard in it. */
   onRender?: (dot: Dot) => void
   /** What was patched into the running page. */
@@ -38,7 +33,7 @@ export type RunnerOptions = PreviewOptions & {
 }
 
 /** `dot` is read whenever it is needed. Change it, and then say what has changed with `edited`. */
-export function createRunner(host: HTMLElement, dot: Readonly<Dot>, { onRender, onUpdate, parsing, ...options }: RunnerOptions = {}) {
+export function createRunner(host: HTMLElement, dot: Readonly<Dot>, { onRender, onUpdate, ...options }: RunnerOptions = {}) {
   /** What the editors and the result show. Another one than `dot` only in a replay. */
   let shown: Dot = dot
   /**
@@ -54,35 +49,42 @@ export function createRunner(host: HTMLElement, dot: Readonly<Dot>, { onRender, 
   let htmlEdited = false
   /** Whether the page shown has run scripts of its HTML. Taking them out does not undo what they did. */
   let scripted = false
-  let renders = 0
-  /** Runs that wait for the worker. */
-  let starting = 0
+  /** The last module that the loop guard would break. Only `runs` can tell, because the browser takes a moment to parse a module. */
+  let unguarded: string | undefined
+
+  /** With the loop guard in it. Not if that breaks the code: the browser knows more of the language than loops.ts. */
+  const guard = (js: string) => {
+    if (!HAS_LOOP.test(js) || js === unguarded) return js
+    const guarded = guardLoops(js)
+    return parses(guarded) || !parses(js) ? guarded : js
+  }
 
   /** `quiet`: what to show in place of code that acts on the outside world. */
-  const render = async (quiet?: Partial<Dot>) => {
+  const render = (quiet?: Partial<Dot>) => {
     renderTimer = 0
-    const turn = ++renders
-    starting++
-    const written = quiet?.js ?? shown.js
-    const js = HAS_LOOP.test(written) ? await run('guardLoops', written).catch(() => written) : written
-    const module = await parsing?.isModule(js)
-    starting--
-    if (turn !== renders || signal?.aborted) return
+    if (signal?.aborted) return
     const page = { ...shown, ...quiet }
+    const js = guard(page.js)
     scripted = NEEDS_RUN.test(page.html)
-    preview.render({ ...page, js }, page.js, module)
+    preview.render({ ...page, js }, page.js)
     onRender?.({ ...page, js })
   }
   /** Whether it is more than half-typed. */
-  const runs = async (js: string) => (parsing ? parsing.isGood(js) : parses(js) || (isModule(js) && (await run('parsesModule', js).catch(() => {}))))
+  const runs = async (js: string) => {
+    if (parses(js)) return true
+    if (!isModule(js)) return false
+    const [good, guarded] = await Promise.all([parsesModule(js), !HAS_LOOP.test(js) || parsesModule(guardLoops(js))])
+    if (good && !guarded) unguarded = js
+    return good
+  }
   const queueRender = (delay = RENDER_DELAY) => {
     clearTimeout(renderTimer)
     preview.prepare()
     const timer = (renderTimer = window.setTimeout(async () => {
       const good = await runs(dot.js)
       if (timer !== renderTimer) return // Edited in the meantime.
-      if (good) void render()
-      else renderTimer = window.setTimeout(() => render(), BROKEN_DELAY)
+      if (good) render()
+      else renderTimer = window.setTimeout(render, BROKEN_DELAY)
     }, delay))
   }
   /** HTML and CSS edits go straight into the running page. Its script runs again after a pause. */
@@ -119,7 +121,7 @@ export function createRunner(host: HTMLElement, dot: Readonly<Dot>, { onRender, 
     replay.owed ||= acts
     if (!acts || replay.reset) {
       replay.ran = now
-      void render(acts ? { js: '', html: inHtml ? shown.html.replace(/<script[^]*?(<\/script>|$)/gi, '') : shown.html } : undefined)
+      render(acts ? { js: '', html: inHtml ? shown.html.replace(/<script[^]*?(<\/script>|$)/gi, '') : shown.html } : undefined)
     }
     replay.stale = replay.reset = false
   }
@@ -128,8 +130,10 @@ export function createRunner(host: HTMLElement, dot: Readonly<Dot>, { onRender, 
     replayTimer = window.setTimeout(follow, Math.max(0, at - performance.now()))
   }
 
-  void render()
-  setTimeout(warmUp, 500)
+  render()
+  // The first time nothing waits for the answer. In the rare case that the guard broke a module, it runs again without.
+  const { js } = dot
+  if (HAS_LOOP.test(js) && isModule(js)) void runs(js).then(() => { if (js === unguarded && js === dot.js && !replay && !renderTimer) queueRender(0) })
 
   return {
     live: preview.live,
@@ -146,7 +150,7 @@ export function createRunner(host: HTMLElement, dot: Readonly<Dot>, { onRender, 
     /** From here on `show` changes what is seen, and `dot` stays. What acts on the outside world does not run. */
     startReplay() {
       clearTimeout(renderTimer)
-      renders++ // Not what is under way either.
+      renderTimer = 0 // Not what is under way either.
       if (updateFrame) cancelAnimationFrame(updateFrame)
       updateFrame = 0
       shown = { ...dot }
@@ -182,7 +186,7 @@ export function createRunner(host: HTMLElement, dot: Readonly<Dot>, { onRender, 
       updateFrame ||= requestAnimationFrame(update)
     },
     /** Whether the last edit is still on its way into the page. */
-    busy: () => !!(renderTimer || updateFrame || starting) || preview.isLoading(),
+    busy: () => !!(renderTimer || updateFrame) || preview.isLoading(),
   }
 }
 export type Runner = ReturnType<typeof createRunner>

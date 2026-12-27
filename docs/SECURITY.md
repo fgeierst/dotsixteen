@@ -27,7 +27,7 @@ A dot may do what any web page may: load from and send to anywhere. It does not 
 2. **What a dot says can be anything.** Look at `source` to see which frame a message is from, not at `origin`, which is always `null`. Turn its values into the type you expect. Do not decide anything about the login or the storage by them, and do not take the answer of `check()` for a proof.
 3. **Text of a dot never becomes HTML of the app.** That is its title, its code, its errors, and what comes from an account. Use `textContent` or `element()`. Only the editor writes HTML, for the colors, and escapes all text (`paint` in `packages/dot/src/editor/editor.ts`).
 4. **Links, files and records are checked** when they are read: anyone can write them. See `packages/dot/src/codec.ts`, and `fromRecord` in `apps/dotsixteen/src/core/at.ts`, which also limits their size. Links have no such limit when they are unpacked.
-5. **Nothing that a dot starts may freeze the app.** Loops in its JS are guarded (`packages/dot/src/loops.ts`), because the iframe can share our process. Loops in scripts of the HTML are not.
+5. **A dot should not freeze the app.** Loops in its JS are guarded (`packages/dot/src/loops.ts`), because the iframe can share our process. That is against accidents: scripts in the HTML have no guard, and whoever wants to can get around it.
 
 `test/app.test.mjs` checks the first one: “a dot cannot reach the app”.
 

@@ -1,42 +1,14 @@
 # Packing the steps of a dot
 
-**Status: built.** Written in December 2026.
-
 A link held a dot, but not how it came about, so nobody else could [replay](REPLAY.md) it. The steps were too large for that: about 12,000 characters for a session of 1,500 steps, when some apps cut links off after 8,000.
-`packages/dot/src/steps.ts` packs them into about 1,700.
+`packages/dot/src/steps.ts` packs them into about 1,700, 7 times smaller than deflate. How that was measured: [r0018](research/r0018-steps.md).
 
 ```ts
 const steps = encodeSteps(history.steps())        // text for a link or a record
 const { done, undone } = decodeSteps({ steps, texts })  // the same steps again
 ```
 
-## How small
-
-Ten simulated sessions, with 1,256 to 1,709 steps each for about 5 kB of code. Characters in a link, all ten added up:
-
-| | Characters | |
-|:--|--:|:--|
-| As `localStorage` has them, JSON | 375,244 | not packed for a link |
-| JSON, deflate | 120,208 | what links use for the code |
-| JSON, Brotli 11 | 97,337 | |
-| Only what git would keep, deflate | 84,201 | see below |
-| **`steps.ts`** | **16,854** | 7 times smaller than deflate, about 7 bits for a step |
-
-The code of these dots takes 26,774 characters, so with its steps a link gets about 60% longer.
-10,000 steps, the most that undo keeps, took 10,673 characters.
-
-**The sessions are made up:** `bench/steps/sessions.mjs` writes real code with the real keys and undo history of the editor, with typos, pauses, suggestions, pastes and changed numbers, as often as we guessed. Real people will differ. The model was tuned with other sessions than these, but by the same simulator.
-
-## How fast
-
-Unpacking gives the list that `history.steps()` gives. **So playing and turning the knob cost the same as before**: nothing is unpacked on the way. It happens once, before the first step:
-
-| CPU 4x slower | Pack | Unpack |
-|:--|--:|--:|
-| A session of 1,500 steps | 0.1 s | 0.1 s |
-| 10,000 steps | 0.6 s | 0.7 s |
-
-That is too long for the main thread, so it runs in `worker.ts`. One 200,000-character deletion, near the limit, takes about 0.45 s at full speed.
+Unpacking gives the list that `history.steps()` gives, so playing and turning the knob cost the same as before. It happens once, before the first step, in `worker.ts`: 10,000 steps take 0.7 s with the CPU slowed down 4x.
 
 ## How it works
 
@@ -72,7 +44,7 @@ If its replay is shared, the record of a dot has the steps too, as `steps` in `l
 
 ## Sharing replays
 
-**Each dot remembers whether its replay is shared, and it is off at first**, because the steps show what was deleted. The play key and undo work either way; this is only about links and records.
+**Each dot remembers whether its replay is shared, and it is off at first**, because the steps show what was deleted, see [d0052](decisions/d0052-share-replay.md). The play key and undo work either way; this is only about links and records.
 
 - **The switch** is in what follows on Copy link, because that is where one shares. It says who can watch: whoever gets the link, or with an account, everyone. Turning it copies the link again. The search has it too, as **Share replay** and **Stop sharing replay**.
 - **The record says it too:** it has `steps`, or not. So all devices of an account agree, without a setting of their own. If a dot is shared but there are no steps that fit, `steps` is empty.
@@ -84,9 +56,3 @@ If its replay is shared, the record of a dot has the steps too, as `steps` in `l
 
 It is in `sharing.ts`, and kept in `localStorage` under `replays`.
 
-## Try it
-
-```sh
-node bench/steps/run.mjs            # the sessions it was tuned with
-node bench/steps/run.mjs --holdout  # those above
-```

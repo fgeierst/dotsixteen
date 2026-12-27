@@ -16,11 +16,11 @@ const SPARE = `<script>addEventListener('message',e=>{if(e.source===parent){docu
 /** The script comes last in the body, wherever half-typed HTML puts that. */
 const buildBody = (html: string, script = '', type = '') => `<body>${html}\n<script${type}>${script}</script></body>`
 
-export function buildDocument({ title, html, css, js }: Dot, id: number, top = 0, lang = 'en', module = isModule(js), before = ''): string {
+export function buildDocument({ title, html, css, js }: Dot, id: number, top = 0, lang = 'en', before = ''): string {
   const style = css.replace(/<\/(style)/gi, '<\\/$1')
   // Errors are found by the name, see errors.ts.
   const script = `//# sourceURL=dot.js\n${js}`.replace(/<\/(script)/gi, '<\\/$1').replaceAll('<!--', '\\x3C!--') // `\\!` is an error in /…/u.
-  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title.replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</title><style>${style}</style><script>${before}(${bridge})(${id},${top},${patch})</script></head>${buildBody(html, script, module ? ' type="module"' : '')}</html>`
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title.replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</title><style>${style}</style><script>${before}(${bridge})(${id},${top},${patch})</script></head>${buildBody(html, script, isModule(js) ? ' type="module"' : '')}</html>`
 }
 
 /** `id` is when it began to load. For errors.ts: the JS as it was written, what runs, `page` if it was loaded and not written, how far down it is scrolled, its background, and the first error, with where it happened. */
@@ -134,12 +134,12 @@ export function createPreview(host: HTMLElement, onStale: () => void, { lang, fr
     runTime: () => runTime,
     /** Whether a newer page is on its way. */
     isLoading: () => !!next,
-    render(dot: Dot, js = dot.js, module?: boolean) {
+    render(dot: Dot, js = dot.js) {
       clearTimeout(timer)
       next?.el.remove()
       started = performance.now()
       const scroll = live?.scroll || 0
-      const page = buildDocument(dot, started, scroll, lang, module, before)
+      const page = buildDocument(dot, started, scroll, lang, before)
       const waiting = spare?.ready && spare.el
       if (waiting) {
         spare = null

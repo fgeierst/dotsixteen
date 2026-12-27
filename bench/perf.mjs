@@ -32,14 +32,15 @@ const METRICS = {
 const LATER = {
   account: 12_000,
   at: 1_800,
-  complete: 30_000,
+  complete: 14_000,
   follow: 1_200,
   format: 25_300,
-  list: 10_000,
+  list: 8_100,
   palette: 34_200,
   sharing: 900,
-  types: 65_000,
-  worker: 40_000,
+  types: 72_500,
+  'types-rare': 22_100,
+  worker: 4_200,
 }
 const laterMetric = (name) => `${name} bytes (gz)`
 for (const [name, budget] of Object.entries(LATER)) METRICS[laterMetric(name)] = { importance: 'important', budget }
