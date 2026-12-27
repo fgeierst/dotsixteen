@@ -1,7 +1,7 @@
 # The account, on AT Protocol
 
 Whoever logs in keeps all dots in an AT Protocol account of their own, the kind Bluesky uses. The dots are then on every device, a link to one has about 120 characters however long the code is, and we still run no server.
-Without a login nothing changes: dots are in this browser, and in links that hold the code.
+Without a login nothing changes: dots are in this browser, and in links that hold the code. Why: [d0044](decisions/d0044-account.md).
 
 **Records are public.** So logging in makes all dots public, and the login says that before anything is sent. There are no private dots in an account; whoever needs one logs out.
 **Their history is only public if one asks for it**, as it shows what was deleted. Each dot has a switch for that, see [sharing replays](STEPS.md#sharing-replays).
@@ -56,18 +56,7 @@ Each write names the version it replaces, so nothing that is newer gets overwrit
 
 `steps` is the history, [packed](STEPS.md), and may be missing, as in older records.
 
-We looked for one to reuse, in December 2026:
-
-| Lexicon | Shape | Fit |
-|:--|:--|:--|
-| [`org.tangled.snippet.string`](https://tangled.org/tangled.org/core/blob/master/lexicons/org/tangled/snippet/string.json), Tangled's gists | One file, as a blob of up to 1 MB | Poor: three files do not validate |
-| `sh.tangled.string` | One file, as text | Tangled's older version, hardly written any more |
-| [`li.plonk.paste`](https://tangled.org/oppi.li/plonkli/blob/main/src/lexicons/lexicons.ts) | One text of up to 64 kB | Poor |
-| `in.atmob.paste.bundle` | Title and several files | Good shape, about 5 users |
-| `dev.svelte.playground` | `name`, `files: [{ name, contents }]`, `forkedFrom`, dates | Closest, but it holds Svelte projects |
-
-The last two shapes are read from public records, found with [UFOs](https://ufos-api.microcosm.blue), not from their schemas.
-Dots stored as `dev.svelte.playground` would be broken entries in Svelte's app, and its schema can change without us.
+Others that we looked at: [r0007](research/r0007-lexicon.md).
 
 ## The name
 

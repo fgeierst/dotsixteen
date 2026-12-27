@@ -1,5 +1,5 @@
 // Dot <-> URL. Native deflate and base64url: nothing to download, and faster than
-// the WASM and JS alternatives we measured (docs/PERFORMANCE.md).
+// the WASM and JS alternatives we measured (docs/research/r0003-codec.md).
 import type { Dot } from './dot'
 
 const VERSION = '1'

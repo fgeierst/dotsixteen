@@ -104,19 +104,19 @@ Measured in version 0.24.0, and the palette again with the pictures of 0.28.0. T
 
 | Question | Compared | Outcome |
 |:--|:--|:--|
-| UI framework | None, Solid, Svelte | None: 9 kB less than Solid, and an earlier first paint, see [why](docs/PERFORMANCE.md#ui-framework-none) |
-| Editor | Plain `<textarea>`, MicroLighter, CodeJar, prism-code-editor, CodeMirror 6, Ace, Monaco | Our own, on MicroLighter's tokenizer: 9 kB against 161 kB for CodeMirror and 710 kB for Monaco, and faster per key |
+| UI framework | None, Solid, Svelte | None: 9 kB less than Solid, and an earlier first paint, see [why](docs/research/r0004-framework.md) |
+| Editor | Plain `<textarea>`, MicroLighter, CodeJar, prism-code-editor, CodeMirror 6, Ace, Monaco | [Our own](docs/research/r0001-editors.md), on MicroLighter's tokenizer: 9 kB against 161 kB for CodeMirror and 710 kB for Monaco, and faster per key |
 | Painting colors | CSS custom highlights, spans | Spans: 14 ms per key instead of 24 |
 | Undo | The browser's own, ours | Ours: scripted native edits took 3.5 s on 2,000 lines |
-| WebAssembly | Brotli in WASM, fflate, lz-string, native deflate | Native: Brotli's links are 6 to 15% shorter, but it costs a 563 kB download |
+| WebAssembly | Brotli in WASM, fflate, lz-string, native deflate | [Native](docs/research/r0003-codec.md): Brotli's links are 6 to 15% shorter, but it costs a 563 kB download |
 | Better suggestions | A table of names, the HTML and CSS language servers | The table, made from the servers' own data: 9 kB instead of 274 |
-| Types in JS | TypeScript 6 and 7, `@tsrs/wasm`, Tern, our own | Our own, with TypeScript's types packed into a table: 63 kB instead of 13.6 MB, and it nearly always lists the same, see [the research](docs/LANGUAGE-SERVERS.md#types-in-js) |
-| Formatting code | js-beautify, Prettier, oxfmt in WASM | js-beautify: 24 kB instead of 225 or 1,418, and it also takes half-typed code, see [why](docs/PERFORMANCE.md#formatting-js-beautify) |
+| Types in JS | TypeScript 6 and 7, `@tsrs/wasm`, Tern, our own | Our own, with TypeScript's types packed into a table: 63 kB instead of 13.6 MB, and it nearly always lists the same, see [the research](docs/research/r0008-servers.md#types-in-js) |
+| Formatting code | js-beautify, Prettier, oxfmt in WASM | js-beautify: 24 kB instead of 225 or 1,418, and it also takes half-typed code, see [why](docs/research/r0012-formatters.md) |
 | Web worker | On and off the main thread | Worker: 1 to 3 ms blocked instead of 8 to 65 |
-| A custom interface font | Excalifont as a file, inlined, none | None: it delayed first paint by 30 to 40 ms |
-| Updating the result | New iframe, spare iframe, `innerHTML`, patching in place | Patching for HTML and CSS, a spare iframe for JS: 3 to 10 times faster, see [how](docs/PERFORMANCE.md#from-key-press-to-result) |
+| A custom interface font | Excalifont as a file, inlined, none | [None](docs/research/r0002-font.md): it delayed first paint by 30 to 40 ms |
+| Updating the result | New iframe, spare iframe, `innerHTML`, patching in place | Patching for HTML and CSS, a spare iframe for JS: 3 to 10 times faster, see [how](docs/research/r0005-result.md) |
 
-All numbers, methods and caveats: [docs/PERFORMANCE.md](docs/PERFORMANCE.md). Speed budgets, modeled on [Zed's](https://github.com/zed-industries/zed/tree/main/tooling/perf), are checked by `npm run perf`.
+All numbers, methods and caveats, and why things are as they are: [decisions and research](docs/README.md). Speed budgets, modeled on [Zed's](https://github.com/zed-industries/zed/tree/main/tooling/perf), are checked by `npm run perf`.
 
 ## Run it
 
@@ -128,10 +128,9 @@ npm test         # in Chromium
 npm run fuzz     # only the fuzz tests, see below
 npm run perf     # check the performance budgets
 npm run inp      # measure how soon each interaction shows
-npm run deploy   # build and upload to Cloudflare
 ```
 
-`dist/` works on any static host at the root of a domain.
+`dist/` works on any static host at the root of a domain. A push to `main` puts it online: Cloudflare builds and deploys it.
 
 ## Versions
 
@@ -191,7 +190,7 @@ It takes the part after `#` of any dot link.
 | `packages/dot/src/types` | What an object in the JS has, for the suggestions. Its table of the browser's types is made by `packages/dot/build/types.ts` |
 | `apps/dotsixteen/src/core/palette.ts` | The dots and the search; `commands.ts` opens them |
 | `apps/dotsixteen/src/core/copied.ts` | What follows on Copy link |
-| `apps/dotsixteen/src/core/picture.ts` | The pictures of the dots: runs their scripts, stops them, and finds the part to show. The same could make images for social cards, see [the idea](docs/SOCIAL-CARDS.md) |
+| `apps/dotsixteen/src/core/picture.ts` | The pictures of the dots: runs their scripts, stops them, and finds the part to show. The same could make images for social cards, see [the idea](docs/research/r0024-social.md) |
 | `apps/dotsixteen/src/core/qr.ts` | The link as a QR code, on Copy link |
 | `apps/dotsixteen/src/core/session.ts` | Saving, copies, and moving between dots |
 | `packages/dot/src/preview.ts` | The sandboxed result: double buffered, with a spare frame |
@@ -249,7 +248,7 @@ A failure prints the smallest case it found and the command that replays it (`SE
 - **Recent dots:** the last 50 dots edited in this browser are kept, each with its undo steps and where the cursor was. Undo goes back 10,000 steps. When storage is full, the undo steps of the oldest dots go first, and then the dots. The link stays the real copy. New versions keep reading what older ones stored.
 - **Dots in an account** are public, and links to them need the server of that account. A dot can have up to 1 MB of code there, not compressed. See [how the account works](docs/ATPROTO.md).
 - **HTML edits** show at once, but new elements only react after the script has run again, 150 ms later. That resets the dot's state; dots without scripts keep it.
-- **Pictures of dots** are their HTML and CSS, rendered small, without scripts. A dot that a script makes shows its code instead.
+- **Pictures of dots** show them after their first 1.5 seconds. They cannot load data, so a dot that does shows how it looks without it.
 - **Open result in a new tab** shows only the result, full page, and follows your edits. It needs the editor open in the same browser: its link holds no code, so it cannot be used to show others a full-page fake under this domain. Share dots with Copy link. While that tab is open the dot runs in both, so `alert` and `fetch` happen twice. Opening another dot in the editor leaves it at its last result.
 - **Offline**, dots that load something from elsewhere, such as a library from a CDN, go without it. Links to a dot in someone's account cannot be opened, unless it is your own and in this browser.
 - **Forks** are separate dots: Fork keeps the original in the recent dots, and Back returns to it. A fork begins its own undo steps. The last number in the title counts up, and a title without one gets a 2.
@@ -270,7 +269,7 @@ A failure prints the smallest case it found and the command that replays it (`SE
 - **Numbers and colors** in the code are underlined. Click one, and it is on a knob at the end of its line: drag that to the right or up, with Shift ten times as fast. Alt ↑ and ↓ do the same for the one at the cursor. In CSS, a color like `#abc` goes around the color wheel, or gets lighter and darker if it is gray. Its knob has a ring of dots with the colors to come. One like `pink` becomes the next named color, in the order of the wheel. A whole turn is one step to undo, and so are several of the same value with less than a second between them.
 - **Values with options**, such as `flex` in `display: flex` or `email` in `type="email"`, have a thinner line. A click, or Alt ↑ or ↓ at the cursor, lists the options; the arrow keys try them out in the result, and Escape takes that back. Only where the value is that one word: not in shorthands such as `border: 1px solid`.
 - **Errors** of the dot are in the heading of their language, 500 ms after the last key, and the number of the line is marked. Only the first one, as the others often follow from it. A click goes there and shows the whole message. It goes as soon as its line is edited. Errors in scripts of the HTML have no line number.
-- **The result** reaches the edges of the window. Shown alone, it has the page to itself. The browser's own bars, where they take a color from the page, get the background color of the dot.
+- **The result** reaches the edges of the window. Shown alone, it has the page to itself. The browser's own bars, where they take a color from the page, get the color of the app.
 - **A link** from someone else opens on its result. At its bottom are only the logo, which opens the dots, and “View source” beside it, which brings the code. If its replay is shared, there is also “Replay”. With your own dots there is no logo, and “Replay” is there as soon as there is something to replay. What you change is your own copy. Your own dots open on the code, with the cursor where you left it.
 - **Format code**, in the search, tidies up HTML, CSS and JS, as one step to undo. Ctrl S (⌘ S on a Mac) does it at once; dots save themselves, so the key is free. Only indentation, spaces and line breaks change; quotes, semicolons and long lines stay as you wrote them. In HTML, a line break between two elements can show as a gap if CSS puts them side by side.
 - **Copy link** copies at once. What follows has a switch, “Share replay”: with it the undo steps of this dot go along, and others can replay it. **They also show what you deleted**, so it is off at first. Each dot remembers it. The first edit of someone else's dot begins steps of one's own. More in [docs/STEPS.md](docs/STEPS.md). It then shows the link as a QR code, up to about 2,000 characters (60 to 100 lines of code), and offers other ways to share: another app, the result in a new tab, an HTML file, or Markdown.
@@ -282,7 +281,7 @@ A failure prints the smallest case it found and the command that replays it (`SE
 
 ## Dots and search
 
-The logo, or Ctrl K (⌘ K on a Mac), opens the dots over the code, and in a tall window over the result too. The page behind them stays as it is, and so does the line with the controls. The arrow, Escape, Ctrl K or a click outside lead back.
+The logo, or Ctrl K (⌘ K on a Mac), opens the dots over the code, and in a tall window over the result too. The page behind them stays as it is, and so does the line with the controls. The cross in place of the logo, Escape, Ctrl K or a click outside lead back.
 Each dot is a row with its picture, its title, when it was last edited and its lines of code (HTML, CSS and JS, without blank lines), the same before a search as in its results. The one that is open says so.
 Above them are New dot, a link that looks up the word at the cursor on [MDN](https://developer.mozilla.org) in a new tab, and the three commands used last.
 Delete, below its title, deletes a dot, and Undo in its place brings it back, with its undo steps, until the dots are closed. Deleting the dot that is open leads to a new one; Back returns to it, because its link is still in the history of the tab.

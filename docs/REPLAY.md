@@ -1,10 +1,8 @@
 # Replay a session from the time knob
 
-**Status: built.** Designed and built in December 2026. This records what it does, and why.
-
 The play key next to the time knob types the dot again from its first step, in the code and in the result, while the knob turns by itself.
 
-The steps were already there: undo keeps them for each dot, across all three editors, and they survive a reload. What was missing is a way to run through them without touching the saved dot, and room for longer sessions.
+Why a key of its own: [d0033](decisions/d0033-replay.md). The steps were already there: undo keeps them for each dot, across all three editors, and they survive a reload. What was missing is a way to run through them without touching the saved dot, and room for longer sessions.
 
 ## What it looks like
 
@@ -16,15 +14,6 @@ The steps were already there: undo keeps them for each dot, across all three edi
 - **The knob** turns by itself, which shows that the two belong together. It turns evenly for the whole replay, however long the single steps are, and takes 0.9 s to get up to speed and to come to rest, also for a pause. It is an animation of the browser, so it stays smooth while the page is busy.
 - **The display** shows `replay` and the step, in the dots that turning the knob already uses. They stay until the replay is over.
 - **In windows below 22rem** the key only shows during a replay: at 320 pixels it would leave the title about 6 letters. The search has the command "Replay" at every size.
-
-### Why a key of its own
-
-| Option | For | Against |
-|:--|:--|:--|
-| **A key next to the knob** | Seen at once, one tap, a real button for keyboard and voice | Takes 36 pixels from the display, so the lines of code are hidden a little sooner |
-| A click on the knob plays | No new control | A click undoes one step today. On a phone that is the easiest undo there is |
-| A key in the display, while the knob turns | Takes no room | Gone after 0.9 s, and hard to find or reach by keyboard |
-| Give the knob a spin, and it runs on | Fun | Nobody would find it, and it needs another way for keyboards anyway |
 
 ## How it behaves
 
@@ -79,21 +68,7 @@ Beyond that, the dots that were not edited for longest lose their steps first. W
 
 IndexedDB has more room, but writes later. Steps are saved when the page closes, and a write that begins then may never finish.
 
-## Why not just call redo on a timer
-
-We tried that before building this, with a dot of 59 steps:
-
-| Finding | What it means |
-|:--|:--|
-| One step every 40 ms: the script did not run once until the end. Every 100 ms or slower: 23 times | The pause before a script runs starts again with each edit, so the speed would decide what the result shows |
-| A dot with one `alert` opened it 12 times | A replay must not repeat what acts on the outside world |
-| One step every 400 ms: the link was saved 59 times | A replay would write old versions over the dot |
-| Reloading in the middle: the text was safe, but **all steps were gone** | The saved steps belonged to another text than the link, so they were dropped |
-| All 59 steps were announced | Too much for a screen reader |
-
-One step took about 1 ms at full CPU speed, so speed is not a problem.
-
-**Not fixed:** the steps also get lost without a replay, if you undo and reload before the save, within 300 ms. A replay avoids it by design.
+**Not fixed:** the steps get lost if you undo and reload before the save, within 300 ms. A replay avoids it by design.
 
 ## How it works
 
@@ -125,13 +100,7 @@ Preview tabs follow the replay, because they are sent what the result shows. Tha
 
 **Size.** The key has to be in the page from the start: what loads later must not move anything. The rest loads later. The start grew by 1.1 kB (3%), for the key and what the session and the history have to know. So its limit in `bench/perf.mjs` went up by as much. The other measurements show no difference beyond the noise.
 
-### View transitions
-
-They are used for the two jumps, where all of the code changes at once: it is wiped away from its end when a replay starts, and comes back the same way on Escape. Not for the steps:
-
-- A transition shows a picture of the page while it runs, and a new one cuts off the one before. With a step every 250 ms, and letters in between, the code would never be seen typing.
-- The result is an iframe, so from outside it is one picture. Inside, a transition would freeze the dot's own animations, and cut off transitions that the dot starts itself.
-- Transitions of a single element, which would leave the rest of the page alone, are not in Baseline yet.
+View transitions are used for the two jumps, at the start and on Escape, but [not for the steps](research/r0015-replay-timer.md#view-transitions).
 
 ## Accessibility
 
@@ -149,6 +118,5 @@ They are used for the two jumps, where all of the code changes at once: it is wi
 
 ## Open questions
 
-1. **Should a replay be shareable?** Answered: yes, if one turns it on for that dot. Links then bring the steps, but do not start a replay by themselves, see [STEPS.md](STEPS.md).
-2. **Should undo store times from now on?** They cannot be added later for old sessions. Suggestion: no, as long as an even speed looks good.
-3. **Is 60 s the right limit?** Only trying it will tell. Dragging the knob already is the way to skip ahead.
+1. **Should undo store times from now on?** They cannot be added later for old sessions. Suggestion: no, as long as an even speed looks good.
+2. **Is 60 s the right limit?** Only trying it will tell. Dragging the knob already is the way to skip ahead.

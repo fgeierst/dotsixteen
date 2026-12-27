@@ -1,6 +1,10 @@
-# Research: language servers for better suggestions
+# r0008 feat(editor): language servers and types for better suggestions
 
-**Status: step 1 is built, and types in JS (step 3) with an engine of our own. Step 2 is not.** This records what we found in December 2026: what language servers would add to the editor, what they cost, and how Monaco and Zed use them.
+- **Status:** Steps 1 and 3 are built, step 2 is not
+- **Date:** 2026-12-24
+- **Decisions:** [d0023](../decisions/d0023-name-table.md), [d0025](../decisions/d0025-ts7.md), [d0027](../decisions/d0027-types.md)
+
+What would language servers add to the editor, what do they cost, and how do Monaco and Zed use them?
 
 ## Recommendation
 
@@ -59,6 +63,8 @@ Is the expected name among the first eight suggestions?
 | `querySelector("#st` | `stage`, an id in the HTML | yes | yes | no |
 | **Of 17** | | **8** | **17** | **14** |
 
+By language, of 4 in HTML, 6 in CSS and 7 in JS: 2, 2 and 4 before the table, 4, 6 and 7 with it, and 4, 5 and 5 with the servers.
+
 The cases are few, chosen by hand, and guided the work on step 1, so read them as examples, not as a score. TypeScript 6 and 7 were right in the same JS cases.
 
 ## Performance
@@ -92,7 +98,7 @@ For TypeScript 7 a warm-up does not make up for the download.
 
 ### How it was measured
 
-`bench/language-servers` has the prototype; [PERFORMANCE.md](PERFORMANCE.md#language-servers-only-their-data) says how to run it. The warm-up was a one-off test with the same prototype, and is not in it.
+`bench/language-servers` has the prototype; run it with `npm run build`, then `cd bench/language-servers && npm install && npm run bench`. Compressing the WebAssembly takes two minutes, once. The warm-up was a one-off test with the same prototype, and is not in it.
 
 Chromium, workers outside the app. First suggestions use a simulated 9 Mbit/s, 60 ms connection, Brotli at its highest level, and a CPU at full speed (medians of 5, or 3 for TypeScript 7).
 Latency was taken on the main thread, because the CPU slowdown does not reach workers (median of 12). Memory is the growth of the page's process, worker included (median of 3).
@@ -116,6 +122,7 @@ TypeScript 7 was in the app for a day, as a setting with a 14 MB download and ab
 - **Knows:** in five small programs that were only scored against while the engine was written, TypeScript 7 knows the type before 132 of 168 dots. In 122 of them our list is the same. Of the 36 it does not know, ours finds 25, for example because it looks at how a function is called.
 - **On three programs written after the engine:** it knows 130 of 130, 129 with the same list, and is wrong at 2 of 142 dots.
 - **The two that are cut down** are our own experiments, which we stopped early: only what completion needs, with fewer of the browser's types. The numbers are what they had reached, not what is possible. Both were already larger than our own engine.
+- **The startup stays the same:** 82 rounds of `bench/perf.mjs` found no difference.
 - **In the app** the engine adds only 2.5 MB of memory, after a garbage collection: the worker and the parser are there anyway.
 - Memory was measured in different ways: our own, TypeScript 6 and TypeScript 7 as growth of the page's process, the cut-down TypeScript 7 as its WebAssembly memory alone, Tern and tsrs as memory in use.
 

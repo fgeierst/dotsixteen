@@ -1,6 +1,10 @@
-# Images for social cards
+# r0024 feat(share): images for social cards
 
-**Status: an idea, not built.** Written in December 2026. There is a prototype of the images in [`bench/cards`](../bench/cards), and nothing in the app. What is said here about AT Protocol and about other sites has not been tried.
+- **Status:** Prototype in `bench/cards`, nothing in the app
+- **Date:** 2026-12-27
+- **Decisions:** [d0058](../decisions/d0058-cards.md)
+
+What is said here about AT Protocol and about other sites has not been tried.
 
 A link to a dot that someone posts should show what the dot looks like. **The plan:** the browser of the author makes the image, their account keeps it, and a small Worker hands it to the sites that ask.
 
@@ -22,7 +26,7 @@ draws the dot             the record of the dot     record, returns
 ```
 
 1. On Copy link, if the dot is in an account and has changed since its last image, the app runs it out of sight, as `picture.ts` does for the list: 1.5 seconds on a clock of our own, then it stands still and tells which part matters.
-2. The page of the dot copies itself into an SVG and draws that on a canvas, see [`snapshot.mjs`](../bench/cards/snapshot.mjs). The app gets an image of 1200 × 630 pixels.
+2. The page of the dot copies itself into an SVG and draws that on a canvas, see [`snapshot.mjs`](../../bench/cards/snapshot.mjs). The app gets an image of 1200 × 630 pixels.
 3. The app uploads it with `com.atproto.repo.uploadBlob`, and refers to it in the record of the dot. Servers clean up images that no record refers to.
 4. The link that is copied has an address that a server can see, such as `/at/<account>/<key>`. The Worker looks up the record there, and returns a page with `og:title` and `og:image`, which leads people on to `#at=…`.
 
@@ -49,7 +53,7 @@ It makes a card of each of 30 test dots in two ways, with the same moment and th
 FONT=<any .woff2> node bench/cards/run.mjs <folder for the images>
 ```
 
-![Six dots as cards, each as a screenshot and as a snapshot. The button, WebGL and the clock look the same. In the snapshot the photo is missing, the web font is replaced, and the glass effect has a darker shadow](social-cards.png)
+![Six dots as cards, each as a screenshot and as a snapshot. The button, WebGL and the clock look the same. In the snapshot the photo is missing, the web font is replaced, and the glass effect has a darker shadow](social/social-cards.png)
 
 | | Screenshot by a server | Snapshot by the author |
 |:--|:--|:--|

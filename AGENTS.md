@@ -17,3 +17,8 @@ Every merge into `main` is a version. Raise it only then, not on a branch, so th
 3. `git push origin HEAD:main`, and then `git push origin <tag>`. Cloud sessions may push no tags (403). The commit is enough then; say so to the user.
 
 If the push to `main` is refused, it has moved on: take the version back with `git tag -d <tag>` and `git reset --hard HEAD~1`, and start again at 1. If a pull request was merged on GitHub, do step 2 and 3 on `main` after it.
+
+## Decisions and research
+
+Before you change how something works, look in [docs/README.md](docs/README.md) for why it is like that, and for what was already tried.
+When the user decides between real alternatives, or you measure or research something worth keeping, write it down there as `d0001` or `r0001`, in the same branch. An idea that the user has not answered is not a decision.

@@ -41,7 +41,7 @@ const OBSOLETE = /^(rb|param|fencedframe|selectedcontent|align|alink|archive|axi
 /**
  * The names and values of HTML and CSS that no browser API lists, as `virtual:names`.
  * From the data of VS Code's language services, without their code and descriptions:
- * 9 kB instead of 274. See docs/PERFORMANCE.md.
+ * 9 kB instead of 274. See docs/research/r0008-servers.md.
  */
 const names = (): Plugin => ({
   name: 'names',

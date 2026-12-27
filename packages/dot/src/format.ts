@@ -1,5 +1,5 @@
 // Tidies up code: indentation, spaces and line breaks. Quotes, semicolons and long lines stay as they were
-// written. Runs in the worker, which loads it when it is first needed. Why js-beautify: see docs/PERFORMANCE.md.
+// written. Runs in the worker, which loads it when it is first needed. Why js-beautify: see docs/research/r0012-formatters.md.
 import beautify from 'js-beautify'
 
 const COMMON = { indent_size: 2, max_preserve_newlines: 2, wrap_line_length: 0 }
