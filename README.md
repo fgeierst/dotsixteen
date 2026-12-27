@@ -127,6 +127,7 @@ npm install
 npm run dev      # develop; add `-- --host 127.0.0.1` to try logging in
 npm run build    # static site in dist/
 npm test         # in Chromium
+BROWSER=webkit node --test test/embed.test.mjs   # <dot-sixteen> in Safari’s engine, or firefox. First: npx playwright install webkit
 npm run fuzz     # only the fuzz tests, see below
 npm run perf     # check the performance budgets
 npm run inp      # measure how soon each interaction shows

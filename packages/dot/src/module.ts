@@ -2,17 +2,16 @@
 
 /** An empty page, so that nobody else hears of the errors. */
 let frame: HTMLIFrameElement | undefined
-/** Who gets the next error. Modules are parsed later, but in order. */
-let waiting: ((error: unknown) => void)[] = []
+/** Gets the next error. */
+let onError: ((error: unknown) => void) | undefined
 
 const emptyPage = () => {
   if (!frame?.isConnected) {
     frame = document.createElement('iframe')
     frame.inert = true // Nothing in it is for anyone.
     document.head.append(frame)
-    waiting = []
     frame.contentWindow!.onerror = (...[, , , , error]) => {
-      waiting.shift()?.(error)
+      onError?.(error)
       return true // Not for the console.
     }
   }
@@ -25,11 +24,11 @@ const emptyPage = () => {
  */
 const parsesAsHandler = (js: string) => {
   const probe = emptyPage().createElement('p')
-  const modules = waiting
-  waiting = [] // Its error comes at once, and is not that of a module.
+  const ofModule = onError
+  onError = undefined // Its error comes at once, and is not that of a module.
   probe.setAttribute('onclick', js)
   const good = !!probe.onclick
-  waiting = modules
+  onError = ofModule
   return good
 }
 
@@ -51,17 +50,32 @@ export const parses = (js: string) => {
 /** Should a browser not answer, the code is good enough to run. */
 const NO_ANSWER = 500
 /** Nothing is called `!`, so the browser stops once it has parsed the module: before it loads or runs anything. */
-export const parsesModule = (js: string) =>
+const parseModule = (js: string) =>
   new Promise<boolean>((done) => {
     const page = emptyPage()
-    waiting.push((error) => done((error as Error | null)?.name !== 'SyntaxError'))
+    const answer = (good: boolean) => {
+      clearTimeout(timer)
+      onError = undefined
+      done(good)
+    }
+    const timer = setTimeout(() => {
+      frame?.remove() // Should the answer still come, it is not that of the next module.
+      answer(true)
+    }, NO_ANSWER)
+    onError = (error) => answer((error as Error | null)?.name !== 'SyntaxError')
     const script = page.createElement('script')
     script.type = 'module'
     script.textContent = `import"!";${js}`
     page.head.append(script)
     script.remove()
-    setTimeout(done, NO_ANSWER, true)
   })
+/** One after the other: Safari reports a module that does not parse before one that it got earlier. */
+let last: Promise<unknown> = Promise.resolve()
+export const parsesModule = (js: string): Promise<boolean> => {
+  const result = last.then(() => parseModule(js))
+  last = result
+  return result
+}
 
 /** Needs `<script type="module">`: it imports, exports or awaits outside of a function. Broken code with such a word fails either way. */
 export const isModule = (js: string) => /\b(import|export|await)\b/.test(js) && !parses(js)

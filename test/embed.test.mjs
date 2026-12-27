@@ -49,7 +49,8 @@ const scenario = (name, path, fn) => test(name, { timeout: 30_000 }, async () =>
   const context = await browser.newContext()
   const page = await context.newPage()
   const errors = []
-  page.on('pageerror', (e) => { if (!/srcdoc|dot\.js/.test(e.stack)) errors.push(e.message) })
+  // Errors of the dot are fine. Those of parsing and of imports do not say where they come from, and Safari also has them from module.ts.
+  page.on('pageerror', (e) => { if (e.name !== 'SyntaxError' && !/srcdoc|dot\.js|specifier|Module name/.test(e.stack + e.message)) errors.push(e.message) })
   try {
     await page.goto(theirs.url + path)
     await fn(page, context)
