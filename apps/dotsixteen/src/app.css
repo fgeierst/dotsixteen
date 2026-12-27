@@ -54,7 +54,10 @@ input, button {
   font: inherit;
 }
 /* An iPhone zooms into fields with smaller text, and stays there. */
-@media (any-pointer: coarse) { input, .code { font-size: max(1rem, 16px) !important; } }
+@media (any-pointer: coarse) {
+  input { font-size: max(1rem, 16px) !important; }
+  .code { font-size: calc(max(1rem, 16px) * var(--code, 1)) !important; }
+}
 button { cursor: pointer; }
 svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 

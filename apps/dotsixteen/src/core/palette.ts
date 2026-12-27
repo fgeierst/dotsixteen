@@ -17,6 +17,7 @@ import css from './palette.css?inline'
 import { draw } from './picture'
 import { addReplay, canReplay, endReplay, playReplay } from './replay'
 import { isShared } from './sharing'
+import { CODE_SIZES, codeSize, inPercent, setCodeSize } from './code-size'
 import { applyTheme, currentTheme, type Theme } from './theme'
 import { watchSlowInteractions } from '@dotsixteen/dot/slow'
 import { version } from '../../../../package.json'
@@ -194,6 +195,10 @@ const commandsOf = (app: App): Item[] => {
     } }]
   }
   const theme = (to: Theme) => ({ title: THEMES[to].title, icon: THEMES[to].icon, words: 'theme: switch appearance color mode', run: () => (switchTheme(to), tell(`Theme: ${to}`)) })
+  const resize = (title: string, step: number) => {
+    const size = CODE_SIZES[CODE_SIZES.findIndex((s) => s === codeSize()) + step]
+    return size ? [{ title, icon: ICONS.lines, words: 'font text size zoom', run: () => (setCodeSize(size), tell(`Code at ${inPercent(size)}`)) }] : []
+  }
   return [
     { title: 'New dot', icon: ICONS.plus, words: 'create', url: () => './', run: () => leave(app) },
     ...lookUp(),
@@ -217,6 +222,8 @@ const commandsOf = (app: App): Item[] => {
     { title: 'Go to Result', icon: ICONS.go, words: 'focus', run: () => layout.go('result', true) },
     ...enlarge('code', 'ArrowRight', 'ArrowUp'),
     ...enlarge('result', 'ArrowLeft', 'ArrowDown'),
+    ...resize('Larger code', 1),
+    ...resize('Smaller code', -1),
     theme('system'),
     theme('light'),
     theme('dark'),
@@ -548,7 +555,8 @@ function createDots() {
     }
     recent.rows.replaceChildren(...rows)
     none.hidden = !!dots.length
-    browse.querySelector('select')!.value = currentTheme()
+    browse.querySelector<HTMLSelectElement>('.theme')!.value = currentTheme()
+    browse.querySelector<HTMLSelectElement>('.size')!.value = codeSize()
     where.textContent = isSignedIn() ? 'Public, in your account' : 'Kept only in this browser'
     browse.querySelector('.login')!.textContent = isSignedIn() ? nameOf() : LOGIN
     browse.querySelector('.sync')!.textContent = app.syncing
@@ -619,13 +627,19 @@ function createEnd(app: () => App, close: () => void) {
     close()
     app().account()
   })
-  return element('div', { className: 'end' }, file, createThemeSelect(), element('a', { href: GITHUB }, 'GitHub'), element('span', { className: 'version' }, `v${version.replace(/\.0$/, '')}`), login, element('span', { className: 'sync', role: 'status' }))
+  return element('div', { className: 'end' }, file, createThemeSelect(), createSizeSelect(), element('a', { href: GITHUB }, 'GitHub'), element('span', { className: 'version' }, `v${version.replace(/\.0$/, '')}`), login, element('span', { className: 'sync', role: 'status' }))
 }
 
 function createThemeSelect() {
-  const select = element('select', {}, ...Object.entries(THEMES).map(([value, { option }]) => element('option', { value }, option)))
+  const select = element('select', { className: 'theme' }, ...Object.entries(THEMES).map(([value, { option }]) => element('option', { value }, option)))
   select.addEventListener('change', () => switchTheme(select.value as Theme))
   return element('label', {}, 'Theme', select)
+}
+
+function createSizeSelect() {
+  const select = element('select', { className: 'size' }, ...CODE_SIZES.map((value) => element('option', { value }, inPercent(value))))
+  select.addEventListener('change', () => setCodeSize(select.value))
+  return element('label', {}, 'Code size', select)
 }
 
 let toggle: ReturnType<typeof createDots> | undefined

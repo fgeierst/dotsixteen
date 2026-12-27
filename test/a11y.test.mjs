@@ -790,6 +790,28 @@ describe('accessibility', { concurrency: 4 }, () => {
       await fits(page)
     }, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
+    scenario('the code can be larger than the rest, and stays so', async (page) => {
+      const area = editor(page, 'HTML')
+      const look = () => page.evaluate(() => {
+        const [area, line, title] = ['#html textarea', '#html .code-lines > div:last-child', '.title'].map((s) => document.querySelector(s))
+        // Both layers break the lines at the same places, else the cursor is beside its letter.
+        return [parseFloat(getComputedStyle(area).fontSize), Math.round(line.getBoundingClientRect().bottom - area.getBoundingClientRect().top) === area.offsetHeight, parseFloat(getComputedStyle(title).fontSize)]
+      })
+      await area.fill('<p>' + 'some words '.repeat(12) + '</p>\n<p>2</p>')
+      await saved(page)
+      assert.deepEqual(await look(), [14, true, 16])
+      await openDots(page)
+      await page.getByLabel('Code size').selectOption('200%')
+      await page.keyboard.press('Escape')
+      await closed(page)
+      assert.deepEqual(await look(), [28, true, 16])
+      await page.reload()
+      assert.deepEqual(await look(), [28, true, 16])
+      await run(page, 'smaller code')
+      await said(page, 'Code at 150%')
+      assert.deepEqual(await look(), [21, true, 16])
+    })
+
     scenario('names of dots and commands are not cut off on a phone at 200%', async (page) => {
       await makeDot(page, 'A name that is rather long', '<p>1</p>')
       await away(page)

@@ -7,7 +7,9 @@
   contain: strict;
   overflow: hidden;
   font: inherit;
-  line-height: 1.5rem;
+  /* --code: how much larger someone wants it, see code-size.ts of the app. */
+  font-size: calc(1em * var(--code, 1));
+  line-height: calc(1.5rem * var(--code, 1));
   min-height: 0;
   tab-size: 2;
   font-variant-ligatures: none;

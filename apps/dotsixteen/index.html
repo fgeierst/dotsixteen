@@ -24,6 +24,7 @@
           app.toggleAttribute('data-wide', !app.hidden && matchMedia('(min-width: 40rem)').matches && innerWidth >= innerHeight)
           try {
             document.documentElement.style.colorScheme = localStorage.theme ?? ''
+            document.documentElement.style.setProperty('--code', localStorage.code ?? '')
             mine ||= localStorage['dot:' + history.state?.id] ?? Object.values(localStorage).includes(link)
             for (const [side, percent] of Object.entries(JSON.parse(localStorage.layout))) app.style.setProperty(`--${side}`, `round(${percent}%, 1px)`)
           } catch {} // Blocked, or the divider was never moved.
