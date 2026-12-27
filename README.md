@@ -22,9 +22,9 @@ The whole app is one 22 kB page (gzipped). On a CPU slowed down 4x and simulated
 | A sandboxed, double-buffered `<iframe>` | Isolation, and no white flash when the result reloads |
 | HTML and CSS edits patched into the running page | They show in about one frame (9 to 17 ms) at full CPU speed; HTML used to take 166 ms |
 | A spare iframe, ready before it is needed | JS edits show in about 55 ms, down from 166 |
-| `<iframe sandbox>` as a picture | The recent dots show what they look like, without storing or making images. Their scripts do not run |
+| `<iframe sandbox>` as a picture | The recent dots show what they look like, without storing or making images. Their scripts run on a clock of our own, which passes the first 1.5 seconds in a few ms and then stops. Each picture zooms in on what moves, changes or can be pressed, and puts it in the middle |
 | `BroadcastChannel` | The full-page result in another tab follows edits, without a server |
-| `import()` when needed | Suggestions and Emmet (21 kB), types for the JS (70 kB), formatting (24 kB), the dots and their search, with loading and saving files and the QR code (30 kB), and the account (12 kB) stay out of the startup, see [what loads when](#what-loads-when) |
+| `import()` when needed | Suggestions and Emmet (21 kB), types for the JS (70 kB), formatting (24 kB), the dots and their search, with loading and saving files and the QR code (33 kB), and the account (12 kB) stay out of the startup, see [what loads when](#what-loads-when) |
 | A service worker | After one visit the app opens without a connection, and paints in 88 ms instead of 152 with one |
 | View transitions | The result slides over the code, and a new theme opens like an eye, in a few lines and never while typing |
 | Scroll-driven animations | The line below a heading shows how far that language is read. No scroll listener |
@@ -39,7 +39,7 @@ Gzipped. One █ is 2 kB.
 
 AT THE START
 │
-└─ index.html            22.1 kB  ███████████       the only request before the first paint
+└─ index.html            22.2 kB  ███████████       the only request before the first paint
    ├─ the editors           ~4.7  typing, keys, undo and redo
    ├─ highlighting          ~2.6  one pattern for each language
    ├─ the page              ~3.6  layout, divider, bar, commands
@@ -54,8 +54,9 @@ BY ITSELF, ONCE THE PAGE STANDS
 │  └─ worker              3.9 kB  ██                packs links and undo steps
 │
 ├─ after 1 s
-│  ├─ palette            30.0 kB  ███████████████
+│  ├─ palette            33.4 kB  ████████████████▌
 │  │  ├─ dots and search    ~7.4
+│  │  ├─ pictures of dots   ~3.1
 │  │  ├─ CSS, the rest      ~6.2  also all that moves
 │  │  ├─ knobs              ~4.1  with the names of colors
 │  │  ├─ QR code            ~4.1  uqr
@@ -95,11 +96,11 @@ WHEN IT IS NEEDED
    └─ follow              0.8 kB  ▍
 ```
 
-With a mouse, a new dot starts with the focus in the HTML editor, so there `complete` comes after 1 s too. On the first visit the service worker starts after that second and fetches all of these files for use without a connection, about 205 kB. Later visits take them from there.
+With a mouse, a new dot starts with the focus in the HTML editor, so there `complete` comes after 1 s too. On the first visit the service worker starts after that second and fetches all of these files for use without a connection, about 212 kB. Later visits take them from there.
 
-Measured after version 0.27.0. The files are exact, what is in them (~) is roughly their share.
+Measured for version 0.29.0. The files are exact, what is in them (~) is roughly their share.
 
-A `<dot-sixteen>` on another page loads one file of 14.8 kB, and nothing more until someone clicks into its code: then the suggestions (20.6 kB), and in the JS the worker (3.9 kB) and the types (70.2 kB). Before, each dot loaded 55 kB, see [how it got lighter](docs/PERFORMANCE.md#dot-sixteen-from-55-to-15-kb).
+A `<dot-sixteen>` on another page loads one file of 14.9 kB, and nothing more until someone clicks into its code: then the suggestions (20.6 kB), and in the JS the worker (3.9 kB) and the types (70.2 kB). Before, each dot loaded 55 kB, see [how it got lighter](docs/PERFORMANCE.md#dot-sixteen-from-55-to-15-kb).
 
 ## What we tried, and measured against
 
@@ -196,6 +197,7 @@ It takes the part after `#` of any dot link.
 | `packages/dot/src/editor/arrows.ts` | The arrow keys lead from one editor to the next; loads when an editor is first focused |
 | `packages/dot/src/types` | What an object in the JS has, for the suggestions. Its table of the browser's types is made by `packages/dot/build/types.ts` |
 | `apps/dotsixteen/src/core/palette.ts` | The dots, the search, and what follows on Copy link; `commands.ts` opens them and hands them what the app can do |
+| `apps/dotsixteen/src/core/picture.ts` | The pictures of the dots: runs their scripts, stops them, and finds the part to show. The same could make images for social cards, see [the idea](docs/SOCIAL-CARDS.md) |
 | `apps/dotsixteen/src/core/qr.ts` | The link as a QR code, on Copy link |
 | `apps/dotsixteen/src/core/session.ts` | Saving, copies, and moving between dots |
 | `packages/dot/src/preview.ts` | The sandboxed result: double buffered, with a spare frame |

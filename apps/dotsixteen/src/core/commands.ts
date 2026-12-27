@@ -2,6 +2,8 @@
 // are in a chunk of their own, which must not import code that the app uses: that would split
 // the app bundle. So it is passed in.
 import { run } from '@dotsixteen/dot/background'
+import { guardLoops } from '@dotsixteen/dot/loops'
+import { isModule } from '@dotsixteen/dot/module'
 import { decodeDot } from '@dotsixteen/dot/codec'
 import { FIELDS, LABELS } from '@dotsixteen/dot/dot'
 import { deleteDot, dotUrl, isSignedIn, loadSource, recentDots, savedAccount, saveSource } from './dots'
@@ -29,7 +31,7 @@ type Shell = {
   /** Puts it into the bar and the window, and returns it. */
   showTitle: (title: string) => string
 }
-const shared = { splice, PLAY, locOf, transition, tintAsApp, atLink, isSignedIn, linkedSteps, loadSource, packDot, savedAccount, saveSource, copiedLink: () => copiedLink, learnColors, marking, GROUPS, FIELDS, LABELS, MAC, copyLink, currentDot, decodeDot, deleteDot, dotUrl, previewLink, recentDots, replace, run }
+const shared = { splice, PLAY, locOf, transition, tintAsApp, atLink, isSignedIn, linkedSteps, loadSource, packDot, savedAccount, saveSource, copiedLink: () => copiedLink, learnColors, marking, GROUPS, FIELDS, LABELS, MAC, copyLink, currentDot, decodeDot, deleteDot, dotUrl, previewLink, recentDots, replace, run, guardLoops, isModule }
 export type App = Shell & typeof shared & {
   /** Opens the login, or the account. */
   account: (note?: string) => void
