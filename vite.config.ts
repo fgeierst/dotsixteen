@@ -1,6 +1,6 @@
 // Builds the app. For <dot-sixteen> and the page for embedding see vite.embed.config.ts.
 import { createHash } from 'node:crypto'
-import { defineConfig, type Plugin, type Rolldown } from 'vite'
+import { defineConfig, minifySync, type Plugin, type Rolldown } from 'vite'
 import { SCOPE, SITE } from './apps/dotsixteen/src/core/site.ts'
 import { dot, licenses } from './packages/dot/build/plugins.ts'
 
@@ -28,8 +28,9 @@ const inlineEntry = (): Plugin => ({
     page.source = String(page.source)
       .replace(/<!--.*?-->/gs, '')
       .replace(/>\s+</g, '><')
-      // Next to the logo, which has the same shapes: gzip only looks back 32 KB.
-      .replace(/(<link rel="icon" href="[^"]*"[^>]*>)(.*)(?=<\/head>)/s, '$2$1')
+      .replace(/(?<=<script>).*?(?=<\/script>)/gs, (code) => minifySync('page.js', code).code)
+      // Vite puts it into the head. At the end, the browser shows the page while this is still on its way.
+      .replace(/(<script type="module".*?<\/script>)(.*)(?=<\/body>)/s, '$2$1')
       .replace(/<link rel="stylesheet"[^>]*href="\/([^"]+)"[^>]*>/g, (tag, file) => {
         const css = bundle[file]
         if (css?.type !== 'asset') return tag

@@ -3,6 +3,9 @@
   color-scheme: light dark;
   /* Room for the name in the bar. */
   --wide-min: 24rem;
+  /* Where the divider is, until it is moved: in a wide window, and in a tall one. On whole pixels, so that it is sharp. */
+  --wide: round(40%, 1px);
+  --tall: round(42%, 1px);
 }
 #html { --lamp: var(--html-lamp); }
 #css { --lamp: var(--css-lamp); }
@@ -17,7 +20,7 @@ html, body, #app { height: 100%; }
 [hidden] { display: none !important; }
 body {
   margin: 0;
-  /* Seen only around the page. In a preview tab, tint.ts gives it the background of the dot. */
+  /* Seen only around the page. In a preview tab, follow.ts gives it the background of the dot. */
   background: var(--case);
   color: var(--text);
   font: 0.875rem/1.25rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -88,7 +91,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .preview { position: relative; isolation: isolate; overflow: hidden; background: #fff; }
 .preview iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; z-index: 1; }
 .preview iframe[inert] { z-index: 0; }
-.app .preview { flex: 0 0 var(--tall); min-width: 0; min-height: 0; }
+.app .preview { flex: 0 0 var(--tall); }
 /* Inside, and in two colors: it lies on the dot, which can have any. */
 .app .preview[data-focused]::after { content: ''; position: absolute; inset: 0; z-index: 2; outline: 2px solid var(--text); outline-offset: -2px; box-shadow: inset 0 0 0 4px var(--bg); pointer-events: none; }
 .blank { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; color: var(--muted); color-scheme: light; pointer-events: none; }
@@ -117,7 +120,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   .app .preview { grid-area: 1 / 3 / -1; }
   .bar { grid-area: 1 / 1; }
 }
-.app[data-view='result'] {
+[data-alone] > .app {
   .sheet { display: none; }
   .preview { flex: 1; }
   /* The way back to the code floats over the dot, which can have any color: hence the ring. */
@@ -133,7 +136,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
     color: var(--bg);
     white-space: nowrap;
     cursor: pointer;
-    &::after { content: attr(aria-label) / ''; }
+    &::after { content: 'View source' / ''; }
     svg { display: none; }
   }
   :where([data-wide]) & {
@@ -206,8 +209,10 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
     > div { grid-template-rows: minmax(0, 0fr); visibility: hidden; }
     h2::after { border-color: var(--muted); background: none; }
   }
-  /* So that the last language can go up too. */
-  &::after { content: ''; display: block; height: 45%; }
+  /* Until the code is here, only the first heading knows its place. */
+  section:has(> :empty) ~ section { visibility: hidden; }
+  /* So that the last language can go up too. Hidden, because browsers count what moves as a layout shift, even if it is empty. */
+  &::after { content: ''; display: block; height: 45%; visibility: hidden; }
 }
 
 /* One thin line: above the code, or below it near the thumb. */
