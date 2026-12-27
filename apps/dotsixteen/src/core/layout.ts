@@ -1,27 +1,23 @@
 // The sheet, the result, and the divider between them. Works on the markup alone:
-//   main.app          data-view is `code` or `result`
+//   #app              data-alone if the result has the page to itself, data-wide if the code is beside it; index.html sets both first
+//   main.app          data-view is `code` or `result`, the same for others to read
 //   .code-sheet       scrolls one section per language, under headings that stay in view; data-folded leaves only the heading
 //   [role=separator]  moves with the pointer and the keyboard; pulled all the way over the code, or tapped, it leaves the result alone
 import { FIELDS, type Field } from '@dotsixteen/dot/dot'
 import { transition } from './transition'
+import { find } from './ui'
 
 export type Place = Field | 'result'
 
-const KEY = 'layout'
 const [MIN, MAX, STEP] = [20, 75, 5]
 
-const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!
+export function createLayout() {
+  const [app, main, code, separator, bar] = [find('#app'), find('main'), find('.code-sheet'), find('[role=separator]'), find('.bar')]
+  const sections = FIELDS.map((f) => find(`#${f}`))
 
-/** `onShow` hears which language is shown alone, or that the result is. */
-export function createLayout(onShow: (place?: Place) => void) {
-  const [main, code, separator, bar] = [$('main'), $('.code-sheet'), $('[role=separator]'), $('.bar')]
-  const sections = FIELDS.map((f) => $(`#${f}`))
-
-  /** Where the divider is, in percent, for each of the two arrangements. */
-  let split = { wide: 40, tall: 42 }
-  try {
-    split = { ...split, ...JSON.parse(localStorage.getItem(KEY)!) }
-  } catch {} // Blocked, damaged or empty: use the default.
+  /** Where the divider is, in percent, for each of the two arrangements. index.html knows it first. */
+  const percent = (name: string) => parseFloat(getComputedStyle(app).getPropertyValue(name).slice('round('.length))
+  let split = { wide: percent('--wide'), tall: percent('--tall') }
 
   /** What an on-screen keyboard takes from the height of the page. */
   let covered = 0
@@ -31,16 +27,14 @@ export function createLayout(onShow: (place?: Place) => void) {
   let wide = isWide()
 
   const side = () => (wide ? 'wide' : 'tall')
-  const isResult = () => main.dataset.view === 'result'
+  const isResult = () => app.hasAttribute('data-alone')
   /** While it is pulled it goes over all of the code, else it leaves room for both. */
   const place = (percent = split[side()], pulled = false) => {
     const [min, max] = !pulled ? [MIN, MAX] : wide ? [0, MAX] : [MIN, 100]
     split[side()] = Math.min(max, Math.max(min, percent))
-    main.parentElement!.toggleAttribute('data-pulled', pulled)
-    // On whole pixels, so that its dots are sharp and in the middle.
-    for (const s of ['wide', 'tall'] as const) main.parentElement!.style.setProperty(`--${s}`, `round(${split[s]}%, 1px)`)
-    main.parentElement!.toggleAttribute('data-wide', wide)
-    main.parentElement!.toggleAttribute('data-alone', isResult())
+    app.toggleAttribute('data-pulled', pulled)
+    app.style.setProperty(`--${side()}`, `round(${split[side()]}%, 1px)`)
+    app.toggleAttribute('data-wide', wide)
     separator.ariaLabel = isResult() ? 'View source' : 'Resize code and result'
     separator.ariaOrientation = wide ? 'vertical' : 'horizontal'
     // Of 0 to 100, unless said otherwise.
@@ -49,15 +43,15 @@ export function createLayout(onShow: (place?: Place) => void) {
   }
   const save = () => {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ ...JSON.parse(localStorage.getItem(KEY) ?? '{}'), ...split }))
+      localStorage.setItem('layout', JSON.stringify(split))
     } catch {} // Storage may be blocked. Then it lasts until the page closes.
   }
   /** The bar is above the code in a wide window, else at the bottom. Tab and screen readers go by the markup, so it moves there too. */
   const order = () => {
     const next = wide ? main : main.nextSibling
     // Keeps the focus. Without it, a browser drops that when the window changes its shape.
-    if ('moveBefore' in Element.prototype) main.parentElement!.moveBefore(bar, next)
-    else main.parentElement!.insertBefore(bar, next)
+    if ('moveBefore' in Element.prototype) app.moveBefore(bar, next)
+    else app.insertBefore(bar, next)
   }
   addEventListener('resize', () => {
     // With a mouse, somebody has only made the window smaller.
@@ -132,10 +126,13 @@ export function createLayout(onShow: (place?: Place) => void) {
   let only: Field | undefined
   const show = (result: boolean, field: Field | undefined, then = () => {}) => {
     only = field
+    app.toggleAttribute('data-alone', result)
     main.dataset.view = result ? 'result' : 'code'
-    for (const s of sections) s.toggleAttribute('data-folded', !!only && s.id !== only)
+    for (const s of sections) {
+      s.toggleAttribute('data-folded', !!only && s.id !== only)
+      s.querySelector('button')!.ariaPressed = String(!result && s.id === only)
+    }
     place()
-    onShow(result ? 'result' : only)
     then()
   }
   const arrange = (result: boolean, field: Field | undefined, then?: () => void) => {
@@ -145,13 +142,13 @@ export function createLayout(onShow: (place?: Place) => void) {
   const isHidden = (field: Field) => !!only && field !== only
   const enter = (to: Place, focus: boolean) => {
     if (to !== 'result') {
-      const { offsetTop, offsetHeight } = $(`#${to}`)
+      const { offsetTop, offsetHeight } = find(`#${to}`)
       // What fits in view from the top stays there: a short way to scroll would only cut off the first line.
       // The rest is what the browser keeps free below the focus, see scroll-padding.
       code.scrollTop = only || offsetTop + offsetHeight + 24 <= code.clientHeight ? 0 : offsetTop
     }
     // The others may still be folding: the browser would scroll to where it is now.
-    if (focus) $(`#${to} :is(textarea, iframe:not([inert]))`).focus({ preventScroll: !!only })
+    if (focus) find(`#${to} :is(textarea, iframe:not([inert]))`).focus({ preventScroll: !!only })
   }
 
   /** Shows the result, or scrolls to a language. */
