@@ -925,8 +925,10 @@ describe('accessibility', { concurrency: 4 }, () => {
   describe('in high contrast', () => {
     scenario('dividers, keys and selections can be told apart', async (page) => {
       const style = (locator, name) => locator.evaluate((e, name) => getComputedStyle(e)[name], name)
-      const [ground] = [await style(page.locator('body'), 'backgroundColor')]
-      assert.notEqual(await style(page.getByRole('separator').locator('path'), 'stroke'), ground, 'the arrow')
+      // The divider is a line of its own here, with the arrow on it.
+      const strip = await style(page.getByRole('separator'), 'backgroundColor')
+      assert.notEqual(strip, await style(page.locator('body'), 'backgroundColor'), 'the divider')
+      assert.notEqual(await style(page.getByRole('separator').locator('path'), 'stroke'), strip, 'the arrow')
       // The colors come with knob.css.
       await page.locator('.readout').waitFor({ state: 'attached' })
       await tapDivider(page)
@@ -941,7 +943,7 @@ describe('accessibility', { concurrency: 4 }, () => {
       const [on, off] = [page.locator('.code-suggestions [aria-selected=true]'), page.locator('.code-suggestions [aria-selected=false]').first()]
       assert.notEqual(await style(on, 'outlineStyle'), await style(off, 'outlineStyle'))
       await search(page, '>')
-      assert.notEqual(await style(dots(page).locator('[aria-selected=true]'), 'outlineStyle'), await style(dots(page).locator('[aria-selected=false]').first(), 'outlineStyle'))
+      assert.notEqual(await style(dots(page).locator('[aria-selected=true]'), 'backgroundColor'), await style(dots(page).locator('[aria-selected=false]').first(), 'backgroundColor'))
     }, MODES['high contrast, dark'])
 
     scenario('code shows once, in the colors of the system', async (page) => {

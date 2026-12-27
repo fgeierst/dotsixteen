@@ -27,13 +27,18 @@ export function qrCode(link: string): SVGSVGElement | undefined {
   })
   const svg = icon(path)
   svg.setAttribute('class', 'qr')
-  svg.setAttribute('viewBox', `0 0 ${code.size} ${code.size}`)
   svg.removeAttribute('aria-hidden')
   svg.setAttribute('role', 'img')
   svg.setAttribute('aria-label', 'QR code of the link')
-  // Squares of whole pixels of the screen: scanners fail on small ones that are blurred or not as wide as others.
-  // At most 4 wide, and as many as fit: beside the margins in a narrow window.
+  // One size for every link, so that nothing jumps when the replay is switched on: at least 2 pixels for each square of
+  // the largest code, or what fits beside the margins in a narrow window.
   const room = Math.min(2 * (17 + 4 * MAX_VERSION + 2 * BORDER), innerWidth - 56)
-  svg.style.width = `${code.size * Math.min(4, Math.floor((room * devicePixelRatio) / code.size) / devicePixelRatio)}px`
+  // Squares of whole pixels of the screen: scanners fail on small ones that are blurred or not as wide as others.
+  // What is left over is more white around them, in whole pixels too.
+  const pixels = Math.floor(room * devicePixelRatio)
+  const square = Math.floor(pixels / code.size)
+  const start = -Math.floor((pixels - code.size * square) / 2) / square
+  svg.setAttribute('viewBox', `${start} ${start} ${pixels / square} ${pixels / square}`)
+  svg.style.width = `${pixels / devicePixelRatio}px`
   return svg
 }

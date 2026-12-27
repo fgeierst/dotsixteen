@@ -3003,6 +3003,19 @@ describe('app', { concurrency: 6 }, () => {
     await page.getByRole('button', { name: 'Log in, for short links' }).waitFor()
   }, options)
 
+  scenario('the QR code keeps its size when the replay goes along', async (page) => {
+    await catchCopies(page)
+    await editor(page, 'CSS').fill('p {}')
+    await saved(page)
+    await page.locator('.copy').click()
+    const code = page.locator('.qr')
+    await code.waitFor()
+    const [before, path] = [await code.boundingBox(), await code.innerHTML()]
+    await page.getByRole('switch', { name: 'Share replay' }).check()
+    await page.waitForFunction((path) => document.querySelector('.qr').innerHTML !== path, path)
+    assert.equal((await code.boundingBox()).width, before.width)
+  })
+
   scenario('the QR code is only there for the link', async (page) => {
     await catchCopies(page)
     await page.locator('.copy').press('Enter')

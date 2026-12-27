@@ -66,6 +66,8 @@
 
 @media (forced-colors: active) {
   .app[data-view='result'] [role='separator'] { background: Canvas; }
+  /* The arrow is in the color of the ground, to show on the line. Focused, there is ground around it. */
+  [data-view='code'] [role='separator']:focus-visible { color: CanvasText; }
   /* How far it is turned is a gradient, and the colors around it are shadows: both would go. */
   .knob::before { --key: Canvas; --lamp: Canvas; --panel: CanvasText; border-color: CanvasText !important; forced-color-adjust: none; }
   .patch[data-ring] .knob::after { forced-color-adjust: none; }
