@@ -40,5 +40,10 @@
   [role='separator'] { display: none; }
   .preview { flex-basis: 26%; @container page (max-height: 18rem) { flex-basis: 0; } }
 }
+/* For Safari's ⌃ ⌄, see keyboard.ts: not seen, but in the way of a finger, or Safari would pass them by. */
+.sheet { position: relative; }
+.step { position: absolute; z-index: 3; top: 0.25rem; left: 0.25rem; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; font-size: 1rem; }
+.step ~ .step { top: auto; bottom: 0.25rem; }
+
 /* Beside the result, the line goes to the keyboard too. */
 #app[data-wide][data-typing] { grid-template-rows: minmax(0, 1fr) auto; .sheet { grid-row: 1; } .bar { grid-row: 2; } }

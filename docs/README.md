@@ -91,6 +91,7 @@ Those up to [d0060](decisions/d0060-embed.md) and [r0028](research/r0028-embed.m
 | [d0066](decisions/d0066-tab-through.md) | feat(a11y): Tab goes through the editors until something is typed | Accepted |
 | [d0067](decisions/d0067-long-links.md) | feat(share): say that some chats may not take a long link | Accepted |
 | [d0068](decisions/d0068-keyboard-slide.md) | fix(mobile): the app follows the screen when Safari slides the page for its keyboard | Accepted, not yet tried on a real iPhone |
+| [d0069](decisions/d0069-arrows.md) | feat(mobile): Safari's ⌃ ⌄ above the keyboard go from editor to editor | Accepted, not yet tried on a real iPhone |
 
 ## Research
 

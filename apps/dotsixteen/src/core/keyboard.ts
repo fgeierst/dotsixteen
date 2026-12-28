@@ -48,6 +48,29 @@ export function helpTyping() {
   keys.addEventListener('mousedown', (e) => e.preventDefault())
   document.querySelector('header')!.append(keys)
 
+  // Safari's ⌃ ⌄ above its keyboard reach only fields whose middle is on screen, and the other editors rarely are. So a
+  // tiny field waits at each end of the sheet, and hands the focus on. Safari looks right after `focusin`: no timeout.
+  let from = -1
+  const areas = () => [...code.querySelectorAll('textarea')]
+  const steps = [-1, 1].map((by) => {
+    const el = element('input', { className: 'step', ariaLabel: by < 0 ? 'Previous editor' : 'Next editor', hidden: true })
+    el.addEventListener('focus', () => areas()[from + by]?.focus())
+    return el
+  })
+  const offer = (target: EventTarget | null) => {
+    if (steps.includes(target as HTMLInputElement)) return
+    const at = areas().indexOf(target as HTMLTextAreaElement)
+    if (at >= 0) from = at
+    const off = at < 0 || !matchMedia('(pointer: coarse)').matches
+    steps[0].hidden = off || at === 0
+    steps[1].hidden = off || at === areas().length - 1
+  }
+  code.before(steps[0])
+  code.after(steps[1])
+  addEventListener('focusin', (e) => offer(e.target))
+  addEventListener('focusout', (e) => offer(e.relatedTarget))
+  offer(document.activeElement)
+
   // On a touch screen, a field with the focus has the keyboard. The height of the page would tell too, but Safari 27.3
   // does not report it reliably.
   const update = () => {
