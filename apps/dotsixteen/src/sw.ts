@@ -1,5 +1,5 @@
 // The service worker: keeps the app in the browser, so that it opens without a connection, and just as fast with a bad one.
-// The page comes from the cache first. A new version is fetched in the background, and shows the next time a page opens.
+// The page comes from the cache first. A downloaded update waits for a click or for all app tabs to close.
 // Only the app. What dots load does not come through here, because they run in a sandbox, and /embed is for other sites.
 
 /** All files of this version but the page. Filled in by the build, see vite.config.ts. */
