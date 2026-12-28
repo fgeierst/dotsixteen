@@ -2,25 +2,32 @@
 .keys {
   display: none;
   flex: 1 !important;
-  gap: 0.25rem;
+  gap: 0.2rem;
   min-width: 0;
+  container: keys / inline-size;
   anchor-name: --keys;
-  .key { flex: 1 1 0; min-width: 1.5rem; font-size: 1rem; }
+  /* At least 44 pixels wide, as WCAG 2.5.5 asks for, also with the gaps: the queries below see to it. */
+  .key { flex: 1 1 0; min-width: 0; font-size: 2rem; line-height: 1; svg { width: min(2rem, 85%); } }
+  /* The suggestions end before it. */
+  [data-rank='1'] { anchor-name: --last-key; }
   /* Only what the language at the cursor needs. */
   .bar &:not([data-for='html']) [data-in='html'], &:not([data-for='css']) [data-in='css'], &:not([data-for='js']) [data-in='js'], &:not([data-for='md']) [data-in='md'] { display: none; }
 }
+/* As many as fit. */
+@container keys (width < 35.75rem) { .keys .key:is([data-rank='6'], [data-rank='7'], [data-rank='8'], [data-rank='9'], [data-rank='10']) { display: none; } }
+@container keys (width < 20.5rem) { .keys .key[data-rank='5'] { display: none; } }
+@container keys (width < 17.5rem) { .keys .key[data-rank='4'] { display: none; } }
 [data-typing] {
   .keys { display: flex; }
+  /* Room for the keys. There is nothing to replay while somebody types. */
+  .bar { gap: 0.25rem; padding-inline: 0.25rem; }
+  .play:not([data-on]) { display: none; }
   .logo, .copy, .tip { display: none; }
   .screen { display: none; }
 }
 
-/* A phone at 200%: as many symbols as fit, the others are on the keyboard. The key that hides it always shows. */
-@container page (max-width: 19rem) {
-  [data-typing] .bar .knob { display: none; }
-  /* The rest wraps out of sight. */
-  .keys { position: relative; flex-wrap: wrap; height: calc(3rem + 3px); padding-right: 2.75rem; overflow: hidden; .ink { position: absolute; right: 0; width: 2.5rem; } }
-}
+/* A phone at 200%: the keys need the room of the knob. */
+@container page (max-width: 19rem) { [data-typing] .bar .knob { display: none; } }
 
 /* A phone on its side at 200%, with its keyboard: a line or two are left, and the heading would cover them. */
 @container page (max-height: 10rem) { [data-keyboard] .code-sheet h2 { position: static; } }
