@@ -599,7 +599,13 @@ function createEnd(app: () => App, close: () => void) {
     close()
     app().account()
   })
-  return element('div', { className: 'end' }, file, createThemeSelect(), element('a', { href: GITHUB }, 'GitHub'), element('span', { className: 'version' }, `v${version.replace(/\.0$/, '')}`), login, element('span', { className: 'sync', role: 'status' }))
+  const end = element('div', { className: 'end' },
+    file, createThemeSelect(), element('a', { href: GITHUB }, 'GitHub'),
+    element('span', { className: 'version' }, `v${version.replace(/\.0$/, '')}`),
+    login, element('span', { className: 'sync', role: 'status' }))
+  const hosting = import.meta.env.VITE_HOSTING?.trim()
+  if (hosting) end.insertBefore(element('span', { className: 'hosting' }, hosting), login)
+  return end
 }
 
 function createThemeSelect() {

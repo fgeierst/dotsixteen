@@ -1,6 +1,6 @@
 // Where the app lives, and what its records on AT Protocol are called. The build reads this too, for the metadata that login needs.
 
-/** The deployed app. Login only works here, and on 127.0.0.1. */
+/** The default deployment origin. A build can set its own origin with VITE_SITE. */
 export const SITE = 'https://dotsixteen.de'
 /** The lexicon of published dots, see lexicons/. Not to be changed with the address: dots that are published keep their name. */
 export const COLLECTION = 'de.dotsixteen.dot'

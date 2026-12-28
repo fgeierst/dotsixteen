@@ -116,9 +116,10 @@ const again = async (page) => {
 test('the lexicon and the metadata for login belong to the app', () => {
   const lexicon = JSON.parse(readFileSync('lexicons/dot.json', 'utf8'))
   assert.equal(lexicon.id, COLLECTION)
-  const site = /SITE = '(.*)'/.exec(source)[1]
+  const site = process.env.VITE_SITE || /SITE = '(.*)'/.exec(source)[1]
   const metadata = JSON.parse(readFileSync('dist/client-metadata.json', 'utf8'))
   assert.equal(metadata.client_id, `${site}/client-metadata.json`)
+  assert.equal(metadata.client_uri, site)
   assert.deepEqual(metadata.redirect_uris, [`${site}/`])
   assert.equal(metadata.scope, `atproto repo:${COLLECTION}`, 'dots, and nothing else in the account')
 })

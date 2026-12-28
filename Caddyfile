@@ -1,0 +1,18 @@
+:8080 {
+	root * /srv
+	encode gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+	}
+	header /embed/* Access-Control-Allow-Origin *
+	@assets {
+		path /assets/* /embed/assets/*
+		file {path}
+	}
+	header @assets Cache-Control "public, max-age=86400"
+
+	respond /_headers 404
+	file_server
+}

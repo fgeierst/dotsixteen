@@ -94,6 +94,7 @@ Those up to [d0060](decisions/d0060-embed.md) and [r0028](research/r0028-embed.m
 | [d0069](decisions/d0069-arrows.md) | feat(mobile): Safari's ⌃ ⌄ above the keyboard go from editor to editor | Accepted, not yet tried on a real iPhone |
 | [d0070](decisions/d0070-cut.md) | feat(app): take out the QR code and three commands | Accepted |
 | [d0071](decisions/d0071-value-hints.md) | fix(a11y): show the value shortcut at the caret | Accepted |
+| [d0072](decisions/d0072-disco-preview.md) | chore(deploy): try Disco at main.dotsixteen.de | Accepted |
 
 ## Research
 
@@ -133,3 +134,4 @@ Those up to [d0060](decisions/d0060-embed.md) and [r0028](research/r0028-embed.m
 | [r0032](research/r0032-web-components.md) | refactor(ui): web components, with and without shadow DOM | Done: nothing to gain in the app, a slow `:has()` that it found is fixed |
 | [r0033](research/r0033-containment.md) | perf(ui): more CSS containment | Open: a recommendation, nothing is decided |
 | [r0034](research/r0034-shortcuts.md) | feat(editor): keyboard shortcuts of code editors, and a small set for us | Open: a recommendation, nothing is decided |
+| [r0035](research/r0035-macos-tests.md) | test(app): use the platform’s shortcuts in Chromium | Done |

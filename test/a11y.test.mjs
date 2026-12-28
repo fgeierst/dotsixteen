@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe } from 'node:test'
-import { accessible, catchCopies, closed, createScenarios, dots, editor, keyboard, leaveClipboard, makeDot, newDot, openDots, press, tapDivider, reopened, result, run, said, saved, search, settled, spoken, tile, time, write } from './harness.mjs'
+import { accessible, catchCopies, closed, createScenarios, dots, editor, endOfText, keyboard, leaveClipboard, makeDot, newDot, openDots, press, tapDivider, reopened, result, run, said, saved, search, settled, spoken, tile, time, write } from './harness.mjs'
 
 /** Where the focus is, by its accessible name. Fails if a keyboard user could not tell: focus lost, off screen, covered or not marked. */
 async function whereAmI(page) {
@@ -262,7 +262,7 @@ describe('accessibility', { concurrency: 4 }, () => {
       await page.keyboard.type('<b>hello')
       await page.keyboard.press('Escape')
       await tabTo(page, 'Dot title', 'Shift+Tab')
-      await page.keyboard.press('Control+a')
+      await page.keyboard.press('ControlOrMeta+a')
       await page.keyboard.type('By hand')
       await tabTo(page, 'Copy link')
       await page.keyboard.press('Enter')
@@ -398,11 +398,11 @@ describe('accessibility', { concurrency: 4 }, () => {
 
     scenario('undo and redo, up to the last step', async (page) => {
       const css = await write(page, 'CSS', '|', 'p')
-      await keys(page, 'Control+z')
+      await keys(page, 'ControlOrMeta+z')
       assert.equal(await lastSpoken(page), 'Undone in CSS: p removed')
-      await keys(page, 'Control+z')
+      await keys(page, 'ControlOrMeta+z')
       assert.equal(await lastSpoken(page), 'Nothing to undo')
-      assert.equal(await keys(page, 'Control+Shift+z', 'Control+Shift+z'), 'CSS code')
+      assert.equal(await keys(page, 'ControlOrMeta+Shift+z', 'ControlOrMeta+Shift+z'), 'CSS code')
       assert.equal(await css.inputValue(), 'p')
       assert.equal(await lastSpoken(page), 'Nothing to redo')
     })
@@ -555,7 +555,7 @@ describe('accessibility', { concurrency: 4 }, () => {
     scenario('switch the theme', async (page) => {
       await byLogo(page)
       await tabTo(page, 'Theme')
-      await keys(page, 'ArrowDown', 'ArrowDown')
+      await keys(page, 'd')
       assert.equal(await whereAmI(page), 'Theme')
       assert.equal(await page.evaluate(() => localStorage.theme), 'dark')
       assert.deepEqual(await spoken(page), [], 'the select says it itself')
@@ -634,13 +634,13 @@ describe('accessibility', { concurrency: 4 }, () => {
       assert.equal(await at('hide source'), 'View source')
       assert.equal(await at('view source'), 'CSS code')
       for (let i = 0; i < 2; i++) {
-        assert.equal(await keys(page, 'Control+u'), 'View source')
+        assert.equal(await keys(page, 'ControlOrMeta+u'), 'View source')
         assert.equal(await editor(page, 'CSS').count(), 0)
-        assert.equal(await keys(page, 'Control+u'), 'CSS code', 'back where it was')
+        assert.equal(await keys(page, 'ControlOrMeta+u'), 'CSS code', 'back where it was')
       }
       // Not behind the dots.
       await search(page)
-      await page.keyboard.press('Control+u')
+      await page.keyboard.press('ControlOrMeta+u')
       await page.keyboard.press('Escape')
       await closed(page)
       assert.equal(await whereAmI(page), 'CSS code')
@@ -653,7 +653,7 @@ describe('accessibility', { concurrency: 4 }, () => {
       const field = dots(page).getByRole('combobox', { name: 'Search dots' })
       assert.match(await field.evaluate((i) => document.getElementById(i.getAttribute('aria-describedby')).textContent), /^(Control|Command) Enter opens a dot in a new tab$/)
       await page.keyboard.type('first')
-      const [other] = await Promise.all([context.waitForEvent('page'), page.keyboard.press('Control+Enter')])
+      const [other] = await Promise.all([context.waitForEvent('page'), page.keyboard.press('ControlOrMeta+Enter')])
       await reopened(other, 'First')
       assert.equal(await whereAmI(page), 'HTML code')
     })
@@ -679,19 +679,19 @@ describe('accessibility', { concurrency: 4 }, () => {
     scenario('commenting out, both ways', async (page) => {
       // Without errors when it runs: those are announced too.
       await write(page, 'JS', '1;\n2;|', '')
-      await keys(page, 'Control+/')
+      await keys(page, 'ControlOrMeta+/')
       assert.equal(await lastSpoken(page), 'Commented out')
-      await keys(page, 'Control+/')
+      await keys(page, 'ControlOrMeta+/')
       assert.equal(await lastSpoken(page), 'Uncommented')
       await quiet(page)
-      await keys(page, 'Control+a', 'Tab', 'Shift+Tab')
+      await keys(page, 'ControlOrMeta+a', 'Tab', 'Shift+Tab')
       assert.deepEqual(await withoutErrors(page), [], 'indenting is not announced')
     })
 
     scenario('undo tells what changed, but does not read out long code', async (page) => {
       await editor(page, 'JS').fill('one\ntwo\nthree')
       await editor(page, 'JS').fill('one\ntwo\nfour')
-      const undo = () => page.keyboard.press('Control+z')
+      const undo = () => page.keyboard.press('ControlOrMeta+z')
       await undo()
       assert.equal(await lastSpoken(page), 'Undone in JS: four removed, three added')
       await undo()
@@ -768,7 +768,7 @@ describe('accessibility', { concurrency: 4 }, () => {
       await dots(page).getByRole('status').getByText('No dot or command matches').waitFor()
       await page.waitForTimeout(1000)
       assert.equal((await spoken(page)).length, 2, 'the status says it when there are none')
-      await page.keyboard.press('Control+a')
+      await page.keyboard.press('ControlOrMeta+a')
       await page.keyboard.type('>t')
       await page.keyboard.press('Escape')
       await page.waitForTimeout(1000)
@@ -911,7 +911,7 @@ describe('accessibility', { concurrency: 4 }, () => {
     scenario('the keyboard can be hidden, and the cursor is in sight, on a phone at 200%', async (page) => {
       await editor(page, 'CSS').fill('p {\n}\n'.repeat(20))
       await keyboard(page, 130)
-      await page.keyboard.press('Control+End')
+      await page.keyboard.press(endOfText)
       await page.keyboard.type('a')
       await inside(page, page.getByRole('button', { name: 'Hide the keyboard' }))
       // The last painted line, which has the cursor. Not under the heading, nor under the bar.

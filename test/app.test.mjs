@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { describe } from 'node:test'
-import { accessible, catchCopies, closed, completing, createScenarios, dots, editor, keyboard, leaveClipboard, makeDot, newDot, openDots, press, remove, tapDivider, reopened, result, run, said, saved, search, settled, spoken, time, tile, write } from './harness.mjs'
+import { accessible, catchCopies, closed, completing, createScenarios, dots, editor, endOfText, keyboard, leaveClipboard, makeDot, newDot, openDots, press, remove, tapDivider, reopened, result, run, said, saved, search, settled, spoken, time, tile, write } from './harness.mjs'
 
 describe('app', { concurrency: 6 }, () => {
   const { scenario, srv, stranger: newStranger } = createScenarios()
@@ -315,7 +315,7 @@ describe('app', { concurrency: 6 }, () => {
     })
     const lines = page.locator('#js .code-lines > div')
     assert.ok(await lines.count() < 80)
-    await js.press('ControlOrMeta+End')
+    await js.press(endOfText)
     await lines.getByText('line5000').waitFor()
     const [text, caret] = await js.evaluate((a) => {
       const sheet = document.querySelector('.code-sheet').getBoundingClientRect()
@@ -841,7 +841,7 @@ describe('app', { concurrency: 6 }, () => {
       await editor(page, 'HTML').click()
       await over(page)
       assert.deepEqual([await code(page), await at(page)], [end, steps])
-      await page.keyboard.press('Control+End')
+      await page.keyboard.press(endOfText)
       await page.keyboard.type('!')
       assert.equal((await code(page))[0], `${end[0]}!`)
       await saved(page)
@@ -1096,7 +1096,7 @@ describe('app', { concurrency: 6 }, () => {
       assert.ok(seen.includes('<p>last</p>') && !seen.some((text) => /first|second/.test(text)), String(seen))
       await other.reload()
       await other.waitForFunction(() => document.querySelector('.knob').ariaValueText === '1 of 1 steps')
-      await other.keyboard.press('Control+z')
+      await other.keyboard.press('ControlOrMeta+z')
       assert.equal(await editor(other, 'HTML').inputValue(), '<p>last</p>')
     }))
 
@@ -2044,7 +2044,7 @@ describe('app', { concurrency: 6 }, () => {
     assert.equal(await editor(page, 'CSS').inputValue(), '')
 
     await search(page, 'ott bra')
-    const [other] = await Promise.all([context.waitForEvent('page'), page.keyboard.press('Control+Enter')])
+    const [other] = await Promise.all([context.waitForEvent('page'), page.keyboard.press('ControlOrMeta+Enter')])
     await reopened(other, 'Brave <b>otter</b>')
     await editor(page, 'HTML').fill('<p>2b</p>') // Not saved yet when leaving.
     await search(page, 'otter')
@@ -2127,7 +2127,7 @@ describe('app', { concurrency: 6 }, () => {
     await page.reload()
     const html = editor(page, 'HTML')
     await html.focus()
-    await page.keyboard.press('Control+k')
+    await page.keyboard.press('ControlOrMeta+k')
     await page.keyboard.type('>fork')
     await dots(page).waitFor()
     assert.equal(await field(page).inputValue(), '>fork')
@@ -2140,7 +2140,7 @@ describe('app', { concurrency: 6 }, () => {
     await leaveClipboard(page)
     await search(page, '>do')
     assert.ok(!(await found(page)).some((n) => /^(Undo|Redo)$/.test(n)), 'nothing to undo yet')
-    await page.keyboard.press('Control+k')
+    await page.keyboard.press('ControlOrMeta+k')
     await closed(page)
     await makeDot(page, 'Tree', '<p>1</p>')
     await run(page, 'undo')
@@ -2261,7 +2261,7 @@ describe('app', { concurrency: 6 }, () => {
     await accessible(page)
     // By keyboard.
     await theme.focus()
-    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('d')
     await settled(page)
     assert.equal(await background(), DARK)
     await choose('Like my device')
@@ -2657,7 +2657,7 @@ describe('app', { concurrency: 6 }, () => {
     const js = editor(page, 'JS')
     await js.fill('keep this\nline two\n')
     await completing(js)
-    await js.press('Control+End')
+    await js.press(endOfText)
     await js.pressSequentially('cons', { delay: 30 })
     await page.getByRole('listbox').waitFor()
     await js.click({ position: { x: 200, y: 5 } }) // Past the end of the first line, regardless of font metrics.

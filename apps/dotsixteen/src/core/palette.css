@@ -114,7 +114,7 @@
   select { border: 0; background: none; font: inherit; cursor: pointer; @media (any-pointer: coarse) { font-size: max(1rem, 16px); } }
   option { background: var(--panel); }
   .login { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .version { color: var(--muted); }
+  .version, .hosting { color: var(--muted); }
   .sync:empty { display: none; }
 }
 

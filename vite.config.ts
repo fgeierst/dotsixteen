@@ -1,6 +1,6 @@
 // Builds the app. For <dot-sixteen> and the page for embedding see vite.embed.config.ts.
 import { createHash } from 'node:crypto'
-import { defineConfig, minifySync, type Plugin, type Rolldown } from 'vite'
+import { defineConfig, loadEnv, minifySync, type Plugin, type Rolldown } from 'vite'
 import { SCOPE, SITE } from './apps/dotsixteen/src/core/site.ts'
 import { dot, licenses } from './packages/dot/build/plugins.ts'
 
@@ -71,14 +71,14 @@ const offlineFiles = (): Plugin => ({
 })
 
 /** Tells the servers of accounts who asks for a login. Its address is the name of the app there. */
-const clientMetadata = (): Plugin => ({
+const clientMetadata = (site: string): Plugin => ({
   name: 'client-metadata',
   generateBundle() {
     const metadata = {
-      client_id: `${SITE}/client-metadata.json`,
+      client_id: `${site}/client-metadata.json`,
       client_name: 'dotsixteen',
-      client_uri: SITE,
-      redirect_uris: [`${SITE}/`],
+      client_uri: site,
+      redirect_uris: [`${site}/`],
       scope: SCOPE,
       grant_types: ['authorization_code', 'refresh_token'],
       response_types: ['code'],
@@ -90,17 +90,26 @@ const clientMetadata = (): Plugin => ({
   },
 })
 
-export default defineConfig({
-  root: 'apps/dotsixteen',
-  plugins: [clientMetadata(), dot(), licenses(), process.env.NO_INLINE ? null : inlineEntry(), offlineFiles()],
-  build: {
-    outDir: '../../dist',
-    emptyOutDir: true,
-    modulePreload: false,
-    rolldownOptions: {
-      input: { index: 'apps/dotsixteen/index.html', sw: 'apps/dotsixteen/src/sw.ts' },
-      // A service worker has a fixed address, at the top: it only gets to see what is below it.
-      output: { entryFileNames: (chunk) => (chunk.name === 'sw' ? 'sw.js' : 'assets/[name]-[hash].js') },
+const root = 'apps/dotsixteen'
+
+export default defineConfig(({ mode }) => {
+  const site = loadEnv(mode, root).VITE_SITE || SITE
+  const url = URL.parse(site)
+  if (url?.protocol !== 'https:' || url.port || url.origin !== site) {
+    throw new Error('VITE_SITE must be an HTTPS origin without a port or trailing slash, such as https://main.dotsixteen.de')
+  }
+  return {
+    root,
+    plugins: [clientMetadata(site), dot(), licenses(), process.env.NO_INLINE ? null : inlineEntry(), offlineFiles()],
+    build: {
+      outDir: '../../dist',
+      emptyOutDir: true,
+      modulePreload: false,
+      rolldownOptions: {
+        input: { index: 'apps/dotsixteen/index.html', sw: 'apps/dotsixteen/src/sw.ts' },
+        // A service worker has a fixed address, at the top: it only gets to see what is below it.
+        output: { entryFileNames: (chunk) => (chunk.name === 'sw' ? 'sw.js' : 'assets/[name]-[hash].js') },
+      },
     },
-  },
+  }
 })

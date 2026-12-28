@@ -9,6 +9,7 @@ import { serve } from '../bench/lib/serve.mjs'
 const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
 
 export const editor = (page, name) => page.getByRole('textbox', { name: `${name} code` })
+export const endOfText = process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End'
 export const result = (page) => page.frameLocator('iframe:not([inert])')
 /** Saving is silent, so this looks into the link: it holds what the editors show. */
 export const saved = (page) => page.evaluate(async () => {
@@ -138,7 +139,7 @@ export const openDots = async (page) => {
 }
 /** By key, and searches. */
 export const search = async (page, query = '') => {
-  await page.keyboard.press('Control+k')
+  await page.keyboard.press('ControlOrMeta+k')
   await dots(page).waitFor()
   await page.keyboard.type(query)
 }

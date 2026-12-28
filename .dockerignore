@@ -1,0 +1,7 @@
+.git
+**/node_modules
+dist
+builds
+.perf-runs
+.wrangler
+**/*.local
