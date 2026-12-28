@@ -1587,6 +1587,47 @@ describe('app', { concurrency: 6 }, () => {
     assert.equal(await page.getByRole('group', { name: 'Typing help' }).count(), 0)
   }, { viewport: { width: 390, height: 844 } })
 
+  scenario('the app stays on screen when Safari slides the page up for its keyboard', async (page) => {
+    await editor(page, 'HTML').focus()
+    await keyboard(page, 340)
+    // What Safari 27.3 then reports, by WebKit 332686. No browser here does it by itself.
+    const slide = (pageTop) => page.evaluate((pageTop) => {
+      Object.defineProperty(window.visualViewport, 'pageTop', { value: pageTop, configurable: true })
+      window.visualViewport.dispatchEvent(new Event('scroll'))
+      return [document.querySelector('#app').getBoundingClientRect().top + scrollY, document.querySelector('.bar').getBoundingClientRect().bottom + scrollY - innerHeight]
+    }, pageTop)
+    assert.deepEqual(await slide(98), [98, 98])
+    assert.deepEqual(await slide(0), [0, 0])
+    await slide(98)
+    await keyboard(page, 0)
+    await page.waitForFunction(() => !document.querySelector('#app').style.top)
+  })
+
+  scenario('the fields that Safari’s arrows land on hand the focus to the next editor', async (page) => {
+    await editor(page, 'HTML').focus()
+    await keyboard(page, 340)
+    const step = (name) => page.getByRole('textbox', { name: `${name} editor` })
+    const at = () => page.evaluate(() => document.activeElement.closest('section').id)
+    assert.equal(await step('Previous').isVisible(), false, 'nothing is before the first')
+    // Safari passes by what something else is in front of.
+    const isOnTop = (name) => step(name).evaluate((el) => {
+      const { x, y, width, height } = el.getBoundingClientRect()
+      return document.elementFromPoint(x + width / 2, y + height / 2) === el
+    })
+    assert.ok(await isOnTop('Next'))
+    await step('Next').evaluate((el) => el.focus())
+    assert.equal(await at(), 'css')
+    assert.ok(await isOnTop('Previous'))
+    await step('Next').evaluate((el) => el.focus())
+    await step('Next').evaluate((el) => el.focus())
+    assert.equal(await at(), 'md')
+    assert.equal(await step('Next').isVisible(), false, 'nothing is after the last')
+    await step('Previous').evaluate((el) => el.focus())
+    assert.equal(await at(), 'js')
+    await keyboard(page, 0)
+    assert.equal(await step('Next').isVisible(), false)
+  })
+
   for (const [width, symbols] of [[320, 4], [360, 5], [390, 6], [430, 6]]) scenario(`at ${width} pixels each key above the keyboard is as large as those of an iPhone`, async (page) => {
     for (const language of ['HTML', 'CSS', 'JS', 'README.md']) {
       await editor(page, language).focus()

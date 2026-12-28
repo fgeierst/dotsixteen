@@ -1,6 +1,6 @@
 # d0054 feat(app): open a dot in CodePen
 
-- **Status:** Superseded by [d0068](d0068-cut.md)
+- **Status:** Superseded by [d0070](d0070-cut.md)
 - **Date:** 2026-12-26
 - **Commits:** f1f0a73
 

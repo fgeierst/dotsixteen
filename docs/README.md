@@ -72,11 +72,11 @@ Those up to [d0060](decisions/d0060-embed.md) and [r0028](research/r0028-embed.m
 | [d0047](decisions/d0047-offline.md) | feat(app): a service worker that answers from its cache first | Accepted, installable since 2026-12-27 |
 | [d0048](decisions/d0048-arrows.md) | feat(editor): the arrow keys go through all languages | Accepted |
 | [d0049](decisions/d0049-versions.md) | build(release): each merge into main is a minor version | Accepted, with a changelog since 2026-12-27, see [d0061](decisions/d0061-changelog.md) |
-| [d0050](decisions/d0050-copy.md) | feat(share): a modal dialog after Copy link, with a QR code | Accepted, without the QR code since [d0068](decisions/d0068-cut.md) |
+| [d0050](decisions/d0050-copy.md) | feat(share): a modal dialog after Copy link, with a QR code | Accepted, without the QR code since [d0070](decisions/d0070-cut.md) |
 | [d0051](decisions/d0051-visitors.md) | feat(ui): an arrow hides the code, View source brings it back | Accepted |
 | [d0052](decisions/d0052-share-replay.md) | feat(share): a replay is only shared if someone asks for it | Accepted |
-| [d0053](decisions/d0053-mdn.md) | feat(search): look up the word at the cursor on MDN, in a new tab | Superseded by [d0068](decisions/d0068-cut.md) |
-| [d0054](decisions/d0054-codepen.md) | feat(app): open a dot in CodePen | Superseded by [d0068](decisions/d0068-cut.md) |
+| [d0053](decisions/d0053-mdn.md) | feat(search): look up the word at the cursor on MDN, in a new tab | Superseded by [d0070](decisions/d0070-cut.md) |
+| [d0054](decisions/d0054-codepen.md) | feat(app): open a dot in CodePen | Superseded by [d0070](decisions/d0070-cut.md) |
 | [d0055](decisions/d0055-loc.md) | feat(ui): lines of code, not the size of the link | Accepted |
 | [d0056](decisions/d0056-pictures.md) | feat(dots): the pictures run their scripts, and zoom in | Accepted |
 | [d0057](decisions/d0057-paint.md) | perf(app): the page shows before its script, and nothing fades in | Accepted |
@@ -90,7 +90,9 @@ Those up to [d0060](decisions/d0060-embed.md) and [r0028](research/r0028-embed.m
 | [d0065](decisions/d0065-no-folding.md) | feat(editor): all languages always show | Accepted |
 | [d0066](decisions/d0066-tab-through.md) | feat(a11y): Tab goes through the editors until something is typed | Accepted |
 | [d0067](decisions/d0067-long-links.md) | feat(share): say that some chats may not take a long link | Accepted |
-| [d0068](decisions/d0068-cut.md) | feat(app): take out the QR code and three commands | Accepted |
+| [d0068](decisions/d0068-keyboard-slide.md) | fix(mobile): the app follows the screen when Safari slides the page for its keyboard | Accepted, not yet tried on a real iPhone |
+| [d0069](decisions/d0069-arrows.md) | feat(mobile): Safari's ⌃ ⌄ above the keyboard go from editor to editor | Accepted, not yet tried on a real iPhone |
+| [d0070](decisions/d0070-cut.md) | feat(app): take out the QR code and three commands | Accepted |
 
 ## Research
 
@@ -128,3 +130,4 @@ Those up to [d0060](decisions/d0060-embed.md) and [r0028](research/r0028-embed.m
 | [r0030](research/r0030-audit.md) | fix(a11y): an audit against WCAG 2.2 AA, BITV and EN 301 549 | Done: what it found is fixed, a test with real screen readers is open |
 | [r0031](research/r0031-link-length.md) | feat(share): how long a link may sensibly be | Done: built, see [d0067](decisions/d0067-long-links.md) |
 | [r0032](research/r0032-web-components.md) | refactor(ui): web components, with and without shadow DOM | Done: nothing to gain in the app, a slow `:has()` that it found is fixed |
+| [r0033](research/r0033-containment.md) | perf(ui): more CSS containment | Open: a recommendation, nothing is decided |

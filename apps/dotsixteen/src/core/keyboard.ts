@@ -48,6 +48,29 @@ export function helpTyping() {
   keys.addEventListener('mousedown', (e) => e.preventDefault())
   document.querySelector('header')!.append(keys)
 
+  // Safari's ⌃ ⌄ above its keyboard reach only fields whose middle is on screen, and the other editors rarely are. So a
+  // tiny field waits at each end of the sheet, and hands the focus on. Safari looks right after `focusin`: no timeout.
+  let from = -1
+  const areas = () => [...code.querySelectorAll('textarea')]
+  const steps = [-1, 1].map((by) => {
+    const el = element('input', { className: 'step', ariaLabel: by < 0 ? 'Previous editor' : 'Next editor', hidden: true })
+    el.addEventListener('focus', () => areas()[from + by]?.focus())
+    return el
+  })
+  const offer = (target: EventTarget | null) => {
+    if (steps.includes(target as HTMLInputElement)) return
+    const at = areas().indexOf(target as HTMLTextAreaElement)
+    if (at >= 0) from = at
+    const off = at < 0 || !matchMedia('(pointer: coarse)').matches
+    steps[0].hidden = off || at === 0
+    steps[1].hidden = off || at === areas().length - 1
+  }
+  code.before(steps[0])
+  code.after(steps[1])
+  addEventListener('focusin', (e) => offer(e.target))
+  addEventListener('focusout', (e) => offer(e.relatedTarget))
+  offer(document.activeElement)
+
   // On a touch screen, a field with the focus has the keyboard. The height of the page would tell too, but Safari 27.3
   // does not report it reliably.
   const update = () => {
@@ -57,7 +80,18 @@ export function helpTyping() {
     app.toggleAttribute('data-typing', typing)
     app.toggleAttribute('data-keyboard', typing || (touch && area.matches('.title')))
     keys.dataset.for = area.closest('section')?.id ?? ''
+    follow()
   }
+  // Safari 27.3 makes the page shorter for its keyboard, and slides it up as well, which leaves a gap below the bar
+  // (WebKit 332686). So while somebody types, the app is where the screen is. Not while they have zoomed in.
+  const follow = () => {
+    const view = visualViewport!
+    const slid = app.hasAttribute('data-keyboard') && view.scale < 1.01 && view.pageTop > 0
+    app.style.top = slid ? `${view.pageTop}px` : ''
+    app.style.height = slid ? `${view.height}px` : ''
+  }
+  for (const type of ['resize', 'scroll']) visualViewport!.addEventListener(type, follow)
+  addEventListener('scroll', follow)
   update()
   for (const type of ['focusin', 'focusout']) addEventListener(type, () => setTimeout(update))
 }
