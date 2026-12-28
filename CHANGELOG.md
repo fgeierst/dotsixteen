@@ -4,6 +4,7 @@ One line for each version, the newest first. Why things are as they are: [decisi
 
 ## 2026-12-28
 
+- **0.44.0** fix(a11y): show and announce value shortcuts at the caret
 - **0.43.0** fix(a11y): screen readers do not meet the fields for the arrows above an iPhone's keyboard
 - **0.42.0** feat(app): take out the QR code, Open in CodePen, the MDN lookup and the GitHub command
 - **0.41.0** fix(mobile): no gap above an iPhone's keyboard, and its arrows go from editor to editor
