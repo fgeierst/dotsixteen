@@ -1607,7 +1607,7 @@ describe('app', { concurrency: 6 }, () => {
   scenario('the fields that Safari’s arrows land on hand the focus to the next editor', async (page) => {
     await editor(page, 'HTML').focus()
     await keyboard(page, 340)
-    const step = (name) => page.getByRole('textbox', { name: `${name} editor` })
+    const step = (name) => page.locator('.step').nth(name === 'Previous' ? 0 : 1)
     const at = () => page.evaluate(() => document.activeElement.closest('section').id)
     assert.equal(await step('Previous').isVisible(), false, 'nothing is before the first')
     // Safari passes by what something else is in front of.
@@ -1616,6 +1616,7 @@ describe('app', { concurrency: 6 }, () => {
       return document.elementFromPoint(x + width / 2, y + height / 2) === el
     })
     assert.ok(await isOnTop('Next'))
+    assert.equal(await step('Next').getAttribute('aria-hidden'), 'true')
     await step('Next').evaluate((el) => el.focus())
     assert.equal(await at(), 'css')
     assert.ok(await isOnTop('Previous'))

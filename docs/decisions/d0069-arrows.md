@@ -18,4 +18,6 @@ A field of 1 pixel at the top and one at the bottom of the sheet, between the ed
 ## Consequences
 
 - It depends on how Safari picks a field, which only a real iPhone shows.
-- With VoiceOver, or with Tab on a tablet's keyboard, the two fields can be met. They have names.
+- The two fields are hidden from screen readers. Tab on a tablet's keyboard can still meet them, and is sent on.
+- axe flags them as `aria-hidden-focus`. The tests let that pass for these two alone.
+- The jump to the next editor is not smooth. CSS alone cannot make it so: with `scroll-behavior: smooth`, Playwright's WebKit 26.6 glides when a script sets `scrollTop`, but jumps on `focus()`. Chromium glides on both. A script for it was not wanted.

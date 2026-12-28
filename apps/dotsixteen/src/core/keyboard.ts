@@ -49,11 +49,12 @@ export function helpTyping() {
   document.querySelector('header')!.append(keys)
 
   // Safari's ⌃ ⌄ above its keyboard reach only fields whose middle is on screen, and the other editors rarely are. So a
-  // tiny field waits at each end of the sheet, and hands the focus on. Safari looks right after `focusin`: no timeout.
+  // tiny field waits at each end of the sheet, and hands the focus on. Safari looks right after `focusin`: no timeout. Screen
+  // readers do not need them, so they are hidden from those.
   let from = -1
   const areas = () => [...code.querySelectorAll('textarea')]
   const steps = [-1, 1].map((by) => {
-    const el = element('input', { className: 'step', ariaLabel: by < 0 ? 'Previous editor' : 'Next editor', hidden: true })
+    const el = element('input', { className: 'step', ariaHidden: 'true', hidden: true })
     el.addEventListener('focus', () => areas()[from + by]?.focus())
     return el
   })
