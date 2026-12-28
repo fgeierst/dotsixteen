@@ -2237,7 +2237,9 @@ describe('app', { concurrency: 6 }, () => {
     const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
     await openDots(page)
     const previewCommit = process.env.VITE_SITE === 'https://main.dotsixteen.de' && process.env.VITE_BUILD_COMMIT
-    assert.equal(await dots(page).locator('.version').textContent(), previewCommit ? previewCommit.slice(0, 7) : `v${version.replace(/\.0$/, '')}`)
+    const build = previewCommit ? previewCommit.slice(0, 7) : `v${version.replace(/\.0$/, '')}`
+    await dots(page).getByText(build, { exact: true }).waitFor()
+    assert.equal(await dots(page).locator('.version').textContent(), build)
     assert.equal(await dots(page).getByRole('link', { name: 'Changelog' }).getAttribute('href'),
       'https://github.com/fgeierst/dotsixteen/blob/main/CHANGELOG.md')
   })

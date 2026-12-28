@@ -7,6 +7,7 @@
 		Referrer-Policy no-referrer
 	}
 	header /embed/* Access-Control-Allow-Origin *
+	header /build-info.json Cache-Control "no-store"
 	@assets {
 		path /assets/* /embed/assets/*
 		file {path}

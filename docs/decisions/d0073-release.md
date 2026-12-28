@@ -10,6 +10,8 @@ Disco deploys pushes to `main` to `main.dotsixteen.de`. The dots show the short 
 
 GitHub runs type and browser checks for pull requests and `main`. Keep running the performance check on its own locally. Only an explicit request to release authorizes the **Cut release** workflow. Dispatching it deploys and publishes the release in the same run; pushes, tags and publishing a release by hand do not trigger a production deploy.
 
+Disco provides the authoritative `DISCO_COMMIT` to the running container. The preview startup script writes it to `/build-info.json`, even if Docker reused a build. The preview fetches that file when opening the dots; production continues to display the package version.
+
 ## Cut a release
 
 1. On a clean branch based on `main`, run `npm version minor --no-git-tag-version` (or `patch` for a fix). Add a short entry for that version to `CHANGELOG.md`. Commit and merge the version files and changelog after the checks pass.

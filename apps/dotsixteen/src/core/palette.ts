@@ -599,10 +599,15 @@ function createEnd(app: () => App, close: () => void) {
     close()
     app().account()
   })
-  const commit = import.meta.env.VITE_SITE === 'https://main.dotsixteen.de' && import.meta.env.VITE_BUILD_COMMIT
+  const build = element('span', { className: 'version' }, `v${version.replace(/\.0$/, '')}`)
+  if (import.meta.env.VITE_SITE === 'https://main.dotsixteen.de') {
+    fetch('/build-info.json').then((response) => response.json()).then(({ commit }) => {
+      if (typeof commit === 'string' && /^[a-f0-9]{40}$/.test(commit)) build.textContent = commit.slice(0, 7)
+    }).catch(() => {})
+  }
   const end = element('div', { className: 'end' },
     file, createThemeSelect(), element('a', { href: GITHUB }, 'GitHub'),
-    element('span', { className: 'version' }, commit ? commit.slice(0, 7) : `v${version.replace(/\.0$/, '')}`),
+    build,
     element('a', { href: `${GITHUB}/blob/main/CHANGELOG.md` }, 'Changelog'),
     login, element('span', { className: 'sync', role: 'status' }))
   const hosting = import.meta.env.VITE_HOSTING?.trim()
