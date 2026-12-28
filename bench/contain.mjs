@@ -2,7 +2,9 @@
 //   npm run build && node bench/contain.mjs dist [--rounds=9] [--only=pattern of steps] [--variants=lines,skip] [--dot=small|large] [--json=file]
 // Reads how long style, layout and paint took from Chromium's trace, because containment can change nothing else.
 // `same` has no rules: what differs there is noise.
-import { writeFileSync } from 'node:fs'
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { deflateRawSync } from 'node:zlib'
 import { launch } from './lib/browser.mjs'
@@ -88,17 +90,20 @@ const use = (css) => {
   el.textContent = css
 }
 
-const { url, close } = await serve(dist)
+// Without the service worker, which would answer in place of the server.
+const temp = mkdtempSync(join(tmpdir(), 'contain-'))
+cpSync(dist, temp, { recursive: true, filter: (path) => !path.endsWith('sw.js') })
+const { url, close } = await serve(temp)
+rmSync(temp, { recursive: true })
 const browser = await launch()
 const samples = Object.fromEntries(names.map((name) => [name, {}]))
-const errors = []
 for (const dot of [SMALL, LARGE]) {
   const size = dot[0].toLowerCase()
   if (args.dot && args.dot !== size) continue
-  const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 800 } })
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } })
   const page = await context.newPage()
   page.setDefaultTimeout(10_000)
-  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('pageerror', (e) => { console.error(e); process.exit(1) })
   await page.goto(url)
   await page.evaluate(([recent, title, link]) => {
     const all = [{ id: 'own', title, link }, ...recent]
@@ -171,7 +176,6 @@ for (const dot of [SMALL, LARGE]) {
 }
 await browser.close()
 close()
-if (errors.length) throw new Error(errors.join('\n'))
 const builds = names.map((name) => ({ name, samples: samples[name] }))
 
 const [base, ...others] = builds
