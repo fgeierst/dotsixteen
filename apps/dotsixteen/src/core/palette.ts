@@ -13,6 +13,7 @@ import { helpTyping } from './keyboard'
 import { addKnobs } from './knob'
 import { keepOffline } from './offline'
 import { addOptions } from './options'
+import { addValueHints } from './pieces'
 import css from './palette.css?inline'
 import { draw } from './picture'
 import { addReplay, canReplay, endReplay, playReplay } from './replay'
@@ -33,6 +34,7 @@ export { betterLink, offerMore } from './copied'
 export function addExtras(app: App) {
   addReplay(app, addKnobs(app))
   addOptions(app)
+  addValueHints()
   addFormatting(app, endReplay)
   helpTyping()
   showErrors(app)

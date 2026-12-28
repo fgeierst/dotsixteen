@@ -8,6 +8,13 @@
 /* The ring goes around the part that turns, or that is there to be grabbed. That one is over the code and the result:
    its halo keeps it apart from any dot. */
 .knob:focus-visible { outline: none; &::before { outline: 2px solid var(--text); outline-offset: 2px; } }
+.tip[data-value-tip]::before { content: attr(data-value-tip); display: block; }
+.code-lines .at-caret {
+  outline: 1px solid var(--muted);
+  outline-offset: 1px;
+  border-radius: 0.25rem;
+  @media (forced-colors: active) { outline-color: CanvasText; }
+}
 [data-view='code'] [role='separator'] {
   svg { pointer-events: none; }
   /* Around the arrow it is to be clicked: 24 pixels at least, for those who cannot aim well. */

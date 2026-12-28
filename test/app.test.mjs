@@ -360,7 +360,7 @@ describe('app', { concurrency: 6 }, () => {
     await js.fill('')
     await page.keyboard.press('Tab')
     assert.equal(await js.inputValue(), '  ', 'Tab indents')
-    assert.match(await editor(page, 'JS').evaluate((e) => document.getElementById(e.getAttribute('aria-describedby')).textContent), /Escape, then Tab/, 'the way out is read out')
+    assert.match(await editor(page, 'JS').evaluate((e) => e.ariaDescribedByElements.map((hint) => hint.textContent).join(' ')), /Escape, then Tab/, 'the way out is read out')
     await page.keyboard.press('Escape')
     await page.keyboard.press('Shift+Tab')
     assert.equal(await focused(), 'CSS code')

@@ -152,6 +152,7 @@ export function createEditor(host: HTMLElement, { scroller = host, language, val
       if (html !== painted[i]) line.innerHTML = html
     })
     painted = next
+    if (lines.dataset.start !== String(from)) lines.dataset.start = String(from)
 
     let numbers = ''
     for (let i = first; i < last; i++) numbers += i + 1 + '\n'.repeat(rows[i + 1] - rows[i])

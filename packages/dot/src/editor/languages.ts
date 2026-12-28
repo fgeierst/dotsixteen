@@ -44,7 +44,7 @@ const css = compile('i', [
   ['tag', /[^\s@{};](?:[^@{};]{0,200}[^\s@{};])?(?=\s{0,99}{)/],
   ['property', /[a-z-][\w-]*(?=\s*:)|--[\w-]+/],
   ['color', /#(?:(?:[\da-f]{3}){1,2}|(?:[\da-f]{4}){1,2})\b/],
-  ['number', /-?(?:\d*\.)?\d+(?:e[+-]?\d+)?[a-z]*(?![\w-])/],
+  ['number', /-?(?:\d*\.)?\d+(?:e[+-]?\d+)?(?:[a-z]+|%)?(?![\w-])/],
   ['constant', /(?:auto|currentcolor|inherit|initial|none|normal|revert|revert-layer|transparent|unset)(?![\w-])/],
   ['keyword', /[+*/]|-(?=\s)/],
   [undefined, /[\w-]+/],

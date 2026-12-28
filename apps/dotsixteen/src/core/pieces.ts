@@ -1,5 +1,8 @@
 // Finds what is painted in an editor: a number, a color, a value with options.
 
+import { announce } from '@dotsixteen/dot/announce'
+import { element } from './element'
+
 type Found = { piece: HTMLElement; start: number }
 
 /** The painted line, and where it starts in the text. */
@@ -28,8 +31,84 @@ export function pieceAt(area: HTMLTextAreaElement, { clientX: x, clientY: y }: M
 /** The one that the caret is in, or right beside. */
 export function pieceAtCaret(area: HTMLTextAreaElement, selector: string, caret = area.selectionStart): Found | undefined {
   const lines = linesOf(area)
-  const { line, start } = lineOf(area, lines, area.value.slice(0, caret).split('\n').length - 1 - Number(lines.dataset.first))
-  return [...(line?.querySelectorAll<HTMLElement>(selector) ?? [])]
-    .map((piece) => ({ piece, start: start + columnOf(piece) }))
-    .find((p) => p.start <= caret && caret <= p.start + p.piece.textContent.length)
+  let start = Number(lines.dataset.start)
+  if (caret < start) return
+  const text = area.value
+  for (const line of lines.children) {
+    const end = text.indexOf('\n', start)
+    if (end < 0 || caret <= end) {
+      for (const node of line.childNodes) {
+        const stop = start + node.textContent!.length
+        if (start <= caret && caret <= stop && node instanceof HTMLElement && node.matches(selector)) return { piece: node, start }
+        if (stop > caret) return
+        start = stop
+      }
+      return
+    }
+    start = end + 1
+  }
+}
+
+/** The knob takes the number without its unit. */
+export const numberOf = ({ textContent }: HTMLElement) => /^(?!0[xob][\da-f])([+-]?\d*\.?\d+)[a-z%]*$/i.exec(textContent)?.[1]
+
+export function turnAtCaret(area: HTMLTextAreaElement) {
+  const found = pieceAtCaret(area, '.number, .color')
+  if (!found) return
+  const color = found.piece.matches('.color')
+  const text = color ? found.piece.textContent : numberOf(found.piece)
+  if (text) return { ...found, text, color }
+}
+
+const TURN = 'Alt with Up or Down Arrow turns this value. Add Shift for ten steps.'
+const OPTIONS = 'Alt with Up or Down Arrow opens the options for this value.'
+
+/** Shows the shortcut before a value is opened, without adding a tab stop. */
+export function addValueHints() {
+  const sheet = document.querySelector<HTMLElement>('.code-sheet')!
+  document.querySelector('#hint')!.after(
+    element('p', { id: 'value-hint', hidden: true }, 'On a number or color, press Alt with Up or Down Arrow to turn it. Add Shift for ten steps.'),
+    element('p', { id: 'options-hint', hidden: true }, 'On a value with options, press Alt with Up or Down Arrow to open the list.'),
+  )
+  let refresh: ((speak?: boolean) => void) | undefined
+  for (const area of sheet.querySelectorAll<HTMLTextAreaElement>('section:not(#md) textarea')) {
+    const section = area.closest('section')!
+    const tip = section.querySelector<HTMLElement>('.tip')!
+    area.setAttribute('aria-describedby', section.id === 'js' ? 'hint value-hint' : 'hint value-hint options-hint')
+    let marked: Found | undefined
+    let kind: string | undefined
+    const show = (speak = false) => {
+      const active = document.activeElement === area && !area.readOnly && area.selectionStart === area.selectionEnd
+      const turn = active ? turnAtCaret(area) : undefined
+      const option = active && !turn ? pieceAtCaret(area, '.option') : undefined
+      const next = turn ?? option
+      const hint = turn ? 'Alt ↑↓ turns, Shift ×10' : option ? 'Alt ↑↓ opens options' : undefined
+      if (marked?.piece !== next?.piece) {
+        marked?.piece.classList.remove('at-caret')
+        next?.piece.classList.add('at-caret')
+      }
+      if (kind !== hint) {
+        if (hint) tip.dataset.valueTip = hint
+        else delete tip.dataset.valueTip
+      }
+      const entered = next && (kind !== hint || marked?.start !== next.start)
+      marked = next
+      kind = hint
+      if (speak && entered) announce(turn ? TURN : OPTIONS)
+    }
+    area.addEventListener('focus', () => {
+      refresh = show
+      show(true)
+    })
+    area.addEventListener('blur', () => {
+      refresh = undefined
+      show()
+    })
+    area.addEventListener('selectionchange', () => show(true))
+    // After the editor has repainted. Typing and turning already have their own feedback.
+    area.addEventListener('input', () => show())
+    if (document.activeElement === area) refresh = show
+  }
+  sheet.addEventListener('scroll', () => refresh?.())
+  addEventListener('repaint', () => refresh?.(true))
 }
