@@ -17,9 +17,8 @@ Our own code guessed the height of the keyboard, and was wrong on iPads.
 
 - `visualViewport`: the guessing.
 - The VirtualKeyboard API: not in Safari.
-- JavaScript around the bug in Safari 27.3: no, we wait for the fix, see [known issues](../KNOWN-ISSUES.md).
+- JavaScript around the bug in Safari 27.3: no at first, since [d0068](d0068-keyboard-slide.md) yes.
 
 ## Consequences
 
-- About 100 px stay empty above the keyboard on iPhones until then.
 - The symbols stay if the keyboard closes but the focus does not leave.

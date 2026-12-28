@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { describe } from 'node:test'
-import jsQR from 'jsqr'
 import { accessible, catchCopies, closed, completing, createScenarios, dots, editor, keyboard, leaveClipboard, makeDot, newDot, openDots, press, remove, tapDivider, reopened, result, run, said, saved, search, settled, spoken, time, tile, write } from './harness.mjs'
 
 describe('app', { concurrency: 6 }, () => {
@@ -232,6 +231,8 @@ describe('app', { concurrency: 6 }, () => {
   })
 
   scenario('an error waits for a pause in typing', async (page) => {
+    // What shows errors loads a second after the start. Before that, it knows of no typing.
+    await page.locator('.keys').waitFor({ state: 'attached' })
     const js = await write(page, 'JS', '|', '')
     await page.evaluate(() => {
       window.typedAt = 0
@@ -487,12 +488,14 @@ describe('app', { concurrency: 6 }, () => {
   scenario('opening at the last editor does not cut off the first one', async (page) => {
     await editor(page, 'HTML').fill('1\n2\n3\n4\n5')
     const sheet = page.locator('.code-sheet')
+    // The focus comes once the link is unpacked, which may be after the page has loaded.
+    const focused = (name) => page.waitForFunction((label) => document.activeElement.ariaLabel === label, `${name} code`)
     assert.ok(await sheet.evaluate((e) => e.scrollHeight > e.clientHeight), 'it can scroll a little')
     for (const name of ['HTML', 'CSS', 'JS', 'README.md']) {
       await editor(page, name).fill(`${name === 'HTML' ? '1\n2\n3\n4\n5' : ''} `)
       await saved(page)
       await page.reload()
-      assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), `${name} code`)
+      await focused(name)
       assert.equal(await sheet.evaluate((e) => e.scrollTop), 0, name)
     }
     // Out of view, it is still scrolled to.
@@ -500,7 +503,7 @@ describe('app', { concurrency: 6 }, () => {
     await editor(page, 'CSS').fill('p {}')
     await saved(page)
     await page.reload()
-    assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'CSS code')
+    await focused('CSS')
     const [top, heading] = await sheet.evaluate((e) => [e.getBoundingClientRect().top, document.querySelector('#css h2').getBoundingClientRect().top])
     assert.ok(heading >= top && heading < 720, 'in view')
   }, { viewport: { width: 1440, height: 900 } })
@@ -1169,15 +1172,11 @@ describe('app', { concurrency: 6 }, () => {
       assert.equal(await isOn(), false)
       await page.getByRole('button', { name: 'Copy link' }).click()
       await page.getByText('Whoever has the link can then watch your 1 step.').waitFor()
-      const code = () => page.getByRole('img', { name: 'QR code' }).innerHTML()
-      const before = await code()
       await box.check()
       await copied(true)
-      await page.waitForFunction((before) => document.querySelector('.qr').innerHTML !== before, before)
       await accessible(page, 'the switch')
       await box.uncheck()
       await copied(false)
-      await page.waitForFunction((before) => document.querySelector('.qr').innerHTML === before, before)
       await box.check()
       await copied(true)
       await page.keyboard.press('Escape')
@@ -1204,7 +1203,7 @@ describe('app', { concurrency: 6 }, () => {
       assert.equal(await isOn(), true)
     })
 
-    scenario('a link that is only too long for a code because of the replay says so', async (page) => {
+    scenario('a link that is only long because of the replay says so', async (page) => {
       await makeDot(page, 'Oak', '<p>1</p>')
       // Hard to pack, and gone again.
       await editor(page, 'HTML').fill(randomBytes(2000).toString('base64'))
@@ -1212,12 +1211,13 @@ describe('app', { concurrency: 6 }, () => {
       await playable(page)
       await catchCopies(page)
       await page.getByRole('button', { name: 'Copy link' }).click()
-      await page.locator('.qr').waitFor()
+      const note = page.getByText('Some chats may not take a link this long. Log in for a short one.')
+      await page.getByRole('switch').waitFor()
+      assert.equal(await note.count(), 0)
       await page.getByRole('switch').check()
-      await page.getByText('too long for a QR code with the replay').waitFor()
-      assert.equal(await page.locator('.qr').count(), 0)
+      await note.waitFor()
       await page.getByRole('switch').uncheck()
-      await page.locator('.qr').waitFor()
+      await note.waitFor({ state: 'detached' })
     })
 
     scenario('damaged steps do no harm to the dot', (page) => received(page, async (other, link) => {
@@ -1586,6 +1586,62 @@ describe('app', { concurrency: 6 }, () => {
     await keyboard(page, 0)
     assert.equal(await page.getByRole('group', { name: 'Typing help' }).count(), 0)
   }, { viewport: { width: 390, height: 844 } })
+
+  scenario('the app stays on screen when Safari slides the page up for its keyboard', async (page) => {
+    await editor(page, 'HTML').focus()
+    await keyboard(page, 340)
+    // What Safari 27.3 then reports, by WebKit 332686. No browser here does it by itself.
+    const slide = (pageTop) => page.evaluate((pageTop) => {
+      Object.defineProperty(window.visualViewport, 'pageTop', { value: pageTop, configurable: true })
+      window.visualViewport.dispatchEvent(new Event('scroll'))
+      return [document.querySelector('#app').getBoundingClientRect().top + scrollY, document.querySelector('.bar').getBoundingClientRect().bottom + scrollY - innerHeight]
+    }, pageTop)
+    assert.deepEqual(await slide(98), [98, 98])
+    assert.deepEqual(await slide(0), [0, 0])
+    await slide(98)
+    await keyboard(page, 0)
+    await page.waitForFunction(() => !document.querySelector('#app').style.top)
+  })
+
+  scenario('the fields that Safari’s arrows land on hand the focus to the next editor', async (page) => {
+    await editor(page, 'HTML').focus()
+    await keyboard(page, 340)
+    const step = (name) => page.locator('.step').nth(name === 'Previous' ? 0 : 1)
+    const at = () => page.evaluate(() => document.activeElement.closest('section').id)
+    assert.equal(await step('Previous').isVisible(), false, 'nothing is before the first')
+    // Safari passes by what something else is in front of.
+    const isOnTop = (name) => step(name).evaluate((el) => {
+      const { x, y, width, height } = el.getBoundingClientRect()
+      return document.elementFromPoint(x + width / 2, y + height / 2) === el
+    })
+    assert.ok(await isOnTop('Next'))
+    assert.equal(await step('Next').getAttribute('aria-hidden'), 'true')
+    await step('Next').evaluate((el) => el.focus())
+    assert.equal(await at(), 'css')
+    assert.ok(await isOnTop('Previous'))
+    await step('Next').evaluate((el) => el.focus())
+    await step('Next').evaluate((el) => el.focus())
+    assert.equal(await at(), 'md')
+    assert.equal(await step('Next').isVisible(), false, 'nothing is after the last')
+    await step('Previous').evaluate((el) => el.focus())
+    assert.equal(await at(), 'js')
+    await keyboard(page, 0)
+    assert.equal(await step('Next').isVisible(), false)
+  })
+
+  for (const [width, symbols] of [[320, 4], [360, 5], [390, 6], [430, 6]]) scenario(`at ${width} pixels each key above the keyboard is as large as those of an iPhone`, async (page) => {
+    for (const language of ['HTML', 'CSS', 'JS', 'README.md']) {
+      await editor(page, language).focus()
+      await page.locator(`.keys[data-for="${language === 'README.md' ? 'md' : language.toLowerCase()}"]`).waitFor()
+      const keys = await page.locator('.keys .key:visible').evaluateAll((all) => all.map((e) => {
+        const { width, height, right } = e.getBoundingClientRect()
+        return { name: e.ariaLabel, width, height, right }
+      }))
+      assert.equal(keys.length, symbols + 2, `${language}: with Tab, and the one that hides the keyboard`)
+      assert.ok(keys[0].name === 'Tab' && keys[0].width > keys[1].width + 8, 'Tab is wider')
+      for (const key of keys) assert.ok(key.name !== 'undefined' && key.width >= 32 && key.height >= 42 && key.right <= width, `${language}: ${JSON.stringify(key)}`)
+    }
+  }, { viewport: { width, height: 500 }, hasTouch: true, isMobile: true })
 
   /** The dots in the list, without the commands. */
   const titles = async (page) => dots(page).locator('.dots .tile .text').allInnerTexts()
@@ -1968,7 +2024,7 @@ describe('app', { concurrency: 6 }, () => {
     assert.equal((await found(page))[0], 'New dot')
     await accessible(page)
     await page.keyboard.press('ArrowUp')
-    assert.equal(await selected(page), 'dotsixteen on GitHub', 'wraps around')
+    assert.equal(await selected(page), 'Log in with AT Protocol', 'wraps around')
     await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.type('fork')
     assert.deepEqual(await found(page), ['Fork', 'Fern fork'], 'the better match first')
@@ -2294,67 +2350,6 @@ describe('app', { concurrency: 6 }, () => {
     await page.reload()
     await openDots(page)
     assert.deepEqual(await commands(), ['New dot', 'Dark theme', 'Rename this dot', 'Copy link'])
-  })
-
-  scenario('the word at the cursor can be looked up on MDN', async (page, context) => {
-    await context.route('https://developer.mozilla.org/**', (route) => route.fulfill({ contentType: 'text/html', body: 'MDN' }))
-    // What follows the cursor is there a second after the start.
-    await page.waitForFunction(() => performance.getEntriesByType('resource').some((r) => r.name.includes('/palette-')))
-    const offered = async (name, code) => {
-      await editor(page, name).fill(code.replace('|', ''))
-      await editor(page, name).evaluate((e, at) => e.setSelectionRange(at, at), code.indexOf('|'))
-      await openDots(page)
-      const [title] = await dots(page).locator('.commands .tile .text', { hasText: 'MDN' }).allInnerTexts()
-      await page.keyboard.press('Escape')
-      await closed(page)
-      return title
-    }
-    assert.equal(await offered('JS', 'el.query|Selector("p")'), 'Look up “querySelector” on MDN')
-    assert.equal(await offered('JS', 'a-b|'), 'Look up “b” on MDN')
-    assert.equal(await offered('HTML', '<dialog| open>'), 'Look up “dialog” on MDN')
-    assert.equal(await offered('CSS', 'p { gap: 12|px }'), undefined)
-    assert.equal(await offered('CSS', 'p { }|'), undefined)
-    assert.equal(await offered('CSS', 'p { row-g|ap: 1px }'), 'Look up “row-gap” on MDN')
-
-    const opens = async (act) => {
-      const [tab] = await Promise.all([context.waitForEvent('page'), act()])
-      await tab.waitForURL('https://developer.mozilla.org/en-US/search?q=row-gap')
-      await tab.close()
-    }
-    await openDots(page)
-    await opens(() => tile(page, 'Look up').click())
-    await opens(async () => {
-      await search(page, 'mdn')
-      await page.keyboard.press('Enter')
-    })
-    await openDots(page)
-    assert.equal(await dots(page).locator('.commands .tile', { hasText: 'MDN' }).count(), 1, 'not among those used last')
-  })
-
-  scenario('a dot opens in CodePen as a new pen', async (page, context) => {
-    let sent
-    await context.route('https://codepen.io/**', (route) => {
-      sent = route.request()
-      return route.fulfill({ contentType: 'text/html', body: 'Pen' })
-    })
-    const pen = async () => {
-      const [tab] = await Promise.all([context.waitForEvent('page'), run(page, 'codepen')])
-      await tab.getByText('Pen').waitFor()
-      await tab.close()
-      assert.equal(sent.url(), 'https://codepen.io/pen/define')
-      assert.equal(sent.method(), 'POST')
-      return JSON.parse(new URLSearchParams(sent.postData()).get('data'))
-    }
-    const html = `<p title="a &amp; 'b'">Grüße 100% + 1</p>\n<p>2</p>`
-    await makeDot(page, 'Tree "9"', html)
-    await editor(page, 'CSS').fill('p { color: red }')
-    await editor(page, 'JS').fill('let a = "</script>"')
-    const { head, ...rest } = await pen()
-    assert.deepEqual(rest, { title: 'Tree "9"', description: '', html, css: 'p { color: red }', js: 'let a = "</script>"' })
-    assert.match(head, /viewport/)
-    await editor(page, 'JS').fill('await 1')
-    assert.equal((await pen()).js_module, true)
-    assert.equal(await editor(page, 'HTML').inputValue(), html, 'the dot stays open')
   })
 
   scenario('a fork counts up the last number in the title', async (page) => {
@@ -2962,81 +2957,6 @@ describe('app', { concurrency: 6 }, () => {
     const [tab] = await Promise.all([context.waitForEvent('page'), more.getByRole('link', { name: 'Open result in a new tab' }).click()])
     await result(tab).getByText('1').waitFor()
   }, { viewport: { width: 320, height: 700 } })
-
-  /** What a scanner reads from the screen. */
-  const scan = async (page) => {
-    await settled(page)
-    const png = (await page.locator('.qr').screenshot()).toString('base64')
-    const { data, width, height } = await page.evaluate(async (png) => {
-      const image = await createImageBitmap(new Blob([Uint8Array.fromBase64(png)]))
-      const context = new OffscreenCanvas(image.width, image.height).getContext('2d')
-      context.drawImage(image, 0, 0)
-      const { data, width, height } = context.getImageData(0, 0, image.width, image.height)
-      return { data: [...data], width, height }
-    }, png)
-    return jsQR(new Uint8ClampedArray(data), width, height)?.data
-  }
-  /** Random, so that the link does not get shorter by packing. */
-  const fillBytes = async (page, bytes) => {
-    await editor(page, 'CSS').fill(await page.evaluate((n) => `/*${crypto.getRandomValues(new Uint8Array(n)).toBase64()}*/`, bytes))
-    await saved(page)
-  }
-
-  for (const [name, options] of Object.entries({
-    'a wide window': {},
-    'a small one, in the dark': { viewport: { width: 320, height: 700 }, deviceScaleFactor: 2, colorScheme: 'dark' },
-    'high contrast': { forcedColors: 'active', colorScheme: 'dark' },
-  })) scenario(`copying the link shows it as a QR code, in ${name}`, async (page) => {
-    await catchCopies(page)
-    await fillBytes(page, 20)
-    for (const bytes of [20, 1350]) {
-      await fillBytes(page, bytes)
-      await page.locator('.copy').click()
-      await page.getByRole('img', { name: 'QR code of the link' }).waitFor()
-      assert.equal(await scan(page), await page.evaluate(() => window.copied), `${bytes} bytes`)
-      await page.keyboard.press('Escape')
-    }
-    await fillBytes(page, 3000)
-    await page.locator('.copy').click()
-    await page.getByText('This link is too long for a QR code. Log in for a short one, which fits.').waitFor()
-    assert.equal(await page.locator('.qr').count(), 0)
-    await page.getByRole('button', { name: 'Log in, for short links' }).waitFor()
-  }, options)
-
-  scenario('the QR code keeps its size when the replay goes along', async (page) => {
-    await catchCopies(page)
-    await editor(page, 'CSS').fill('p {}')
-    await saved(page)
-    await page.locator('.copy').click()
-    const code = page.locator('.qr')
-    await code.waitFor()
-    const [before, path] = [await code.boundingBox(), await code.innerHTML()]
-    await page.getByRole('switch', { name: 'Share replay' }).check()
-    await page.waitForFunction((path) => document.querySelector('.qr').innerHTML !== path, path)
-    assert.equal((await code.boundingBox()).width, before.width)
-  })
-
-  scenario('the QR code is only there for the link', async (page) => {
-    await catchCopies(page)
-    await page.locator('.copy').press('Enter')
-    await page.locator('.qr').waitFor()
-    await page.getByRole('button', { name: 'Copy as Markdown' }).click()
-    await page.getByRole('heading', { name: 'Copied as Markdown' }).waitFor()
-    assert.equal(await page.locator('.qr').count(), 0)
-    await page.keyboard.press('Escape')
-    await page.locator('.copy').press('Enter')
-    await page.getByRole('heading', { name: 'Link copied' }).waitFor()
-    assert.equal(await page.locator('.qr').count(), 1)
-  })
-
-  // Too wide with its code for either side of the button, and above it there is no room.
-  scenario('the ways to share are in sight where they fit on neither side of the button', async (page) => {
-    await catchCopies(page)
-    await page.locator('.copy').click()
-    await page.locator('.more .qr').waitFor()
-    const { top, bottom, height } = await page.locator('.more').evaluate((e) => ({ ...e.getBoundingClientRect().toJSON(), bottom: e.getBoundingClientRect().bottom }))
-    assert.ok(top >= 0 && bottom <= 824 && height > 300, `from ${top} to ${bottom}`)
-  }, { viewport: { width: 938, height: 824 } })
 
   scenario('the dots have their first row chosen, and the arrow keys move through them', async (page) => {
     await page.keyboard.press('ControlOrMeta+k')

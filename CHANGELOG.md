@@ -2,6 +2,17 @@
 
 One line for each version, the newest first. Why things are as they are: [decisions](docs/README.md).
 
+## 2026-12-28
+
+- **0.43.0** fix(a11y): screen readers do not meet the fields for the arrows above an iPhone's keyboard
+- **0.42.0** feat(app): take out the QR code, Open in CodePen, the MDN lookup and the GitHub command
+- **0.41.0** fix(mobile): no gap above an iPhone's keyboard, and its arrows go from editor to editor
+- **0.40.0** docs(perf): what more CSS containment would gain, with a benchmark
+- **0.39.0** perf(editor): typing in long dots takes a third less time
+- **0.38.0** feat(mobile): keys above the on-screen keyboard as large as those of an iPhone, with a wider Tab
+- **0.37.0** feat(share): say that some chats may not take a long link
+- **0.36.0** feat(mobile): larger keys above the on-screen keyboard, with the most useful symbols of each language
+
 ## 2026-12-27
 
 - **0.35.0** feat(app): a simpler menu and editors, Ctrl/⌘ U for the source, Tab through the editors, and clearer high contrast

@@ -55,6 +55,9 @@ export async function accessible(page, view = 'at the end') {
     const list = field?.hasAttribute('aria-activedescendant') && field.getAttribute('aria-controls')
     const scroll = violations.find((v) => v.id === 'scrollable-region-focusable')
     if (scroll?.nodes.every((n) => n.target.join() === `#${list}`)) violations.splice(violations.indexOf(scroll), 1)
+    // The two fields for Safari's arrows are hidden from screen readers, and take the focus only to hand it on at once.
+    const hidden = violations.find((v) => v.id === 'aria-hidden-focus')
+    if (hidden?.nodes.every((n) => document.querySelector(n.target.join()).matches('input.step'))) violations.splice(violations.indexOf(hidden), 1)
     // An editor goes under its heading as the sheet scrolls, and comes out again.
     const small = violations.find((v) => v.id === 'target-size')
     if (small?.nodes.every((n) => n.html.startsWith('<textarea'))) violations.splice(violations.indexOf(small), 1)
