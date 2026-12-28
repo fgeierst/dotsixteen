@@ -599,9 +599,11 @@ function createEnd(app: () => App, close: () => void) {
     close()
     app().account()
   })
+  const commit = import.meta.env.VITE_SITE === 'https://main.dotsixteen.de' && import.meta.env.VITE_BUILD_COMMIT
   const end = element('div', { className: 'end' },
     file, createThemeSelect(), element('a', { href: GITHUB }, 'GitHub'),
-    element('span', { className: 'version' }, `v${version.replace(/\.0$/, '')}`),
+    element('span', { className: 'version' }, commit ? commit.slice(0, 7) : `v${version.replace(/\.0$/, '')}`),
+    element('a', { href: `${GITHUB}/blob/main/CHANGELOG.md` }, 'Changelog'),
     login, element('span', { className: 'sync', role: 'status' }))
   const hosting = import.meta.env.VITE_HOSTING?.trim()
   if (hosting) end.insertBefore(element('span', { className: 'hosting' }, hosting), login)

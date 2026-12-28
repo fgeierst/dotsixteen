@@ -67,11 +67,11 @@ Those up to [d0060](decisions/d0060-embed.md) and [r0028](research/r0028-embed.m
 | [d0042](decisions/d0042-order.md) | fix(a11y): the line of controls comes where it is seen | Accepted |
 | [d0043](decisions/d0043-bars.md) | feat(ui): the browser's bars get the color of the app | Accepted |
 | [d0044](decisions/d0044-account.md) | feat(account): all dots in an AT Protocol account, after a login | Accepted |
-| [d0045](decisions/d0045-domain.md) | chore(deploy): dotsixteen.de, deployed by Cloudflare | Accepted |
+| [d0045](decisions/d0045-domain.md) | chore(deploy): dotsixteen.de, deployed by Cloudflare | Accepted; release trigger changed by [d0073](decisions/d0073-release.md) |
 | [d0046](decisions/d0046-splice.md) | perf(editor): the browser types short edits | Accepted |
 | [d0047](decisions/d0047-offline.md) | feat(app): a service worker that answers from its cache first | Accepted, installable since 2026-12-27 |
 | [d0048](decisions/d0048-arrows.md) | feat(editor): the arrow keys go through all languages | Accepted |
-| [d0049](decisions/d0049-versions.md) | build(release): each merge into main is a minor version | Accepted, with a changelog since 2026-12-27, see [d0061](decisions/d0061-changelog.md) |
+| [d0049](decisions/d0049-versions.md) | build(release): each merge into main is a minor version | Superseded by [d0073](decisions/d0073-release.md) |
 | [d0050](decisions/d0050-copy.md) | feat(share): a modal dialog after Copy link, with a QR code | Accepted, without the QR code since [d0070](decisions/d0070-cut.md) |
 | [d0051](decisions/d0051-visitors.md) | feat(ui): an arrow hides the code, View source brings it back | Accepted |
 | [d0052](decisions/d0052-share-replay.md) | feat(share): a replay is only shared if someone asks for it | Accepted |
@@ -95,6 +95,7 @@ Those up to [d0060](decisions/d0060-embed.md) and [r0028](research/r0028-embed.m
 | [d0070](decisions/d0070-cut.md) | feat(app): take out the QR code and three commands | Accepted |
 | [d0071](decisions/d0071-value-hints.md) | fix(a11y): show the value shortcut at the caret | Accepted |
 | [d0072](decisions/d0072-disco-preview.md) | chore(deploy): try Disco at main.dotsixteen.de | Accepted |
+| [d0073](decisions/d0073-release.md) | build(release): preview each main commit and promote releases explicitly | Accepted |
 
 ## Research
 

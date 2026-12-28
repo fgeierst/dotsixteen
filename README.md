@@ -132,19 +132,11 @@ npm run perf     # check the performance budgets
 npm run inp      # measure how soon each interaction shows
 ```
 
-`dist/` works on any static host at the root of a domain. A push to `main` puts it online: Cloudflare builds and deploys it.
+`dist/` works on any static host at the root of a domain. Disco deploys pushes to `main` at [main.dotsixteen.de](https://main.dotsixteen.de/), where the dots show the deployed commit hash.
 
 ## Versions
 
-Every merge into `main` raises the minor number, and the dots show it at their end, such as v0.15. There are no patch numbers. Each version is a commit, `Version …`, with a tag:
-
-```sh
-npm version minor                             # raises the number, commits it and tags the commit
-git push --atomic --follow-tags origin main
-git tag -n --sort=v:refname                   # all versions, and what was new
-```
-
-The versions before the first `Version …` commit were tagged afterwards, and only for the bigger changes.
+[dotsixteen.de](https://dotsixteen.de/) shows the public release version. Use the **Cut release** GitHub workflow to promote a reviewed commit from `main` to Cloudflare. See the [release procedure](docs/decisions/d0073-release.md) and [changelog](CHANGELOG.md).
 
 ## Put a dot on another page
 

@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { defineConfig, loadEnv, minifySync, type Plugin, type Rolldown } from 'vite'
 import { SCOPE, SITE } from './apps/dotsixteen/src/core/site.ts'
 import { dot, licenses } from './packages/dot/build/plugins.ts'
+import { version } from './package.json' with { type: 'json' }
 
 /**
  * What loads later may import from the entry like from any file. But in the page the entry has no address, and as a file it
@@ -93,14 +94,22 @@ const clientMetadata = (site: string): Plugin => ({
 const root = 'apps/dotsixteen'
 
 export default defineConfig(({ mode }) => {
-  const site = loadEnv(mode, root).VITE_SITE || SITE
+  const env = loadEnv(mode, root)
+  const site = env.VITE_SITE || SITE
+  const commit = env.VITE_BUILD_COMMIT || ''
   const url = URL.parse(site)
   if (url?.protocol !== 'https:' || url.port || url.origin !== site) {
     throw new Error('VITE_SITE must be an HTTPS origin without a port or trailing slash, such as https://main.dotsixteen.de')
   }
+  if (commit && !/^[a-f0-9]{40}$/.test(commit)) throw new Error('VITE_BUILD_COMMIT must be a full Git commit SHA')
   return {
     root,
-    plugins: [clientMetadata(site), dot(), licenses(), process.env.NO_INLINE ? null : inlineEntry(), offlineFiles()],
+    plugins: [clientMetadata(site), {
+      name: 'build-info',
+      generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'build-info.json', source: JSON.stringify({ version, commit }) })
+      },
+    }, dot(), licenses(), process.env.NO_INLINE ? null : inlineEntry(), offlineFiles()],
     build: {
       outDir: '../../dist',
       emptyOutDir: true,
