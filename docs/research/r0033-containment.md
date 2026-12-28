@@ -1,4 +1,4 @@
-# r0031 perf(ui): more CSS containment
+# r0033 perf(ui): more CSS containment
 
 - **Status:** Open: a recommendation, nothing is decided or built
 - **Date:** 2026-12-28
@@ -10,7 +10,7 @@
 
 ## How
 
-`node bench/contain.mjs dist` adds rules to the built page and sums up style, layout and paint from Chromium's trace. CPU 4x slower, medians of 8 rounds, 3 runs side by side. `same` adds nothing, so it shows the noise: up to 19%.
+`node bench/contain.mjs dist` adds rules to the built page and sums up style, layout and paint from Chromium's trace. CPU 4x slower, medians of 8 rounds, 3 runs side by side. `same` adds nothing, so it shows the noise: up to 19%. The table is of 0.35.0. On 0.39.0, after the `:has()` of [r0032](r0032-web-components.md) was gone, `skip` was measured again in a 50 KB dot, and gains the same: typing in HTML -15%, Enter -16%, the divider -19%, typing in JS nothing.
 
 - **areas:** `.preview, .sheet, .code-sheet { contain: strict }`, `.bar { contain: layout style }`
 - **lines:** `contain: content` for the painted lines, their numbers, and each line
