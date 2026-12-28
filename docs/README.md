@@ -124,3 +124,4 @@ Those up to [d0060](decisions/d0060-embed.md) and [r0028](research/r0028-embed.m
 | [r0028](research/r0028-embed.md) | perf(embed): `<dot-sixteen>` from 55 to 15 kB | Done |
 | [r0029](research/r0029-text-size.md) | feat(a11y): zoom and larger text on desktops, tablets and phones | Done, open on real devices |
 | [r0030](research/r0030-audit.md) | fix(a11y): an audit against WCAG 2.2 AA, BITV and EN 301 549 | Done: what it found is fixed, a test with real screen readers is open |
+| [r0031](research/r0031-web-components.md) | refactor(ui): web components, with and without shadow DOM | Done: nothing to gain in the app, a slow `:has()` is open |
