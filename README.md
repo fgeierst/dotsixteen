@@ -53,12 +53,11 @@ BY ITSELF, ONCE THE PAGE STANDS
 │  └─ worker              3.9 kB  ██                packs links and undo steps
 │
 ├─ after 1 s
-│  ├─ palette            33.2 kB  ████████████████▌
+│  ├─ palette            29.5 kB  ██████████████▋
 │  │  ├─ dots and search    ~7.4
 │  │  ├─ pictures of dots   ~3.1
 │  │  ├─ CSS, the rest      ~6.2  also all that moves
 │  │  ├─ knobs              ~4.1  with the names of colors
-│  │  ├─ QR code            ~4.1  uqr
 │  │  ├─ files              ~2.1  HTML and Markdown, in and out
 │  │  ├─ replay             ~1.8
 │  │  ├─ lists of options   ~1.9
@@ -95,9 +94,9 @@ WHEN IT IS NEEDED
    └─ follow              1.0 kB  ▌
 ```
 
-With a mouse, a new dot starts with the focus in the HTML editor, so there `complete` comes after 1 s too. On the first visit the service worker starts after that second and fetches all of these files for use without a connection, about 212 kB. Later visits take them from there.
+With a mouse, a new dot starts with the focus in the HTML editor, so there `complete` comes after 1 s too. On the first visit the service worker starts after that second and fetches all of these files for use without a connection, about 208 kB. Later visits take them from there.
 
-Measured for version 0.30.0. The files are exact, what is in them (~) is roughly their share.
+Measured for version 0.30.0, `palette` again on 2026-12-28. The files are exact, what is in them (~) is roughly their share.
 
 A `<dot-sixteen>` on another page loads one file of 14.9 kB, and nothing more until someone clicks into its code: then the suggestions (20.6 kB), and in the JS the worker (3.9 kB) and the types (70.2 kB). Before, each dot loaded 55 kB, see [how it got lighter](docs/research/r0028-embed.md).
 
@@ -197,7 +196,6 @@ It takes the part after `#` of any dot link.
 | `apps/dotsixteen/src/core/palette.ts` | The dots and the search; `commands.ts` opens them |
 | `apps/dotsixteen/src/core/copied.ts` | What follows on Copy link |
 | `apps/dotsixteen/src/core/picture.ts` | The pictures of the dots: runs their scripts, stops them, and finds the part to show. The same could make images for social cards, see [the idea](docs/research/r0024-social.md) |
-| `apps/dotsixteen/src/core/qr.ts` | The link as a QR code, on Copy link |
 | `apps/dotsixteen/src/core/session.ts` | Saving, copies, and moving between dots |
 | `packages/dot/src/preview.ts` | The sandboxed result: double buffered, with a spare frame |
 | `packages/dot/src/bridge.ts` | What runs first inside each dot: applies edits, reports errors, stops endless loops |
@@ -280,7 +278,7 @@ A failure prints the smallest case it found and the command that replays it (`SE
 - **The result** reaches the edges of the window. Shown alone, it has the page to itself. The browser's own bars, where they take a color from the page, get the color of the app.
 - **A link** from someone else opens on its result. At its bottom are only the logo, which opens the dots, and “View source” beside it, which brings the code. If its replay is shared, there is also “Replay”. With your own dots there is no logo, and “Replay” is there as soon as there is something to replay. What you change is your own copy. Your own dots open on the code, with the cursor where you left it.
 - **Format code**, in the search, tidies up HTML, CSS and JS, as one step to undo. Ctrl S (⌘ S on a Mac) does it at once; dots save themselves, so the key is free. Only indentation, spaces and line breaks change; quotes, semicolons and long lines stay as you wrote them. In HTML, a line break between two elements can show as a gap if CSS puts them side by side.
-- **Copy link** copies at once. What follows has a switch, “Share replay”: with it the undo steps of this dot go along, and others can replay it. **They also show what you deleted**, so it is off at first. Each dot remembers it. The first edit of someone else's dot begins steps of one's own. More in [docs/STEPS.md](docs/STEPS.md). It then shows the link as a QR code, up to about 2,000 characters (60 to 100 lines of code), or says that some chats may not take a longer one, and offers other ways to share: another app, the result in a new tab, an HTML file, or Markdown.
+- **Copy link** copies at once. What follows has a switch, “Share replay”: with it the undo steps of this dot go along, and others can replay it. **They also show what you deleted**, so it is off at first. Each dot remembers it. The first edit of someone else's dot begins steps of one's own. More in [docs/STEPS.md](docs/STEPS.md). From 2,000 characters on (60 to 100 lines of code) it says that some chats may not take the link. It then offers other ways to share: another app, the result in a new tab, an HTML file, or Markdown.
 - **Log in with AT Protocol**, below the dots, keeps all dots in your own account, such as the one you have with Bluesky. You find them on every device, and Copy link gives a short link that always shows the dot as it is now. **All your dots are public then.** Without it, they stay in your browser as before.
 - **readme.md** is for notes about the dot, in Markdown. It is saved in the link and in files, there as a comment in the head, but it is not part of the page, and it is not rendered. Copy as Markdown puts it above the code.
 - **Without a connection** all works as with one, from the second after the first visit on: the app is kept in the browser, and so are the dots. A new version is fetched in the background and shows the next time the app opens. With an account, edits go there once you are back online. Browsers can also install it, with an icon and a window of its own.
@@ -291,10 +289,9 @@ A failure prints the smallest case it found and the command that replays it (`SE
 
 The logo, or Ctrl K (⌘ K on a Mac), opens the dots over the code, and in a tall window over the result too. The page behind them stays as it is, and so does the line with the controls. The cross in place of the logo, Escape, Ctrl K or a click outside lead back.
 Each dot is a row with its picture, its title, when it was last edited and its lines of code (HTML, CSS and JS, without blank lines), the same before a search as in its results. The one that is open says so.
-Above them are New dot, a link that looks up the word at the cursor on [MDN](https://developer.mozilla.org) in a new tab, and the three commands used last.
+Above them are New dot and the three commands used last.
 Delete, below its title, deletes a dot, and Undo in its place brings it back, with its undo steps, until the dots are closed. Deleting the dot that is open leads to a new one; Back returns to it, because its link is still in the history of the tab.
 The search goes through the dots, by title and by code, and all commands. Start with `>` for commands only.
-One of them, Open in CodePen, sends a copy of the dot to [CodePen](https://codepen.io) as a new pen in a new tab, with the README as its description. Nothing is sent before that.
 Enter opens or runs the selected one; Ctrl or ⌘ Enter opens a dot in a new tab. Opened again with the keys within 90 seconds, also after switching dots, the search is as you left it. The shortcut does not work while the focus is inside the result, because that is a page of its own.
 Below the dots are the theme, which follows your device unless you choose one, and Open a file.
 

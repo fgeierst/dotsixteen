@@ -6,7 +6,7 @@ import { FIELDS, LABELS, type Dot } from '@dotsixteen/dot/dot'
 import { closeMore, hasReplay, markdown, setSharing } from './copied'
 import { closeOutside, element, icon, style, text } from './element'
 import { showErrors } from './errors'
-import { openFile, openInCodePen, pickFile, saveHtml } from './files'
+import { openFile, pickFile, saveHtml } from './files'
 import { addFormatting, formatCode } from './formatting'
 import { ICONS } from './icons'
 import { helpTyping } from './keyboard'
@@ -35,7 +35,6 @@ export function addExtras(app: App) {
   addOptions(app)
   addFormatting(app, endReplay)
   helpTyping()
-  followCursor()
   showErrors(app)
   watchSlowInteractions()
   keepOffline()
@@ -77,10 +76,8 @@ const RECENT = 3
 const COMMON = ['Copy link', 'Format code', 'Save as HTML']
 /** Not among the recent commands: these are always there, next to what they are for. */
 const FIXED = ['New dot', 'Fork', 'Delete this dot']
-const ON_MDN = ' on MDN'
 const LOGIN = 'Log in with AT Protocol'
 const GITHUB = 'https://github.com/fgeierst/dotsixteen'
-const MDN = 'https://developer.mozilla.org/en-US/search?q='
 
 const THEMES: Record<Theme, { title: string; option: string; icon: string }> = {
   system: { title: 'Theme like my device', option: 'Like my device', icon: 'M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M8 21h8M12 17v4' },
@@ -135,46 +132,19 @@ const usedCommands = (): string[] => {
   }
 }
 function rememberCommand(title: string) {
-  if (FIXED.includes(title) || title.endsWith(ON_MDN)) return
+  if (FIXED.includes(title)) return
   try {
     // A few more than are shown, because some are not always there, such as Undo.
     localStorage.commands = JSON.stringify([title, ...usedCommands().filter((t) => t !== title)].slice(0, 2 * RECENT))
   } catch {}
 }
 
-/** The editor that was typed in last. The logo takes the focus from it. */
-let editor: HTMLTextAreaElement | undefined
-function followCursor() {
-  const follow = (el: EventTarget | null) => {
-    if (el instanceof HTMLTextAreaElement && el.matches('.code textarea')) editor = el
-  }
-  follow(document.activeElement)
-  addEventListener('focusin', ({ target }) => follow(target))
-}
-/** Only what can be a name: MDN has nothing about `12px`. */
-function wordAtCursor() {
-  if (!editor?.checkVisibility() || editor.closest('#md')) return
-  const { value, selectionStart: at } = editor
-  const letters = editor.closest('#js') ? /[\w$]/ : /[\w-]/
-  let [start, end] = [at, at]
-  while (start && letters.test(value[start - 1])) start--
-  while (end < value.length && letters.test(value[end])) end++
-  const word = value.slice(start, end)
-  return /^[-_$]*[a-z]/i.test(word) ? word : undefined
-}
-function lookUp(): Item[] {
-  const word = wordAtCursor()
-  if (!word) return []
-  const url = MDN + encodeURIComponent(word)
-  return [{ title: `Look up “${word}”${ON_MDN}`, icon: ICONS.out, words: 'docs documentation reference help', url: () => url, run: () => open(url, '_blank', 'noopener') }]
-}
-
-/** New dot, the word at the cursor, and those that were used last. */
+/** New dot, and those that were used last. */
 function recentCommands(app: App): Item[] {
   const all = commandsOf(app)
   const titles = new Set([...usedCommands(), ...COMMON])
   const recent = [...titles].flatMap((title) => all.find((c) => c.title === title) ?? [])
-  return [all[0], ...lookUp(), ...recent.slice(0, RECENT)]
+  return [all[0], ...recent.slice(0, RECENT)]
 }
 
 const isKept = () => recentDots().some(({ id }) => id === currentDot())
@@ -186,12 +156,10 @@ const commandsOf = (app: App): Item[] => {
   const theme = (to: Theme) => ({ title: THEMES[to].title, icon: THEMES[to].icon, words: 'theme: switch appearance color mode', run: () => (switchTheme(to), tell(`Theme: ${to}`)) })
   return [
     { title: 'New dot', icon: ICONS.plus, words: 'create', url: () => './', run: () => leave(app) },
-    ...lookUp(),
     { title: 'Fork', icon: ICONS.copy, words: 'copy duplicate', run: () => fork(app) },
     { title: 'Open HTML file…', icon: ICONS.open, words: 'load import upload', run: () => pickFile(session) },
     { title: 'Copy link', icon: ICONS.link, words: 'share url', run: () => find('.copy').click() },
     { title: 'Open result in a new tab', icon: ICONS.out, words: 'preview', url: previewLink, run: () => open(previewLink(), '_blank', 'noopener') },
-    { title: 'Open in CodePen', icon: ICONS.out, words: 'switch export share pen', run: () => openInCodePen(session) },
     { title: 'Save as HTML', icon: ICONS.save, words: 'download export file', run: () => done(saveHtml(session)) },
     { title: 'Copy as Markdown', icon: ICONS.copy, words: 'export share', run: () => markdown(app) },
     ...(history.can('undo') ? [{ title: 'Undo', icon: ICONS.undo, hint: MAC ? '⌘ Z' : 'Ctrl Z', run: () => move('undo') }] : []),
@@ -208,7 +176,6 @@ const commandsOf = (app: App): Item[] => {
     theme('light'),
     theme('dark'),
     { title: isSignedIn() ? 'Your account' : LOGIN, icon: ICONS.account, words: 'atproto bluesky sign in sign out logout sync publish account', run: () => app.account() },
-    { title: 'dotsixteen on GitHub', icon: ICONS.out, words: 'source about', run: () => open(GITHUB, '_blank', 'noopener') },
   ]
 }
 
