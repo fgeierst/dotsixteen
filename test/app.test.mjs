@@ -864,6 +864,7 @@ describe('app', { concurrency: 6 }, () => {
       await over(page)
       assert.deepEqual([await code(page), await at(page)], [end, '7 of 7 steps'])
       await saved(page)
+      await page.locator('.readout').waitFor({ state: 'hidden' })
     })
 
     /** The knob from now on: when, and its angle. */
@@ -2659,10 +2660,10 @@ describe('app', { concurrency: 6 }, () => {
     await js.press('Control+End')
     await js.pressSequentially('cons', { delay: 30 })
     await page.getByRole('listbox').waitFor()
-    await js.click({ position: { x: 94, y: 5 } })
+    await js.click({ position: { x: 200, y: 5 } }) // Past the end of the first line, regardless of font metrics.
     await page.getByRole('listbox').waitFor({ state: 'hidden' })
     await page.keyboard.press('Tab') // Must not replace what lies between the caret and the word.
-    assert.equal((await js.inputValue()).replace(/ +/g, ' '), 'keep this\nline two\ncons')
+    assert.equal(await js.inputValue(), 'keep this  \nline two\ncons')
   })
 
   scenario('an edit brings the dot back after a link in it was followed', async (page) => {
