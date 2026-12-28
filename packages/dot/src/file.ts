@@ -156,15 +156,6 @@ ${readme && `<!--${readme}-->\n`}${style && `<style>${style}</style>\n`}</head>
 `
 }
 
-/** What CodePen fills a new pen with: https://blog.codepen.io/documentation/prefill/ */
-export const toPen = ({ title, html, css, js, md }: Dot): string =>
-  JSON.stringify({
-    title, description: md, html, css, js,
-    // Every dot has it, but a pen does not.
-    head: '<meta name="viewport" content="width=device-width">',
-    ...(isModule(js) && { js_module: true }),
-  })
-
 /** A name that every system accepts. */
 export const fileName = (title: string) => `${title.replace(/[\\/:*?"<>|\p{Cc}]+/gu, '-').replace(/^[.\s]+|[.\s]+$/g, '') || 'Untitled'}.html`
 

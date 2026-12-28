@@ -1,11 +1,10 @@
-// What follows on copying the link: says so, and offers other ways to share, with a QR code and the switch for the replay.
+// What follows on copying the link: says so, and offers other ways to share, with the switch for the replay.
 import type { App } from './commands'
 import css from './copied.css?inline'
 import { isSignedIn, loadSource } from './dots'
 import { closeOutside, element, icon, style } from './element'
 import { copyMarkdown, saveHtml } from './files'
 import { ICONS } from './icons'
-import { qrCode } from './qr'
 import { replayLink } from './replay'
 import { copiedLink, copyLink } from './session'
 import { isShared, share } from './sharing'
@@ -28,6 +27,9 @@ const meaning = ({ history }: App) => {
     : `Whoever has the link can then watch ${steps}.`
 }
 
+/** In characters. Discord, for one, takes no more in a message. */
+const LONG = 2000
+
 let more: HTMLDialogElement | undefined
 export const closeMore = () => more?.close()
 
@@ -42,7 +44,7 @@ export function offerMore(app: App, done: string) {
   // One of them was to copy something else. The focus stays where it is.
   if (!link && more?.open) {
     more.ariaLabel = more.querySelector('h2')!.textContent = done
-    more.querySelectorAll('.replays, .notes, .qr').forEach((el) => el.remove())
+    more.querySelectorAll('.replays, .notes').forEach((el) => el.remove())
     return
   }
   if (!more) style(css)
@@ -83,17 +85,14 @@ export function offerMore(app: App, done: string) {
   )
   const notes = element('div', { className: 'notes' })
   dialog.append(element('div', {}, heading, exit, notes), ways)
-  /** What there is to say about this link, and its code. */
+  /** What there is to say about this link. */
   const describe = (link: string) => {
-    const qr = qrCode(link)
-    const isLonger = !qr && qrCode(link.split('&steps=')[0])
+    const isLong = link.length > LONG
     notes.replaceChildren(...[
       `Whoever opens it sees the result first${link.includes('#at=') ? ', always as you have it now' : ''}. What they change is their own copy.`,
       linkedSteps() && !hasReplay(app) && 'They can also replay it.',
-      !qr && `This link is too long for a QR code${isLonger ? ' with the replay' : ''}.${isLonger || isSignedIn() ? '' : ' Log in for a short one, which fits.'} Some chats may not take a link this long.`,
+      isLong && `Some chats may not take a link this long.${isSignedIn() ? '' : ' Log in for a short one.'}`,
     ].filter((note) => !!note).map((note) => element('p', {}, note as string)))
-    dialog.querySelector('.qr')?.remove()
-    if (qr) ways.before(qr)
   }
   if (link) describe(link)
   if (link && hasReplay(app)) notes.after(createSwitch(app, (done, link) => {

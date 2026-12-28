@@ -1,6 +1,6 @@
 # d0067 feat(share): say that some chats may not take a long link
 
-- **Status:** Accepted
+- **Status:** Accepted, from 2,000 characters on since the QR code was taken out, see [d0070](d0070-cut.md)
 - **Date:** 2026-12-28
 - **Research:** [r0031](../research/r0031-link-length.md)
 
