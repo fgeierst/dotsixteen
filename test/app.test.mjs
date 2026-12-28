@@ -231,6 +231,8 @@ describe('app', { concurrency: 6 }, () => {
   })
 
   scenario('an error waits for a pause in typing', async (page) => {
+    // What shows errors loads a second after the start. Before that, it knows of no typing.
+    await page.locator('.keys').waitFor({ state: 'attached' })
     const js = await write(page, 'JS', '|', '')
     await page.evaluate(() => {
       window.typedAt = 0
@@ -486,12 +488,14 @@ describe('app', { concurrency: 6 }, () => {
   scenario('opening at the last editor does not cut off the first one', async (page) => {
     await editor(page, 'HTML').fill('1\n2\n3\n4\n5')
     const sheet = page.locator('.code-sheet')
+    // The focus comes once the link is unpacked, which may be after the page has loaded.
+    const focused = (name) => page.waitForFunction((label) => document.activeElement.ariaLabel === label, `${name} code`)
     assert.ok(await sheet.evaluate((e) => e.scrollHeight > e.clientHeight), 'it can scroll a little')
     for (const name of ['HTML', 'CSS', 'JS', 'README.md']) {
       await editor(page, name).fill(`${name === 'HTML' ? '1\n2\n3\n4\n5' : ''} `)
       await saved(page)
       await page.reload()
-      assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), `${name} code`)
+      await focused(name)
       assert.equal(await sheet.evaluate((e) => e.scrollTop), 0, name)
     }
     // Out of view, it is still scrolled to.
@@ -499,7 +503,7 @@ describe('app', { concurrency: 6 }, () => {
     await editor(page, 'CSS').fill('p {}')
     await saved(page)
     await page.reload()
-    assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'CSS code')
+    await focused('CSS')
     const [top, heading] = await sheet.evaluate((e) => [e.getBoundingClientRect().top, document.querySelector('#css h2').getBoundingClientRect().top])
     assert.ok(heading >= top && heading < 720, 'in view')
   }, { viewport: { width: 1440, height: 900 } })
