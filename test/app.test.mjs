@@ -1588,6 +1588,22 @@ describe('app', { concurrency: 6 }, () => {
     assert.equal(await page.getByRole('group', { name: 'Typing help' }).count(), 0)
   }, { viewport: { width: 390, height: 844 } })
 
+  scenario('the app stays on screen when Safari slides the page up for its keyboard', async (page) => {
+    await editor(page, 'HTML').focus()
+    await keyboard(page, 340)
+    // What Safari 27.3 then reports, by WebKit 332686. No browser here does it by itself.
+    const slide = (pageTop) => page.evaluate((pageTop) => {
+      Object.defineProperty(window.visualViewport, 'pageTop', { value: pageTop, configurable: true })
+      window.visualViewport.dispatchEvent(new Event('scroll'))
+      return [document.querySelector('#app').getBoundingClientRect().top + scrollY, document.querySelector('.bar').getBoundingClientRect().bottom + scrollY - innerHeight]
+    }, pageTop)
+    assert.deepEqual(await slide(98), [98, 98])
+    assert.deepEqual(await slide(0), [0, 0])
+    await slide(98)
+    await keyboard(page, 0)
+    await page.waitForFunction(() => !document.querySelector('#app').style.top)
+  })
+
   for (const [width, symbols] of [[320, 4], [360, 5], [390, 6], [430, 6]]) scenario(`at ${width} pixels each key above the keyboard is as large as those of an iPhone`, async (page) => {
     for (const language of ['HTML', 'CSS', 'JS', 'README.md']) {
       await editor(page, language).focus()

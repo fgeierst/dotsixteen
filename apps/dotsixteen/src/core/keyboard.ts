@@ -57,7 +57,18 @@ export function helpTyping() {
     app.toggleAttribute('data-typing', typing)
     app.toggleAttribute('data-keyboard', typing || (touch && area.matches('.title')))
     keys.dataset.for = area.closest('section')?.id ?? ''
+    follow()
   }
+  // Safari 27.3 makes the page shorter for its keyboard, and slides it up as well, which leaves a gap below the bar
+  // (WebKit 332686). So while somebody types, the app is where the screen is. Not while they have zoomed in.
+  const follow = () => {
+    const view = visualViewport!
+    const slid = app.hasAttribute('data-keyboard') && view.scale < 1.01 && view.pageTop > 0
+    app.style.top = slid ? `${view.pageTop}px` : ''
+    app.style.height = slid ? `${view.height}px` : ''
+  }
+  for (const type of ['resize', 'scroll']) visualViewport!.addEventListener(type, follow)
+  addEventListener('scroll', follow)
   update()
   for (const type of ['focusin', 'focusout']) addEventListener(type, () => setTimeout(update))
 }
