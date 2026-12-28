@@ -11,7 +11,7 @@ import { addFormatting, formatCode } from './formatting'
 import { ICONS } from './icons'
 import { helpTyping } from './keyboard'
 import { addKnobs } from './knob'
-import { keepOffline } from './offline'
+import { checkForUpdate, keepOffline, offerUpdate } from './offline'
 import { addOptions } from './options'
 import { addValueHints } from './pieces'
 import css from './palette.css?inline'
@@ -576,6 +576,7 @@ function createDots() {
     // Gives the focus back to its button, which can take it back from here.
     closeMore()
     dialog.showModal()
+    checkForUpdate()
     search(kept ? left.key : '')
     // On a touch screen the search would open the keyboard, over the pictures.
     ;(byKey || matchMedia('(pointer: fine)').matches ? input : dialog).focus()
@@ -599,15 +600,13 @@ function createEnd(app: () => App, close: () => void) {
     close()
     app().account()
   })
-  const build = element('span', { className: 'version' }, `v${version.replace(/\.0$/, '')}`)
-  if (import.meta.env.VITE_SITE === 'https://main.dotsixteen.de') {
-    fetch('/build-info.json').then((response) => response.json()).then(({ commit }) => {
-      if (typeof commit === 'string' && /^[a-f0-9]{40}$/.test(commit)) build.textContent = commit.slice(0, 7)
-    }).catch(() => {})
-  }
+  const commit = document.querySelector<HTMLMetaElement>('meta[name="build-commit"]')?.content
+  const build = element('span', { className: 'version' }, commit ? commit.slice(0, 7) : `v${version.replace(/\.0$/, '')}`)
+  const update = element('button', { type: 'button', hidden: true }, 'Update')
+  offerUpdate(update, () => app().session.saveAll())
   const end = element('div', { className: 'end' },
     file, createThemeSelect(), element('a', { href: GITHUB }, 'GitHub'),
-    build,
+    build, update,
     element('a', { href: `${GITHUB}/blob/main/CHANGELOG.md` }, 'Changelog'),
     login, element('span', { className: 'sync', role: 'status' }))
   const hosting = import.meta.env.VITE_HOSTING?.trim()

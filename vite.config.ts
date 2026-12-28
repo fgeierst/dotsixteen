@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { defineConfig, loadEnv, minifySync, type Plugin, type Rolldown } from 'vite'
 import { SCOPE, SITE } from './apps/dotsixteen/src/core/site.ts'
 import { dot, licenses } from './packages/dot/build/plugins.ts'
-import { version } from './package.json' with { type: 'json' }
+import pkg from './package.json' with { type: 'json' }
 
 /**
  * What loads later may import from the entry like from any file. But in the page the entry has no address, and as a file it
@@ -67,7 +67,7 @@ const offlineFiles = (): Plugin => ({
     const files = Object.keys(bundle).filter((f) => f.startsWith('assets/')).map((f) => `/${f}`).sort()
     // Browsers look for a new version by comparing this file, so it has to change with the page.
     const version = createHash('sha256').update(page.source).digest('hex').slice(0, 16)
-    worker.code = `// ${version}\n${worker.code.replaceAll('__FILES__', JSON.stringify(files))}`
+    worker.code = `// ${version}\n${worker.code.replaceAll('__FILES__', JSON.stringify(files)).replaceAll('__NEXT_PAGE__', JSON.stringify(`/offline-page-${version}`))}`
   },
 })
 
@@ -106,8 +106,11 @@ export default defineConfig(({ mode }) => {
     root,
     plugins: [clientMetadata(site), {
       name: 'build-info',
+      transformIndexHtml() {
+        if (site === 'https://main.dotsixteen.de') return [{ tag: 'meta', attrs: { name: 'build-commit', content: commit } }]
+      },
       generateBundle() {
-        this.emitFile({ type: 'asset', fileName: 'build-info.json', source: JSON.stringify({ version, commit }) })
+        this.emitFile({ type: 'asset', fileName: 'build-info.json', source: JSON.stringify({ version: pkg.version, commit }) })
       },
     }, dot(), licenses(), process.env.NO_INLINE ? null : inlineEntry(), offlineFiles()],
     build: {
