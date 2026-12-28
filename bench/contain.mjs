@@ -55,7 +55,8 @@ const STEPS = {
       const { x, y, width } = await p.locator('[role=separator]').boundingBox()
       await p.mouse.move(x + width / 2, y + 300)
       await p.mouse.down()
-      for (let i = 1; i <= 8; i++) { await p.mouse.move(x + i * 12, y + 300); await p.waitForTimeout(40) }
+      // And back, because the app keeps where it is.
+      for (const i of [1, 2, 3, 4, 3, 2, 1, 0]) { await p.mouse.move(x + width / 2 + i * 20, y + 300); await p.waitForTimeout(40) }
       await p.mouse.up()
     },
   },
