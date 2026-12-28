@@ -2,7 +2,7 @@
 
 Dots are code from strangers. Before you change how they run, how they talk to the app, or what the app does with their text, read [docs/SECURITY.md](docs/SECURITY.md). Never add `allow-same-origin` to their iframe.
 
-No `:has()` on anything that contains the editors, such as `section:has(…)`: each key press replaces lines in there, and the browser then checks it all again. In a long dot that cost 30 ms per key, and it has happened twice. A narrower selector does not help. Set an attribute from the script instead, as `data-leaving` in `keys.ts`. Around parts that typing does not change, `:has()` is fine. See [r0031](docs/research/r0031-web-components.md).
+No `:has()` on anything that contains the editors, such as `section:has(…)`: each key press replaces lines in there, and the browser then checks it all again. In a long dot that cost 30 ms per key, and it has happened twice. A narrower selector does not help. Set an attribute from the script instead, as `data-leaving` in `keys.ts`. Around parts that typing does not change, `:has()` is fine. See [r0032](docs/research/r0032-web-components.md).
 
 Before merging or pushing into `main`, run these on the exact code that goes in. All must pass; nothing on GitHub checks it.
 

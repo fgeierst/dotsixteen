@@ -1,4 +1,4 @@
-# r0031 refactor(ui): web components, with and without shadow DOM
+# r0032 refactor(ui): web components, with and without shadow DOM
 
 - **Status:** Done: nothing to gain in the app. The slow `:has()` that this found is fixed
 - **Date:** 2026-12-28

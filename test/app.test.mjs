@@ -1215,6 +1215,7 @@ describe('app', { concurrency: 6 }, () => {
       await page.locator('.qr').waitFor()
       await page.getByRole('switch').check()
       await page.getByText('too long for a QR code with the replay').waitFor()
+      await page.getByText('Some chats may not take a link this long.').waitFor()
       assert.equal(await page.locator('.qr').count(), 0)
       await page.getByRole('switch').uncheck()
       await page.locator('.qr').waitFor()
@@ -1587,7 +1588,7 @@ describe('app', { concurrency: 6 }, () => {
     assert.equal(await page.getByRole('group', { name: 'Typing help' }).count(), 0)
   }, { viewport: { width: 390, height: 844 } })
 
-  for (const [width, symbols] of [[320, 3], [360, 4], [390, 5], [430, 5]]) scenario(`at ${width} pixels each key above the keyboard is large enough for a finger`, async (page) => {
+  for (const [width, symbols] of [[320, 4], [360, 5], [390, 6], [430, 6]]) scenario(`at ${width} pixels each key above the keyboard is as large as those of an iPhone`, async (page) => {
     for (const language of ['HTML', 'CSS', 'JS', 'README.md']) {
       await editor(page, language).focus()
       await page.locator(`.keys[data-for="${language === 'README.md' ? 'md' : language.toLowerCase()}"]`).waitFor()
@@ -1596,7 +1597,8 @@ describe('app', { concurrency: 6 }, () => {
         return { name: e.ariaLabel, width, height, right }
       }))
       assert.equal(keys.length, symbols + 2, `${language}: with Tab, and the one that hides the keyboard`)
-      for (const key of keys) assert.ok(key.name !== 'undefined' && key.width >= 44 && key.height >= 44 && key.right <= width, `${language}: ${JSON.stringify(key)}`)
+      assert.ok(keys[0].name === 'Tab' && keys[0].width > keys[1].width + 8, 'Tab is wider')
+      for (const key of keys) assert.ok(key.name !== 'undefined' && key.width >= 32 && key.height >= 42 && key.right <= width, `${language}: ${JSON.stringify(key)}`)
     }
   }, { viewport: { width, height: 500 }, hasTouch: true, isMobile: true })
 

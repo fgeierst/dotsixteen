@@ -89,6 +89,7 @@ Those up to [d0060](decisions/d0060-embed.md) and [r0028](research/r0028-embed.m
 | [d0064](decisions/d0064-no-code-size.md) | feat(a11y): no size of its own for the code | Accepted |
 | [d0065](decisions/d0065-no-folding.md) | feat(editor): all languages always show | Accepted |
 | [d0066](decisions/d0066-tab-through.md) | feat(a11y): Tab goes through the editors until something is typed | Accepted |
+| [d0067](decisions/d0067-long-links.md) | feat(share): say that some chats may not take a long link | Accepted |
 
 ## Research
 
@@ -124,4 +125,5 @@ Those up to [d0060](decisions/d0060-embed.md) and [r0028](research/r0028-embed.m
 | [r0028](research/r0028-embed.md) | perf(embed): `<dot-sixteen>` from 55 to 15 kB | Done |
 | [r0029](research/r0029-text-size.md) | feat(a11y): zoom and larger text on desktops, tablets and phones | Done, open on real devices |
 | [r0030](research/r0030-audit.md) | fix(a11y): an audit against WCAG 2.2 AA, BITV and EN 301 549 | Done: what it found is fixed, a test with real screen readers is open |
-| [r0031](research/r0031-web-components.md) | refactor(ui): web components, with and without shadow DOM | Done: nothing to gain in the app, a slow `:has()` that it found is fixed |
+| [r0031](research/r0031-link-length.md) | feat(share): how long a link may sensibly be | Done: built, see [d0067](decisions/d0067-long-links.md) |
+| [r0032](research/r0032-web-components.md) | refactor(ui): web components, with and without shadow DOM | Done: nothing to gain in the app, a slow `:has()` that it found is fixed |

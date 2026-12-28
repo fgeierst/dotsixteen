@@ -4,6 +4,8 @@ One line for each version, the newest first. Why things are as they are: [decisi
 
 ## 2026-12-28
 
+- **0.38.0** feat(mobile): keys above the on-screen keyboard as large as those of an iPhone, with a wider Tab
+- **0.37.0** feat(share): say that some chats may not take a long link
 - **0.36.0** feat(mobile): larger keys above the on-screen keyboard, with the most useful symbols of each language
 
 ## 2026-12-27

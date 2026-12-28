@@ -7,9 +7,9 @@ import { replace } from '@dotsixteen/dot/editor/keys'
 /**
  * The symbols, by language, the most useful last: where there is less room the first ones go, and only the last one stays
  * when suggestions cover the others. What phones hide two levels deep counts for more. No closing brackets: they come by
- * themselves. A phone has room for the last five.
+ * themselves. A phone has room for the last six.
  */
-const KEYS = { html: '!&.#-/"=><', css: '@&%(.#;:{-', js: '"`[;>\'={(.', md: '|_!>(-`[*#' }
+const KEYS = { html: '!&-#./"=><', css: '@&%.(#;:{-', js: '"`[>;\'={(.', md: '|_!>(-`[*#' }
 const NAMES: Record<string, string> = {
   '/': 'Slash', '=': 'Equals sign', '"': 'Quotation mark', '.': 'Dot', '>': 'Greater than', '<': 'Less than', '{': 'Opening brace', '}': 'Closing brace',
   ':': 'Colon', ';': 'Semicolon', '#': 'Hash', '-': 'Hyphen', '(': 'Opening parenthesis', '*': 'Asterisk', '`': 'Backtick', '[': 'Opening bracket',
