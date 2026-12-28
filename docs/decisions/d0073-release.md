@@ -8,7 +8,7 @@
 
 Disco deploys pushes to `main` to `main.dotsixteen.de`. The dots show the short commit SHA; `/build-info.json` has the full SHA for verification. `dotsixteen.de` stays on Cloudflare and shows the release version. Each site builds for its own OAuth origin, so releases promote a source commit, not the Disco files. Both sites link to GitHub's `CHANGELOG.md`, which requires repository access while the repo is private.
 
-GitHub runs type and browser checks for pull requests and `main`. Keep running the performance check on its own locally. Only an explicit request to release authorizes the **Cut release** workflow. Dispatching it deploys and publishes the release in the same run; pushes, tags and publishing a release by hand do not trigger a production deploy.
+Run the checks in [AGENTS.md](../../AGENTS.md) locally before merging. Only an explicit request to release authorizes the **Cut release** workflow. Dispatching it deploys and publishes the release in the same run; pushes, tags and publishing a release by hand do not trigger a production deploy.
 
 Disco provides the authoritative `DISCO_COMMIT` to the running container. The preview startup script records it in `/build-info.json`, the page and the service worker, even if Docker reused a build. The page shows the hash of the build it actually loaded, including offline. Production continues to display the package version.
 
