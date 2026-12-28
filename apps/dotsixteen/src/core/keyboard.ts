@@ -4,13 +4,19 @@ import { element, icon, style } from './element'
 import css from './keyboard.css?inline'
 import { replace } from '@dotsixteen/dot/editor/keys'
 
-/** The symbols, by language. The last ones stay when suggestions cover the others. */
-const KEYS = { html: '/=".><', css: '{}:;#-', js: '{}(=;.', md: '#-*`[(' }
+/**
+ * The symbols, by language, the most useful last: where there is less room the first ones go, and only the last one stays
+ * when suggestions cover the others. What phones hide two levels deep counts for more. No closing brackets: they come by
+ * themselves. A phone has room for the last five.
+ */
+const KEYS = { html: '!&.#-/"=><', css: '@&%(.#;:{-', js: '"`[;>\'={(.', md: '|_!>(-`[*#' }
 const NAMES: Record<string, string> = {
   '/': 'Slash', '=': 'Equals sign', '"': 'Quotation mark', '.': 'Dot', '>': 'Greater than', '<': 'Less than', '{': 'Opening brace', '}': 'Closing brace',
   ':': 'Colon', ';': 'Semicolon', '#': 'Hash', '-': 'Hyphen', '(': 'Opening parenthesis', '*': 'Asterisk', '`': 'Backtick', '[': 'Opening bracket',
+  '!': 'Exclamation mark', '&': 'Ampersand', '@': 'At sign', '%': 'Percent sign', "'": 'Apostrophe', '|': 'Vertical bar', '_': 'Underscore',
 }
-const HIDE = 'M6 9l6 6 6-6'
+const HIDE = 'M5 8.5l7 7 7-7'
+const TAB = 'M2 12h15M11 6l6 6-6 6M22 5v14'
 
 export function helpTyping() {
   style(css)
@@ -30,12 +36,13 @@ export function helpTyping() {
     if (key === 'Tab') area.dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true }))
     else if (area.dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertText', data: key, cancelable: true }))) replace(area, a, b, key)
   }
-  const symbols = Object.entries(KEYS).flatMap(([language, keys]) => [...keys].map((key) => {
+  const symbols = Object.entries(KEYS).flatMap(([language, keys]) => [...keys].map((key, i) => {
     const el = button(NAMES[key], key, () => press(key))
     el.dataset.in = language
+    el.dataset.rank = `${keys.length - i}`
     return el
   }))
-  const keys = element('div', { className: 'keys', role: 'group', ariaLabel: 'Typing help' }, button('Tab', '⇥', () => press('Tab')), ...symbols,
+  const keys = element('div', { className: 'keys', role: 'group', ariaLabel: 'Typing help' }, button('Tab', icon(TAB), () => press('Tab')), ...symbols,
     button('Hide the keyboard', icon(HIDE), () => (document.activeElement as HTMLElement).blur(), 'key ink'))
   // Pressing keeps the caret in the editor.
   keys.addEventListener('mousedown', (e) => e.preventDefault())

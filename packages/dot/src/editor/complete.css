@@ -45,8 +45,8 @@
     position-anchor: --keys;
     position-area: none;
     position-try: none;
-    inset: anchor(top) auto auto anchor(left);
-    width: calc(anchor-size(width) - 5.25rem);
+    inset: anchor(top) calc(anchor(--last-key left, anchor(right)) + 0.2rem) auto anchor(left);
+    width: auto;
     min-width: 0;
     height: 3.5rem;
     max-height: none;
