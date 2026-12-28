@@ -90,7 +90,7 @@ export function offerMore(app: App, done: string) {
     notes.replaceChildren(...[
       `Whoever opens it sees the result first${link.includes('#at=') ? ', always as you have it now' : ''}. What they change is their own copy.`,
       linkedSteps() && !hasReplay(app) && 'They can also replay it.',
-      !qr && `This link is too long for a QR code${isLonger ? ' with the replay' : ''}.${isLonger || isSignedIn() ? '' : ' Log in for a short one, which fits.'}`,
+      !qr && `This link is too long for a QR code${isLonger ? ' with the replay' : ''}.${isLonger || isSignedIn() ? '' : ' Log in for a short one, which fits.'} Some chats may not take a link this long.`,
     ].filter((note) => !!note).map((note) => element('p', {}, note as string)))
     dialog.querySelector('.qr')?.remove()
     if (qr) ways.before(qr)
