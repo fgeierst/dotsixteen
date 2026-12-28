@@ -1,6 +1,6 @@
 # r0031 refactor(ui): web components, with and without shadow DOM
 
-- **Status:** Done: nothing to gain in the app. Open: the slow `:has()` that this found
+- **Status:** Done: nothing to gain in the app. The slow `:has()` that this found is fixed
 - **Date:** 2026-12-28
 - **Decisions:** [d0035](../decisions/d0035-package.md), [d0040](../decisions/d0040-no-solid.md)
 

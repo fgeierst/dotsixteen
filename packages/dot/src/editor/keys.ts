@@ -116,6 +116,8 @@ export function addKeys(area: HTMLTextAreaElement, language: Language, tip?: HTM
     if (tip && tip.textContent !== text) tip.textContent = text
     // For the ring: Tab goes on, as from any other control.
     area.toggleAttribute('data-leaving', leaving)
+    // For the ring around it. Not with :has(): that has the browser look at the styles of all lines after each key press.
+    area.closest('section')?.toggleAttribute('data-leaving', leaving)
   }
   area.addEventListener('blur', () => {
     focused = leaving = false
