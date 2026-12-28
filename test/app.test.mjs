@@ -1215,6 +1215,7 @@ describe('app', { concurrency: 6 }, () => {
       await page.locator('.qr').waitFor()
       await page.getByRole('switch').check()
       await page.getByText('too long for a QR code with the replay').waitFor()
+      await page.getByText('Some chats may not take a link this long.').waitFor()
       assert.equal(await page.locator('.qr').count(), 0)
       await page.getByRole('switch').uncheck()
       await page.locator('.qr').waitFor()
