@@ -1,6 +1,6 @@
 # d0071 fix(a11y): show the value shortcut at the caret
 
-- **Status:** Accepted
+- **Status:** Accepted. Since 2026-12-29 the heading shows one hint at a time: on a value the shortcut takes the place of the way out
 - **Date:** 2026-12-28
 
 ## Context

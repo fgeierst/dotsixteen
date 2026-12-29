@@ -8,7 +8,8 @@
 /* The ring goes around the part that turns, or that is there to be grabbed. That one is over the code and the result:
    its halo keeps it apart from any dot. */
 .knob:focus-visible { outline: none; &::before { outline: 2px solid var(--text); outline-offset: 2px; } }
-.tip[data-value-tip]::before { content: attr(data-value-tip); display: block; }
+/* One hint at a time: it takes the place of the way out, which is the text in there. */
+.code-sheet .tip[data-value-tip] { font-size: 0; line-height: 0; &::before { content: attr(data-value-tip); display: block; font-size: 0.75rem; line-height: 1rem; } }
 .code-lines .at-caret {
   outline: 1px solid var(--muted);
   outline-offset: 1px;
