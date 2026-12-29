@@ -1,6 +1,6 @@
 # d0071 fix(a11y): show the value shortcut at the caret
 
-- **Status:** Accepted
+- **Status:** Accepted, without the outline since 2026-12-29: the user did not want it around the value
 - **Date:** 2026-12-28
 
 ## Context

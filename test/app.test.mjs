@@ -1395,6 +1395,50 @@ describe('app', { concurrency: 6 }, () => {
     assert.deepEqual(await press('Shift+ArrowDown'), ['JS', 8], 'a selection stays in its language')
   })
 
+  scenario('the knob makes room for a long value, and goes when the cursor leaves it', async (page) => {
+    const css = editor(page, 'CSS')
+    const patch = page.locator('.patch')
+    const to = (text) => css.evaluate((a, text) => (a.focus(), a.setSelectionRange(a.value.indexOf(text) + 1, a.value.indexOf(text) + 1)), text)
+    const measure = () => page.evaluate(() => {
+      const range = new Range()
+      range.selectNodeContents(document.querySelectorAll('#css .code-lines > div')[1])
+      const box = (e) => e.getBoundingClientRect()
+      const { left, right, top, bottom } = box(document.querySelector('.patch .knob'))
+      return { end: box(range).right, line: box(range).bottom, cable: box(document.querySelector('.patch')).left, left, right, top, bottom, room: box(document.querySelector('.code-sheet')).right }
+    })
+    await css.fill('body {\n  background: red;\n}')
+    await time(page).and(page.locator('[aria-valuetext]')).waitFor()
+    await to('red')
+    const ends = new Set()
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press('Alt+ArrowUp')
+      const { end, cable, left } = await measure()
+      assert.ok(cable - end > 4 && cable - end < 12 && left > cable, JSON.stringify({ end, cable, left }))
+      ends.add(end)
+    }
+    assert.ok(ends.size > 3, 'the names had different lengths')
+    // Off the value, by key, by hand and into another editor.
+    await page.keyboard.press('ArrowUp')
+    await patch.waitFor({ state: 'hidden' })
+    await to(': ')
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Alt+ArrowUp')
+    await patch.waitFor()
+    await editor(page, 'JS').focus()
+    await patch.waitFor({ state: 'hidden' })
+    // Too long for a knob beside it, and one that just fits at the edge.
+    await page.setViewportSize({ width: 402, height: 600 })
+    for (const [start, room] of [['  background: colors: red;', 'little'], ['  background: color: color: red;', 'none']]) {
+      await css.fill(`body {\n${start}\n}`)
+      await to('red')
+      for (let i = 0; i < 40 && await patch.getAttribute('data-room') !== room; i++) await page.keyboard.press('Alt+ArrowUp')
+      assert.equal(await patch.getAttribute('data-room'), room)
+      await settled(page)
+      const { end, line, left, right, top, room: edge } = await measure()
+      assert.ok(right <= edge && (left > end || top >= line - 4), JSON.stringify({ start, end, line, left, right, top, edge }))
+    }
+  })
+
   scenario('a knob in the first row is not cut off by the heading', async (page) => {
     await editor(page, 'CSS').fill('p { margin: 10px }')
     await time(page).and(page.locator('[aria-valuetext]')).waitFor()

@@ -93,7 +93,7 @@ Those up to [d0060](decisions/d0060-embed.md) and [r0028](research/r0028-embed.m
 | [d0068](decisions/d0068-keyboard-slide.md) | fix(mobile): the app follows the screen when Safari slides the page for its keyboard | Accepted, not yet tried on a real iPhone |
 | [d0069](decisions/d0069-arrows.md) | feat(mobile): Safari's ⌃ ⌄ above the keyboard go from editor to editor | Accepted, not yet tried on a real iPhone |
 | [d0070](decisions/d0070-cut.md) | feat(app): take out the QR code and three commands | Accepted |
-| [d0071](decisions/d0071-value-hints.md) | fix(a11y): show the value shortcut at the caret | Accepted |
+| [d0071](decisions/d0071-value-hints.md) | fix(a11y): show the value shortcut at the caret | Accepted, without the outline since 2026-12-29 |
 | [d0072](decisions/d0072-disco-preview.md) | chore(deploy): try Disco at main.dotsixteen.de | Accepted |
 | [d0073](decisions/d0073-release.md) | build(release): preview each main commit and promote releases explicitly | Accepted |
 | [d0074](decisions/d0074-alt-arrows.md) | feat(editor): Alt ↑ and ↓ turn the value, and move the line elsewhere | Accepted |

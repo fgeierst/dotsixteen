@@ -257,7 +257,7 @@ export function addKnobs({ history, move }: App): Dial {
 
   const sheet = document.querySelector<HTMLElement>('.code-sheet')!
   const mark = element('b')
-  /** Lies on the number and reaches to the end of its line. The cable starts there: see knob.css. */
+  /** Lies on the number. */
   const value = element('span', { className: 'value', ariaHidden: 'true' }, mark)
   const knob = element('div', { className: 'knob', role: 'slider', tabIndex: 0, title: 'Turn to change the value. With Shift ten times as fast. In the code: Alt ↑ and ↓.' })
   const patch = element('div', { className: 'patch', hidden: true }, knob)
@@ -269,7 +269,7 @@ export function addKnobs({ history, move }: App): Dial {
     patch.hidden = true
     value.remove()
   }
-  /** Puts the mark on the number, where it is painted. */
+  /** Puts the mark on the number, where it is painted, and the cable and the knob behind its line. */
   const place = () => {
     const { area, start, text } = on!
     const before = area.value.slice(0, start)
@@ -298,8 +298,17 @@ export function addKnobs({ history, move }: App): Dial {
     // A long line has several rows. The cable starts at the end of this one.
     const end = Math.max(...at(Infinity).filter((r) => Math.abs(r.top - from.top) < from.height / 2).map((r) => r.right))
     const y = Math.floor((from.top + from.height / 2 - top) / parseFloat(getComputedStyle(root).lineHeight))
-    value.style.cssText = `top: ${y}lh; left: ${from.left - left}px; width: ${end - from.left}px`
+    value.style.cssText = `top: ${y}lh; left: ${from.left - left}px`
     patch.toggleAttribute('data-top', !y)
+    // Set anew with each step, as the text gets longer and shorter. Not by a CSS anchor: a cable was seen to start where a shorter text ended.
+    const box = sheet.getBoundingClientRect()
+    patch.style.setProperty('--end', `${end - box.left}px`)
+    patch.style.setProperty('--middle', `${from.top + from.height / 2 - box.top + sheet.scrollTop}px`)
+    // A long text pushes the knob to the edge, and then below its line. It stays there, and does not hop with every step.
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+    const room = (sheet.clientWidth - (end - box.left)) / rem
+    if (room < 3.5) patch.dataset.room = 'none'
+    else if (room < 4.5) patch.dataset.room ??= 'little'
     mark.textContent = text
     if (value.parentElement !== root) root.append(value)
   }
@@ -331,6 +340,7 @@ export function addKnobs({ history, move }: App): Dial {
     if (patch.previousElementSibling !== section) section.after(patch)
     // Again for each number, so that the cable is laid anew.
     patch.hidden = true
+    delete patch.dataset.room
     place()
     describeValue(turn(0))
     void patch.offsetWidth
@@ -353,6 +363,22 @@ export function addKnobs({ history, move }: App): Dial {
     // From inside the editor, the knob does not say it itself.
     if (keys && document.activeElement !== knob) document.ariaNotify(`${name} ${turned.said}`)
   })
+
+  /** Whether the cursor is on the value, or right beside it. With its unit. */
+  const isAtCaret = () => {
+    const { area, start, text } = on!
+    const end = start + text.length + /^[a-z%]*/i.exec(area.value.slice(start + text.length))![0].length
+    return area.selectionStart <= end && area.selectionEnd >= start
+  }
+  sheet.addEventListener('selectionchange', (e) => {
+    if (on && !turning && e.target === on.area && !isAtCaret()) unplug()
+  }, true)
+  // The arrow keys lead to the next editor.
+  sheet.addEventListener('focusin', (e) => {
+    if (on && e.target !== on.area && (e.target as Element).matches('textarea')) unplug()
+  })
+  // Other widths break lines elsewhere.
+  new ResizeObserver(() => on && place()).observe(sheet)
 
   // Any other edit moves the text away under it. Capture, because undo sends events that do not bubble.
   sheet.addEventListener('input', () => turning || unplug(), true)

@@ -86,10 +86,6 @@ export function addValueHints() {
       const option = active && !turn ? pieceAtCaret(area, '.option') : undefined
       const next = turn ?? option
       const hint = turn ? 'Alt ↑↓ turns, Shift ×10' : option ? 'Alt ↑↓ opens options' : undefined
-      if (marked?.piece !== next?.piece) {
-        marked?.piece.classList.remove('at-caret')
-        next?.piece.classList.add('at-caret')
-      }
       if (kind !== hint) {
         if (hint) tip.dataset.valueTip = hint
         else delete tip.dataset.valueTip

@@ -334,7 +334,7 @@ describe('accessibility', { concurrency: 4 }, () => {
       await page.locator('#css .option').waitFor()
       assert.match(await css.evaluate((e) => e.ariaDescribedByElements.map((hint) => hint.textContent).join(' ')), /^Press Escape, then Tab to leave the editor On a number or color, press Alt.*On a value with options/)
       const tip = page.locator('#css .tip')
-      const mark = page.locator('#css .at-caret')
+      const shows = (hint) => page.locator(`#css .tip[data-value-tip*='${hint}']`).waitFor()
       const to = (text, offset = 0) => css.evaluate((area, [text, offset]) => {
         const at = area.value.indexOf(text) + offset
         area.setSelectionRange(at, at)
@@ -343,10 +343,9 @@ describe('accessibility', { concurrency: 4 }, () => {
       await quiet(page)
       await to('16px', -1)
       await page.keyboard.press('ArrowRight')
-      await mark.filter({ hasText: '16px' }).waitFor()
+      await shows('turns')
       assert.equal(await tip.getAttribute('data-value-tip'), 'Alt ↑↓ turns, Shift ×10')
       assert.match(await tip.textContent(), /Escape, then Tab/)
-      assert.equal(await mark.evaluate((e) => getComputedStyle(e).outlineStyle), 'solid')
       assert.equal(await lastSpoken(page), 'Alt with Up or Down Arrow turns this value. Add Shift for ten steps.')
       await quiet(page)
       await page.keyboard.press('ArrowRight')
@@ -356,20 +355,20 @@ describe('accessibility', { concurrency: 4 }, () => {
       assert.match(await css.inputValue(), /gap: 26px/)
 
       await to('80%', 2)
-      await mark.filter({ hasText: '80%' }).waitFor()
+      await shows('turns')
       await to('pink', 1)
-      await mark.filter({ hasText: 'pink' }).waitFor()
+      await shows('turns')
       await to('flex', 1)
-      await mark.filter({ hasText: 'flex' }).waitFor()
+      await shows('opens')
       assert.equal(await tip.getAttribute('data-value-tip'), 'Alt ↑↓ opens options')
       assert.equal(await lastSpoken(page), 'Alt with Up or Down Arrow opens the options for this value.')
       await page.keyboard.press('Shift+ArrowRight')
-      await mark.waitFor({ state: 'detached' })
+      await page.locator('#css .tip:not([data-value-tip])').waitFor({ state: 'attached' })
       assert.equal(await tip.getAttribute('data-value-tip'), null)
       await to('26px', 1)
-      await mark.waitFor()
+      await shows('turns')
       await editor(page, 'JS').focus()
-      assert.equal(await mark.count(), 0)
+      assert.equal(await tip.getAttribute('data-value-tip'), null)
     })
 
     scenario('what can be clicked stands out, also in high contrast', async (page) => {
@@ -755,7 +754,8 @@ describe('accessibility', { concurrency: 4 }, () => {
 
     scenario('moving lines, but not away from a value', async (page) => {
       const css = await write(page, 'CSS', 'a {\n  top: 1px;\n  c|olor: red;\n}', '')
-      await page.waitForFunction(() => document.activeElement.hasAttribute('aria-autocomplete') && document.querySelector('#css .number'))
+      await ready(page) // The knob, too.
+      await page.waitForFunction(() => document.activeElement.hasAttribute('aria-autocomplete'))
       await keys(page, 'Alt+ArrowUp')
       assert.equal(await css.inputValue(), 'a {\n  color: red;\n  top: 1px;\n}')
       assert.equal(await lastSpoken(page), 'Moved to line 2')
@@ -997,6 +997,8 @@ describe('accessibility', { concurrency: 4 }, () => {
       await page.keyboard.press(endOfText)
       await page.keyboard.type('a')
       await inside(page, page.getByRole('button', { name: 'Hide the keyboard' }))
+      // The browser tells of the scrolling with the next frame, and then the lines are painted.
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
       // The last painted line, which has the cursor. Not under the heading, nor under the bar.
       const [line, heading, bar] = await page.evaluate(() => [[...document.querySelectorAll('#css .code-lines > div')].at(-1), document.querySelector('#css h2'), document.querySelector('.bar')].map((e) => e.getBoundingClientRect().toJSON()))
       assert.ok(line.top >= heading.bottom - 1 && line.bottom <= bar.top + 1, JSON.stringify({ line, heading, bar }))

@@ -9,12 +9,6 @@
    its halo keeps it apart from any dot. */
 .knob:focus-visible { outline: none; &::before { outline: 2px solid var(--text); outline-offset: 2px; } }
 .tip[data-value-tip]::before { content: attr(data-value-tip); display: block; }
-.code-lines .at-caret {
-  outline: 1px solid var(--muted);
-  outline-offset: 1px;
-  border-radius: 0.25rem;
-  @media (forced-colors: active) { outline-color: CanvasText; }
-}
 [data-view='code'] [role='separator'] {
   svg { pointer-events: none; }
   /* Around the arrow it is to be clicked: 24 pixels at least, for those who cannot aim well. */
@@ -113,23 +107,22 @@
   iframe { pointer-events: none; }
 }
 
-/* A number that is on the knob, and the line behind it, where the cable starts. */
+/* A number that is on the knob. */
 .value {
   position: absolute;
   z-index: 1;
   height: 1lh;
   pointer-events: none;
   white-space: pre;
-  anchor-name: --value;
   b { display: inline-block; height: 1lh; border-radius: 0.25rem; background: var(--lamp); color: var(--panel); font-weight: inherit; }
 }
 /* Scrolls with the code, because both are in the sheet. */
 .patch {
   position: absolute;
   z-index: 1;
-  position-anchor: --value;
-  top: calc(anchor(center) - 1.5rem);
-  left: min(anchor(right) + 0.5rem, 100% - 4rem);
+  /* Both are set by place(), in knob.ts. */
+  top: calc(var(--middle) - 1.5rem);
+  left: calc(var(--end) + 0.5rem);
   right: 1rem;
   display: flex;
   justify-content: end;
@@ -149,8 +142,11 @@
   &::before { width: 1.75rem; height: 1.75rem; rotate: var(--at); }
   &::after { content: ''; position: absolute; inset: 0; margin: auto; width: 0.25rem; height: 0.25rem; border-radius: 50%; box-shadow: var(--ring); }
 }
-/* In the first row it reaches over the heading, which would cover it. */
-.patch[data-top] { z-index: 3; }
+/* No room behind the text: at the edge, or below it. */
+.patch[data-room='little'] { left: min(var(--end) + 0.25rem, 100% - 3.25rem); right: 0.25rem; }
+.patch[data-room='none'] { top: calc(var(--middle) + 0.75rem); left: auto; right: 0.25rem; &::before { display: none; } }
+/* In the first row it reaches over the heading, which would cover it. Below the last one too. */
+.patch:is([data-top], [data-room='none']) { z-index: 3; }
 .knob { user-select: none; touch-action: none; cursor: grab; }
 :where(.knob)::before { rotate: var(--turn, 0deg); }
 .knob:active { cursor: grabbing; }

@@ -19,6 +19,6 @@ The value wins. With the cursor on a number, a color or a value with options, Al
 
 ## Consequences
 
-- On a value, the line does not move, which people used to VS Code may not expect. The outline of the value at the cursor ([d0071](d0071-value-hints.md)) shows which of the two it will be.
+- On a value, the line does not move, which people used to VS Code may not expect. The heading of the editor ([d0071](d0071-value-hints.md)) says so while the cursor is on one.
 - With several lines selected, there is no value at the cursor, so they move.
 - Shift Alt ↑ and ↓ turn a value by ten steps, so duplicating lines with them, as in VS Code, would have the same conflict.
