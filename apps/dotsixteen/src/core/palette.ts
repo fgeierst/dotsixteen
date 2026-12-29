@@ -9,6 +9,7 @@ import { showErrors } from './errors'
 import { openFile, pickFile, saveHtml } from './files'
 import { addFormatting, formatCode } from './formatting'
 import { ICONS } from './icons'
+import { toggleComment, type Language } from '@dotsixteen/dot/editor/keys'
 import { helpTyping } from './keyboard'
 import { addKnobs } from './knob'
 import { checkForUpdate, keepOffline, offerUpdate } from './offline'
@@ -18,6 +19,7 @@ import css from './palette.css?inline'
 import { draw } from './picture'
 import { addReplay, canReplay, endReplay, playReplay } from './replay'
 import { isShared } from './sharing'
+import { addShortcuts, hintOf, openShortcuts, shortcutsOn, withMod } from './shortcuts'
 import { applyTheme, currentTheme, type Theme } from './theme'
 import { watchSlowInteractions } from '@dotsixteen/dot/slow'
 import { version } from '../../../../package.json'
@@ -36,6 +38,7 @@ export function addExtras(app: App) {
   addOptions(app)
   addValueHints()
   addFormatting(app, endReplay)
+  addShortcuts()
   helpTyping()
   showErrors(app)
   watchSlowInteractions()
@@ -153,6 +156,7 @@ const isKept = () => recentDots().some(({ id }) => id === currentDot())
 
 const commandsOf = (app: App): Item[] => {
   const { history, session, layout, tell, move } = app
+  const { last } = history.state
   const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!
   const done = (message: string | void) => message && tell(message)
   const theme = (to: Theme) => ({ title: THEMES[to].title, icon: THEMES[to].icon, words: 'theme: switch appearance color mode', run: () => (switchTheme(to), tell(`Theme: ${to}`)) })
@@ -164,19 +168,21 @@ const commandsOf = (app: App): Item[] => {
     { title: 'Open result in a new tab', icon: ICONS.out, words: 'preview', url: previewLink, run: () => open(previewLink(), '_blank', 'noopener') },
     { title: 'Save as HTML', icon: ICONS.save, words: 'download export file', run: () => done(saveHtml(session)) },
     { title: 'Copy as Markdown', icon: ICONS.copy, words: 'export share', run: () => markdown(app) },
-    ...(history.can('undo') ? [{ title: 'Undo', icon: ICONS.undo, hint: MAC ? '⌘ Z' : 'Ctrl Z', run: () => move('undo') }] : []),
+    ...(history.can('undo') ? [{ title: 'Undo', icon: ICONS.undo, hint: withMod('Z'), run: () => move('undo') }] : []),
     ...(history.can('redo') ? [{ title: 'Redo', icon: ICONS.redo, hint: MAC ? '⇧ ⌘ Z' : 'Shift Ctrl Z', run: () => move('redo') }] : []),
     ...(canReplay() ? [{ title: 'Replay', icon: ICONS.play, words: 'play session time history', run: playReplay }] : []),
     ...(hasReplay(app) ? [isShared(currentDot())
       ? { title: 'Stop sharing replay', icon: ICONS.undo, words: 'undo steps history deleted text private privacy off disable link account atproto', run: () => setSharing(app, false) }
       : { title: 'Share replay', icon: ICONS.undo, words: 'undo steps history on enable link account atproto', run: () => setSharing(app, true) }] : []),
-    { title: 'Format code', icon: ICONS.lines, hint: MAC ? '⌘ S' : 'Ctrl S', words: 'tidy beautify prettier indent clean', run: () => formatCode(app) },
+    { title: 'Format code', icon: ICONS.lines, hint: hintOf('S'), words: 'tidy beautify prettier indent clean', run: () => formatCode(app) },
+    ...(last && find('main').dataset.view !== 'result' ? [{ title: 'Comment lines', icon: ICONS.comment, hint: hintOf('/'), words: 'uncomment toggle out disable', run: () => toggleComment(history.state.areas.get(last)!, last as Language) }] : []),
     { title: 'Rename this dot', icon: ICONS.pencil, words: 'title', run: () => find<HTMLInputElement>('.title').select() },
     ...(isKept() ? [{ title: 'Delete this dot', icon: ICONS.trash, words: 'remove trash', run: () => deleteThis(app) }] : []),
-    { title: find('main').dataset.view === 'result' ? 'View source' : 'Hide source', icon: ICONS.go, hint: MAC ? '⌘ U' : 'Ctrl U', words: 'view code result enlarge full alone toggle', run: layout.viewSource },
+    { title: find('main').dataset.view === 'result' ? 'View source' : 'Hide source', icon: ICONS.go, hint: hintOf('U'), words: 'view code result enlarge full alone toggle', run: layout.viewSource },
     theme('system'),
     theme('light'),
     theme('dark'),
+    { title: 'Keyboard shortcuts', icon: ICONS.keyboard, words: 'keys hotkeys help accessibility screen reader turn off disable', run: () => openShortcuts(session.report) },
     { title: isSignedIn() ? 'Your account' : LOGIN, icon: ICONS.account, words: 'atproto bluesky sign in sign out logout sync publish account', run: () => app.account() },
   ]
 }
@@ -520,8 +526,8 @@ function createDots() {
     where.textContent = isSignedIn() ? 'Public, in your account' : 'Kept only in this browser'
     browse.querySelector('.login')!.textContent = isSignedIn() ? nameOf() : LOGIN
     browse.querySelector('.sync')!.textContent = app.syncing
-    keys.textContent = MAC ? '⌘ K' : 'Ctrl K'
-    hint.textContent = `${MAC ? 'Command' : 'Control'} Enter opens a dot in a new tab`
+    keys.textContent = hintOf('K') ?? ''
+    hint.textContent = shortcutsOn() ? `${MAC ? 'Command' : 'Control'} Enter opens a dot in a new tab` : ''
   }
 
   addEventListener('sync', () => (browse.querySelector('.sync')!.textContent = app?.syncing ?? ''))
@@ -595,6 +601,11 @@ function createEnd(app: () => App, close: () => void) {
     close()
     pickFile(app().session)
   })
+  const shortcuts = element('button', { type: 'button' }, 'Keyboard shortcuts')
+  shortcuts.addEventListener('click', () => {
+    close()
+    openShortcuts(app().session.report)
+  })
   const login = element('button', { type: 'button', className: 'login' })
   login.addEventListener('click', () => {
     close()
@@ -605,7 +616,7 @@ function createEnd(app: () => App, close: () => void) {
   const update = element('button', { type: 'button', hidden: true }, 'Update')
   offerUpdate(update, () => app().session.saveAll())
   const end = element('div', { className: 'end' },
-    file, createThemeSelect(), element('a', { href: GITHUB }, 'GitHub'),
+    file, createThemeSelect(), shortcuts, element('a', { href: GITHUB }, 'GitHub'),
     build, update,
     element('a', { href: `${GITHUB}/blob/main/CHANGELOG.md` }, 'Changelog'),
     login, element('span', { className: 'sync', role: 'status' }))

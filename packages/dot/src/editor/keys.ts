@@ -50,12 +50,12 @@ function mapLines(area: HTMLTextAreaElement, change: (lines: string[]) => string
 const indent = (lines: string[]) => lines.map((l) => (l ? INDENT + l : l))
 const outdent = (lines: string[]) => lines.map((l) => l.replace(/^( {1,2}|\t)/, ''))
 
-const toggleComment = (language: Language) => (lines: string[]) => {
+export const toggleComment = (area: HTMLTextAreaElement, language: Language) => mapLines(area, (lines) => {
   const [open, close, opened, closed] = COMMENTS[language]
   const used = lines.filter((l) => l.trim())
   if (used.length && used.every((l) => opened.test(l) && closed.test(l))) return lines.map((l) => l.replace(opened, '').replace(closed, ''))
   return lines.map((l) => (l.trim() ? l.replace(/^\s*/, `$&${open}`) + close : l))
-}
+}, 'Commented out', 'Uncommented')
 
 function newLine(area: HTMLTextAreaElement) {
   const { value, selectionStart: a, selectionEnd: b } = area
@@ -152,7 +152,8 @@ export function addKeys(area: HTMLTextAreaElement, language: Language, tip?: HTM
         replace(area, a, b, INDENT)
       }
     } else if (e.key === 'Enter' && !mod && !e.altKey) newLine(area)
-    else if (e.key === '/' && mod) mapLines(area, toggleComment(language), 'Commented out', 'Uncommented')
+    // # too: on a German keyboard, / needs Shift.
+    else if (/^[/#]$/.test(e.key) && mod) toggleComment(area, language)
     else if (e.key === 'Backspace' && !mod && !e.altKey && a === b && a > 0 && PAIRS[value[a - 1]] === value[a] && value[a]) {
       replace(area, a - 1, a + 1, '')
     } else return

@@ -105,6 +105,14 @@ const VIEWS = {
     await press(page, 'Copy link')
     await page.getByRole('dialog', { name: 'Link copied' }).waitFor()
   },
+  'the keyboard shortcuts': async (page) => {
+    await run(page, 'keyboard shortcuts')
+    await page.getByRole('dialog', { name: 'Keyboard shortcuts' }).waitFor()
+  },
+  'the keyboard shortcuts, off': async (page) => {
+    await run(page, 'keyboard shortcuts')
+    await page.getByRole('switch', { name: 'Custom shortcuts' }).uncheck()
+  },
   'logging in': async (page) => {
     await run(page, 'log in')
     await page.getByLabel('Your handle').waitFor()
@@ -394,6 +402,53 @@ describe('accessibility', { concurrency: 4 }, () => {
       await page.keyboard.press('Alt+ArrowUp')
       const knob = page.getByRole('slider', { name: 'width, on the knob' })
       assert.deepEqual(await knob.evaluate((e) => [e.ariaValueNow, e.ariaValueMin, e.ariaValueMax, e.ariaValueText]), ['641', '0', '641', '641px'])
+    })
+
+    scenario('turn off the shortcuts, which leaves the keys to others, and on again', async (page) => {
+      const css = await write(page, 'CSS', 'p { top: 1|px }', '')
+      await ready(page)
+      const tip = page.locator('#css [data-value-tip]')
+      await tip.waitFor()
+      const described = await css.getAttribute('aria-describedby')
+      await keys(page, 'ControlOrMeta+k')
+      await page.keyboard.type('shortcuts')
+      assert.equal(await keys(page, 'Enter'), 'Close')
+      assert.equal(await keys(page, 'Tab'), 'Custom shortcuts')
+      await keys(page, 'Space')
+      const box = page.getByRole('switch', { name: 'Custom shortcuts' })
+      assert.equal(await box.isChecked(), false)
+      assert.equal(await keys(page, 'Escape'), 'CSS code', 'the focus is back')
+      const before = await css.inputValue()
+      // Not taken from whoever wants them, such as a screen reader or the browser.
+      const taken = (key, more) => css.evaluate((el, [key, more]) => !el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...more })), [key, more])
+      const mac = await page.evaluate(() => /Mac/.test(navigator.platform))
+      const mod = { ctrlKey: !mac, metaKey: mac }
+      const custom = [['k', mod], ['u', mod], ['s', mod], ['/', mod], ['#', mod], [' ', { ctrlKey: true }], ['ArrowUp', { altKey: true }], ['ArrowDown', { altKey: true, shiftKey: true }]]
+      for (const [key, more] of [...custom, ['x', mod]]) assert.equal(await taken(key, more), false, `${key} is free`)
+      assert.equal(await css.inputValue(), before)
+      assert.equal(await css.evaluate((el) => el.selectionStart === el.selectionEnd), true, 'no line is selected to be cut')
+      assert.equal(await dots(page).isVisible(), false)
+      assert.equal(await tip.count(), 0, 'no hint at a key that does nothing')
+      assert.equal(await css.getAttribute('aria-describedby'), 'hint')
+      assert.equal(await page.getByRole('button', { name: 'dotsixteen, dots' }).getAttribute('title'), 'Dots and search')
+      // These stay.
+      await page.keyboard.type('x')
+      await keys(page, 'ControlOrMeta+z')
+      assert.equal(await css.inputValue(), before)
+      // It is remembered, and the way back needs no shortcut.
+      await saved(page)
+      await page.reload()
+      await ready(page)
+      await editor(page, 'CSS').focus()
+      await page.keyboard.press('ControlOrMeta+k')
+      assert.equal(await dots(page).isVisible(), false)
+      await byLogo(page)
+      await tabTo(page, 'Keyboard shortcuts')
+      await keys(page, 'Enter', 'Tab', 'Space', 'Escape')
+      await editor(page, 'CSS').evaluate((a) => (a.focus(), a.setSelectionRange(a.value.indexOf('px'), a.value.indexOf('px'))))
+      await tip.waitFor()
+      assert.equal(await editor(page, 'CSS').getAttribute('aria-describedby'), described)
+      for (const [key, more] of custom.slice(3)) assert.equal(await taken(key, more), true, `${key} is ours`)
     })
 
     scenario('undo and redo, up to the last step', async (page) => {
@@ -686,6 +741,16 @@ describe('accessibility', { concurrency: 4 }, () => {
       await quiet(page)
       await keys(page, 'ControlOrMeta+a', 'Tab', 'Shift+Tab')
       assert.deepEqual(await withoutErrors(page), [], 'indenting is not announced')
+    })
+
+    scenario('commenting from the menu, and asking for suggestions where there are none', async (page) => {
+      const js = await write(page, 'JS', '1;|', '')
+      await run(page, 'comment lines')
+      assert.equal(await js.inputValue(), '// 1;')
+      assert.equal(await lastSpoken(page), 'Commented out')
+      await page.waitForFunction(() => document.activeElement.hasAttribute('aria-autocomplete'))
+      await keys(page, 'Control+Space')
+      assert.equal(await lastSpoken(page), 'No suggestions here')
     })
 
     scenario('moving lines, but not away from a value', async (page) => {

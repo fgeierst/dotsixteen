@@ -211,6 +211,7 @@ It takes the part after `#` of any dot link.
 | `apps/dotsixteen/src/core/knob.ts`, `apps/dotsixteen/src/core/knob.css` | The two knobs, the numbers in dots, and all that moves |
 | `apps/dotsixteen/src/core/replay.ts` | The play key: types a dot again from its undo steps, see [how](docs/REPLAY.md) |
 | `apps/dotsixteen/src/core/options.ts` | The lists of options for values in CSS and HTML |
+| `apps/dotsixteen/src/core/shortcuts.ts` | The list of keyboard shortcuts, and the switch that turns them off |
 | `apps/dotsixteen/src/core/keyboard.ts` | The symbols above an on-screen keyboard |
 | `apps/dotsixteen/index.html`, `apps/dotsixteen/src/app.ts` | The page around the editors and the result: its markup, and what connects it |
 
@@ -262,6 +263,8 @@ A failure prints the smallest case it found and the command that replays it (`SE
 - **The code** is one sheet that scrolls from HTML to CSS to JS. The arrow on the divider hides the code, to where it points, and the result has the page to itself. The divider is then a key at the bottom left, “View source”: a click brings the code back. Dragging the divider resizes both; all the way over the code hides that too, and “View source” can be pulled as well. With the keyboard, Enter on the divider does the same, and so does Ctrl U (⌘ U on a Mac) from anywhere but inside the result.
 - **The arrow keys** go through the languages as if they were one text: ↓ in the last line leads to the first line of the next language, and from the very bottom back to the top. ↑ does the reverse.
 - **Alt ↑ and ↓** move the line, or the selected ones, within their language. With the cursor on a number, a color or a value with options, they turn or list that instead.
+- **Ctrl X** (⌘ X on a Mac) with nothing selected cuts the line. Pasted with nothing selected, it goes above the line with the cursor.
+- **Ctrl Space** lists suggestions before anything is typed.
 - **Long lines** go on in the next row, so the code never scrolls sideways.
 - **The time knob** is undo and redo: turn it left or right, or use the arrow keys. A click undoes one step.
 - **The play key** next to it types the dot again from its first step, in the code and the result. It changes nothing that is saved: Escape goes back, and turning the knob goes on from the step that is shown. Code that calls `alert` or `fetch` only runs at the end. More in [docs/REPLAY.md](docs/REPLAY.md).
@@ -287,6 +290,26 @@ Delete, below its title, deletes a dot, and Undo in its place brings it back, wi
 The search goes through the dots, by title and by code, and all commands. Start with `>` for commands only.
 Enter opens or runs the selected one; Ctrl or ⌘ Enter opens a dot in a new tab. Opened again with the keys within 90 seconds, also after switching dots, the search is as you left it. The shortcut does not work while the focus is inside the result, because that is a page of its own.
 Below the dots are the theme, which follows your device unless you choose one, and Open a file.
+
+## Keyboard shortcuts
+
+“Keyboard shortcuts”, in the search and below the dots, lists them in the app. A switch there turns off all but the last five, in all dots: a screen reader, the browser or the system may need the same keys, and then gets them. The logo opens the search either way.
+
+| Windows, Linux | Mac | |
+|:--|:--|:--|
+| Ctrl K | ⌘ K | Dots and search |
+| Ctrl U | ⌘ U | View or hide source |
+| Ctrl S | ⌘ S | Format code |
+| Ctrl / or Ctrl # | ⌘ / or ⌘ # | Comment lines |
+| Ctrl X | ⌘ X | Cut the line, with nothing selected |
+| Alt ↑ ↓ | Alt ↑ ↓ | Move lines, or on a value turn it or list its options. Shift turns by ten steps |
+| Ctrl Space | Ctrl Space | Suggestions |
+| Ctrl Enter | ⌘ Enter | In the search: open a dot in a new tab |
+| Ctrl Z | ⌘ Z | Undo |
+| Shift Ctrl Z or Ctrl Y | ⇧ ⌘ Z or Ctrl Y | Redo |
+| Tab | Tab | Take a suggestion, expand an abbreviation or indent |
+| Shift Tab | Shift Tab | Outdent |
+| Escape, then Tab | Escape, then Tab | Leave an editor |
 
 ## Accessibility
 

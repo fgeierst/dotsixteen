@@ -2,6 +2,7 @@
 
 import { announce } from '@dotsixteen/dot/announce'
 import { element } from './element'
+import { shortcutsOn } from './shortcuts'
 
 type Found = { piece: HTMLElement; start: number }
 
@@ -74,11 +75,13 @@ export function addValueHints() {
   for (const area of sheet.querySelectorAll<HTMLTextAreaElement>('section:not(#md) textarea')) {
     const section = area.closest('section')!
     const tip = section.querySelector<HTMLElement>('.tip')!
-    area.setAttribute('aria-describedby', section.id === 'js' ? 'hint value-hint' : 'hint value-hint options-hint')
+    const describe = () => area.setAttribute('aria-describedby', !shortcutsOn() ? 'hint' : section.id === 'js' ? 'hint value-hint' : 'hint value-hint options-hint')
+    describe()
+    addEventListener('shortcuts', describe)
     let marked: Found | undefined
     let kind: string | undefined
     const show = (speak = false) => {
-      const active = document.activeElement === area && !area.readOnly && area.selectionStart === area.selectionEnd
+      const active = shortcutsOn() && document.activeElement === area && !area.readOnly && area.selectionStart === area.selectionEnd
       const turn = active ? turnAtCaret(area) : undefined
       const option = active && !turn ? pieceAtCaret(area, '.option') : undefined
       const next = turn ?? option

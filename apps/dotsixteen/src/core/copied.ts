@@ -30,6 +30,13 @@ const meaning = ({ history }: App) => {
 /** In characters. Discord, for one, takes no more in a message. */
 const LONG = 2000
 
+let styled = false
+/** For shortcuts.ts too. */
+export function styleMore() {
+  if (!styled) style(css)
+  styled = true
+}
+
 let more: HTMLDialogElement | undefined
 export const closeMore = () => more?.close()
 
@@ -44,10 +51,10 @@ export function offerMore(app: App, done: string) {
   // One of them was to copy something else. The focus stays where it is.
   if (!link && more?.open) {
     more.ariaLabel = more.querySelector('h2')!.textContent = done
-    more.querySelectorAll('.replays, .notes').forEach((el) => el.remove())
+    more.querySelectorAll('.switch, .notes').forEach((el) => el.remove())
     return
   }
-  if (!more) style(css)
+  styleMore()
   // Closed first, so that the focus is back where the next one is to return it to.
   more?.close()
   more?.remove()
@@ -122,7 +129,7 @@ function createSwitch(app: App, onCopy: (done: string, link: string) => void) {
     onCopy(done ?? 'Link not copied', done ? link : '')
     if (done) app.tell(done)
   })
-  return element('div', { className: 'replays' }, element('label', { htmlFor: box.id }, 'Share replay'), box, element('p', { id: 'share-replay-note' }, meaning(app)))
+  return element('div', { className: 'switch' }, element('label', { htmlFor: box.id }, 'Share replay'), box, element('p', { id: 'share-replay-note' }, meaning(app)))
 }
 
 export async function markdown(app: App) {

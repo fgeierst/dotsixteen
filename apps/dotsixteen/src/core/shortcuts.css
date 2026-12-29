@@ -1,0 +1,13 @@
+/* Added by shortcuts.ts when it is first needed, after copied.css. In the middle, not by a button. */
+.more.shortcuts {
+  position-area: none;
+  position-try: none;
+  inset: 0;
+  width: min(30rem, 100vw - 1rem);
+  h3 { margin: 0.5rem 0 0; padding: 0.75rem 0.5rem 0.25rem; border-top: 1px solid var(--line); font-size: inherit; }
+  dl { margin: 0; padding: 0.25rem 0.5rem; }
+  dl > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1rem; padding: 0.25rem 0; }
+  dd { margin: 0 0 0 auto; color: var(--muted); }
+  kbd { padding: 0 0.375rem; border: 1px solid var(--muted); border-radius: 0.25rem; color: var(--text); font: inherit; white-space: nowrap; }
+  [data-off] { &, kbd { color: var(--muted); } kbd { text-decoration: line-through; } }
+}

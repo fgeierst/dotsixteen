@@ -24,7 +24,7 @@ async function type(language, start, ...keys) {
   await area.fill(start.replace(/[|‹›]/g, ''))
   await area.evaluate((el, [a, b]) => el.setSelectionRange(a, b), [a, b])
   // Loads after the first focus.
-  if (keys.some((k) => k.startsWith('Alt+'))) await page.waitForFunction(() => document.activeElement.hasAttribute('aria-autocomplete'))
+  if (keys.some((k) => /^Alt\+|Space$/.test(k))) await page.waitForFunction(() => document.activeElement.hasAttribute('aria-autocomplete'))
   for (const k of keys) await (k.length === 1 ? page.keyboard.type(k) : page.keyboard.press(k))
   const r = await area.evaluate((el) => [el.value, el.selectionStart, el.selectionEnd])
   const [v, s, e] = r
@@ -50,6 +50,7 @@ const cases = [
   ['outdents', 'CSS', '  a|', ['Shift+Tab'], 'a|'],
   ['comments and uncomments JS', 'JS', '  a|', ['ControlOrMeta+/'], '  // a|'],
   ['uncomments JS', 'JS', '  // a|', ['ControlOrMeta+/'], '  a|'],
+  ['comments with # too', 'JS', '  a|', ['ControlOrMeta+#'], '  // a|'],
   ['comments HTML', 'HTML', '<p>|', ['ControlOrMeta+/'], '<!-- <p> -->|'],
   ['uncomments CSS', 'CSS', '/* a: b; */|', ['ControlOrMeta+/'], 'a: b;|'],
   ['uncomments only the start of the line', 'JS', '//foo // bar|', ['ControlOrMeta+/'], 'foo // bar|'],
@@ -70,9 +71,36 @@ const cases = [
   ['leaves the first line at the top', 'JS', 'a|\nb', ['Alt+ArrowUp'], 'a|\nb'],
   ['leaves the last line at the bottom', 'JS', 'a\n|b', ['Alt+ArrowDown'], 'a\n|b'],
   ['undoes a moved line in one step', 'JS', 'abc\nxyz|', ['Alt+ArrowUp', 'ControlOrMeta+z', 'End'], 'abc\nxyz|'],
+  ['suggests before the first letter, if asked', 'CSS', 'a {\n  position: |\n}', ['Control+Space', 'Tab'], 'a {\n  position: fixed|\n}'],
+  ['suggests in an empty line, if asked', 'CSS', 'a {\n|\n}', ['Control+Space', 'Tab'], 'a {\naccent-color: |;\n}'],
   ['undoes a block', 'JS', '{|}', ['Enter', 'ControlOrMeta+z'], '{|}'],
 ]
 for (const [name, language, start, keys, expected] of cases) test(name, async () => assert.equal(await type(language, start, ...keys), expected))
+
+// With events of our own: the tests share the system's clipboard, and only one of them may write to it.
+test('cuts the line if nothing is selected, and pastes it as a line', async () => {
+  await type('JS', 'a|', 'Alt+ArrowUp') // Loaded by now.
+  const area = page.getByRole('textbox', { name: 'JS code' })
+  const act = async (start, action, text) => {
+    const at = start.indexOf('|')
+    if (start) await area.fill(start.replace('|', ''))
+    return area.evaluate((el, [at, action, text]) => {
+      if (at >= 0) el.setSelectionRange(at, at)
+      const clipboardData = new DataTransfer()
+      if (action === 'cut') el.dispatchEvent(new KeyboardEvent('keydown', { key: 'x', ctrlKey: true, bubbles: true, cancelable: true }))
+      else clipboardData.setData('text/plain', text)
+      const ours = !el.dispatchEvent(new ClipboardEvent(action, { clipboardData, bubbles: true, cancelable: true }))
+      return [ours, clipboardData.getData('text/plain'), `${el.value.slice(0, el.selectionStart)}|${el.value.slice(el.selectionEnd)}`]
+    }, [at, action, text])
+  }
+  assert.deepEqual(await act('a\n  b|b\nc', 'cut'), [true, '  bb\n', 'a\n|c'])
+  assert.deepEqual(await act('xy|z', 'paste', '  bb\n'), [true, '  bb\n', '  bb\nxy|z'], 'above the line with the caret')
+  assert.deepEqual(await act('xy|z', 'paste', '  bb\r\n'), [true, '  bb\r\n', '  bb\nxy|z'], 'as Windows gives it back')
+  assert.equal((await act('xy|z', 'paste', 'other\n'))[0], false, 'all else is up to the browser')
+  assert.deepEqual(await act('a\nb|', 'cut'), [true, 'b\n', 'a|'], 'the last line')
+  assert.deepEqual(await act('a|', 'cut'), [true, 'a\n', '|'], 'the only line')
+  assert.equal((await act('|', 'cut'))[0], false, 'nothing to cut')
+})
 
 const show = (text, language) => tokenize(text, language).map(([a, b, g]) => `${g}:${text.slice(a, b)}`)
 

@@ -188,6 +188,8 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, { r
   let words: Iterable<string>[] = []
   let wordStart = -1
   let escaped = false
+  /** With Ctrl Space: then also before the first letters. */
+  let asked = false
   /** By type, for what follows this text. */
   let typed: { before: string; names: string[] } | undefined
 
@@ -215,6 +217,7 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, { r
 
   const close = () => {
     wordStart = -1
+    asked = false
     if (!options.length) return
     options = []
     list.hidePopover()
@@ -253,19 +256,28 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, { r
     word.style.cssText = `left: ${rect.left - from.left}px; top: ${rect.top - from.top}px; width: ${rect.width}px`
   }
 
+  /** Where the next character will be, at the end of a line: after the last one, or where an empty line starts. */
+  const endOf = (value: string, at: number) => {
+    const row = value.slice(0, at).split('\n').length - 1
+    const lines = root.querySelector<HTMLElement>('.code-lines')!
+    const last = /[^\n]$/.test(value.slice(0, at)) && rectAt(at - 1)
+    const { left, right, top, height } = last || lines.children[row - Number(lines.dataset.first)]?.getBoundingClientRect() || new DOMRect()
+    return new DOMRect(last ? right : left, top, 0, height)
+  }
+
   const update = () => {
     const { selectionStart: caret, selectionEnd, value } = area
     current = caret === selectionEnd ? suggest(value, caret, language, textOf) : null
     const member = !!current && language === 'js' && value[current.start - 1] === '.'
     if (member) void askTypes(value, caret, current!.start)
-    if (!current || caret - current.start < (member ? 1 : MIN_PREFIX)) return close()
+    if (!current || !asked && caret - current.start < (member ? 1 : MIN_PREFIX)) return close()
     // Collect once per word; the later letters only narrow it down.
     if (current.start !== wordStart) words = current.words.map((w) => [...w])
     wordStart = current.start
     const prefix = value.slice(current.start, caret)
     const lower = prefix.toLowerCase()
     // The first letter's case counts: `li` does not mean `LinearAccelerationSensor`.
-    const fits = (word: string) => word[0] === prefix[0] && word.toLowerCase().startsWith(lower)
+    const fits = (word: string) => (!prefix || word[0] === prefix[0]) && word.toLowerCase().startsWith(lower)
     // With a type that has such a name, all other names are wrong.
     const known = member ? typed!.names.filter(fits) : []
     const found = new Set<string>()
@@ -273,7 +285,7 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, { r
       if (word !== prefix && fits(word)) found.add(word)
       if (found.size === MAX) break
     }
-    const rect = found.size ? rectAt(current.start) : null
+    const rect = found.size ? rectAt(current.start) ?? endOf(value, current.start) : null
     if (!rect) {
       const start = wordStart
       close()
@@ -321,7 +333,13 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, { r
     const wasEscaped = escaped
     escaped = e.key === 'Escape'
     const plain = !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey
-    if (e.key === 'Tab' && plain && !wasEscaped && area.selectionStart === area.selectionEnd) {
+    if (e.key === ' ' && e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+      close()
+      asked = !area.readOnly
+      if (asked) update()
+      // Without a word, the key would seem to be broken.
+      if (!options.length) announce('No suggestions here')
+    } else if (e.key === 'Tab' && plain && !wasEscaped && area.selectionStart === area.selectionEnd) {
       if (options.length) accept(active)
       else {
         const { value, selectionStart: caret } = area
