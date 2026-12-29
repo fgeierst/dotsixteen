@@ -222,10 +222,9 @@
   .copy[aria-label='Copied'] path { stroke-dasharray: 1; animation: draw 0.5s ease-out; }
   @keyframes draw { from { stroke-dashoffset: 1; } }
 
-  /* Themes open like an eye, from where they are chosen. */
+  /* Themes open like an eye, from where they are chosen. The keyframes are in palette.css, which is there before one can choose. */
   html:active-view-transition-type(theme)::view-transition-old(root) { animation: none; }
   html:active-view-transition-type(theme)::view-transition-new(root) { animation: iris 0.5s ease-out; }
-  @keyframes iris { from { clip-path: circle(0 at 0 100%); } to { clip-path: circle(150% at 0 100%); } }
 }
 
 /* The result slides over the code: no fading, so it covers and uncovers what is in it. */

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
-import { accessible, catchCopies, completing, createScenarios, dots, editor, makeDot, newDot, openDots, press, remove, result, run, said, saved, tapDivider, tile } from './harness.mjs'
+import { closed, accessible, catchCopies, completing, createScenarios, dots, editor, makeDot, newDot, openDots, press, remove, result, run, said, saved, tapDivider, tile } from './harness.mjs'
 
 const source = readFileSync('apps/dotsixteen/src/core/site.ts', 'utf8')
 const COLLECTION = /COLLECTION = '(.*)'/.exec(source)[1]
@@ -84,7 +84,7 @@ const signIn = async (page, handle = 'fern.example', share = false) => {
   await page.keyboard.press('Enter')
   await synced(page, handle)
   await page.keyboard.press('Escape')
-  await dots(page).waitFor({ state: 'hidden' })
+  await closed(page)
   await catchCopies(page) // Signing in has loaded the page again.
 }
 /** The dots are open, and have come in. */
