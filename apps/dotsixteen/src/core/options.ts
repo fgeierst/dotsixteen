@@ -80,6 +80,10 @@ export function addOptions({ history }: App) {
   const list = element('div', { className: 'code-suggestions options', role: 'listbox', popover: 'auto', tabIndex: 0 })
   let on: (Omit<Value, 'options'> & { options: string[]; area: HTMLTextAreaElement; first: string }) | undefined
 
+  /** What is typed for a word, and when the last letter was. */
+  let [typed, last] = ['', 0]
+  let choosing = false
+
   const place = () => {
     const { area, start, text } = on!
     const piece = pieceAtCaret(area, '.option', start + 1)?.piece
@@ -101,7 +105,9 @@ export function addOptions({ history }: App) {
     if (text === on!.text) return
     on!.text = text
     splice(area, start, start + length, text)
+    choosing = true
     area.dispatchEvent(new InputEvent('input'))
+    choosing = false
     place()
     select()
   }
@@ -142,11 +148,20 @@ export function addOptions({ history }: App) {
     if (e.ctrlKey || e.metaKey || !on) return
     const { options, text, first } = on
     const at = options.indexOf(text)
-    const letter = e.key.length === 1 && e.key !== ' ' && [...options.slice(at + 1), ...options.slice(0, at + 1)].find((o) => o.startsWith(e.key.toLowerCase()))
-    const to = letter || options[({ ArrowDown: (at + 1) % options.length, ArrowUp: (at || options.length) - 1, Home: 0, End: options.length - 1 } as Record<string, number>)[e.key]]
+    let letter: string | undefined
+    if (e.key.length === 1 && e.key !== ' ') {
+      typed = (e.timeStamp - last < 700 ? typed : '') + e.key.toLowerCase()
+      last = e.timeStamp
+      // The same letter again goes on to the next word with it.
+      const same = typed === typed[0].repeat(typed.length)
+      const from = same ? at + 1 : at
+      letter = [...options.slice(from), ...options.slice(0, from)].find((o) => o.startsWith(same ? typed[0] : typed))
+    }
+    const close = e.altKey && e.key === 'ArrowUp' // As in a select.
+    const to = close ? undefined : letter || options[({ ArrowDown: (at + 1) % options.length, ArrowUp: (at || options.length) - 1, Home: 0, End: options.length - 1, PageDown: Math.min(at + 10, options.length - 1), PageUp: Math.max(at - 10, 0) } as Record<string, number>)[e.key]]
     if (to) choose(to)
     else if (e.key === 'Escape') choose(first)
-    else if (!/^(Enter|Tab| )$/.test(e.key)) return
+    else if (!close && !/^(Enter|Tab| )$/.test(e.key)) return
     if (!to) list.hidePopover()
     e.preventDefault()
     e.stopPropagation()
@@ -154,6 +169,13 @@ export function addOptions({ history }: App) {
 
   // It ends the step of a knob, see knob.ts. Here the step goes on until the list closes.
   list.addEventListener('keyup', (e) => e.stopPropagation())
+
+  // Undo, or any other edit, moves the text away under the list. Capture, because undo sends events that do not bubble.
+  sheet.addEventListener('input', () => {
+    if (!on || choosing) return
+    on.text = on.first // Nothing was chosen.
+    list.hidePopover()
+  }, true)
 
   const areaOf = (e: Event) => (e.target as Element).matches('.code textarea') ? (e.target as HTMLTextAreaElement) : undefined
   // A finger wants the list, and not the keyboard, which would cover it.
