@@ -8,7 +8,8 @@
 /* The ring goes around the part that turns, or that is there to be grabbed. That one is over the code and the result:
    its halo keeps it apart from any dot. */
 .knob:focus-visible { outline: none; &::before { outline: 2px solid var(--text); outline-offset: 2px; } }
-.tip[data-value-tip]::before { content: attr(data-value-tip); display: block; }
+/* One hint at a time: it takes the place of the way out, which is the text in there. */
+.code-sheet .tip[data-value-tip] { font-size: 0; line-height: 0; &::before { content: attr(data-value-tip); display: block; font-size: 0.75rem; line-height: 1rem; } }
 [data-view='code'] [role='separator'] {
   svg { pointer-events: none; }
   /* Around the arrow it is to be clicked: 24 pixels at least, for those who cannot aim well. */
@@ -116,14 +117,14 @@
   white-space: pre;
   b { display: inline-block; height: 1lh; border-radius: 0.25rem; background: var(--lamp); color: var(--panel); font-weight: inherit; }
 }
-/* Scrolls with the code, because both are in the sheet. */
+/* Scrolls with the code, because both are in the sheet. Close to the number, so that who enlarges the screen sees both. */
 .patch {
   position: absolute;
   z-index: 1;
-  /* Both are set by place(), in knob.ts. */
+  /* All set by place(), in knob.ts. */
   top: calc(var(--middle) - 1.5rem);
-  left: calc(var(--end) + 0.5rem);
-  right: 1rem;
+  left: var(--from);
+  width: calc(var(--to) - var(--from));
   display: flex;
   justify-content: end;
   align-items: center;
@@ -142,11 +143,10 @@
   &::before { width: 1.75rem; height: 1.75rem; rotate: var(--at); }
   &::after { content: ''; position: absolute; inset: 0; margin: auto; width: 0.25rem; height: 0.25rem; border-radius: 50%; box-shadow: var(--ring); }
 }
-/* No room behind the text: at the edge, or below it. */
-.patch[data-room='little'] { left: min(var(--end) + 0.25rem, 100% - 3.25rem); right: 0.25rem; }
-.patch[data-room='none'] { top: calc(var(--middle) + 0.75rem); left: auto; right: 0.25rem; &::before { display: none; } }
+/* No room behind the text: below it, at the edge. */
+.patch[data-below] { top: calc(var(--middle) + 0.75rem); left: auto; right: 0.25rem; width: auto; &::before { display: none; } }
 /* In the first row it reaches over the heading, which would cover it. Below the last one too. */
-.patch:is([data-top], [data-room='none']) { z-index: 3; }
+.patch:is([data-top], [data-below]) { z-index: 3; }
 .knob { user-select: none; touch-action: none; cursor: grab; }
 :where(.knob)::before { rotate: var(--turn, 0deg); }
 .knob:active { cursor: grabbing; }
@@ -157,6 +157,8 @@
   .ink.key:hover { background: color-mix(in srgb, var(--text), var(--bg) 16%); }
 }
 
+/* What undo did. In one line: it comes and goes, and must not move what is around the display. */
+.status[data-passing] { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .readout {
   position: absolute;
   inset: 0;

@@ -120,7 +120,7 @@ function turnable(el: HTMLElement, pixels: () => number, hold: (on: boolean) => 
     if (!steps || e.ctrlKey || e.metaKey) return
     e.preventDefault()
     if (!e.repeat) hold(true)
-    by(steps, true)
+    by(e.shiftKey && Math.abs(steps) === 1 ? steps * 10 : steps, true)
   })
   el.addEventListener('keyup', () => hold(false))
   return { by, spin, drive, wasDragged: () => moved }
@@ -265,12 +265,18 @@ export function addKnobs({ history, move }: App): Dial {
   let turning = false
 
   const unplug = () => {
+    // Else the focus would be lost with the knob.
+    if (document.activeElement === knob) on?.area.focus()
     on = undefined
     patch.hidden = true
     value.remove()
   }
-  /** Puts the mark on the number, where it is painted, and the cable and the knob behind its line. */
-  const place = () => {
+  /** How far the knob may be from its number, in characters. Beyond that it covers the rest of the line. */
+  const REACH = 8
+  /** Where the knob ends, in pixels. */
+  let edge = 0
+  /** Puts the mark on the number, where it is painted, and the cable behind it. `anew`: the knob too, which else stays under the hand for as long as the text leaves room. */
+  const place = (anew = false) => {
     const { area, start, text } = on!
     const before = area.value.slice(0, start)
     const row = before.split('\n').length - 1
@@ -300,15 +306,16 @@ export function addKnobs({ history, move }: App): Dial {
     const y = Math.floor((from.top + from.height / 2 - top) / parseFloat(getComputedStyle(root).lineHeight))
     value.style.cssText = `top: ${y}lh; left: ${from.left - left}px`
     patch.toggleAttribute('data-top', !y)
-    // Set anew with each step, as the text gets longer and shorter. Not by a CSS anchor: a cable was seen to start where a shorter text ended.
+    // The cable follows the text with each step. Not by a CSS anchor: one was seen to start where a shorter text ended.
     const box = sheet.getBoundingClientRect()
-    patch.style.setProperty('--end', `${end - box.left}px`)
-    patch.style.setProperty('--middle', `${from.top + from.height / 2 - box.top + sheet.scrollTop}px`)
-    // A long text pushes the knob to the edge, and then below its line. It stays there, and does not hop with every step.
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
-    const room = (sheet.clientWidth - (end - box.left)) / rem
-    if (room < 3.5) patch.dataset.room = 'none'
-    else if (room < 4.5) patch.dataset.room ??= 'little'
+    const cable = Math.min(end, from.left + (text.length + REACH) * from.width) - box.left + rem / 2
+    const width = sheet.clientWidth
+    // 6rem with its cable, or up to the edge. A longer text pushes the knob on, and at last below the line.
+    if (anew) edge = Math.min(cable + 6 * rem, width - rem)
+    edge = Math.max(edge, cable + 3 * rem, Math.min(cable + 3.75 * rem, width - rem / 4)) // With a dot of the cable, if there is room.
+    patch.toggleAttribute('data-below', edge > width - rem / 4)
+    for (const [name, at] of Object.entries({ from: cable, to: edge, middle: from.top + from.height / 2 - box.top + sheet.scrollTop })) patch.style.setProperty(`--${name}`, `${at}px`)
     mark.textContent = text
     if (value.parentElement !== root) root.append(value)
   }
@@ -340,8 +347,7 @@ export function addKnobs({ history, move }: App): Dial {
     if (patch.previousElementSibling !== section) section.after(patch)
     // Again for each number, so that the cable is laid anew.
     patch.hidden = true
-    delete patch.dataset.room
-    place()
+    place(true)
     describeValue(turn(0))
     void patch.offsetWidth
     patch.hidden = false
@@ -361,7 +367,15 @@ export function addKnobs({ history, move }: App): Dial {
     if (on.isName) read(turned.text, '')
     else if (!turned.ring) read(name, turned.shown, `var(--${field}-lamp)`)
     // From inside the editor, the knob does not say it itself.
-    if (keys && document.activeElement !== knob) document.ariaNotify(`${name} ${turned.said}`)
+    if (keys && document.activeElement !== knob) document.ariaNotify(`${name} ${knob.ariaValueText}`)
+  })
+
+  knob.addEventListener('keydown', (e) => {
+    // Back to the code. The value stays as it is.
+    if (/^(Enter|Escape)$/.test(e.key)) on?.area.focus()
+    // A number has no first or last value. Else the code would scroll.
+    else if (!/^(Home|End)$/.test(e.key)) return
+    e.preventDefault()
   })
 
   /** Whether the cursor is on the value, or right beside it. With its unit. */
@@ -378,7 +392,7 @@ export function addKnobs({ history, move }: App): Dial {
     if (on && e.target !== on.area && (e.target as Element).matches('textarea')) unplug()
   })
   // Other widths break lines elsewhere.
-  new ResizeObserver(() => on && place()).observe(sheet)
+  new ResizeObserver(() => on && place(true)).observe(sheet)
 
   // Any other edit moves the text away under it. Capture, because undo sends events that do not bubble.
   sheet.addEventListener('input', () => turning || unplug(), true)

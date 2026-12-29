@@ -8,19 +8,12 @@ import type { most as Most } from './most'
 /** How to come into an editor from the one above or below it: at this column of its first or last row. */
 const entrances = new WeakMap<Element, (column: number, up: boolean) => void>()
 
-type Tools = {
-  /** Which row a character is in. */
-  rowOf: (offset: number) => number
-  /** Scrolls to the caret. */
-  follow: () => void
-  most: typeof Most
-  replace: typeof Replace
-  announce: typeof Announce
-}
-
-export function addArrows(area: HTMLTextAreaElement, scroller: HTMLElement, tools: Tools) {
-  const { rowOf, follow, most } = tools
-  addLines(area, tools)
+/**
+ * `rowOf` says which row a character is in, and `follow` scrolls to the caret.
+ * One by one and not as an object, whose names would be in the code that the app starts with.
+ */
+export function addArrows(area: HTMLTextAreaElement, scroller: HTMLElement, rowOf: (offset: number) => number, follow: () => void, most: typeof Most, replace: typeof Replace, announce: typeof Announce) {
+  addLines(area, { replace, announce })
 
   /** Scrolls to the caret, and has painted what is there now, not only with the browser's own event. */
   const show = () => {

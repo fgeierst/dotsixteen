@@ -1,4 +1,5 @@
-// The first error of the dot, in the heading of its language, with the number of its line marked. A click goes there.
+// The first error of the dot, in the heading of its language, with the number of its line marked. A click on it goes there,
+// and one on the number shows it at the line.
 // preview.ts keeps the error from the start; this, which shows it, loads with the dots, a second later.
 import type { App } from './commands'
 import { element, style, text } from './element'
@@ -103,6 +104,21 @@ export function showErrors({ session, tell }: App) {
     }
   }
 
+  /** Shows all of the message, below its line if that is known. */
+  const open = () => {
+    ;(start() === undefined ? button.parentElement! : area.parentElement!).append(more)
+    // The lines there are painted when the browser has scrolled.
+    requestAnimationFrame(() => {
+      if (!more.isConnected) return
+      more.showPopover()
+      hang()
+    })
+  }
+
+  // For who enlarges the screen and sees the number, but not the heading. By keyboard, the heading is the way.
+  const onNumber = (e: Event) => (e.target as Element).matches('b')
+  gutter.addEventListener('mousedown', (e) => onNumber(e) && e.preventDefault()) // The cursor stays where it is.
+  gutter.addEventListener('click', (e) => onNumber(e) && open())
   button.addEventListener('click', () => {
     const cut = words.scrollWidth > words.clientWidth
     const { line, short, full } = shown!
@@ -114,15 +130,7 @@ export function showErrors({ session, tell }: App) {
       area.focus()
     }
     // The kind of error alone is not worth it.
-    if (cut || !/^(\w+: )?$/.test(full.slice(0, full.lastIndexOf(short)))) {
-      ;(line ? area.parentElement! : button.parentElement!).append(more)
-      // The lines there are painted when the browser has scrolled.
-      requestAnimationFrame(() => {
-        if (!more.isConnected) return
-        more.showPopover()
-        hang()
-      })
-    }
+    if (cut || !/^(\w+: )?$/.test(full.slice(0, full.lastIndexOf(short)))) open()
   })
   // On the way down: some edits are not made by the browser, and do not come up.
   sheet.addEventListener('input', () => {

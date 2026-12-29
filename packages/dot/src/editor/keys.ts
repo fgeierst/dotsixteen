@@ -153,7 +153,7 @@ export function addKeys(area: HTMLTextAreaElement, language: Language, tip?: HTM
       }
     } else if (e.key === 'Enter' && !mod && !e.altKey) newLine(area)
     // # too: on a German keyboard, / needs Shift.
-    else if (/^[/#]$/.test(e.key) && mod) toggleComment(area, language)
+    else if (mod && '/#'.includes(e.key)) toggleComment(area, language)
     else if (e.key === 'Backspace' && !mod && !e.altKey && a === b && a > 0 && PAIRS[value[a - 1]] === value[a] && value[a]) {
       replace(area, a - 1, a + 1, '')
     } else return

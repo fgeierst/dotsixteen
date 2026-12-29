@@ -96,6 +96,8 @@ Those up to [d0060](decisions/d0060-embed.md) and [r0028](research/r0028-embed.m
 | [d0071](decisions/d0071-value-hints.md) | fix(a11y): show the value shortcut at the caret | Accepted, without the outline since 2026-12-29 |
 | [d0072](decisions/d0072-disco-preview.md) | chore(deploy): try Disco at main.dotsixteen.de | Accepted |
 | [d0073](decisions/d0073-release.md) | build(release): preview each main commit and promote releases explicitly | Accepted |
+| [d0074](decisions/d0074-value-keys.md) | fix(a11y): keys of the knob and of the option list | Accepted, since then Alt ↑ goes to the previous option, and beside a value [d0077](decisions/d0077-alt-arrows.md) holds |
+| [d0075](decisions/d0075-magnifier.md) | feat(a11y): answers where someone with a screen magnifier is looking | Accepted, not yet tried with ZoomText |
 | [d0077](decisions/d0077-alt-arrows.md) | feat(editor): Alt ↑ and ↓ turn the value, and move the line elsewhere | Accepted |
 | [d0078](decisions/d0078-shortcuts.md) | feat(a11y): a list of all shortcuts, and a switch to turn them off | Accepted |
 | [d0079](decisions/d0079-enter.md) | feat(editor): Enter takes a suggestion too | Accepted |
@@ -139,3 +141,5 @@ Those up to [d0060](decisions/d0060-embed.md) and [r0028](research/r0028-embed.m
 | [r0033](research/r0033-containment.md) | perf(ui): more CSS containment | Open: a recommendation, nothing is decided |
 | [r0034](research/r0034-shortcuts.md) | feat(editor): keyboard shortcuts of code editors, and a small set for us | Done: built, see [d0077](decisions/d0077-alt-arrows.md) and [d0078](decisions/d0078-shortcuts.md) |
 | [r0035](research/r0035-macos-tests.md) | test(app): use the platform’s shortcuts in Chromium | Done |
+| [r0036](research/r0036-value-keys.md) | fix(a11y): knobs and option lists by keyboard, a UX study | Done: built, see [d0074](decisions/d0074-value-keys.md) |
+| [r0037](research/r0037-magnifier.md) | feat(a11y): the app through a screen magnifier | Done: A to E are built, see [d0075](decisions/d0075-magnifier.md), a test with ZoomText is open |

@@ -265,7 +265,7 @@ export function createEditor(host: HTMLElement, { scroller = host, language, val
   // On the scroller: the arrow keys lead to editors that never had the focus.
   scroller.addEventListener('focusin', () => later(async () => {
     const { addArrows } = await import('./complete')
-    addArrows(area, scroller, { rowOf, follow, most, replace, announce })
+    addArrows(area, scroller, rowOf, follow, most, replace, announce)
   }), { once: true })
   if (!prose) area.addEventListener('focus', () => later(async () => {
     const { addCompletion, type } = await import('./complete')

@@ -31,11 +31,12 @@ export function mount(dot: Dot, foreign: boolean, notice: string, signedIn?: str
   }
   find('.blank').textContent = 'Your page shows up here'
   const status = find('.status')
-  const showStatus = ({ text, problem = false }: Status) => {
+  const showStatus = ({ text, problem = false, passing = false }: Status) => {
     write(status, text)
     status.hidden = !text
     status.toggleAttribute('data-problem', problem)
-    find('.loc').hidden = problem // It needs the room.
+    status.toggleAttribute('data-passing', passing)
+    find('.loc').hidden = problem || passing // It needs the room.
   }
   /** What follows from the code: how much it is, and whether there is any. */
   const measure = () => {
@@ -53,7 +54,9 @@ export function mount(dot: Dot, foreign: boolean, notice: string, signedIn?: str
     const step = history[action]()
     if (!step) return tell(`Nothing to ${action}`)
     // Names the language, because the change may be in another one, or behind the result.
-    tell(`${action === 'undo' ? 'Undone' : 'Redone'} in ${LABELS[step.field as Field]}: ${[inWords(step.removed, 'removed'), inWords(step.added, 'added')].filter(Boolean).join(', ')}`)
+    const done = `${action === 'undo' ? 'Undone' : 'Redone'} in ${LABELS[step.field as Field]}: ${[inWords(step.removed, 'removed'), inWords(step.added, 'added')].filter(Boolean).join(', ')}`
+    tell(done)
+    session.note(done)
   }
 
   // As index.html has guessed, unless the link is damaged. The logo stays beside the way to the code.
