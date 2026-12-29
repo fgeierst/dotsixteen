@@ -1,4 +1,4 @@
-# d0075 feat(a11y): a list of all shortcuts, and a switch to turn them off
+# d0078 feat(a11y): a list of all shortcuts, and a switch to turn them off
 
 - **Status:** Accepted
 - **Date:** 2026-12-29

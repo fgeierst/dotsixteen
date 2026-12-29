@@ -1,4 +1,4 @@
-# d0076 feat(editor): Enter takes a suggestion too
+# d0079 feat(editor): Enter takes a suggestion too
 
 - **Status:** Accepted
 - **Date:** 2026-12-29

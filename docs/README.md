@@ -96,9 +96,9 @@ Those up to [d0060](decisions/d0060-embed.md) and [r0028](research/r0028-embed.m
 | [d0071](decisions/d0071-value-hints.md) | fix(a11y): show the value shortcut at the caret | Accepted, without the outline since 2026-12-29 |
 | [d0072](decisions/d0072-disco-preview.md) | chore(deploy): try Disco at main.dotsixteen.de | Accepted |
 | [d0073](decisions/d0073-release.md) | build(release): preview each main commit and promote releases explicitly | Accepted |
-| [d0074](decisions/d0074-alt-arrows.md) | feat(editor): Alt ↑ and ↓ turn the value, and move the line elsewhere | Accepted |
-| [d0075](decisions/d0075-shortcuts.md) | feat(a11y): a list of all shortcuts, and a switch to turn them off | Accepted |
-| [d0076](decisions/d0076-enter.md) | feat(editor): Enter takes a suggestion too | Accepted |
+| [d0077](decisions/d0077-alt-arrows.md) | feat(editor): Alt ↑ and ↓ turn the value, and move the line elsewhere | Accepted |
+| [d0078](decisions/d0078-shortcuts.md) | feat(a11y): a list of all shortcuts, and a switch to turn them off | Accepted |
+| [d0079](decisions/d0079-enter.md) | feat(editor): Enter takes a suggestion too | Accepted |
 
 ## Research
 
@@ -137,5 +137,5 @@ Those up to [d0060](decisions/d0060-embed.md) and [r0028](research/r0028-embed.m
 | [r0031](research/r0031-link-length.md) | feat(share): how long a link may sensibly be | Done: built, see [d0067](decisions/d0067-long-links.md) |
 | [r0032](research/r0032-web-components.md) | refactor(ui): web components, with and without shadow DOM | Done: nothing to gain in the app, a slow `:has()` that it found is fixed |
 | [r0033](research/r0033-containment.md) | perf(ui): more CSS containment | Open: a recommendation, nothing is decided |
-| [r0034](research/r0034-shortcuts.md) | feat(editor): keyboard shortcuts of code editors, and a small set for us | Done: built, see [d0074](decisions/d0074-alt-arrows.md) and [d0075](decisions/d0075-shortcuts.md) |
+| [r0034](research/r0034-shortcuts.md) | feat(editor): keyboard shortcuts of code editors, and a small set for us | Done: built, see [d0077](decisions/d0077-alt-arrows.md) and [d0078](decisions/d0078-shortcuts.md) |
 | [r0035](research/r0035-macos-tests.md) | test(app): use the platform’s shortcuts in Chromium | Done |

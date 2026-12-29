@@ -1,4 +1,4 @@
-# d0074 feat(editor): Alt ↑ and ↓ turn the value, and move the line elsewhere
+# d0077 feat(editor): Alt ↑ and ↓ turn the value, and move the line elsewhere
 
 - **Status:** Accepted
 - **Date:** 2026-12-29
