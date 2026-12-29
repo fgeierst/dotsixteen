@@ -29,6 +29,20 @@ describe('app', { concurrency: 6 }, () => {
     await result(page).getByText('Grüße 👋 </script> ok').waitFor()
   })
 
+  scenario('an unfinished closing tag does not show preview code when JS is empty', async (page) => {
+    const html = editor(page, 'HTML')
+    const body = result(page).locator('body')
+    await page.evaluate(() => performance.clearMarks('preview-painted'))
+    await html.fill('<h1>Hello World</')
+    await page.waitForFunction(() => performance.getEntriesByName('preview-painted').length)
+    assert.equal(await body.innerText(), 'Hello World')
+
+    await page.evaluate(() => performance.clearMarks('patch-painted'))
+    await html.fill('<h1>Hello World</h1>')
+    await page.waitForFunction(() => performance.getEntriesByName('patch-painted').length)
+    assert.equal(await body.innerText(), 'Hello World')
+  })
+
   scenario('a CSS edit restyles in place and keeps the state of the dot', async (page) => {
     await editor(page, 'HTML').fill('<button>Clicked 0 times</button>')
     await editor(page, 'JS').fill('let n = 0; document.querySelector("button").onclick = (e) => { e.target.textContent = `Clicked ${++n} times` }')
