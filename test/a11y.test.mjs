@@ -378,7 +378,7 @@ describe('accessibility', { concurrency: 4 }, () => {
       const css = await write(page, 'CSS', '|', 'p { width: 640px; display: grid }')
       await page.locator('#css .option').waitFor()
       // Against --bg, as in WCAG.
-      const contrast = () => page.evaluate(() => {
+      const contrast = (knob = false) => page.evaluate((knob) => {
         const channels = (color) => {
           const context = document.createElement('canvas').getContext('2d')
           context.fillStyle = color
@@ -387,9 +387,12 @@ describe('accessibility', { concurrency: 4 }, () => {
         }
         const light = (color) => channels(color).map((c) => c / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
         const ground = light(getComputedStyle(document.querySelector('.sheet')).backgroundColor)
-        return ['.number', '.option'].map((s) => light(/^rgba?\([^)]*\)/.exec(getComputedStyle(document.querySelector(`#css ${s}`)).boxShadow)[0]))
+        const shadow = (s) => light(/^rgba?\([^)]*\)/.exec(getComputedStyle(document.querySelector(s)).boxShadow)[0])
+        const lamp = (field) => light(getComputedStyle(document.querySelector(`#${field}`)).getPropertyValue(`--${field}-lamp`))
+        const isDark = matchMedia('(prefers-color-scheme: dark)').matches
+        return (knob ? [isDark ? lamp('css') : shadow('.patch .knob')] : ['#css .number', '#css .option'].map(shadow))
           .map((line) => (Math.max(line, ground) + 0.05) / (Math.min(line, ground) + 0.05))
-      })
+      }, knob)
       for (const colorScheme of ['light', 'dark']) {
         await page.emulateMedia({ colorScheme })
         for (const ratio of await contrast()) assert.ok(ratio >= 3, `${ratio} in ${colorScheme}`)
@@ -404,6 +407,12 @@ describe('accessibility', { concurrency: 4 }, () => {
       await page.keyboard.press('Alt+ArrowUp')
       const knob = page.getByRole('slider', { name: 'width, on the knob' })
       assert.deepEqual(await knob.evaluate((e) => [e.ariaValueNow, e.ariaValueMin, e.ariaValueMax, e.ariaValueText]), ['641', '0', '641', '641px'])
+      // In light, its edge at the bottom. In dark, all of it.
+      for (const colorScheme of ['light', 'dark']) {
+        await page.emulateMedia({ colorScheme })
+        const [ratio] = await contrast(true)
+        assert.ok(ratio >= 4.5, `knob: ${ratio} in ${colorScheme}`)
+      }
     })
 
     scenario('turn off the shortcuts, which leaves the keys to others, and on again', async (page) => {

@@ -101,6 +101,7 @@ Those up to [d0060](decisions/d0060-embed.md) and [r0028](research/r0028-embed.m
 | [d0077](decisions/d0077-alt-arrows.md) | feat(editor): Alt ↑ and ↓ turn the value, and move the line elsewhere | Accepted |
 | [d0078](decisions/d0078-shortcuts.md) | feat(a11y): a list of all shortcuts, and a switch to turn them off | Accepted |
 | [d0079](decisions/d0079-enter.md) | feat(editor): Enter takes a suggestion too | Accepted |
+| [d0080](decisions/d0080-knob-edge.md) | feat(knob): an edge like that of the keys, in place of the border | Accepted |
 
 ## Research
 
