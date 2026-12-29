@@ -19,7 +19,9 @@ async function whereAmI(page) {
     if (x2 <= x1 || y2 <= y1) problems.push('off screen')
     else {
       const hit = document.elementFromPoint((x1 + x2) / 2, (y1 + y2) / 2)
-      if (!el.contains(hit) && !hit?.contains(el)) problems.push(`covered by ${hit?.outerHTML.slice(0, 80)}`)
+      // The knob of a value lies over its editor, beside the value.
+      const isKnob = el.matches('.code textarea') && hit?.closest('.patch')
+      if (!el.contains(hit) && !hit?.contains(el) && !isKnob) problems.push(`covered by ${hit?.outerHTML.slice(0, 80)}`)
     }
     const outlined = [[el], [el.closest('.screen')], [el.matches('[role=slider], [role=separator]') && el, '::before'], [el.closest('.preview'), '::after']].some(([e, part]) => {
       const { outlineStyle, outlineWidth } = e ? getComputedStyle(e, part) : {}

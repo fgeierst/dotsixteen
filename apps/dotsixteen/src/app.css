@@ -219,14 +219,13 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   &::after { content: ''; display: block; height: 45%; visibility: hidden; }
 }
 
+/* Room for the dots of swatches.css. Each, because a text field does not inherit it. */
+:is(#html, #css) .code * { word-spacing: 0.8ch; }
 /* Only here, and not in <dot-sixteen>, which has no knob. At least 3:1 on --bg. */
 .code-lines {
   /* What a click can change: on the knob, or from a list. */
   :is(.number, .color, .option) { box-shadow: inset 0 -1px var(--muted); }
-  /* High contrast mode drops shadows, and the text is that of the textarea. */
-  @media (forced-colors: active) {
-    :is(.number, .color, .option) { visibility: visible; forced-color-adjust: none; color: #0000; border-bottom: 1px solid CanvasText; }
-  }
+  /* For high contrast mode see knob.css. */
 }
 
 /* One thin line: above the code, or below it near the thumb. */

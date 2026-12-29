@@ -1476,7 +1476,10 @@ describe('app', { concurrency: 6 }, () => {
       range.selectNodeContents(document.querySelectorAll('#css .code-lines > div')[1])
       const box = (e) => e.getBoundingClientRect()
       const { left, right, top, bottom } = box(document.querySelector('.patch .knob'))
-      return { end: box(range).right, line: box(range).bottom, cable: box(document.querySelector('.patch')).left, left, right, top, bottom, room: box(document.querySelector('.code-sheet')).right }
+      // Of the row that the value is in.
+      const value = box(document.querySelector('.value b'))
+      const row = [...range.getClientRects()].filter((r) => r.top < value.bottom - 4 && r.bottom > value.top + 4)
+      return { end: Math.max(...row.map((r) => r.right)), line: Math.max(...row.map((r) => r.bottom)), cable: box(document.querySelector('.patch')).left, left, right, top, bottom, room: box(document.querySelector('.code-sheet')).right }
     })
     await css.fill('body {\n  background: red;\n}')
     await time(page).and(page.locator('[aria-valuetext]')).waitFor()
@@ -1504,7 +1507,8 @@ describe('app', { concurrency: 6 }, () => {
     await patch.waitFor({ state: 'hidden' })
     // Too long for a knob beside it.
     await page.setViewportSize({ width: 402, height: 600 })
-    await css.fill('body {\n  background: color: color: red;\n}')
+    // Without a space, at which the value could go to the next row.
+    await css.fill('body {\n  --background-of-the-page:red;\n}')
     await to('red')
     for (let i = 0; i < 40 && !(await patch.getAttribute('data-below') === ''); i++) {
       await page.keyboard.press('Alt+ArrowUp')
@@ -1559,7 +1563,7 @@ describe('app', { concurrency: 6 }, () => {
       const { x, y, height } = range.getBoundingClientRect()
       return { x, y, height }
     })]
-    assert.ok(Math.abs(dot.x + dot.width - word.x) < 1 && Math.abs(dot.y + dot.height / 2 - word.y - word.height / 2) < 3, JSON.stringify([dot, word]))
+    assert.ok(word.x - dot.x - dot.width > 2 && word.x - dot.x < 17 && Math.abs(dot.y + dot.height / 2 - word.y - word.height / 2) < 3, JSON.stringify([dot, word]))
     assert.equal(await page.locator('#css .code-lines').evaluate((e) => [...e.children].map((l) => l.textContent).join('\n')), code)
     await css.evaluate((a) => (a.focus(), a.setSelectionRange(14, 14)))
     await page.keyboard.press('Alt+ArrowUp')

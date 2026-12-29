@@ -1,24 +1,21 @@
-/* Before a color value, in the space that is there anyway: the text has to stay under the caret. */
+/* Before a color value, in the space that is there anyway: the text has to stay under the caret. app.css makes all spaces wider for it. */
 .swatch {
   position: absolute;
   /* Inline: else it would be placed on a line of its own. */
   display: inline-grid;
   place-items: center;
-  width: 1ch;
   height: 1lh;
-  margin-left: -1ch;
+  translate: calc(-100% - 0.25em);
   /* In high contrast the browser puts a ground behind the text, which would cover most of them. */
   @media (forced-colors: active) { display: none; }
   &::before {
     content: '';
-    width: 0.56em;
-    height: 0.56em;
-    /* Seen on any ground, also if it has the same color. */
-    border: 1px solid color-mix(in srgb, var(--text) 60%, #0000);
+    width: 0.7em;
+    height: 0.7em;
     border-radius: 50%;
     /* Squares show through what is not opaque. */
     background: linear-gradient(var(--color) 0 0), repeating-conic-gradient(#fff 0 25%, #999 0 50%) 0 0 / 50% 50%;
   }
   /* No space before it, as in `(red`: smaller, above its first letter. */
-  &[data-tight] { margin: -1px 0 0 -0.1em; place-items: start center; &::before { width: 0.38em; height: 0.38em; } }
+  &[data-tight] { translate: 0 -1px; place-items: start; &::before { width: 0.42em; height: 0.42em; } }
 }

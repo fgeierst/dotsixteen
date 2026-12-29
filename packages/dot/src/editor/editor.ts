@@ -214,7 +214,8 @@ export function createEditor(host: HTMLElement, { scroller = host, language, val
     // Other sizes of the text or the window break lines elsewhere.
     const style = getComputedStyle(ruler)
     const width = ruler.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
-    ruler.innerHTML = `<span>${'W'.repeat(50)}</span>`
+    // A space is the widest, see word-spacing in app.css.
+    ruler.innerHTML = `<span>${' '.repeat(50)}</span>`
     const letter = ruler.firstElementChild!.getBoundingClientRect().width / 50
     ruler.replaceChildren()
     const now = [width, letter, lineHeight].join()
