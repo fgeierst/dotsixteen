@@ -5,7 +5,7 @@ import { LABELS, type Field } from '@dotsixteen/dot/dot'
 import { COLORS } from '@dotsixteen/dot/colors'
 import { element, style } from './element'
 import css from './knob.css?inline'
-import { pieceAt, pieceAtCaret } from './pieces'
+import { numberOf, pieceAt, turnAtCaret } from './pieces'
 import { splice } from '@dotsixteen/dot/editor/splice'
 import { learnColors } from '@dotsixteen/dot/editor/languages'
 
@@ -257,9 +257,9 @@ export function addKnobs({ history, move }: App): Dial {
 
   const sheet = document.querySelector<HTMLElement>('.code-sheet')!
   const mark = element('b')
-  /** Lies on the number and reaches to the end of its line. The cable starts there: see knob.css. */
+  /** Lies on the number and reaches to where the cable starts: see knob.css. */
   const value = element('span', { className: 'value', ariaHidden: 'true' }, mark)
-  const knob = element('div', { className: 'knob', role: 'slider', tabIndex: 0, title: 'Turn to change the value. With Shift ten times as fast.' })
+  const knob = element('div', { className: 'knob', role: 'slider', tabIndex: 0, title: 'Turn to change the value. With Shift ten times as fast. In the code: Alt ↑ and ↓.' })
   const patch = element('div', { className: 'patch', hidden: true }, knob)
   let on: { area: HTMLTextAreaElement; start: number; text: string; field: Field; name: string; isName: boolean; turn: (by: number) => Turned } | undefined
   let turning = false
@@ -269,8 +269,10 @@ export function addKnobs({ history, move }: App): Dial {
     patch.hidden = true
     value.remove()
   }
-  /** Puts the mark on the number, where it is painted. */
-  const place = () => {
+  /** How far the knob may be from its number, in characters. Beyond that it covers the rest of the line. */
+  const REACH = 8
+  /** Puts the mark on the number, where it is painted. `anew`: the knob too, which else stays under the hand. */
+  const place = (anew = false) => {
     const { area, start, text } = on!
     const before = area.value.slice(0, start)
     const row = before.split('\n').length - 1
@@ -298,16 +300,21 @@ export function addKnobs({ history, move }: App): Dial {
     // A long line has several rows. The cable starts at the end of this one.
     const end = Math.max(...at(Infinity).filter((r) => Math.abs(r.top - from.top) < from.height / 2).map((r) => r.right))
     const y = Math.floor((from.top + from.height / 2 - top) / parseFloat(getComputedStyle(root).lineHeight))
-    value.style.cssText = `top: ${y}lh; left: ${from.left - left}px; width: ${end - from.left}px`
+    value.style.top = `${y}lh`
+    value.style.left = `${from.left - left}px`
+    if (anew) value.style.width = `min(${end - from.left}px, ${text.length + REACH}ch)`
     patch.toggleAttribute('data-top', !y)
     mark.textContent = text
     if (value.parentElement !== root) root.append(value)
   }
   const describeValue = ({ shown, said, max, ring, at }: Turned) => {
     knob.ariaLabel = `${on!.name}, on the knob`
+    const { area, start, text } = on!
     knob.ariaValueNow = shown
-    knob.ariaValueMax = max ? String(max) : null
-    knob.ariaValueText = max ? said : null
+    // Without a range it is 0 to 100, and browsers cut off what is outside.
+    knob.ariaValueMin = String(Math.min(0, Number(shown)))
+    knob.ariaValueMax = String(max ?? Math.max(100, Number(shown)))
+    knob.ariaValueText = max ? said : said + /^[a-z%]*/i.exec(area.value.slice(start + text.length))![0]
     // The names have a knob like the numbers.
     patch.toggleAttribute('data-ring', !!ring)
     patch.style.setProperty('--ring', ring ?? '')
@@ -328,7 +335,7 @@ export function addKnobs({ history, move }: App): Dial {
     if (patch.previousElementSibling !== section) section.after(patch)
     // Again for each number, so that the cable is laid anew.
     patch.hidden = true
-    place()
+    place(true)
     describeValue(turn(0))
     void patch.offsetWidth
     patch.hidden = false
@@ -362,7 +369,7 @@ export function addKnobs({ history, move }: App): Dial {
     const { piece, start } = found
     const isColor = piece.matches('.color')
     // Without its unit. Not `0xff`.
-    const text = isColor ? piece.textContent : /^([+-]?\d*\.?\d+)([a-z%]*)$/i.exec(piece.textContent)?.[1]
+    const text = isColor ? piece.textContent : numberOf(piece)
     if (!text) return
     // A finger wants the knob, and not the keyboard, which would cover it.
     if (matchMedia('(pointer: coarse)').matches) {
@@ -375,20 +382,14 @@ export function addKnobs({ history, move }: App): Dial {
   sheet.addEventListener('keydown', (e) => {
     const area = e.target as HTMLTextAreaElement
     const by = { ArrowUp: 1, ArrowDown: -1 }[e.key]
-    if (!by || !e.altKey || e.ctrlKey || e.metaKey || !area.matches('textarea')) return
-    const caret = area.selectionStart
-    if (!on || on.area !== area || caret < on.start || caret > on.start + on.text.length) {
-      const start = area.value.lastIndexOf('\n', caret - 1) + 1
-      const [line] = area.value.slice(start).split('\n', 1)
-      const found = [...line.matchAll(/(?<![\w#.])\d*\.?\d+/g)].find((m) => start + m.index <= caret && caret <= start + m.index + m[0].length)
-      const color = pieceAtCaret(area, '.color')
-      if (color) plug(area, color.start, color.piece.textContent, true)
-      else if (found) plug(area, start + found.index, found[0], false)
-      else return
-    }
+    if (!by || !e.altKey || e.ctrlKey || e.metaKey || !area.matches('textarea') || area.readOnly || area.selectionStart !== area.selectionEnd) return
+    const found = turnAtCaret(area)
+    if (!found) return
+    // The highlighter may paint a leading minus separately, but the knob keeps it with the number.
+    if (!on || on.area !== area || on.start + on.text.length !== found.start + found.text.length) plug(area, found.start, found.text, found.color)
     e.preventDefault()
     if (!e.repeat) history.hold(area, on)
-    turnValue(by, true)
+    turnValue(by * (e.shiftKey ? 10 : 1), true)
   }, true)
   sheet.addEventListener('keyup', () => history.hold())
 

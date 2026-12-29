@@ -37,7 +37,7 @@ export function addArrows(area: HTMLTextAreaElement, scroller: HTMLElement, rowO
     if (!up && e.key !== 'ArrowDown' || e.defaultPrevented || e.isComposing || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return
     const caret = up ? area.selectionStart : area.selectionEnd
     if (rowOf(caret) !== rowOf(up ? 0 : area.value.length)) return
-    // Not those that are folded away.
+    // Not those that are hidden.
     const all = [...scroller.querySelectorAll('textarea')].filter((el) => entrances.has(el) && el.checkVisibility({ visibilityProperty: true }))
     if (all.length < 2) return
     e.preventDefault()

@@ -7,6 +7,8 @@ import { isSignedIn, loadUndo, openDot, rememberDot, saveUndo } from './dots'
 import { currentDot, dropSteps, forkDot, isPublishedLink, packDot, saveDot } from './store'
 
 const SAVE_DELAY = 300
+/** How long a note stays. Long, for those who first have to find it with a screen magnifier. */
+const NOTE = 8000
 
 const TOO_LARGE = 'Not saved: this dot is too large for a link'
 
@@ -17,8 +19,8 @@ const nextTitle = (title: string) =>
 /** Beyond this, some chat apps and mail clients cut links off. */
 const LONG_LINK = 8000
 
-/** What to say about a dot. Nothing, most of the time: a save that works is not news. `saved`: the link has the last edit. */
-export type Status = { text: string; problem?: boolean; saved?: boolean }
+/** What to say about a dot. Nothing, most of the time: a save that works is not news. `passing`: goes by itself. `saved`: the link has the last edit. */
+export type Status = { text: string; problem?: boolean; passing?: boolean; saved?: boolean }
 
 /**
  * What happens after an edit: runner.ts shows it, and this saves it. The UI only reports edits and shows what comes back.
@@ -34,12 +36,14 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
   let linkLength = location.hash.length
   /** The last save failed. That stays until saving works again. */
   let tooLarge = false
-  /** What is shown is another problem. That stays until the next edit. */
-  let problem = false
+  /** What is shown is another problem, or a note. That stays until the next edit. */
+  let kept = false
+  let noteTimer = 0
 
   /** Says what there is to say. */
   const refresh = (saved = false) => {
-    problem = false
+    kept = false
+    clearTimeout(noteTimer)
     const origin = foreign && (edits ? 'Your copy' : 'From a link')
     // With an account, a short link is what gets copied.
     const length = linkLength > LONG_LINK && !isSignedIn() && `${(linkLength / 1000).toFixed(1)} kB link, some apps may cut it off`
@@ -47,9 +51,19 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
   }
   /** `spoken` is empty for what is shown again, but no news. */
   const report = (text: string, spoken = text, priority: 'normal' | 'high' = 'normal') => {
-    problem = true
+    kept = true
+    clearTimeout(noteTimer)
     onStatus({ text, problem: true })
     if (spoken) document.ariaNotify(spoken, { priority })
+  }
+
+  /** Says what was done, for a while. A problem that is still there is more important. */
+  const note = (text: string) => {
+    if (tooLarge) return
+    kept = true
+    onStatus({ text, passing: true })
+    clearTimeout(noteTimer)
+    noteTimer = window.setTimeout(() => refresh(), NOTE)
   }
 
   const write = async (auto: boolean) => {
@@ -61,7 +75,7 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
       if (saving === edits) {
         linkLength = length
         if (tooLarge) document.ariaNotify('Saved in the link again')
-        if (tooLarge || !problem) refresh(true)
+        if (tooLarge || !kept) refresh(true)
         tooLarge = false
       }
       return true
@@ -131,6 +145,7 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
     dot: dot as Readonly<Dot>,
     cursor,
     report,
+    note,
     live: runner.live,
     /** Takes back what report() said. */
     refresh: () => refresh(),

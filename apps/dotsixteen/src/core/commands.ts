@@ -1,4 +1,4 @@
-// Opens the dots, on Ctrl/⌘ K and behind the logo, and what follows on copying the link. Both
+// Opens the dots, on Ctrl/⌘ K and behind the logo, shows or hides the source, on Ctrl/⌘ U, and what follows on copying the link. Both
 // are in a chunk of their own.
 import { isSignedIn } from './dots'
 import { acceptDrops } from './drops'
@@ -52,9 +52,11 @@ export function createCommands(shell: Shell) {
   }
   addEventListener('keydown', (e) => {
     // Not Ctrl K on a Mac: there it deletes to the end of the line.
-    if (e.key !== 'k' || !(MAC ? e.metaKey : e.ctrlKey)) return
+    if (!/^[ku]$/.test(e.key) || !(MAC ? e.metaKey : e.ctrlKey) || e.key === 'u' && e.altKey) return
     e.preventDefault()
-    void openDots(true)
+    if (e.key === 'k') void openDots(true)
+    // In place of the browser's own, which would show the page of the editor.
+    else if (!e.repeat && !document.querySelector('dialog[open]')) shell.layout.viewSource()
   })
   // Ahead of time, so that they open at once. The knobs, the replay, formatting, the errors and the help for on-screen keyboards come with them.
   setTimeout(() => {

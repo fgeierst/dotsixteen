@@ -1,6 +1,6 @@
-# r0029 feat(a11y): the app through a screen magnifier
+# r0036 feat(a11y): the app through a screen magnifier
 
-- **Status:** Open: seven options, nothing is decided or built
+- **Status:** Done: A to E are built, see [d0074](../decisions/d0074-magnifier.md). A test with ZoomText is open
 - **Date:** 2026-12-27
 - **Version:** 0.31.0
 

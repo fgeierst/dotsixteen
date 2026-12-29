@@ -34,8 +34,9 @@ body {
   z-index: 4;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem;
-  padding: 0.5rem;
+  /* Room for the ring around the one with the focus. */
+  gap: 0.75rem;
+  padding: 0.75rem;
   background: var(--case);
   &:not(:focus-within) { clip-path: inset(50%); pointer-events: none; }
 }
@@ -71,22 +72,29 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   box-shadow: 0 3px var(--edge);
   color: var(--text);
   text-decoration: none;
-  /* Already down. */
-  &[aria-disabled='true'] { translate: 0 3px; box-shadow: none; svg { opacity: 0.35; } }
+  /* Only the sign is faint: the key stays in line with the others. */
+  &[aria-disabled='true'] svg { opacity: 0.35; }
   svg { width: 1.25rem; }
 }
 /* The one main action in view. */
-.ink { background: var(--text); color: var(--bg); }
+.ink { background: var(--text); color: var(--bg); @media (forced-colors: active) { --bg: Canvas; forced-color-adjust: none; } }
+/* High contrast has its own colors for keys: the link is one like the others. */
+@media (forced-colors: active) { .copy.ink { background: var(--key); color: var(--text); forced-color-adjust: auto; } }
 
 /* The code, and the result: side by side, or in a tall window one above the other. */
-#app { position: relative; display: flex; flex-direction: column; background: var(--case); }
+/* `page` stands in for the window in queries: rem in a media query would ignore the text size of an iPhone, see index.html. */
+#app { container: page / size; position: relative; display: flex; flex-direction: column; background: var(--case); }
 .app {
   flex: 1;
   /* Zoomed in this far, the page scrolls. */
   min-height: 14rem;
   display: flex;
-  flex-direction: column-reverse;
+  flex-direction: column;
 }
+/* As layout.ts puts them into the markup, but from the first frame. */
+.app .preview { order: 1; }
+[role='separator'] { order: 2; }
+.sheet { order: 3; }
 .sheet { flex: 1 1 0; isolation: isolate; min-width: 0; min-height: 0; background: var(--bg); }
 .preview { position: relative; isolation: isolate; overflow: hidden; background: #fff; }
 .preview iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; z-index: 1; }
@@ -94,7 +102,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .app .preview { flex: 0 0 var(--tall); }
 /* Inside, and in two colors: it lies on the dot, which can have any. */
 .app .preview[data-focused]::after { content: ''; position: absolute; inset: 0; z-index: 2; outline: 2px solid var(--text); outline-offset: -2px; box-shadow: inset 0 0 0 4px var(--bg); pointer-events: none; }
-.blank { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; color: var(--muted); color-scheme: light; pointer-events: none; }
+.blank { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; text-align: center; color: var(--muted); color-scheme: light; pointer-events: none; }
 
 /* Dragged, it resizes. Clicked, it hides the code, to where its arrow points. */
 [role='separator'] {
@@ -126,7 +134,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   /* The way back to the code floats over the dot, which can have any color: hence the ring. */
   [role='separator'] {
     position: absolute;
-    inset: auto 1rem 1rem auto;
+    inset: auto auto 1rem 1rem;
     z-index: 3;
     padding: 0.8125rem 0.75rem;
     border: 1px solid #0000;
@@ -141,8 +149,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   }
   :where([data-wide]) & {
     grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-    /* On the side that the code comes from. */
-    [role='separator'] { grid-area: auto; inset: auto auto 1rem 1rem; }
+    [role='separator'] { grid-area: auto; }
     .preview { grid-area: 1 / 1; }
   }
 }
@@ -151,11 +158,12 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
    By an attribute on #app, because the bar can come before it or after it, see layout.ts. */
 #app[data-alone] > .bar {
   position: absolute;
+  right: 0;
   bottom: 0;
   z-index: 2;
   /* Beside the key. */
   width: min(100% - 10rem, 16rem);
-  border-radius: 0 0.5rem 0 0;
+  border-radius: 0.5rem 0 0;
   &:has(.status[hidden]):not([data-foreign] > *), .logo:not([data-foreign] *), .knob, .play, .copy { display: none; }
   :where([data-wide]) > & { inset: 0 auto auto 0; width: 16rem; min-width: 0; border-radius: 0 0 0.5rem; }
 }
@@ -192,22 +200,18 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
     padding-left: 1rem;
     background: var(--bg);
     font-weight: 400;
-    /* Its lamp: on when its code shows. */
+    /* Its lamp. */
     &::after { content: ''; order: -1; width: 0.5rem; height: 0.5rem; border: 2px solid var(--lamp); border-radius: 50%; background: var(--lamp); }
-    /* Only as wide as the name: the rest of the row does nothing. */
-    button {
-      height: 3rem;
-      padding: 0 0.75rem;
-      border-radius: 0.75rem;
-      text-transform: lowercase;
-      /* It shows in from the edges, but can be pressed up to them. */
-      &:focus-visible { outline-offset: -0.375rem; }
-    }
+    .tip { flex: 1 1 60%; padding-right: 1rem; color: var(--muted); font-size: 0.75rem; line-height: 1rem; text-align: right; &:empty:not([data-value-tip]) { display: none; } }
+    [id] { padding: 0 0.75rem; line-height: 3rem; text-transform: lowercase; }
   }
   section > div { display: grid; grid-template-rows: minmax(0, 1fr); overflow: clip; }
-  [data-folded] {
-    > div { grid-template-rows: minmax(0, 0fr); visibility: hidden; }
-    h2::after { border-color: var(--muted); background: none; }
+  /* The ring of an editor that Tab goes on from, see keys.ts. With room around the code, so it begins in the heading: that
+     lets it show, and still covers what scrolls below. */
+  section[data-leaving] {
+    textarea { outline: none; }
+    h2 { background: linear-gradient(var(--bg) 2.625rem, #0000 0); &::before { bottom: 0.375rem; } }
+    &::after { content: ''; position: absolute; inset: 2.625rem 0.5rem 1.125rem; z-index: 1; border: 2px solid var(--text); border-radius: 0.5rem; pointer-events: none; }
   }
   /* Until the code is here, only the first heading knows its place. */
   section:has(> :empty) ~ section { visibility: hidden; }
@@ -215,10 +219,22 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   &::after { content: ''; display: block; height: 45%; visibility: hidden; }
 }
 
+/* Only here, and not in <dot-sixteen>, which has no knob. At least 3:1 on --bg. */
+.code-lines {
+  /* What a click can change: on the knob, or from a list. */
+  :is(.number, .color, .option) { box-shadow: inset 0 -1px var(--muted); }
+  /* High contrast mode drops shadows, and the text is that of the textarea. */
+  @media (forced-colors: active) {
+    :is(.number, .color, .option) { visibility: visible; forced-color-adjust: none; color: #0000; border-bottom: 1px solid CanvasText; }
+  }
+}
+
 /* One thin line: above the code, or below it near the thumb. */
 .bar {
   position: relative;
   display: flex;
+  /* On a phone at 200% the name goes into a second row, else it would have no room at all. */
+  flex-wrap: wrap;
   gap: 0.5rem;
   padding: 0.5rem;
   /* Its own, for when the page scrolls and it is below #app. */
@@ -246,12 +262,13 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   svg { width: 0.75rem; fill: currentColor; stroke: none; }
 }
 /* The name of the dot needs the room more. During a replay there is no name. */
-@media (max-width: 22rem) { .play:not([data-on]) { display: none; } }
+@container page (max-width: 22rem) { .play:not([data-on]) { display: none; } }
 .screen {
   /* Its text changes with every edit, and moves nothing else. */
   contain: layout paint;
   container-type: inline-size;
-  flex: 1;
+  /* With less than this it wraps, in a window below 18rem. Beside the last key it fits 10.5rem. */
+  flex: 1 1 6.5rem;
   display: flex;
   align-items: center;
   gap: 0.75rem;
@@ -266,9 +283,20 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   &:focus-within { outline: 2px solid var(--text); outline-offset: 3px; }
 }
 .about { flex: 1; min-width: 0; }
+.about label { display: block; margin-bottom: -0.25rem; color: var(--muted); font-size: 0.75rem; line-height: 0.75rem; }
+/* The status takes the room below the name, so the label goes beside it. */
+.about:has(.status:not([hidden])) { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 0.5rem; align-items: center; label { margin: 0; } .status { grid-column: 1 / -1; } }
 .title { display: block; width: 100%; height: 1.75rem; font-size: 1rem; text-overflow: ellipsis; outline: none; }
 .status, .loc { color: var(--muted); font-size: 0.75rem; }
 .status { line-height: 1rem; &[data-problem] { color: var(--error); } }
+
+/* High contrast drops the backgrounds that set the areas apart: lines, as thick as between the editors, do it then. */
+@media (forced-colors: active) {
+  [role='separator'] { background: CanvasText; color: Canvas; }
+  .bar { border: 0 solid CanvasText; border-top-width: 0.5rem; }
+  #app[data-wide] > .bar { border-width: 0 0 0.5rem; }
+  .screen { border: 1px solid CanvasText; }
+}
 
 /* The name goes first. */
 @container (max-width: 14rem) { .loc { display: none; } }

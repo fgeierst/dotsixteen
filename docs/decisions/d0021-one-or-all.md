@@ -1,6 +1,6 @@
 # d0021 feat(editor): show one language or all, never two
 
-- **Status:** Accepted, folds by the name only since 2026-12-26
+- **Status:** Superseded by [d0065](d0065-no-folding.md)
 - **Date:** 2026-12-24
 - **Commits:** 6bc9f13, 9cd0d0f, 263f452
 

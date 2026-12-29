@@ -27,7 +27,7 @@ The whole app is one 22 kB page (gzipped). On a CPU slowed down 4x and simulated
 | `BroadcastChannel` | The full-page result in another tab follows edits, without a server |
 OT| View transitions | The result slides over the code, and a new theme opens like an eye, in a few lines and never while typing |
 | Scroll-driven animations | The line below a heading shows how far that language is read. No scroll listener |
-| `@starting-style`, `linear()`, `sibling-index()` | All that springs, drops in or folds away is CSS. It loads a second after the start, and nothing moves for people who prefer that |
+| `@starting-style`, `linear()` | All that springs is CSS. It loads a second after the start, and nothing moves for people who prefer that |
 | Anchor positioning | Suggestions stick to their word, the cable to its number and the share menu to its key, while the code scrolls |
 | `<dialog>`, `popover`, subgrid, container queries, `field-sizing`, `ariaNotify`, CSS nesting, `light-dark()` | Things that used to need libraries or a lot of code |
 
@@ -53,12 +53,11 @@ BY ITSELF, ONCE THE PAGE STANDS
 │  └─ worker              3.9 kB  ██                packs links and undo steps
 │
 ├─ after 1 s
-│  ├─ palette            33.2 kB  ████████████████▌
+│  ├─ palette            29.5 kB  ██████████████▋
 │  │  ├─ dots and search    ~7.4
 │  │  ├─ pictures of dots   ~3.1
 │  │  ├─ CSS, the rest      ~6.2  also all that moves
 │  │  ├─ knobs              ~4.1  with the names of colors
-│  │  ├─ QR code            ~4.1  uqr
 │  │  ├─ files              ~2.1  HTML and Markdown, in and out
 │  │  ├─ replay             ~1.8
 │  │  ├─ lists of options   ~1.9
@@ -95,9 +94,9 @@ WHEN IT IS NEEDED
    └─ follow              1.0 kB  ▌
 ```
 
-With a mouse, a new dot starts with the focus in the HTML editor, so there `complete` comes after 1 s too. On the first visit the service worker starts after that second and fetches all of these files for use without a connection, about 212 kB. Later visits take them from there.
+With a mouse, a new dot starts with the focus in the HTML editor, so there `complete` comes after 1 s too. On the first visit the service worker starts after that second and fetches all of these files for use without a connection, about 208 kB. Later visits take them from there.
 
-Measured for version 0.30.0. The files are exact, what is in them (~) is roughly their share.
+Measured for version 0.30.0, `palette` again on 2026-12-28. The files are exact, what is in them (~) is roughly their share.
 
 A `<dot-sixteen>` on another page loads one file of 14.9 kB, and nothing more until someone clicks into its code: then the suggestions (20.6 kB), and in the JS the worker (3.9 kB) and the types (70.2 kB). Before, each dot loaded 55 kB, see [how it got lighter](docs/research/r0028-embed.md).
 
@@ -118,7 +117,7 @@ A `<dot-sixteen>` on another page loads one file of 14.9 kB, and nothing more un
 | A custom interface font | Excalifont as a file, inlined, none | [None](docs/research/r0002-font.md): it delayed first paint by 30 to 40 ms |
 | Updating the result | New iframe, spare iframe, `innerHTML`, patching in place | Patching for HTML and CSS, a spare iframe for JS: 3 to 10 times faster, see [how](docs/research/r0005-result.md) |
 
-All numbers, methods and caveats, and why things are as they are: [decisions and research](docs/README.md). Speed budgets, modeled on [Zed's](https://github.com/zed-industries/zed/tree/main/tooling/perf), are checked by `npm run perf`.
+All numbers, methods and caveats, and why things are as they are: [decisions and research](docs/README.md). Speed budgets, modeled on [Zed's](https://github.com/zed-industries/zed/tree/main/tooling/perf), are checked by `npm run perf`, and so is the size of every file of the app.
 
 ## Run it
 
@@ -133,19 +132,11 @@ npm run perf     # check the performance budgets
 npm run inp      # measure how soon each interaction shows
 ```
 
-`dist/` works on any static host at the root of a domain. A push to `main` puts it online: Cloudflare builds and deploys it.
+`dist/` works on any static host at the root of a domain. Disco deploys pushes to `main` at [main.dotsixteen.de](https://main.dotsixteen.de/), where the dots show the deployed commit hash.
 
 ## Versions
 
-Every merge into `main` raises the minor number, and the dots show it at their end, such as v0.15. There are no patch numbers. Each version is a commit, `Version …`, with a tag:
-
-```sh
-npm version minor                             # raises the number, commits it and tags the commit
-git push --atomic --follow-tags origin main
-git tag -n --sort=v:refname                   # all versions, and what was new
-```
-
-The versions before the first `Version …` commit were tagged afterwards, and only for the bigger changes.
+[dotsixteen.de](https://dotsixteen.de/) shows the public release version. Use the **Cut release** GitHub workflow to promote a reviewed commit from `main` to Cloudflare. See the [release procedure](docs/decisions/d0073-release.md) and [changelog](CHANGELOG.md).
 
 ## Put a dot on another page
 
@@ -197,7 +188,6 @@ It takes the part after `#` of any dot link.
 | `apps/dotsixteen/src/core/palette.ts` | The dots and the search; `commands.ts` opens them |
 | `apps/dotsixteen/src/core/copied.ts` | What follows on Copy link |
 | `apps/dotsixteen/src/core/picture.ts` | The pictures of the dots: runs their scripts, stops them, and finds the part to show. The same could make images for social cards, see [the idea](docs/research/r0024-social.md) |
-| `apps/dotsixteen/src/core/qr.ts` | The link as a QR code, on Copy link |
 | `apps/dotsixteen/src/core/session.ts` | Saving, copies, and moving between dots |
 | `packages/dot/src/preview.ts` | The sandboxed result: double buffered, with a spare frame |
 | `packages/dot/src/bridge.ts` | What runs first inside each dot: applies edits, reports errors, stops endless loops |
@@ -262,15 +252,15 @@ A failure prints the smallest case it found and the command that replays it (`SE
 - **Forks** are separate dots: Fork keeps the original in the recent dots, and Back returns to it. A fork begins its own undo steps. The last number in the title counts up, and a title without one gets a 2.
 - **Files:** Open a file, below the dots, (or dropping one on the page) opens it as a new dot; the one before stays in the recent dots. All inline styles and scripts move to the CSS and JS, and scripts then run at the end of the page. Those that cannot move, such as a module with imports next to other scripts, stay in the HTML. Files that the page refers to by a relative path are not loaded.
 - **Modules:** JS that imports, exports or awaits at the top level runs as a module. As in any module, its functions are then unknown to `onclick="…"` in the HTML.
-- **Security:** dots run in an iframe with an opaque origin and cannot reach the app or its storage. Do not add `allow-same-origin` to it.
+- **Security:** dots run in an iframe with an opaque origin and cannot reach the app or its storage. Do not add `allow-same-origin` to it. The rest is in [docs/SECURITY.md](docs/SECURITY.md).
 - **Storage:** `localStorage` and the like throw an error in dots, see [known issues](docs/KNOWN-ISSUES.md).
 - **Loops** in the JS stop after one second without a pause. Scripts written into the HTML are not guarded.
 - **Browsers:** we build for [Baseline](https://web.dev/baseline) Newly available: what the current versions of all major browsers have is used without fallbacks (`field-sizing`, `Uint8Array.toBase64`, and `interactive-widget`, which needs Safari 27.3). Only `ariaNotify` has one, because Safari lacks it.
 
 ## How it works
 
-- **The code** is one sheet that scrolls from HTML to CSS to JS. A click on the name of a language folds the other two away, and a second one brings them back. The arrow on the divider hides the code, to where it points, and the result has the page to itself. The divider is then a key at the bottom, “View source”: a click brings the code back. Dragging the divider resizes both; all the way over the code hides that too, and “View source” can be pulled as well. With the keyboard, Enter on the divider does the same.
-- **The arrow keys** go through the languages as if they were one text: ↓ in the last line leads to the first line of the next language, and from the very bottom back to the top. ↑ does the reverse. Languages that are folded away are left out.
+- **The code** is one sheet that scrolls from HTML to CSS to JS. The arrow on the divider hides the code, to where it points, and the result has the page to itself. The divider is then a key at the bottom left, “View source”: a click brings the code back. Dragging the divider resizes both; all the way over the code hides that too, and “View source” can be pulled as well. With the keyboard, Enter on the divider does the same, and so does Ctrl U (⌘ U on a Mac) from anywhere but inside the result.
+- **The arrow keys** go through the languages as if they were one text: ↓ in the last line leads to the first line of the next language, and from the very bottom back to the top. ↑ does the reverse.
 - **Long lines** go on in the next row, so the code never scrolls sideways.
 - **The time knob** is undo and redo: turn it left or right, or use the arrow keys. A click undoes one step.
 - **The play key** next to it types the dot again from its first step, in the code and the result. It changes nothing that is saved: Escape goes back, and turning the knob goes on from the step that is shown. Code that calls `alert` or `fetch` only runs at the end. More in [docs/REPLAY.md](docs/REPLAY.md).
@@ -280,29 +270,28 @@ A failure prints the smallest case it found and the command that replays it (`SE
 - **The result** reaches the edges of the window. Shown alone, it has the page to itself. The browser's own bars, where they take a color from the page, get the color of the app.
 - **A link** from someone else opens on its result. At its bottom are only the logo, which opens the dots, and “View source” beside it, which brings the code. If its replay is shared, there is also “Replay”. With your own dots there is no logo, and “Replay” is there as soon as there is something to replay. What you change is your own copy. Your own dots open on the code, with the cursor where you left it.
 - **Format code**, in the search, tidies up HTML, CSS and JS, as one step to undo. Ctrl S (⌘ S on a Mac) does it at once; dots save themselves, so the key is free. Only indentation, spaces and line breaks change; quotes, semicolons and long lines stay as you wrote them. In HTML, a line break between two elements can show as a gap if CSS puts them side by side.
-- **Copy link** copies at once. What follows has a switch, “Share replay”: with it the undo steps of this dot go along, and others can replay it. **They also show what you deleted**, so it is off at first. Each dot remembers it. The first edit of someone else's dot begins steps of one's own. More in [docs/STEPS.md](docs/STEPS.md). It then shows the link as a QR code, up to about 2,000 characters (60 to 100 lines of code), and offers other ways to share: another app, the result in a new tab, an HTML file, or Markdown.
+- **Copy link** copies at once. What follows has a switch, “Share replay”: with it the undo steps of this dot go along, and others can replay it. **They also show what you deleted**, so it is off at first. Each dot remembers it. The first edit of someone else's dot begins steps of one's own. More in [docs/STEPS.md](docs/STEPS.md). From 2,000 characters on (60 to 100 lines of code) it says that some chats may not take the link. It then offers other ways to share: another app, the result in a new tab, an HTML file, or Markdown.
 - **Log in with AT Protocol**, below the dots, keeps all dots in your own account, such as the one you have with Bluesky. You find them on every device, and Copy link gives a short link that always shows the dot as it is now. **All your dots are public then.** Without it, they stay in your browser as before.
 - **readme.md** is for notes about the dot, in Markdown. It is saved in the link and in files, there as a comment in the head, but it is not part of the page, and it is not rendered. Copy as Markdown puts it above the code.
-- **Without a connection** all works as with one, from the second after the first visit on: the app is kept in the browser, and so are the dots. A new version is fetched in the background and shows the next time the app opens. With an account, edits go there once you are back online.
+- **Without a connection** all works as with one, from the second after the first visit on: the app is kept in the browser, and so are the dots. When a new version has downloaded, **Update** beside the version installs it and reloads the tab. If all tabs close, the update shows the next time the app opens. With an account, edits go there once you are back online. Browsers can also install it, with an icon and a window of its own.
 - **Saving** is silent. The display only speaks up when there is something to know, such as a link that is too long. Beside the title are the lines of code, where there is room.
-- **On a touch screen** the time knob and the symbols that the language needs are above the on-screen keyboard. They show while an editor has the focus. On a phone, suggestions take the place of the symbols. A tap on a number or a color opens its knob and not the keyboard. The keyboard does not change how code and result are arranged.
+- **On a touch screen** the time knob and the symbols that the language needs are above the on-screen keyboard. They show while an editor has the focus, as many as fit at the size of an iPhone's own keys. On a phone, suggestions take the place of the symbols. A tap on a number or a color opens its knob and not the keyboard. The keyboard does not change how code and result are arranged.
 
 ## Dots and search
 
 The logo, or Ctrl K (⌘ K on a Mac), opens the dots over the code, and in a tall window over the result too. The page behind them stays as it is, and so does the line with the controls. The cross in place of the logo, Escape, Ctrl K or a click outside lead back.
 Each dot is a row with its picture, its title, when it was last edited and its lines of code (HTML, CSS and JS, without blank lines), the same before a search as in its results. The one that is open says so.
-Above them are New dot, a link that looks up the word at the cursor on [MDN](https://developer.mozilla.org) in a new tab, and the three commands used last.
+Above them are New dot and the three commands used last.
 Delete, below its title, deletes a dot, and Undo in its place brings it back, with its undo steps, until the dots are closed. Deleting the dot that is open leads to a new one; Back returns to it, because its link is still in the history of the tab.
 The search goes through the dots, by title and by code, and all commands. Start with `>` for commands only.
-One of them, Open in CodePen, sends a copy of the dot to [CodePen](https://codepen.io) as a new pen in a new tab, with the README as its description. Nothing is sent before that.
 Enter opens or runs the selected one; Ctrl or ⌘ Enter opens a dot in a new tab. Opened again with the keys within 90 seconds, also after switching dots, the search is as you left it. The shortcut does not work while the focus is inside the result, because that is a page of its own.
 Below the dots are the theme, which follows your device unless you choose one, and Open a file.
 
 ## Accessibility
 
-**By keyboard.** Tab accepts a suggestion, expands an Emmet abbreviation (HTML and CSS) or indents; press Escape and then Tab to leave an editor. Screen readers are told this, and when Tab is about to leave; it is not shown.
-The knobs turn with the arrow keys.
-The first Tab stops on the page are skip links to the editors and the result. Suggestions are an ARIA listbox: arrow keys choose, Escape closes. The search works the same way.
+**By keyboard.** Tab accepts a suggestion, expands an Emmet abbreviation (HTML and CSS) or indents; press Escape and then Tab to leave an editor. The heading of the editor shows this while Tab indents; screen readers are told, also when Tab is about to leave. An editor that is reached with Tab has a ring, and Tab goes on to the next until something is typed.
+The knobs turn with the arrow keys. Alt ↑ and ↓ turn the number or color at the cursor, or list the options of a value. Add Shift to turn by ten steps. The editor outlines the value at the cursor and shows the shortcut in its heading.
+The first Tab stops on the page are skip links to the editor, the result and the menu. Suggestions are an ARIA listbox: arrow keys choose, Escape closes. The search works the same way.
 The divider moves with the arrow keys, Home and End. The dots and what follows on Copy link are modal dialogs: Tab stays inside, and the focus goes back to where it was when they close.
 
 **By screen reader.** Editors are labelled native text fields. The app speaks (`ariaNotify`) when:
@@ -317,7 +306,7 @@ The divider moves with the arrow keys, Home and End. The dots and what follows o
 
 It stays silent about indenting, about autosave, about every update of the result, and where a control says it itself.
 
-**By voice.** Names contain what is visible, and are unique. Everything works with a plain click; the search has "Enlarge code" and "Enlarge result" in place of dragging.
+**By voice.** Names contain what is visible, and are unique. Everything works with a plain click. One on the divider, which is named for what it does, gives the result all the room, and another brings the code back; sizes in between need dragging or the arrow keys.
 
 **Zoomed in and high contrast.** Works in a window of 320 by 256 pixels, which is 1280 by 1024 at 400%. Light and dark follow the system, or the theme chosen below the dots; high contrast and more contrast follow the system.
 

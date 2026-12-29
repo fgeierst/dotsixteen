@@ -9,6 +9,7 @@ import { serve } from '../bench/lib/serve.mjs'
 const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
 
 export const editor = (page, name) => page.getByRole('textbox', { name: `${name} code` })
+export const endOfText = process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End'
 export const result = (page) => page.frameLocator('iframe:not([inert])')
 /** Saving is silent, so this looks into the link: it holds what the editors show. */
 export const saved = (page) => page.evaluate(async () => {
@@ -55,6 +56,9 @@ export async function accessible(page, view = 'at the end') {
     const list = field?.hasAttribute('aria-activedescendant') && field.getAttribute('aria-controls')
     const scroll = violations.find((v) => v.id === 'scrollable-region-focusable')
     if (scroll?.nodes.every((n) => n.target.join() === `#${list}`)) violations.splice(violations.indexOf(scroll), 1)
+    // The two fields for Safari's arrows are hidden from screen readers, and take the focus only to hand it on at once.
+    const hidden = violations.find((v) => v.id === 'aria-hidden-focus')
+    if (hidden?.nodes.every((n) => document.querySelector(n.target.join()).matches('input.step'))) violations.splice(violations.indexOf(hidden), 1)
     // An editor goes under its heading as the sheet scrolls, and comes out again.
     const small = violations.find((v) => v.id === 'target-size')
     if (small?.nodes.every((n) => n.html.startsWith('<textarea'))) violations.splice(violations.indexOf(small), 1)
@@ -135,7 +139,7 @@ export const openDots = async (page) => {
 }
 /** By key, and searches. */
 export const search = async (page, query = '') => {
-  await page.keyboard.press('Control+k')
+  await page.keyboard.press('ControlOrMeta+k')
   await dots(page).waitFor()
   await page.keyboard.type(query)
 }

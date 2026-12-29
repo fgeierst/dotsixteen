@@ -3,9 +3,12 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
+    <!-- rem follows the text size that is set in the phone. In Chromium since 146, others ignore it. -->
+    <meta name="text-scale" content="scale" />
     <meta name="description" content="A fast HTML, CSS and JavaScript playground. Your dot lives in the link." />
     <meta name="theme-color" />
     <title>dotsixteen</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-1 -2.5 10 10'><rect x='-1' y='-2.5' width='10' height='10' rx='2' fill='%230b0c0c'/><path stroke='%23fff' stroke-width='.9' stroke-linecap='round' d='M3.5.5h0M2.5 1.5h0M3.5 1.5h0M3.5 2.5h0M3.5 3.5h0M3.5 4.5h0M6.5.5h0M7.5.5h0M5.5 1.5h0M5.5 2.5h0M6.5 2.5h0M5.5 3.5h0M7.5 3.5h0M6.5 4.5h0'/><path stroke='%23ff5a1f' stroke-width='.9' stroke-linecap='round' d='M.5 4.5h0'/></svg>" />
   </head>
   <body>
@@ -15,13 +18,22 @@
         // What the first frame has to know: it shows while main.ts is still on its way. That goes on from here.
         {
           const app = document.currentScript.parentElement
+          const root = document.documentElement
+          // iPhones and iPads tell the text size that is set in them only by this font. It is 17px if nobody has changed it.
+          if (CSS.supports('font: -apple-system-body') && CSS.supports('-webkit-touch-callout: none')) {
+            root.style.font = '-apple-system-body'
+            const size = parseFloat(getComputedStyle(root).fontSize) / 17
+            root.style.font = ''
+            // Up to 200%, which is tested. Page zoom goes further.
+            if (size !== 1) root.style.fontSize = Math.min(2, size) * 100 + '%'
+          }
           const [, link] = /[#?&](?:dot|at)=([^&]+)/.exec(location) ?? []
           let mine = !link
           // A preview tab shows nothing of the app.
           app.hidden = location.hash.startsWith('#view=')
-          app.toggleAttribute('data-wide', !app.hidden && matchMedia('(min-width: 40rem)').matches && innerWidth >= innerHeight)
+          app.toggleAttribute('data-wide', !app.hidden && innerWidth >= Math.max(innerHeight, 40 * parseFloat(getComputedStyle(root).fontSize)))
           try {
-            document.documentElement.style.colorScheme = localStorage.theme ?? ''
+            root.style.colorScheme = localStorage.theme ?? ''
             mine ||= localStorage['dot:' + history.state?.id] ?? Object.values(localStorage).includes(link)
             for (const [side, percent] of Object.entries(JSON.parse(localStorage.layout))) app.style.setProperty(`--${side}`, `round(${percent}%, 1px)`)
           } catch {} // Blocked, or the divider was never moved.
@@ -30,11 +42,8 @@
         }
       </script>
       <nav class="skip" aria-label="Skip to">
-        <button type="button" class="key" data-to="html">Skip to HTML</button>
-        <button type="button" class="key" data-to="css">Skip to CSS</button>
-        <button type="button" class="key" data-to="js">Skip to JS</button>
-        <button type="button" class="key" data-to="md">Skip to README.md</button>
-        <button type="button" class="key" data-to="result">Skip to Result</button>
+        <button type="button" class="key" data-to="html">Skip to editor</button>
+        <button type="button" class="key" data-to="result">Skip to result</button>
       </nav>
       <p id="hint" hidden>Press Escape, then Tab to leave the editor</p>
       <main class="app">
@@ -42,24 +51,24 @@
         <div class="sheet" id="sheet">
           <div class="code-sheet">
             <section id="html" aria-labelledby="html-label">
-              <h2><button type="button" id="html-label" title="Show this alone, or all" aria-pressed="false">HTML</button></h2>
+              <h2><span id="html-label">HTML</span><span class="tip" aria-hidden="true"></span></h2>
               <div></div>
             </section>
             <section id="css" aria-labelledby="css-label">
-              <h2><button type="button" id="css-label" title="Show this alone, or all" aria-pressed="false">CSS</button></h2>
+              <h2><span id="css-label">CSS</span><span class="tip" aria-hidden="true"></span></h2>
               <div></div>
             </section>
             <section id="js" aria-labelledby="js-label">
-              <h2><button type="button" id="js-label" title="Show this alone, or all" aria-pressed="false">JS</button></h2>
+              <h2><span id="js-label">JS</span><span class="tip" aria-hidden="true"></span></h2>
               <div></div>
             </section>
             <section id="md" aria-labelledby="md-label">
-              <h2><button type="button" id="md-label" title="Show this alone, or all" aria-pressed="false">README.md</button></h2>
+              <h2><span id="md-label">README.md</span><span class="tip" aria-hidden="true"></span></h2>
               <div></div>
             </section>
           </div>
         </div>
-        <div role="separator" tabindex="0" aria-label="Resize code and result" title="Click to hide or show the code. Drag to resize." aria-controls="sheet">
+        <div role="separator" tabindex="0" aria-label="Resize code and result" title="Click to hide or show the code (Ctrl or ⌘ U). Drag to resize." aria-controls="sheet">
           <!-- It points down, and app.css turns it. -->
           <svg viewBox="0 0 14 8" aria-hidden="true"><path d="M1 1h12L7 7z" /></svg>
         </div>
@@ -78,7 +87,8 @@
         <button type="button" class="key play" aria-label="Replay" aria-disabled="true"><svg viewBox="0 0 12 15" aria-hidden="true"><path d="M1 .5v14l11-7z" /></svg></button>
         <div class="screen">
           <div class="about">
-            <input class="title" aria-label="Dot title" autocomplete="off" />
+            <label for="title">title</label>
+            <input class="title" id="title" aria-label="Dot title" autocomplete="off" />
             <p class="status" hidden></p>
           </div>
           <span class="loc" title="Lines of code"></span>

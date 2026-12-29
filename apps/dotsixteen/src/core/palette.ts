@@ -6,13 +6,14 @@ import { FIELDS, LABELS, type Dot } from '@dotsixteen/dot/dot'
 import { closeMore, hasReplay, markdown, setSharing } from './copied'
 import { closeOutside, element, icon, style, text } from './element'
 import { showErrors } from './errors'
-import { openFile, openInCodePen, pickFile, saveHtml } from './files'
+import { openFile, pickFile, saveHtml } from './files'
 import { addFormatting, formatCode } from './formatting'
 import { ICONS } from './icons'
 import { helpTyping } from './keyboard'
 import { addKnobs } from './knob'
-import { keepOffline } from './offline'
+import { checkForUpdate, keepOffline, offerUpdate } from './offline'
 import { addOptions } from './options'
+import { addValueHints } from './pieces'
 import css from './palette.css?inline'
 import { draw } from './picture'
 import { addReplay, canReplay, endReplay, playReplay } from './replay'
@@ -33,9 +34,9 @@ export { betterLink, offerMore } from './copied'
 export function addExtras(app: App) {
   addReplay(app, addKnobs(app))
   addOptions(app)
+  addValueHints()
   addFormatting(app, endReplay)
   helpTyping()
-  followCursor()
   showErrors(app)
   watchSlowInteractions()
   keepOffline()
@@ -77,10 +78,8 @@ const RECENT = 3
 const COMMON = ['Copy link', 'Format code', 'Save as HTML']
 /** Not among the recent commands: these are always there, next to what they are for. */
 const FIXED = ['New dot', 'Fork', 'Delete this dot']
-const ON_MDN = ' on MDN'
 const LOGIN = 'Log in with AT Protocol'
 const GITHUB = 'https://github.com/fgeierst/dotsixteen'
-const MDN = 'https://developer.mozilla.org/en-US/search?q='
 
 const THEMES: Record<Theme, { title: string; option: string; icon: string }> = {
   system: { title: 'Theme like my device', option: 'Like my device', icon: 'M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M8 21h8M12 17v4' },
@@ -135,46 +134,19 @@ const usedCommands = (): string[] => {
   }
 }
 function rememberCommand(title: string) {
-  if (FIXED.includes(title) || title.endsWith(ON_MDN)) return
+  if (FIXED.includes(title)) return
   try {
     // A few more than are shown, because some are not always there, such as Undo.
     localStorage.commands = JSON.stringify([title, ...usedCommands().filter((t) => t !== title)].slice(0, 2 * RECENT))
   } catch {}
 }
 
-/** The editor that was typed in last. The logo takes the focus from it. */
-let editor: HTMLTextAreaElement | undefined
-function followCursor() {
-  const follow = (el: EventTarget | null) => {
-    if (el instanceof HTMLTextAreaElement && el.matches('.code textarea')) editor = el
-  }
-  follow(document.activeElement)
-  addEventListener('focusin', ({ target }) => follow(target))
-}
-/** Only what can be a name: MDN has nothing about `12px`. */
-function wordAtCursor() {
-  if (!editor?.checkVisibility() || editor.closest('#md')) return
-  const { value, selectionStart: at } = editor
-  const letters = editor.closest('#js') ? /[\w$]/ : /[\w-]/
-  let [start, end] = [at, at]
-  while (start && letters.test(value[start - 1])) start--
-  while (end < value.length && letters.test(value[end])) end++
-  const word = value.slice(start, end)
-  return /^[-_$]*[a-z]/i.test(word) ? word : undefined
-}
-function lookUp(): Item[] {
-  const word = wordAtCursor()
-  if (!word) return []
-  const url = MDN + encodeURIComponent(word)
-  return [{ title: `Look up “${word}”${ON_MDN}`, icon: ICONS.out, words: 'docs documentation reference help', url: () => url, run: () => open(url, '_blank', 'noopener') }]
-}
-
-/** New dot, the word at the cursor, and those that were used last. */
+/** New dot, and those that were used last. */
 function recentCommands(app: App): Item[] {
   const all = commandsOf(app)
   const titles = new Set([...usedCommands(), ...COMMON])
   const recent = [...titles].flatMap((title) => all.find((c) => c.title === title) ?? [])
-  return [all[0], ...lookUp(), ...recent.slice(0, RECENT)]
+  return [all[0], ...recent.slice(0, RECENT)]
 }
 
 const isKept = () => recentDots().some(({ id }) => id === currentDot())
@@ -183,25 +155,13 @@ const commandsOf = (app: App): Item[] => {
   const { history, session, layout, tell, move } = app
   const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!
   const done = (message: string | void) => message && tell(message)
-  /** Moves the divider by keys: it knows its limits, and saves. Without dragging: for voice control, and for hands that cannot. */
-  const enlarge = (name: string, wide: string, tall: string) => {
-    const divider = find('[role=separator]')
-    if (!divider.checkVisibility() || find('main').dataset.view === 'result') return []
-    const key = divider.ariaOrientation === 'vertical' ? wide : tall
-    return [{ title: `Enlarge ${name}`, icon: ICONS.size, words: 'resize bigger wider taller grow', run: () => {
-      for (let i = 0; i < 2; i++) divider.dispatchEvent(new KeyboardEvent('keydown', { key }))
-      tell(`${name} enlarged`)
-    } }]
-  }
   const theme = (to: Theme) => ({ title: THEMES[to].title, icon: THEMES[to].icon, words: 'theme: switch appearance color mode', run: () => (switchTheme(to), tell(`Theme: ${to}`)) })
   return [
     { title: 'New dot', icon: ICONS.plus, words: 'create', url: () => './', run: () => leave(app) },
-    ...lookUp(),
     { title: 'Fork', icon: ICONS.copy, words: 'copy duplicate', run: () => fork(app) },
     { title: 'Open HTML file…', icon: ICONS.open, words: 'load import upload', run: () => pickFile(session) },
     { title: 'Copy link', icon: ICONS.link, words: 'share url', run: () => find('.copy').click() },
     { title: 'Open result in a new tab', icon: ICONS.out, words: 'preview', url: previewLink, run: () => open(previewLink(), '_blank', 'noopener') },
-    { title: 'Open in CodePen', icon: ICONS.out, words: 'switch export share pen', run: () => openInCodePen(session) },
     { title: 'Save as HTML', icon: ICONS.save, words: 'download export file', run: () => done(saveHtml(session)) },
     { title: 'Copy as Markdown', icon: ICONS.copy, words: 'export share', run: () => markdown(app) },
     ...(history.can('undo') ? [{ title: 'Undo', icon: ICONS.undo, hint: MAC ? '⌘ Z' : 'Ctrl Z', run: () => move('undo') }] : []),
@@ -213,15 +173,11 @@ const commandsOf = (app: App): Item[] => {
     { title: 'Format code', icon: ICONS.lines, hint: MAC ? '⌘ S' : 'Ctrl S', words: 'tidy beautify prettier indent clean', run: () => formatCode(app) },
     { title: 'Rename this dot', icon: ICONS.pencil, words: 'title', run: () => find<HTMLInputElement>('.title').select() },
     ...(isKept() ? [{ title: 'Delete this dot', icon: ICONS.trash, words: 'remove trash', run: () => deleteThis(app) }] : []),
-    ...FIELDS.map((f) => ({ title: `Go to ${LABELS[f]}`, icon: ICONS.go, words: 'focus', run: () => layout.go(f, true) })),
-    { title: 'Go to Result', icon: ICONS.go, words: 'focus', run: () => layout.go('result', true) },
-    ...enlarge('code', 'ArrowRight', 'ArrowUp'),
-    ...enlarge('result', 'ArrowLeft', 'ArrowDown'),
+    { title: find('main').dataset.view === 'result' ? 'View source' : 'Hide source', icon: ICONS.go, hint: MAC ? '⌘ U' : 'Ctrl U', words: 'view code result enlarge full alone toggle', run: layout.viewSource },
     theme('system'),
     theme('light'),
     theme('dark'),
     { title: isSignedIn() ? 'Your account' : LOGIN, icon: ICONS.account, words: 'atproto bluesky sign in sign out logout sync publish account', run: () => app.account() },
-    { title: 'dotsixteen on GitHub', icon: ICONS.out, words: 'source about', run: () => open(GITHUB, '_blank', 'noopener') },
   ]
 }
 
@@ -333,7 +289,7 @@ function createDots() {
   const dialog = element('dialog', { id: 'dots', ariaLabel: 'Dots', tabIndex: -1 })
   closeOutside(dialog)
   const input = element('input', { id: 'palette-search', type: 'text', autocomplete: 'off', spellcheck: false, role: 'combobox', ariaAutoComplete: 'list', ariaExpanded: 'false' })
-  input.setAttribute('aria-controls', 'palette-list')
+  input.setAttribute('aria-controls', 'palette-list palette-browse')
   input.setAttribute('aria-describedby', 'palette-hint')
   const label = element('label', { htmlFor: input.id }, 'Search dots and commands')
   const keys = element('kbd')
@@ -344,11 +300,12 @@ function createDots() {
     const rows = element('ul')
     return { rows, el: element('section', { className: name.toLowerCase(), ariaLabel: name }, element('div', { className: 'heading' }, element('h2', {}, name), ...note), rows) }
   }
-  const commands = section('Commands')
+  // What to type for commands alone.
+  const commands = section('Commands', element('span', { ariaHidden: 'true', title: 'Type > to search only commands' }, '>'))
   const where = element('span')
   const recent = section('Dots', where)
   const none = element('p', {}, 'Dots you edit show up here.')
-  const browse = element('div', { className: 'browse' }, commands.el, recent.el, none, createEnd(() => app, () => close()))
+  const browse = element('div', { id: 'palette-browse', className: 'browse' }, commands.el, recent.el, none, createEnd(() => app, () => close()))
   const exit = element('button', { type: 'button', className: 'key close', ariaLabel: 'Close dots', title: 'Close' }, icon(ICONS.close))
   const close = () => dialog.close()
   exit.addEventListener('click', close)
@@ -395,6 +352,16 @@ function createDots() {
     if (option && input.getAttribute('aria-activedescendant') === option.id) return
     if (option) input.setAttribute('aria-activedescendant', option.id)
     else input.removeAttribute('aria-activedescendant')
+  }
+
+  /** Before anything is typed, the rows take the place of the options: the arrow keys go through them, and Enter takes one. */
+  const tiles = () => [...browse.querySelectorAll<HTMLElement>('.tile')]
+  let tileIds = 0
+  const selectTile = (tile?: HTMLElement) => {
+    browse.querySelector('[data-selected]')?.removeAttribute('data-selected')
+    if (!tile) return
+    tile.toggleAttribute('data-selected', true)
+    input.setAttribute('aria-activedescendant', (tile.id ||= `palette-tile-${++tileIds}`))
   }
 
   const keyOf = (item?: Item) => item?.key ?? item?.title ?? ''
@@ -481,6 +448,7 @@ function createDots() {
     if (empty.textContent !== none) empty.textContent = none
     active = 0
     activate(Math.max(0, items.findIndex((item) => keyOf(item) === key)))
+    selectTile(searching ? undefined : tiles()[0])
   }
 
   /** The recent commands, this dot, and the others. They look like the results of the search. */
@@ -560,7 +528,9 @@ function createDots() {
   addEventListener('synced', () => {
     if (!dialog.open) return
     // Not under the finger of someone who is about to delete one, or to bring it back.
-    if (!recent.rows.contains(document.activeElement) && !recent.rows.querySelector('.deleted')) showTiles()
+    if (recent.rows.contains(document.activeElement) || recent.rows.querySelector('.deleted')) return
+    showTiles()
+    if (!browse.hidden) selectTile(tiles()[0])
   })
   input.addEventListener('input', () => {
     search()
@@ -580,7 +550,17 @@ function createDots() {
   input.addEventListener('keydown', (e) => {
     if (e.isComposing) return
     const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]
-    if (step && options.length) activate((active + step + options.length) % options.length)
+    const rows = browse.hidden ? [] : tiles()
+    const at = rows.findIndex((tile) => tile.hasAttribute('data-selected'))
+    if (step && rows.length) {
+      const to = rows[at < 0 ? 0 : (at + step + rows.length) % rows.length]
+      selectTile(to)
+      // The first one brings its heading along.
+      if (to === rows[0]) browse.scrollTop = 0
+      else to.scrollIntoView({ block: 'nearest' })
+    } else if (step && options.length) activate((active + step + options.length) % options.length)
+    // As a click, so that Ctrl opens a dot in a new tab here too.
+    else if (e.key === 'Enter' && rows[at]) rows[at].dispatchEvent(new MouseEvent('click', { ctrlKey: e.ctrlKey, metaKey: e.metaKey }))
     else if (e.key === 'Enter') choose(active, e.ctrlKey || e.metaKey)
     else return
     e.preventDefault()
@@ -596,6 +576,7 @@ function createDots() {
     // Gives the focus back to its button, which can take it back from here.
     closeMore()
     dialog.showModal()
+    checkForUpdate()
     search(kept ? left.key : '')
     // On a touch screen the search would open the keyboard, over the pictures.
     ;(byKey || matchMedia('(pointer: fine)').matches ? input : dialog).focus()
@@ -619,7 +600,18 @@ function createEnd(app: () => App, close: () => void) {
     close()
     app().account()
   })
-  return element('div', { className: 'end' }, file, createThemeSelect(), element('a', { href: GITHUB }, 'GitHub'), element('span', { className: 'version' }, `v${version.replace(/\.0$/, '')}`), login, element('span', { className: 'sync', role: 'status' }))
+  const commit = document.querySelector<HTMLMetaElement>('meta[name="build-commit"]')?.content
+  const build = element('span', { className: 'version' }, commit ? commit.slice(0, 7) : `v${version.replace(/\.0$/, '')}`)
+  const update = element('button', { type: 'button', hidden: true }, 'Update')
+  offerUpdate(update, () => app().session.saveAll())
+  const end = element('div', { className: 'end' },
+    file, createThemeSelect(), element('a', { href: GITHUB }, 'GitHub'),
+    build, update,
+    element('a', { href: `${GITHUB}/blob/main/CHANGELOG.md` }, 'Changelog'),
+    login, element('span', { className: 'sync', role: 'status' }))
+  const hosting = import.meta.env.VITE_HOSTING?.trim()
+  if (hosting) end.insertBefore(element('span', { className: 'hosting' }, hosting), login)
+  return end
 }
 
 function createThemeSelect() {

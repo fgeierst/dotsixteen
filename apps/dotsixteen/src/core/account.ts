@@ -19,11 +19,12 @@ const PAUSE = 5000
 const LOOK_AGAIN = 30_000
 
 const LOCAL = location.hostname === '127.0.0.1'
-const redirect = `${LOCAL ? location.origin : SITE}/`
+const site = import.meta.env.VITE_SITE || SITE
+const redirect = `${LOCAL ? location.origin : site}/`
 configureOAuth({
   metadata: {
     // A local address has no metadata to offer, so the rules let it say all in its name.
-    client_id: LOCAL ? `http://localhost?${new URLSearchParams({ redirect_uri: redirect, scope: SCOPE })}` : `${SITE}/client-metadata.json`,
+    client_id: LOCAL ? `http://localhost?${new URLSearchParams({ redirect_uri: redirect, scope: SCOPE })}` : `${site}/client-metadata.json`,
     redirect_uri: redirect,
   },
   identityResolver: { resolve },
@@ -215,7 +216,7 @@ export async function linkTo(app: App): Promise<string | undefined> {
 }
 
 async function signIn({ session }: App, handle: string, share: boolean) {
-  if (!LOCAL && location.origin !== SITE) throw new Problem(`Logging in only works at ${SITE}`)
+  if (!LOCAL && location.origin !== site) throw new Problem(`Logging in only works at ${site}`)
   const identifier = handle.trim().replace(/^@/, '')
   if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(identifier)) throw new Problem('Enter your whole handle, such as you.bsky.social.')
   // This page is left, and comes back with what the browser has kept.
@@ -262,7 +263,7 @@ export function openAccount(app: App, note = '') {
   }
   const box = dialog
   const title = element('h1', { id: 'account-title' })
-  const status = element('p', { className: 'news', role: 'status' })
+  const status = element('p', { id: 'account-news', className: 'news', role: 'status' })
   const body = element('div')
   const say = (message: string, problem = false) => {
     status.textContent = message
@@ -301,6 +302,7 @@ export function openAccount(app: App, note = '') {
   const showLogin = () => {
     title.textContent = 'Log in with AT Protocol'
     const field = element('input', { id: 'account-handle', name: 'handle', autocomplete: 'username', autocapitalize: 'none', spellcheck: false, required: true, placeholder: 'you.bsky.social', value: savedAccount()?.handle ?? '' })
+    field.setAttribute('aria-describedby', status.id)
     // After a login that has ended it is as it was.
     const { box, el: choice } = createChoice(!!savedAccount() && sharesAll())
     const form = element('form', {}, element('label', { htmlFor: field.id }, 'Your handle'), field, choice, element('button', { className: 'key ink' }, 'Log in'))
@@ -309,7 +311,11 @@ export function openAccount(app: App, note = '') {
       void during('Looking for your account…', async () => {
         await signIn(app, field.value, box.checked)
         say('Going to the server of your account…')
-      }).then(() => status.classList.contains('problem') && field.focus())
+      }).then(() => {
+        const wrong = status.classList.contains('problem')
+        field.ariaInvalid = wrong ? 'true' : null
+        if (wrong) field.focus()
+      })
     })
     const count = recentDots().filter(({ id }) => loadSource(id)?.time === undefined).length
     body.replaceChildren(

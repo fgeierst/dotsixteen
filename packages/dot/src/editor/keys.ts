@@ -23,6 +23,7 @@ export function replace(area: HTMLTextAreaElement, start: number, end: number, t
 }
 
 const WAY_OUT = 'Press Escape, then Tab to leave the editor'
+const LEAVING = 'Tab now leaves the editor'
 
 /** Rewrites each selected line, and says which way it went, if given words for it. */
 function mapLines(area: HTMLTextAreaElement, change: (lines: string[]) => string[], longer = '', shorter = '') {
@@ -97,24 +98,53 @@ function typed(area: HTMLTextAreaElement, char: string, language: Language): boo
   return false
 }
 
-export function addKeys(area: HTMLTextAreaElement, language: Language) {
+/** Tab is moving the focus right now: it does that at once, after its keydown. */
+let tabbing = false
+addEventListener('keydown', (e) => {
+  if (e.key !== 'Tab') return
+  tabbing = true
+  setTimeout(() => (tabbing = false))
+}, true)
+
+/** `tip`: where the way out is shown while the editor has the focus and Tab indents. Screen readers are told, so it is hidden from them. */
+export function addKeys(area: HTMLTextAreaElement, language: Language, tip?: HTMLElement) {
   // Tab indents, so keyboard users need a way out (WCAG 2.1.2): Escape, then Tab.
-  // Said to screen readers, but not shown.
-  let leaving = false
-  area.addEventListener('blur', () => (leaving = false))
+  // Who comes by Tab is on the way through, and Tab goes on. It indents once something is typed.
+  let [focused, leaving] = [false, false]
+  const show = () => {
+    const text = focused && !leaving ? WAY_OUT : ''
+    if (tip && tip.textContent !== text) tip.textContent = text
+    // For the ring: Tab goes on, as from any other control.
+    area.toggleAttribute('data-leaving', leaving)
+    // For the ring around it. Not with :has(): that has the browser look at the styles of all lines after each key press.
+    area.closest('section')?.toggleAttribute('data-leaving', leaving)
+  }
+  area.addEventListener('blur', () => {
+    focused = leaving = false
+    show()
+  })
   /** Nothing typed yet: Tab may have been meant to pass by. */
   let passing = false
-  area.addEventListener('focus', () => (passing = true))
-  area.addEventListener('input', () => (passing = false))
+  area.addEventListener('focus', () => {
+    focused = passing = true
+    leaving = tabbing
+    show()
+  })
+  area.addEventListener('input', () => {
+    passing = leaving = false
+    show()
+  })
 
   area.addEventListener('keydown', (e) => {
     if (e.isComposing || e.defaultPrevented || e.key === 'Shift') return
-    const wasLeaving = leaving
-    leaving = e.key === 'Escape'
-    if (e.key === 'Escape' && !wasLeaving) say('Tab now leaves the editor')
+    if (e.key === 'Escape' && !leaving) {
+      leaving = true
+      say(LEAVING)
+      show()
+    }
     const mod = e.ctrlKey || e.metaKey
     const { value, selectionStart: a, selectionEnd: b } = area
-    if (e.key === 'Tab' && !mod && !e.altKey && !wasLeaving) {
+    if (e.key === 'Tab' && !mod && !e.altKey && !leaving) {
       if (e.shiftKey) mapLines(area, outdent)
       else if (value.slice(a, b).includes('\n')) mapLines(area, indent)
       else {

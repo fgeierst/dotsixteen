@@ -31,7 +31,7 @@ Why a key of its own: [d0033](decisions/d0033-replay.md). The steps were already
 
 The editors are read-only during a replay, also while it is paused. Otherwise one stray key would drop everything after that step.
 
-The code scrolls along, and a folded language opens when something changes in it. Scrolling by hand stops that until play is pressed again. The focus stays on the key, so no on-screen keyboard opens. With the result shown alone the line is hidden, but there is a key “Replay” beside “View source”, also for a dot from a link that brings one. It opens the code, because without that one would only see a page that jumps.
+The code scrolls along. Scrolling by hand stops that until play is pressed again. The focus stays on the key, so no on-screen keyboard opens. With the result shown alone the line is hidden, but there is a key “Replay” beside “View source”, also for a dot from a link that brings one. It opens the code, because without that one would only see a page that jumps.
 
 ### Speed
 

@@ -37,6 +37,7 @@ p { margin: 0; }
   scroll-padding: 2rem 0 1rem;
 }
 .editor ~ .editor { border-top: 1px solid var(--line); }
+.tip { float: right; }
 .language { position: sticky; top: 0; z-index: 1; padding: 0.5rem 1rem; background: var(--bg); color: var(--muted); font-size: 0.75rem; }
 
 /* Its own stacking, so that a page that loads stays behind the one that is shown. */

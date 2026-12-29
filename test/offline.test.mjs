@@ -61,7 +61,7 @@ describe('offline', { concurrency: 4 }, () => {
     await other.locator('#account').getByText('You are offline.').waitFor()
   }, { offline: true })
 
-  scenario('a new version shows at the next opening, and the old one keeps its files until then', async (page, context) => {
+  scenario('a downloaded update waits, then reloads offline with the last edit', async (page, context) => {
     await controlled(page)
     const old = await kept(page)
     const dir = mkdtempSync(join(tmpdir(), 'dotsixteen-'))
@@ -82,12 +82,23 @@ describe('offline', { concurrency: 4 }, () => {
       site.deploy(dir)
       await tab.reload()
       assert.equal(await isNew(tab), false, 'from the cache, at once')
-      await until(() => tab.evaluate(async () => (await (await caches.match('/')).text()).includes('<noscript>Newer')), 'the new version')
+      await openDots(tab)
+      const update = dots(tab).getByRole('button', { name: 'Update', exact: true })
+      await update.waitFor()
+      assert.equal(await isNew(tab), false, 'the downloaded update has not taken over')
+      await tab.keyboard.press('Escape')
+      await editor(tab, 'HTML').fill('<p>Kept through the update</p>')
+      await openDots(tab)
       assert.ok((await kept(tab)).includes(`/assets/${palette}`), 'this page may still need it')
       assert.equal(await tab.evaluate((f) => fetch(`/assets/${f}`).then((r) => r.status), palette), 200, 'although the server has it no more')
 
+      await context.setOffline(true)
+      await Promise.all([tab.waitForEvent('framenavigated', (frame) => frame === tab.mainFrame()), update.click()])
+      await result(tab).getByText('Kept through the update').waitFor()
+      assert.equal(await isNew(tab), true)
+      await openDots(tab)
+      assert.equal(await update.isVisible(), false)
       await tab.close()
-      site.close()
       const next = await context.newPage()
       await next.goto(site.url)
       assert.equal(await isNew(next), true)
@@ -98,6 +109,45 @@ describe('offline', { concurrency: 4 }, () => {
       site.close()
       rmSync(dir, { recursive: true })
     }
+  }, { offline: true })
+
+  scenario('a 404 that the browser has kept does not keep the app from being installed', async (page, context) => {
+    const dir = mkdtempSync(join(tmpdir(), 'dotsixteen-'))
+    cpSync('dist', dir, { recursive: true })
+    const types = readdirSync(join(dir, 'assets')).find((f) => f.startsWith('types-'))
+    rmSync(join(dir, 'assets', types))
+    const site = await serve(dir)
+    try {
+      const tab = await context.newPage()
+      await tab.goto(`${site.url}/icon.svg`) // On the site, but without the app.
+      const ask = () => tab.evaluate((f) => fetch(`/assets/${f}`).then((r) => r.status), types)
+      assert.equal(await ask(), 404)
+      site.deploy('dist')
+      assert.equal(await ask(), 404, 'the browser has kept it')
+      await tab.goto(site.url)
+      await controlled(tab)
+      assert.ok((await kept(tab)).includes(`/assets/${types}`))
+      assert.equal(await ask(), 200)
+    } finally {
+      site.close()
+      rmSync(dir, { recursive: true })
+    }
+  }, { offline: true })
+
+  scenario('can be installed', async (page, context) => {
+    const cdp = await context.newCDPSession(page)
+    const { url, errors, data } = await cdp.send('Page.getAppManifest')
+    assert.equal(new URL(url).pathname, '/manifest.webmanifest')
+    assert.deepEqual(errors, [])
+    assert.deepEqual((await cdp.send('Page.getInstallabilityErrors')).installabilityErrors, [])
+    const sizes = await page.evaluate((icons) => Promise.all(icons.map(async ({ src }) => {
+      const image = new Image()
+      image.src = src
+      await image.decode()
+      return image.naturalWidth === image.naturalHeight && image.naturalWidth
+    })), JSON.parse(data).icons)
+    assert.ok(sizes[0])
+    assert.equal(sizes[1], 512)
   }, { offline: true })
 
   scenario('only answers for the app', async (page) => {

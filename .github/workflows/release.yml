@@ -1,0 +1,133 @@
+name: Cut release
+run-name: Release v${{ inputs.version }} from ${{ inputs.commit }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full SHA of the release commit reviewed on the Disco preview
+        required: true
+        type: string
+      version:
+        description: Package version without the v prefix (e.g. 0.46.0)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_COMMIT: ${{ inputs.commit }}
+      RELEASE_VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+          cache: npm
+      - name: Verify the release commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$RELEASE_COMMIT" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          git merge-base --is-ancestor "$RELEASE_COMMIT" refs/remotes/origin/main
+
+          tag="v$RELEASE_VERSION"
+          if git show-ref --verify --quiet "refs/tags/$tag"; then
+            test "$(git rev-parse "refs/tags/$tag^{commit}")" = "$RELEASE_COMMIT"
+          fi
+          if release=$(gh release view "$tag" --json isDraft,isPrerelease); then
+            jq -e '(.isDraft or .isPrerelease) | not' <<< "$release"
+            git show-ref --verify --quiet "refs/tags/$tag"
+          fi
+          latest=$(gh release list --limit 100 --exclude-drafts --exclude-pre-releases --json tagName --jq '.[].tagName' | sort -V | tail -n1)
+          if [[ -n "$latest" ]]; then
+            test "$(printf '%s\n' "$latest" "$tag" | sort -V | tail -n1)" = "$tag"
+          fi
+
+          git checkout --detach "$RELEASE_COMMIT"
+          test "$(node -p 'require("./package.json").version')" = "$RELEASE_VERSION"
+          grep -F -m1 -- "- **$RELEASE_VERSION** " CHANGELOG.md
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run check
+      - run: npm test
+        env:
+          VITE_SITE: https://dotsixteen.de
+          VITE_HOSTING: ''
+          VITE_BUILD_COMMIT: ${{ inputs.commit }}
+      - name: Verify build metadata
+        run: |
+          jq -e --arg version "$RELEASE_VERSION" --arg commit "$RELEASE_COMMIT" \
+            '.version == $version and .commit == $commit' dist/build-info.json
+          jq -e '.client_id == "https://dotsixteen.de/client-metadata.json" and .redirect_uris == ["https://dotsixteen.de/"]' \
+            dist/client-metadata.json
+      - uses: actions/upload-artifact@v6
+        with:
+          name: production-build
+          path: |
+            dist/
+            wrangler.jsonc
+          retention-days: 7
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    environment:
+      name: production
+      url: https://dotsixteen.de
+    env:
+      RELEASE_COMMIT: ${{ inputs.commit }}
+      RELEASE_VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - uses: actions/download-artifact@v7
+        with:
+          name: production-build
+      - name: Deploy the tested build to Cloudflare
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          test -n "$CLOUDFLARE_API_TOKEN"
+          npx --yes wrangler@4.177.0 deploy --keep-vars --message "v$RELEASE_VERSION ($RELEASE_COMMIT)"
+      - name: Verify the live build and OAuth metadata
+        run: |
+          for attempt in {1..12}; do
+            if curl -fsS --max-time 10 "https://dotsixteen.de/build-info.json?commit=$RELEASE_COMMIT&attempt=$attempt" |
+              jq -e --arg version "$RELEASE_VERSION" --arg commit "$RELEASE_COMMIT" '.version == $version and .commit == $commit'; then
+              curl -fsS --max-time 10 'https://dotsixteen.de/client-metadata.json' |
+                jq -e '.client_id == "https://dotsixteen.de/client-metadata.json" and .redirect_uris == ["https://dotsixteen.de/"]'
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
+      - name: Publish the GitHub release for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$RELEASE_VERSION"
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$RELEASE_COMMIT" --title "$tag" --generate-notes
+          fi

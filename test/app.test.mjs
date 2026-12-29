@@ -3,8 +3,7 @@ import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { describe } from 'node:test'
-import jsQR from 'jsqr'
-import { accessible, catchCopies, closed, completing, createScenarios, dots, editor, keyboard, leaveClipboard, makeDot, newDot, openDots, press, remove, tapDivider, reopened, result, run, said, saved, search, settled, spoken, time, tile, write } from './harness.mjs'
+import { accessible, catchCopies, closed, completing, createScenarios, dots, editor, endOfText, keyboard, leaveClipboard, makeDot, newDot, openDots, press, remove, tapDivider, reopened, result, run, said, saved, search, settled, spoken, time, tile, write } from './harness.mjs'
 
 describe('app', { concurrency: 6 }, () => {
   const { scenario, srv, stranger: newStranger } = createScenarios()
@@ -28,6 +27,20 @@ describe('app', { concurrency: 6 }, () => {
     // The other form of the parameter works too.
     await page.goto(page.url().replace('/#', '/?'))
     await result(page).getByText('Grüße 👋 </script> ok').waitFor()
+  })
+
+  scenario('an unfinished closing tag does not show preview code when JS is empty', async (page) => {
+    const html = editor(page, 'HTML')
+    const body = result(page).locator('body')
+    await page.evaluate(() => performance.clearMarks('preview-painted'))
+    await html.fill('<h1>Hello World</')
+    await page.waitForFunction(() => performance.getEntriesByName('preview-painted').length)
+    assert.equal(await body.innerText(), 'Hello World')
+
+    await page.evaluate(() => performance.clearMarks('patch-painted'))
+    await html.fill('<h1>Hello World</h1>')
+    await page.waitForFunction(() => performance.getEntriesByName('patch-painted').length)
+    assert.equal(await body.innerText(), 'Hello World')
   })
 
   scenario('a CSS edit restyles in place and keeps the state of the dot', async (page) => {
@@ -232,6 +245,8 @@ describe('app', { concurrency: 6 }, () => {
   })
 
   scenario('an error waits for a pause in typing', async (page) => {
+    // What shows errors loads a second after the start. Before that, it knows of no typing.
+    await page.locator('.keys').waitFor({ state: 'attached' })
     const js = await write(page, 'JS', '|', '')
     await page.evaluate(() => {
       window.typedAt = 0
@@ -276,8 +291,6 @@ describe('app', { concurrency: 6 }, () => {
     await js.fill(`${'// x\n'.repeat(90)}const c = document.createElement('canvas').getContext('2d')\nc.fillRect(1, 2, 3)${'\n// y'.repeat(60)}`)
     await fault(page).waitFor()
     await page.locator('.code-sheet').evaluate((e) => (e.scrollTop = 0))
-    // Also where another language is shown alone.
-    await press(page, 'CSS')
     await fault(page).click()
     await settled(page)
     const all = page.locator('.error-text')
@@ -288,6 +301,24 @@ describe('app', { concurrency: 6 }, () => {
     const [mark, text] = [await marked(page).boundingBox(), await all.boundingBox()]
     assert.ok(mark.y > 48 && mark.y + mark.height < 720, 'in view')
     assert.ok(text.y >= mark.y + mark.height - 6 && text.y < mark.y + 60, 'below the line')
+    await page.keyboard.press('Escape')
+    await all.waitFor({ state: 'hidden' })
+  })
+
+  scenario('a click on the number of a line shows its error there, and leaves the cursor', async (page) => {
+    const js = editor(page, 'JS')
+    await js.fill('const a = document.querySelector(".a")\n\na.textContent = 1\n\n\n')
+    await fault(page).waitFor()
+    const cursor = () => js.evaluate((a) => [document.activeElement === a, a.selectionStart])
+    const before = await cursor()
+    await marked(page).click()
+    const all = page.locator('.error-text')
+    await all.waitFor()
+    assert.equal(await all.textContent(), "TypeError: Cannot set properties of null (setting 'textContent')")
+    assert.deepEqual(await cursor(), before)
+    const [mark, text] = [await marked(page).boundingBox(), await all.boundingBox()]
+    assert.ok(text.y >= mark.y + mark.height - 6 && text.y < mark.y + 60 && text.x - mark.x < 100, 'at the number')
+    assert.ok(text.width <= 384, 'as wide as a magnifier shows')
     await page.keyboard.press('Escape')
     await all.waitFor({ state: 'hidden' })
   })
@@ -316,7 +347,7 @@ describe('app', { concurrency: 6 }, () => {
     })
     const lines = page.locator('#js .code-lines > div')
     assert.ok(await lines.count() < 80)
-    await js.press('ControlOrMeta+End')
+    await js.press(endOfText)
     await lines.getByText('line5000').waitFor()
     const [text, caret] = await js.evaluate((a) => {
       const sheet = document.querySelector('.code-sheet').getBoundingClientRect()
@@ -327,11 +358,11 @@ describe('app', { concurrency: 6 }, () => {
     assert.equal(caret, 0, 'the painted lines sit exactly on the textarea')
   })
 
-  scenario('skip links lead to the editors and the result', async (page) => {
+  scenario('skip links lead to the editor and the result', async (page) => {
     await editor(page, 'HTML').fill('<p>x</p>')
     await saved(page)
     const url = page.url()
-    for (const [i, name] of ['HTML', 'CSS', 'JS', 'README.md', 'Result'].entries()) {
+    for (const [i, [name, place]] of [['editor', 'HTML code'], ['result', 'Result']].entries()) {
       await forget(page) // Then it opens on its result, without the editors.
       assert.equal(await editor(page, 'HTML').count(), 0)
       await result(page).getByText('x').waitFor()
@@ -340,9 +371,16 @@ describe('app', { concurrency: 6 }, () => {
       assert.ok(await link.evaluate((e) => e === document.activeElement && e.checkVisibility()))
       await page.keyboard.press('Enter')
       await settled(page)
-      assert.equal(await page.evaluate(() => document.activeElement.ariaLabel ?? document.activeElement.title), name === 'Result' ? name : `${name} code`)
+      assert.equal(await page.evaluate(() => document.activeElement.ariaLabel ?? document.activeElement.title), place)
     }
     assert.equal(page.url(), url, 'the dot stays in the address')
+    // Beside the editors, the result gets the focus and they stay.
+    await tapDivider(page)
+    await page.getByRole('button', { name: 'Skip to result' }).focus()
+    await page.keyboard.press('Enter')
+    await settled(page)
+    assert.equal(await page.evaluate(() => document.activeElement.ariaLabel ?? document.activeElement.title), 'Result')
+    assert.ok(await editor(page, 'HTML').isVisible())
   })
 
   scenario('works by keyboard alone', async (page) => {
@@ -354,14 +392,21 @@ describe('app', { concurrency: 6 }, () => {
     await js.fill('')
     await page.keyboard.press('Tab')
     assert.equal(await js.inputValue(), '  ', 'Tab indents')
-    assert.match(await editor(page, 'JS').evaluate((e) => document.getElementById(e.getAttribute('aria-describedby')).textContent), /Escape, then Tab/, 'the way out is read out')
+    assert.match(await editor(page, 'JS').evaluate((e) => e.ariaDescribedByElements.map((hint) => hint.textContent).join(' ')), /Escape, then Tab/, 'the way out is read out')
     await page.keyboard.press('Escape')
-    await page.keyboard.press('Shift+Tab')
-    assert.equal(await focused(), 'JS', 'its heading')
     await page.keyboard.press('Shift+Tab')
     assert.equal(await focused(), 'CSS code')
     await page.keyboard.press('Tab')
-    assert.equal(await focused(), 'CSS code', 'Escape lasts for one move only')
+    assert.equal(await focused(), 'JS code', 'Tab goes on')
+    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('Shift+Tab')
+    assert.equal(await focused(), 'CSS code', 'and back, until something is typed')
+    await page.keyboard.type('p')
+    await page.keyboard.press('Tab')
+    assert.equal(await focused(), 'CSS code')
+    await editor(page, 'JS').click()
+    await page.keyboard.press('Tab')
+    assert.equal(await focused(), 'JS code', 'after a click it indents at once')
     await editor(page, 'README.md').press('Escape')
     await page.keyboard.press('Tab')
     assert.equal(await focused(), 'Resize code and result')
@@ -472,19 +517,25 @@ describe('app', { concurrency: 6 }, () => {
     assert.ok((await dots(page).boundingBox()).y === 0)
   }, { viewport })
 
-  scenario('showing all languages again does not cut off the first one', async (page) => {
+  scenario('opening at the last editor does not cut off the first one', async (page) => {
     await editor(page, 'HTML').fill('1\n2\n3\n4\n5')
     const sheet = page.locator('.code-sheet')
+    // The focus comes once the link is unpacked, which may be after the page has loaded.
+    const focused = (name) => page.waitForFunction((label) => document.activeElement.ariaLabel === label, `${name} code`)
     assert.ok(await sheet.evaluate((e) => e.scrollHeight > e.clientHeight), 'it can scroll a little')
     for (const name of ['HTML', 'CSS', 'JS', 'README.md']) {
-      await press(page, name)
-      await press(page, name)
+      await editor(page, name).fill(`${name === 'HTML' ? '1\n2\n3\n4\n5' : ''} `)
+      await saved(page)
+      await page.reload()
+      await focused(name)
       assert.equal(await sheet.evaluate((e) => e.scrollTop), 0, name)
     }
     // Out of view, it is still scrolled to.
     await editor(page, 'HTML').fill('line\n'.repeat(60))
-    await press(page, 'CSS')
-    await press(page, 'CSS')
+    await editor(page, 'CSS').fill('p {}')
+    await saved(page)
+    await page.reload()
+    await focused('CSS')
     const [top, heading] = await sheet.evaluate((e) => [e.getBoundingClientRect().top, document.querySelector('#css h2').getBoundingClientRect().top])
     assert.ok(heading >= top && heading < 720, 'in view')
   }, { viewport: { width: 1440, height: 900 } })
@@ -539,7 +590,7 @@ describe('app', { concurrency: 6 }, () => {
     // Out of the result, the code comes along, and a short pull is enough. A tap that slips is none.
     await tapDivider(page)
     const key = await divider.boundingBox()
-    assert.ok(wide ? key.x < 20 : key.x + key.width > viewport.width - 20, 'the key is in its corner')
+    assert.ok(key.x < 20, 'the key is in its corner')
     const slip = 6
     await page.mouse.move(key.x + key.width / 2, key.y + key.height / 2)
     await page.mouse.down()
@@ -556,63 +607,6 @@ describe('app', { concurrency: 6 }, () => {
     const now = Number(await divider.getAttribute('aria-valuenow'))
     assert.ok(now >= 20 && now <= 75, 'there is room for both')
   }, { viewport })
-
-  const pressed = (page) => page.locator('.code-sheet [aria-pressed=true]').evaluateAll((all) => all.map((b) => b.textContent))
-  const languages = async (page) => {
-    await settled(page) // One that folds away shows for a moment longer.
-    return (await page.locator('.code-sheet textarea:visible').evaluateAll((all) => all.map((a) => a.closest('section').id))).join()
-  }
-
-  for (const [device, viewport] of [['a desktop', { width: 1280, height: 800 }], ['a phone', { width: 390, height: 844 }]]) scenario(`shows one language or all, on ${device}`, async (page) => {
-    const lines = Array.from({ length: 60 }, (_, i) => `/* ${i} */`).join('\n')
-    for (const name of ['HTML', 'CSS', 'JS']) {
-      await editor(page, name).fill(lines)
-      await editor(page, name).evaluate((a) => a.setSelectionRange(0, 0)) // It opens where the caret is.
-    }
-    const top = async (name) => (await box(page, name)).y - (await page.locator('.code-sheet').boundingBox()).y
-    const at = async () => [await languages(page), (await pressed(page)).join()]
-    assert.deepEqual(await at(), ['html,css,js,md', ''], 'all, to begin with')
-    await press(page, 'CSS')
-    assert.deepEqual(await at(), ['css', 'CSS'])
-    assert.ok(Math.abs(await top('CSS') - 48) < 2, 'right below the heading of the one before it')
-    assert.ok((await box(page, 'JS')).height < 60, 'the others are only headings')
-    assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'CSS code', 'typing can go on')
-    await press(page, 'JS')
-    assert.deepEqual(await at(), ['js', 'JS'], 'another one takes its place')
-    assert.ok(Math.abs(await top('JS') - 104) < 2)
-    await press(page, 'JS')
-    assert.deepEqual(await at(), ['html,css,js,md', ''], 'all again')
-    await press(page, 'HTML')
-    await tapDivider(page)
-    assert.equal(await languages(page), '')
-    await tapDivider(page)
-    assert.deepEqual(await at(), ['html', 'HTML'], 'it gives back what was there')
-  }, { viewport })
-
-  scenario('only the name in a heading folds, not the rest of its row', async (page) => {
-    const row = await page.locator('#css h2').boundingBox()
-    const name = await page.locator('#css-label').boundingBox()
-    for (const x of [row.x + row.width / 2, row.x + row.width - 20, name.x - 6]) {
-      await page.mouse.click(x, row.y + row.height / 2)
-      assert.equal(await languages(page), 'html,css,js,md', `at ${x}`)
-    }
-    await page.mouse.click(name.x + name.width / 2, row.y + row.height / 2)
-    assert.equal(await languages(page), 'css')
-  })
-
-  scenario('a language that is not shown comes back when it is needed', async (page) => {
-    await editor(page, 'JS').fill('let a')
-    await editor(page, 'HTML').fill('<p>1</p>')
-    await press(page, 'HTML')
-    await page.keyboard.press('Control+z')
-    assert.equal(await languages(page), 'html')
-    await page.keyboard.press('Control+z')
-    assert.equal(await languages(page), 'js', 'undo shows what it changes')
-    assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'JS code')
-    await run(page, 'go to css')
-    assert.equal(await languages(page), 'html,css,js,md')
-    assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'CSS code')
-  })
 
   scenario('the result reaches the edges', async (page) => {
     const { x, y, width } = await box(page, 'Result')
@@ -879,7 +873,7 @@ describe('app', { concurrency: 6 }, () => {
       await editor(page, 'HTML').click()
       await over(page)
       assert.deepEqual([await code(page), await at(page)], [end, steps])
-      await page.keyboard.press('Control+End')
+      await page.keyboard.press(endOfText)
       await page.keyboard.type('!')
       assert.equal((await code(page))[0], `${end[0]}!`)
       await saved(page)
@@ -902,6 +896,7 @@ describe('app', { concurrency: 6 }, () => {
       await over(page)
       assert.deepEqual([await code(page), await at(page)], [end, '7 of 7 steps'])
       await saved(page)
+      await page.locator('.readout').waitFor({ state: 'hidden' })
     })
 
     /** The knob from now on: when, and its angle. */
@@ -1133,7 +1128,7 @@ describe('app', { concurrency: 6 }, () => {
       assert.ok(seen.includes('<p>last</p>') && !seen.some((text) => /first|second/.test(text)), String(seen))
       await other.reload()
       await other.waitForFunction(() => document.querySelector('.knob').ariaValueText === '1 of 1 steps')
-      await other.keyboard.press('Control+z')
+      await other.keyboard.press('ControlOrMeta+z')
       assert.equal(await editor(other, 'HTML').inputValue(), '<p>last</p>')
     }))
 
@@ -1210,15 +1205,11 @@ describe('app', { concurrency: 6 }, () => {
       assert.equal(await isOn(), false)
       await page.getByRole('button', { name: 'Copy link' }).click()
       await page.getByText('Whoever has the link can then watch your 1 step.').waitFor()
-      const code = () => page.getByRole('img', { name: 'QR code' }).innerHTML()
-      const before = await code()
       await box.check()
       await copied(true)
-      await page.waitForFunction((before) => document.querySelector('.qr').innerHTML !== before, before)
       await accessible(page, 'the switch')
       await box.uncheck()
       await copied(false)
-      await page.waitForFunction((before) => document.querySelector('.qr').innerHTML === before, before)
       await box.check()
       await copied(true)
       await page.keyboard.press('Escape')
@@ -1245,7 +1236,7 @@ describe('app', { concurrency: 6 }, () => {
       assert.equal(await isOn(), true)
     })
 
-    scenario('a link that is only too long for a code because of the replay says so', async (page) => {
+    scenario('a link that is only long because of the replay says so', async (page) => {
       await makeDot(page, 'Oak', '<p>1</p>')
       // Hard to pack, and gone again.
       await editor(page, 'HTML').fill(randomBytes(2000).toString('base64'))
@@ -1253,12 +1244,13 @@ describe('app', { concurrency: 6 }, () => {
       await playable(page)
       await catchCopies(page)
       await page.getByRole('button', { name: 'Copy link' }).click()
-      await page.locator('.qr').waitFor()
+      const note = page.getByText('Some chats may not take a link this long. Log in for a short one.')
+      await page.getByRole('switch').waitFor()
+      assert.equal(await note.count(), 0)
       await page.getByRole('switch').check()
-      await page.getByText('too long for a QR code with the replay').waitFor()
-      assert.equal(await page.locator('.qr').count(), 0)
+      await note.waitFor()
       await page.getByRole('switch').uncheck()
-      await page.locator('.qr').waitFor()
+      await note.waitFor({ state: 'detached' })
     })
 
     scenario('damaged steps do no harm to the dot', (page) => received(page, async (other, link) => {
@@ -1273,6 +1265,26 @@ describe('app', { concurrency: 6 }, () => {
   })
 
   /** Where a text is painted in an editor. */
+  scenario('the display shows what undo did, longer than the save, until the next edit or for a while', async (page) => {
+    const js = editor(page, 'JS')
+    const status = page.locator('.status')
+    await js.fill('//one')
+    await page.keyboard.type(' two')
+    const { height } = await page.locator('.bar').boundingBox()
+    await page.keyboard.press('ControlOrMeta+z')
+    await status.getByText('Undone in JS: two removed', { exact: true }).waitFor()
+    await saved(page)
+    await page.waitForTimeout(400)
+    assert.equal(await status.textContent(), 'Undone in JS: two removed')
+    assert.equal((await page.locator('.bar').boundingBox()).height, height, 'moves nothing')
+    await accessible(page)
+    await page.keyboard.type('x')
+    await status.waitFor({ state: 'hidden' })
+    await page.keyboard.press('ControlOrMeta+z')
+    await status.waitFor()
+    await status.waitFor({ state: 'hidden', timeout: 10_000 })
+  })
+
   const painted = (page, id, text) => page.locator(`#${id} .code-lines .number`, { hasText: text }).first().boundingBox()
 
   scenario('a number that is clicked goes on a knob, and a turn is one step to undo', async (page) => {
@@ -1419,10 +1431,24 @@ describe('app', { concurrency: 6 }, () => {
     assert.deepEqual(await press('ArrowUp'), ['README.md', 0], 'and back')
     await put('JS', 8)
     assert.deepEqual(await press('Shift+ArrowDown'), ['JS', 8], 'a selection stays in its language')
-    await page.getByRole('button', { name: 'JS', exact: true }).click()
+  })
+
+  scenario('a knob is close to its number in a long line too, and stays there while it turns', async (page) => {
+    const css = editor(page, 'CSS')
+    await css.fill('\np { box-shadow: 9px 0 0 #ccc, 0 0 1px #ccc }')
+    await time(page).and(page.locator('[aria-valuetext]')).waitFor()
+    const { x, y, width, height } = await painted(page, 'css', '9px')
+    await page.mouse.click(x + 4, y + height / 2)
     await settled(page)
-    await put('JS', 8)
-    assert.equal((await press('ArrowDown'))[0], 'JS', 'not into one that is folded away')
+    const knob = page.locator('.patch .knob')
+    const from = await knob.boundingBox()
+    assert.ok(from.x > x + width && from.x + from.width < x + 200, JSON.stringify([x, from]))
+    await page.mouse.move(from.x + 20, from.y + 20)
+    await page.mouse.down()
+    await page.mouse.move(from.x + 20, from.y - 80, { steps: 5 })
+    await page.mouse.up()
+    assert.match(await css.inputValue(), /shadow: 29px 0/)
+    assert.equal((await knob.boundingBox()).x, from.x)
   })
 
   scenario('a knob in the first row is not cut off by the heading', async (page) => {
@@ -1632,6 +1658,62 @@ describe('app', { concurrency: 6 }, () => {
     assert.equal(await page.getByRole('group', { name: 'Typing help' }).count(), 0)
   }, { viewport: { width: 390, height: 844 } })
 
+  scenario('the app stays on screen when Safari slides the page up for its keyboard', async (page) => {
+    await editor(page, 'HTML').focus()
+    await keyboard(page, 340)
+    // What Safari 27.3 then reports, by WebKit 332686. No browser here does it by itself.
+    const slide = (pageTop) => page.evaluate((pageTop) => {
+      Object.defineProperty(window.visualViewport, 'pageTop', { value: pageTop, configurable: true })
+      window.visualViewport.dispatchEvent(new Event('scroll'))
+      return [document.querySelector('#app').getBoundingClientRect().top + scrollY, document.querySelector('.bar').getBoundingClientRect().bottom + scrollY - innerHeight]
+    }, pageTop)
+    assert.deepEqual(await slide(98), [98, 98])
+    assert.deepEqual(await slide(0), [0, 0])
+    await slide(98)
+    await keyboard(page, 0)
+    await page.waitForFunction(() => !document.querySelector('#app').style.top)
+  })
+
+  scenario('the fields that Safari’s arrows land on hand the focus to the next editor', async (page) => {
+    await editor(page, 'HTML').focus()
+    await keyboard(page, 340)
+    const step = (name) => page.locator('.step').nth(name === 'Previous' ? 0 : 1)
+    const at = () => page.evaluate(() => document.activeElement.closest('section').id)
+    assert.equal(await step('Previous').isVisible(), false, 'nothing is before the first')
+    // Safari passes by what something else is in front of.
+    const isOnTop = (name) => step(name).evaluate((el) => {
+      const { x, y, width, height } = el.getBoundingClientRect()
+      return document.elementFromPoint(x + width / 2, y + height / 2) === el
+    })
+    assert.ok(await isOnTop('Next'))
+    assert.equal(await step('Next').getAttribute('aria-hidden'), 'true')
+    await step('Next').evaluate((el) => el.focus())
+    assert.equal(await at(), 'css')
+    assert.ok(await isOnTop('Previous'))
+    await step('Next').evaluate((el) => el.focus())
+    await step('Next').evaluate((el) => el.focus())
+    assert.equal(await at(), 'md')
+    assert.equal(await step('Next').isVisible(), false, 'nothing is after the last')
+    await step('Previous').evaluate((el) => el.focus())
+    assert.equal(await at(), 'js')
+    await keyboard(page, 0)
+    assert.equal(await step('Next').isVisible(), false)
+  })
+
+  for (const [width, symbols] of [[320, 4], [360, 5], [390, 6], [430, 6]]) scenario(`at ${width} pixels each key above the keyboard is as large as those of an iPhone`, async (page) => {
+    for (const language of ['HTML', 'CSS', 'JS', 'README.md']) {
+      await editor(page, language).focus()
+      await page.locator(`.keys[data-for="${language === 'README.md' ? 'md' : language.toLowerCase()}"]`).waitFor()
+      const keys = await page.locator('.keys .key:visible').evaluateAll((all) => all.map((e) => {
+        const { width, height, right } = e.getBoundingClientRect()
+        return { name: e.ariaLabel, width, height, right }
+      }))
+      assert.equal(keys.length, symbols + 2, `${language}: with Tab, and the one that hides the keyboard`)
+      assert.ok(keys[0].name === 'Tab' && keys[0].width > keys[1].width + 8, 'Tab is wider')
+      for (const key of keys) assert.ok(key.name !== 'undefined' && key.width >= 32 && key.height >= 42 && key.right <= width, `${language}: ${JSON.stringify(key)}`)
+    }
+  }, { viewport: { width, height: 500 }, hasTouch: true, isMobile: true })
+
   /** The dots in the list, without the commands. */
   const titles = async (page) => dots(page).locator('.dots .tile .text').allInnerTexts()
   const fork = async (page, title) => {
@@ -1747,7 +1829,7 @@ describe('app', { concurrency: 6 }, () => {
   for (const [device, width, height] of [['a phone', 390, 844], ['a tablet', 820, 1180], ['a tablet on its side', 1180, 820]]) scenario(`on ${device} the dots cover the code, with the search on top`, async (page) => {
     await page.getByRole('button', { name: 'dotsixteen, dots' }).tap()
     await dots(page).waitFor()
-    await settled(page) // The rows drop in.
+    await settled(page)
     let { sheet, line } = await places(page)
     if (width < height) assert.deepEqual(sheet, { x: 0, y: 0, width, height: height - 64 }, 'the bar stays')
     else assert.ok(sheet.y === 64 && sheet.height === height - 64 && sheet.x === 0)
@@ -1796,12 +1878,16 @@ describe('app', { concurrency: 6 }, () => {
     await closed(page)
   }, { viewport: { width, height }, hasTouch: true, isMobile: true })
 
-  scenario('without the logo in sight, the cross is beside the search', async (page) => {
+  scenario('without the logo in sight, the cross is above the search, at the right', async (page) => {
     const beside = async () => {
       await search(page)
       const { sheet } = await places(page)
       const cross = await page.getByRole('button', { name: 'Close dots' }).boundingBox()
-      assert.ok(cross.y >= sheet.y && cross.y + cross.height <= sheet.y + sheet.height)
+      const label = await dots(page).locator('search label').boundingBox()
+      const field = await dots(page).locator('.field').boundingBox()
+      assert.ok(cross.y >= sheet.y && cross.y + cross.height <= field.y)
+      assert.ok(Math.abs(cross.y + cross.height / 2 - label.y - label.height / 2) < 1, 'in the line of the label')
+      assert.ok(Math.abs(cross.x + cross.width - field.x - field.width) <= 4, 'at the right')
       await page.getByRole('button', { name: 'Close dots' }).click()
       await closed(page)
     }
@@ -2009,7 +2095,7 @@ describe('app', { concurrency: 6 }, () => {
     assert.equal((await found(page))[0], 'New dot')
     await accessible(page)
     await page.keyboard.press('ArrowUp')
-    assert.equal(await selected(page), 'dotsixteen on GitHub', 'wraps around')
+    assert.equal(await selected(page), 'Log in with AT Protocol', 'wraps around')
     await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.type('fork')
     assert.deepEqual(await found(page), ['Fork', 'Fern fork'], 'the better match first')
@@ -2028,7 +2114,7 @@ describe('app', { concurrency: 6 }, () => {
     assert.equal(await editor(page, 'CSS').inputValue(), '')
 
     await search(page, 'ott bra')
-    const [other] = await Promise.all([context.waitForEvent('page'), page.keyboard.press('Control+Enter')])
+    const [other] = await Promise.all([context.waitForEvent('page'), page.keyboard.press('ControlOrMeta+Enter')])
     await reopened(other, 'Brave <b>otter</b>')
     await editor(page, 'HTML').fill('<p>2b</p>') // Not saved yet when leaving.
     await search(page, 'otter')
@@ -2094,7 +2180,8 @@ describe('app', { concurrency: 6 }, () => {
     await leave()
     await later(91_000)
     await search(page)
-    assert.deepEqual([await query(), await selected(page)], ['', undefined])
+    // Empty again, with the first row chosen.
+    assert.deepEqual([await query(), await selected(page)], ['', 'New dot'])
     // The logo leads to the pictures, whatever was searched for.
     await page.keyboard.type('pine')
     await page.keyboard.press('Escape')
@@ -2110,7 +2197,7 @@ describe('app', { concurrency: 6 }, () => {
     await page.reload()
     const html = editor(page, 'HTML')
     await html.focus()
-    await page.keyboard.press('Control+k')
+    await page.keyboard.press('ControlOrMeta+k')
     await page.keyboard.type('>fork')
     await dots(page).waitFor()
     assert.equal(await field(page).inputValue(), '>fork')
@@ -2123,7 +2210,7 @@ describe('app', { concurrency: 6 }, () => {
     await leaveClipboard(page)
     await search(page, '>do')
     assert.ok(!(await found(page)).some((n) => /^(Undo|Redo)$/.test(n)), 'nothing to undo yet')
-    await page.keyboard.press('Control+k')
+    await page.keyboard.press('ControlOrMeta+k')
     await closed(page)
     await makeDot(page, 'Tree', '<p>1</p>')
     await run(page, 'undo')
@@ -2132,14 +2219,11 @@ describe('app', { concurrency: 6 }, () => {
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>1</p>')
     await run(page, 'tidy')
     await said(page, 'Already formatted')
-    await run(page, 'go to result')
-    assert.equal(await focused(), 'Result')
+    await editor(page, 'CSS').focus()
+    await run(page, 'hide source')
+    assert.equal(await focused(), 'View source')
     assert.equal(await editor(page, 'CSS').count(), 0)
-    // Keys do not reach the app from inside the result, a page of its own.
-    await page.getByRole('separator').focus()
-    await search(page, 'go to css')
-    await page.keyboard.press('Enter')
-    await settled(page)
+    await run(page, 'view source')
     assert.equal(await focused(), 'CSS code', 'brings the code back')
     await openDots(page)
     await field(page).fill('dark')
@@ -2219,10 +2303,15 @@ describe('app', { concurrency: 6 }, () => {
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>one</p>')
   })
 
-  scenario('the dots show the version of the app', async (page) => {
+  scenario('the dots show the build and link to the changelog', async (page) => {
     const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
     await openDots(page)
-    assert.equal(await dots(page).locator('.version').textContent(), `v${version.split('.').slice(0, 2).join('.')}`)
+    const previewCommit = process.env.VITE_SITE === 'https://main.dotsixteen.de' && process.env.VITE_BUILD_COMMIT
+    const build = previewCommit ? previewCommit.slice(0, 7) : `v${version.replace(/\.0$/, '')}`
+    await dots(page).getByText(build, { exact: true }).waitFor()
+    assert.equal(await dots(page).locator('.version').textContent(), build)
+    assert.equal(await dots(page).getByRole('link', { name: 'Changelog' }).getAttribute('href'),
+      'https://github.com/fgeierst/dotsixteen/blob/main/CHANGELOG.md')
   })
 
   scenario('the theme follows the device, or is light or dark', async (page) => {
@@ -2247,7 +2336,7 @@ describe('app', { concurrency: 6 }, () => {
     await accessible(page)
     // By keyboard.
     await theme.focus()
-    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('d')
     await settled(page)
     assert.equal(await background(), DARK)
     await choose('Like my device')
@@ -2329,75 +2418,14 @@ describe('app', { concurrency: 6 }, () => {
     assert.deepEqual(await commands(), ['New dot', 'Copy link', 'Format code', 'Save as HTML'], 'common ones at first')
     await page.keyboard.press('Escape')
     await run(page, 'dark')
-    await run(page, 'go to css')
+    await run(page, 'rename')
     await openDots(page)
-    assert.deepEqual(await commands(), ['New dot', 'Go to CSS', 'Dark theme', 'Copy link'])
+    assert.deepEqual(await commands(), ['New dot', 'Rename this dot', 'Dark theme', 'Copy link'])
     await tile(page, 'Dark theme').click()
     await said(page, 'Theme: dark')
     await page.reload()
     await openDots(page)
-    assert.deepEqual(await commands(), ['New dot', 'Dark theme', 'Go to CSS', 'Copy link'])
-  })
-
-  scenario('the word at the cursor can be looked up on MDN', async (page, context) => {
-    await context.route('https://developer.mozilla.org/**', (route) => route.fulfill({ contentType: 'text/html', body: 'MDN' }))
-    // What follows the cursor is there a second after the start.
-    await page.waitForFunction(() => performance.getEntriesByType('resource').some((r) => r.name.includes('/palette-')))
-    const offered = async (name, code) => {
-      await editor(page, name).fill(code.replace('|', ''))
-      await editor(page, name).evaluate((e, at) => e.setSelectionRange(at, at), code.indexOf('|'))
-      await openDots(page)
-      const [title] = await dots(page).locator('.commands .tile .text', { hasText: 'MDN' }).allInnerTexts()
-      await page.keyboard.press('Escape')
-      await closed(page)
-      return title
-    }
-    assert.equal(await offered('JS', 'el.query|Selector("p")'), 'Look up “querySelector” on MDN')
-    assert.equal(await offered('JS', 'a-b|'), 'Look up “b” on MDN')
-    assert.equal(await offered('HTML', '<dialog| open>'), 'Look up “dialog” on MDN')
-    assert.equal(await offered('CSS', 'p { gap: 12|px }'), undefined)
-    assert.equal(await offered('CSS', 'p { }|'), undefined)
-    assert.equal(await offered('CSS', 'p { row-g|ap: 1px }'), 'Look up “row-gap” on MDN')
-
-    const opens = async (act) => {
-      const [tab] = await Promise.all([context.waitForEvent('page'), act()])
-      await tab.waitForURL('https://developer.mozilla.org/en-US/search?q=row-gap')
-      await tab.close()
-    }
-    await openDots(page)
-    await opens(() => tile(page, 'Look up').click())
-    await opens(async () => {
-      await search(page, 'mdn')
-      await page.keyboard.press('Enter')
-    })
-    await openDots(page)
-    assert.equal(await dots(page).locator('.commands .tile', { hasText: 'MDN' }).count(), 1, 'not among those used last')
-  })
-
-  scenario('a dot opens in CodePen as a new pen', async (page, context) => {
-    let sent
-    await context.route('https://codepen.io/**', (route) => {
-      sent = route.request()
-      return route.fulfill({ contentType: 'text/html', body: 'Pen' })
-    })
-    const pen = async () => {
-      const [tab] = await Promise.all([context.waitForEvent('page'), run(page, 'codepen')])
-      await tab.getByText('Pen').waitFor()
-      await tab.close()
-      assert.equal(sent.url(), 'https://codepen.io/pen/define')
-      assert.equal(sent.method(), 'POST')
-      return JSON.parse(new URLSearchParams(sent.postData()).get('data'))
-    }
-    const html = `<p title="a &amp; 'b'">Grüße 100% + 1</p>\n<p>2</p>`
-    await makeDot(page, 'Tree "9"', html)
-    await editor(page, 'CSS').fill('p { color: red }')
-    await editor(page, 'JS').fill('let a = "</script>"')
-    const { head, ...rest } = await pen()
-    assert.deepEqual(rest, { title: 'Tree "9"', description: '', html, css: 'p { color: red }', js: 'let a = "</script>"' })
-    assert.match(head, /viewport/)
-    await editor(page, 'JS').fill('await 1')
-    assert.equal((await pen()).js_module, true)
-    assert.equal(await editor(page, 'HTML').inputValue(), html, 'the dot stays open')
+    assert.deepEqual(await commands(), ['New dot', 'Dark theme', 'Rename this dot', 'Copy link'])
   })
 
   scenario('a fork counts up the last number in the title', async (page) => {
@@ -2704,13 +2732,13 @@ describe('app', { concurrency: 6 }, () => {
     const js = editor(page, 'JS')
     await js.fill('keep this\nline two\n')
     await completing(js)
-    await js.press('Control+End')
+    await js.press(endOfText)
     await js.pressSequentially('cons', { delay: 30 })
     await page.getByRole('listbox').waitFor()
-    await js.click({ position: { x: 94, y: 5 } })
+    await js.click({ position: { x: 200, y: 5 } }) // Past the end of the first line, regardless of font metrics.
     await page.getByRole('listbox').waitFor({ state: 'hidden' })
     await page.keyboard.press('Tab') // Must not replace what lies between the caret and the word.
-    assert.equal((await js.inputValue()).replace(/ +/g, ' '), 'keep this\nline two\ncons')
+    assert.equal(await js.inputValue(), 'keep this  \nline two\ncons')
   })
 
   scenario('an edit brings the dot back after a link in it was followed', async (page) => {
@@ -3006,57 +3034,18 @@ describe('app', { concurrency: 6 }, () => {
     await result(tab).getByText('1').waitFor()
   }, { viewport: { width: 320, height: 700 } })
 
-  /** What a scanner reads from the screen. */
-  const scan = async (page) => {
-    await settled(page)
-    const png = (await page.locator('.qr').screenshot()).toString('base64')
-    const { data, width, height } = await page.evaluate(async (png) => {
-      const image = await createImageBitmap(new Blob([Uint8Array.fromBase64(png)]))
-      const context = new OffscreenCanvas(image.width, image.height).getContext('2d')
-      context.drawImage(image, 0, 0)
-      const { data, width, height } = context.getImageData(0, 0, image.width, image.height)
-      return { data: [...data], width, height }
-    }, png)
-    return jsQR(new Uint8ClampedArray(data), width, height)?.data
-  }
-  /** Random, so that the link does not get shorter by packing. */
-  const fillBytes = async (page, bytes) => {
-    await editor(page, 'CSS').fill(await page.evaluate((n) => `/*${crypto.getRandomValues(new Uint8Array(n)).toBase64()}*/`, bytes))
-    await saved(page)
-  }
-
-  for (const [name, options] of Object.entries({
-    'a wide window': {},
-    'a small one, in the dark': { viewport: { width: 320, height: 700 }, deviceScaleFactor: 2, colorScheme: 'dark' },
-    'high contrast': { forcedColors: 'active', colorScheme: 'dark' },
-  })) scenario(`copying the link shows it as a QR code, in ${name}`, async (page) => {
-    await catchCopies(page)
-    await fillBytes(page, 20)
-    for (const bytes of [20, 1350]) {
-      await fillBytes(page, bytes)
-      await page.locator('.copy').click()
-      await page.getByRole('img', { name: 'QR code of the link' }).waitFor()
-      assert.equal(await scan(page), await page.evaluate(() => window.copied), `${bytes} bytes`)
-      await page.keyboard.press('Escape')
-    }
-    await fillBytes(page, 3000)
-    await page.locator('.copy').click()
-    await page.getByText('This link is too long for a QR code. Log in for a short one, which fits.').waitFor()
-    assert.equal(await page.locator('.qr').count(), 0)
-    await page.getByRole('button', { name: 'Log in, for short links' }).waitFor()
-  }, options)
-
-  scenario('the QR code is only there for the link', async (page) => {
-    await catchCopies(page)
-    await page.locator('.copy').press('Enter')
-    await page.locator('.qr').waitFor()
-    await page.getByRole('button', { name: 'Copy as Markdown' }).click()
-    await page.getByRole('heading', { name: 'Copied as Markdown' }).waitFor()
-    assert.equal(await page.locator('.qr').count(), 0)
-    await page.keyboard.press('Escape')
-    await page.locator('.copy').press('Enter')
-    await page.getByRole('heading', { name: 'Link copied' }).waitFor()
-    assert.equal(await page.locator('.qr').count(), 1)
+  scenario('the dots have their first row chosen, and the arrow keys move through them', async (page) => {
+    await page.keyboard.press('ControlOrMeta+k')
+    await page.locator('#dots[open] .tile').first().waitFor()
+    const chosen = () => page.locator('#dots [data-selected]').evaluateAll((all) => all.map((e) => [...document.querySelectorAll('#dots .tile')].indexOf(e)))
+    assert.deepEqual(await chosen(), [0])
+    await page.keyboard.press('ArrowDown')
+    assert.deepEqual(await chosen(), [1])
+    await page.keyboard.press('ArrowUp')
+    await page.keyboard.press('ArrowUp')
+    assert.deepEqual(await chosen(), [await page.locator('#dots .tile').count() - 1], 'around')
+    await page.keyboard.type('new')
+    assert.deepEqual(await chosen(), [])
   })
 
   scenario('all ways to share can be reached in the smallest window', async (page) => {

@@ -1,4 +1,5 @@
-// The first error of the dot, in the heading of its language, with the number of its line marked. A click goes there.
+// The first error of the dot, in the heading of its language, with the number of its line marked. A click on it goes there,
+// and one on the number shows it at the line.
 // preview.ts keeps the error from the start; this, which shows it, loads with the dots, a second later.
 import type { App } from './commands'
 import { element, style, text } from './element'
@@ -12,7 +13,7 @@ const QUIET = 500
 /** An error that comes late, as after a fetch, is gone for a moment whenever the script runs again. */
 const GONE = 1000
 
-export function showErrors({ session, layout, tell }: App) {
+export function showErrors({ session, tell }: App) {
   style(css)
   const sheet = document.querySelector<HTMLElement>('.code-sheet')!
   const area = sheet.querySelector<HTMLTextAreaElement>('#js textarea')!
@@ -103,10 +104,24 @@ export function showErrors({ session, layout, tell }: App) {
     }
   }
 
+  /** Shows all of the message, below its line if that is known. */
+  const open = () => {
+    ;(start() === undefined ? button.parentElement! : area.parentElement!).append(more)
+    // The lines there are painted when the browser has scrolled.
+    requestAnimationFrame(() => {
+      if (!more.isConnected) return
+      more.showPopover()
+      hang()
+    })
+  }
+
+  // For who enlarges the screen and sees the number, but not the heading. By keyboard, the heading is the way.
+  const onNumber = (e: Event) => (e.target as Element).matches('b')
+  gutter.addEventListener('mousedown', (e) => onNumber(e) && e.preventDefault()) // The cursor stays where it is.
+  gutter.addEventListener('click', (e) => onNumber(e) && open())
   button.addEventListener('click', () => {
     const cut = words.scrollWidth > words.clientWidth
-    const { field, line, short, full } = shown!
-    layout.reveal(field)
+    const { line, short, full } = shown!
     const at = start()
     if (line && at !== undefined) {
       area.setSelectionRange(at + line.column, at + line.column)
@@ -115,15 +130,7 @@ export function showErrors({ session, layout, tell }: App) {
       area.focus()
     }
     // The kind of error alone is not worth it.
-    if (cut || !/^(\w+: )?$/.test(full.slice(0, full.lastIndexOf(short)))) {
-      ;(line ? area.parentElement! : button.parentElement!).append(more)
-      // The lines there are painted when the browser has scrolled.
-      requestAnimationFrame(() => {
-        if (!more.isConnected) return
-        more.showPopover()
-        hang()
-      })
-    }
+    if (cut || !/^(\w+: )?$/.test(full.slice(0, full.lastIndexOf(short)))) open()
   })
   // On the way down: some edits are not made by the browser, and do not come up.
   sheet.addEventListener('input', () => {

@@ -8,11 +8,19 @@
 /* The ring goes around the part that turns, or that is there to be grabbed. That one is over the code and the result:
    its halo keeps it apart from any dot. */
 .knob:focus-visible { outline: none; &::before { outline: 2px solid var(--text); outline-offset: 2px; } }
+.tip[data-value-tip]::before { content: attr(data-value-tip); display: block; }
+.code-lines .at-caret {
+  outline: 1px solid var(--muted);
+  outline-offset: 1px;
+  border-radius: 0.25rem;
+  @media (forced-colors: active) { outline-color: CanvasText; }
+}
 [data-view='code'] [role='separator'] {
   svg { pointer-events: none; }
-  /* Around the arrow it is to be clicked. */
-  &::before { content: ''; position: absolute; inset: 0 -0.5rem; margin: auto; width: 2rem; height: 1rem; border-radius: 1rem; cursor: pointer; }
-  [data-wide] &::before { width: 1rem; height: 2rem; }
+  /* Around the arrow it is to be clicked: 24 pixels at least, for those who cannot aim well. */
+  z-index: 1;
+  &::before { content: ''; position: absolute; inset: -0.5rem; margin: auto; width: 2rem; height: 1.5rem; border-radius: 1rem; cursor: pointer; }
+  [data-wide] &::before { width: 1.5rem; height: 2rem; }
   [data-pulled] &::before { cursor: inherit; }
   &:focus-visible {
     outline: none;
@@ -31,6 +39,8 @@
   padding: 0 0.75rem;
   --key: var(--text);
   color: var(--bg);
+  /* It is there at once. */
+  transition: none;
   &::after { content: 'Replay' / ''; }
 }
 /* From a link, both are in the bar, with the logo. */
@@ -40,29 +50,70 @@
   [role='separator'] { anchor-name: --source; }
   > .bar {
     &:has(.status[hidden]) { display: contents; .screen { display: none; } }
-    .play { position: fixed; z-index: 3; bottom: anchor(--source bottom); right: calc(anchor(--source left) + 0.5rem); box-shadow: 0 0 0 2px var(--bg); }
+    .play { position: fixed; z-index: 3; bottom: anchor(--source bottom); left: calc(anchor(--source right) + 0.5rem); box-shadow: 0 0 0 2px var(--bg); }
     /* It takes that place then. */
-    &:not(:has(.status[hidden])) .play { bottom: calc(anchor(--source top) + 0.5rem); right: anchor(--source right); }
+    &:not(:has(.status[hidden])) .play { bottom: calc(anchor(--source top) + 0.5rem); left: anchor(--source left); }
   }
   /* No anchor here: the bar comes first in the page then, and only finds what is before it. */
   &[data-wide] > .bar .play { inset: auto auto 1rem 9rem; }
 }
+/* On a phone at 200% two keys do not fit side by side. */
+@container page (max-width: 19rem) {
+  #app[data-alone][data-foreign] {
+    > .bar { width: min(12rem, 100%); }
+    [role='separator'] { left: 3.75rem; padding-inline: 0.5rem; }
+    &[data-replay] > .bar { width: min(12rem, 100%); .play { flex-basis: 100%; justify-content: center; } }
+  }
+  #app[data-alone]:not([data-foreign]) > .bar { bottom: 5rem; width: 100%; }
+  #app[data-alone][data-replay]:not([data-foreign]) > .bar {
+    .play { bottom: calc(anchor(--source top) + 0.5rem); left: anchor(--source left); }
+    &:not(:has(.status[hidden])) .play { bottom: calc(anchor(--source top) + 5rem); }
+  }
+}
 
-@media (forced-colors: active) { .app[data-view='result'] [role='separator'] { background: Canvas; } }
+@media (forced-colors: active) {
+  .app[data-view='result'] [role='separator'] { background: Canvas; }
+  /* The arrow is in the color of the ground, to show on the line. Focused, there is ground around it. */
+  [data-view='code'] [role='separator']:focus-visible { color: CanvasText; }
+  /* How far it is turned is a gradient, and the colors around it are shadows: both would go. */
+  .knob::before { --key: Canvas; --lamp: Canvas; --panel: CanvasText; border-color: CanvasText !important; forced-color-adjust: none; }
+  .patch[data-ring] .knob::after { forced-color-adjust: none; }
+}
 /* Fingers may miss the arrow a little, on the side of the code: the other side belongs to the dot. */
 @media (any-pointer: coarse) {
   [data-view='code'] [role='separator']::after { content: ''; position: absolute; inset: 0 0 -0.75rem; margin: auto; width: 4rem; }
   [data-wide] [data-view='code'] [role='separator']::after { inset: 0 0 0 -0.75rem; width: auto; height: 4rem; }
 }
 
-/* While a file is dragged over the page. The result would keep the drop to itself. */
+/* While a file is dragged over the page: in place of the editors, what to do with it. Its name a browser tells only when
+   it is dropped. The result would keep the drop to itself. */
 [data-dropping] {
-  main { outline: 2px dashed var(--text); outline-offset: -4px; }
-  main > * { opacity: 0.5; }
+  .sheet { position: relative; > * { opacity: 0; } }
+  /* With the result alone the editors are not there: then over all of it. */
+  [data-alone] > main { position: relative; }
+  :is(.sheet, [data-alone] > main)::after {
+    content: 'Drop an HTML file to open it';
+    position: absolute;
+    inset: 0.5rem 1rem 0.5rem 0.5rem;
+    z-index: 4;
+    display: grid;
+    place-content: center;
+    padding: 1rem;
+    border: 3px dashed var(--text);
+    border-radius: 0.5rem;
+    background: var(--bg);
+    color: var(--muted);
+    text-align: center;
+    pointer-events: none;
+  }
+  /* The name and the lines are those of the dot that is about to be left. */
+  .screen > * { opacity: 0; }
+  /* Beside the result, at the height of what that says: it has the room of the bar too. */
+  [data-wide]:not([data-alone]) .sheet::after { padding-bottom: 5rem; }
   iframe { pointer-events: none; }
 }
 
-/* A number that is on the knob, and the line behind it, where the cable starts. */
+/* A number that is on the knob, and the line behind it for as far as the cable starts: see knob.ts. */
 .value {
   position: absolute;
   z-index: 1;
@@ -72,21 +123,22 @@
   anchor-name: --value;
   b { display: inline-block; height: 1lh; border-radius: 0.25rem; background: var(--lamp); color: var(--panel); font-weight: inherit; }
 }
-/* Scrolls with the code, because both are in the sheet. */
+/* Scrolls with the code, because both are in the sheet. Close to the number, so that who enlarges the screen sees both. */
 .patch {
   position: absolute;
   z-index: 1;
   position-anchor: --value;
   top: calc(anchor(center) - 1.5rem);
   left: min(anchor(right) + 0.5rem, 100% - 4rem);
-  right: 1rem;
+  /* 6rem with its cable, or up to the edge. */
+  right: max(1rem, anchor(right) - 6.5rem);
   display: flex;
   justify-content: end;
   align-items: center;
   pointer-events: none;
   /* The cable. */
   &::before { content: ''; flex: 1; height: 0.25rem; background: radial-gradient(circle, var(--lamp) 0.125rem, #0000 0.14rem) right / 0.75rem 100%; }
-  .knob { flex: none; pointer-events: auto; place-content: center; &::before { width: 3rem; height: 3rem; background: radial-gradient(circle at 50% 18%, var(--panel) 8%, #0000 10%) var(--lamp); } }
+  .knob { flex: none; pointer-events: auto; place-content: center; &::before { width: 3rem; height: 3rem; border-color: light-dark(var(--muted), #0000); background: radial-gradient(circle at 50% 18%, var(--panel) 8%, #0000 10%) var(--lamp); } }
 }
 #html + .patch { --lamp: var(--html-lamp); }
 #css + .patch { --lamp: var(--css-lamp); }
@@ -100,7 +152,6 @@
 }
 /* In the first row it reaches over the heading, which would cover it. */
 .patch[data-top] { z-index: 3; }
-[data-folded] + .patch { display: none; }
 .knob { user-select: none; touch-action: none; cursor: grab; }
 :where(.knob)::before { rotate: var(--turn, 0deg); }
 .knob:active { cursor: grabbing; }
@@ -109,10 +160,10 @@
 @media (hover: hover) {
   .key:not([aria-disabled='true']):hover { background: color-mix(in srgb, var(--key), var(--text) 8%); }
   .ink.key:hover { background: color-mix(in srgb, var(--text), var(--bg) 16%); }
-  /* The seam around it in the color of the sheet, because the button itself reaches the edges. */
-  .code-sheet h2 button:hover { background: var(--on); box-shadow: inset 0 0 0 0.25rem var(--bg); &:active { background: linear-gradient(var(--on), var(--on)) var(--on); } }
 }
 
+/* What undo did. In one line: it comes and goes, and must not move what is around the display. */
+.status[data-passing] { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .readout {
   position: absolute;
   inset: 0;
@@ -130,14 +181,12 @@
   svg { flex: none; height: 1.5rem; stroke: var(--lamp, currentColor); stroke-width: 0.9; }
 }
 
-@media (max-width: 40rem) { .readout { gap: 0.5rem; svg { height: 1rem; } } }
+@container page (max-width: 40rem) { .readout { gap: 0.5rem; svg { height: 1rem; } } }
 
 @media (prefers-reduced-motion: no-preference) {
   .knob[data-driven]::before { transition-property: none; }
-  .key, .knob::before, .code-sheet h2::after { transition: 0.3s var(--spring); transition-property: translate, box-shadow, rotate, scale, background-color, border-color; }
+  .key, .knob::before { transition: 0.3s var(--spring); transition-property: translate, box-shadow, rotate, scale, background-color, border-color; }
   .key:active { transition-duration: 0.05s; }
-  /* The first edit makes it available. It does not move then: that would be drawn while someone types. */
-  .play:not(:hover, :focus-visible, :active) { transition-property: background-color; }
   .readout:not([data-on]) { transition: opacity 0.2s, visibility 0.2s; }
 
   /* The dot of the logo hops. */
@@ -148,14 +197,9 @@
   .patch::before { transition: clip-path 0.2s ease-out; clip-path: inset(0); @starting-style { clip-path: inset(0 100% 0 0); } }
   .patch .knob { transition: scale 0.3s 0.1s var(--spring); @starting-style { scale: 0; } }
 
-  /* A language folds away. It comes back at once, because the cursor goes there. */
-  [data-folded] > div { transition: grid-template-rows 0.2s ease-out, visibility 0.2s; }
-  section:not([data-folded]) > div { transition: opacity 0.2s ease-out; }
-  [data-folded] > div { opacity: 0; }
-
   /* How far a language is read: a line below its heading, driven by the scrolling alone. */
   /* Without inset it would start below the heading, because of scroll-padding. */
-  .code-sheet section { view-timeline: --read block 0px; &[data-folded] h2::before { display: none; } }
+  .code-sheet section { view-timeline: --read block 0px; }
   .code-sheet h2::before {
     content: '';
     position: absolute;
@@ -176,11 +220,6 @@
   @keyframes nudge { 40% { translate: 0 2px; } }
   [data-wide] [data-view='code'] [role='separator']:is(:hover, :focus-visible):not(:active) svg { animation-name: nudge-aside; }
   @keyframes nudge-aside { 40% { translate: -2px; } }
-  /* With the result alone its key hops once towards it: something is there to be pulled. */
-  [data-view='result'] [role='separator'] { animation: peek 0.5s 0.3s var(--spring); }
-  @keyframes peek { 40% { translate: 0 -0.3rem; } }
-  [data-wide] [data-view='result'] [role='separator'] { animation-name: peek-aside; }
-  @keyframes peek-aside { 40% { translate: 0.3rem; } }
 
   /* The link is drawn again when it has been copied. */
   .copy[aria-label='Copied'] path { stroke-dasharray: 1; animation: draw 0.5s ease-out; }

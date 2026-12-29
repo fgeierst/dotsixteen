@@ -1,8 +1,9 @@
 // Builds the app. For <dot-sixteen> and the page for embedding see vite.embed.config.ts.
 import { createHash } from 'node:crypto'
-import { defineConfig, minifySync, type Plugin, type Rolldown } from 'vite'
+import { defineConfig, loadEnv, minifySync, type Plugin, type Rolldown } from 'vite'
 import { SCOPE, SITE } from './apps/dotsixteen/src/core/site.ts'
 import { dot, licenses } from './packages/dot/build/plugins.ts'
+import pkg from './package.json' with { type: 'json' }
 
 /**
  * What loads later may import from the entry like from any file. But in the page the entry has no address, and as a file it
@@ -66,19 +67,19 @@ const offlineFiles = (): Plugin => ({
     const files = Object.keys(bundle).filter((f) => f.startsWith('assets/')).map((f) => `/${f}`).sort()
     // Browsers look for a new version by comparing this file, so it has to change with the page.
     const version = createHash('sha256').update(page.source).digest('hex').slice(0, 16)
-    worker.code = `// ${version}\n${worker.code.replaceAll('__FILES__', JSON.stringify(files))}`
+    worker.code = `// ${version}\n${worker.code.replaceAll('__FILES__', JSON.stringify(files)).replaceAll('__NEXT_PAGE__', JSON.stringify(`/offline-page-${version}`))}`
   },
 })
 
 /** Tells the servers of accounts who asks for a login. Its address is the name of the app there. */
-const clientMetadata = (): Plugin => ({
+const clientMetadata = (site: string): Plugin => ({
   name: 'client-metadata',
   generateBundle() {
     const metadata = {
-      client_id: `${SITE}/client-metadata.json`,
+      client_id: `${site}/client-metadata.json`,
       client_name: 'dotsixteen',
-      client_uri: SITE,
-      redirect_uris: [`${SITE}/`],
+      client_uri: site,
+      redirect_uris: [`${site}/`],
       scope: SCOPE,
       grant_types: ['authorization_code', 'refresh_token'],
       response_types: ['code'],
@@ -90,17 +91,37 @@ const clientMetadata = (): Plugin => ({
   },
 })
 
-export default defineConfig({
-  root: 'apps/dotsixteen',
-  plugins: [clientMetadata(), dot(), licenses('uqr'), process.env.NO_INLINE ? null : inlineEntry(), offlineFiles()],
-  build: {
-    outDir: '../../dist',
-    emptyOutDir: true,
-    modulePreload: false,
-    rolldownOptions: {
-      input: { index: 'apps/dotsixteen/index.html', sw: 'apps/dotsixteen/src/sw.ts' },
-      // A service worker has a fixed address, at the top: it only gets to see what is below it.
-      output: { entryFileNames: (chunk) => (chunk.name === 'sw' ? 'sw.js' : 'assets/[name]-[hash].js') },
+const root = 'apps/dotsixteen'
+
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, root)
+  const site = env.VITE_SITE || SITE
+  const commit = env.VITE_BUILD_COMMIT || ''
+  const url = URL.parse(site)
+  if (url?.protocol !== 'https:' || url.port || url.origin !== site) {
+    throw new Error('VITE_SITE must be an HTTPS origin without a port or trailing slash, such as https://main.dotsixteen.de')
+  }
+  if (commit && !/^[a-f0-9]{40}$/.test(commit)) throw new Error('VITE_BUILD_COMMIT must be a full Git commit SHA')
+  return {
+    root,
+    plugins: [clientMetadata(site), {
+      name: 'build-info',
+      transformIndexHtml() {
+        if (site === 'https://main.dotsixteen.de') return [{ tag: 'meta', attrs: { name: 'build-commit', content: commit } }]
+      },
+      generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'build-info.json', source: JSON.stringify({ version: pkg.version, commit }) })
+      },
+    }, dot(), licenses(), process.env.NO_INLINE ? null : inlineEntry(), offlineFiles()],
+    build: {
+      outDir: '../../dist',
+      emptyOutDir: true,
+      modulePreload: false,
+      rolldownOptions: {
+        input: { index: 'apps/dotsixteen/index.html', sw: 'apps/dotsixteen/src/sw.ts' },
+        // A service worker has a fixed address, at the top: it only gets to see what is below it.
+        output: { entryFileNames: (chunk) => (chunk.name === 'sw' ? 'sw.js' : 'assets/[name]-[hash].js') },
+      },
     },
-  },
+  }
 })

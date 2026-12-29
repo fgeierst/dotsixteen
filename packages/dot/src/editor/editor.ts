@@ -25,9 +25,9 @@ const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;' }
 const escape = (s: string) => s.replace(/[&<]/g, (c) => ESCAPES[c])
 
 /** `scroller` is what the lines scroll in. Several editors can share one. */
-type Options = { scroller?: HTMLElement; language: Language; value: string; label: string; placeholder?: string; describedBy?: string; onInput: (value: string) => void; history?: History; onMove?: (action: 'undo' | 'redo') => void; membersAt?: MembersAt; signal?: AbortSignal }
+type Options = { scroller?: HTMLElement; language: Language; value: string; label: string; placeholder?: string; describedBy?: string; /** Where to show how to leave with the keyboard. */ tip?: HTMLElement; onInput: (value: string) => void; history?: History; onMove?: (action: 'undo' | 'redo') => void; membersAt?: MembersAt; signal?: AbortSignal }
 
-export function createEditor(host: HTMLElement, { scroller = host, language, value, label, placeholder = '', describedBy, onInput, history = createHistory(), onMove, membersAt, signal }: Options) {
+export function createEditor(host: HTMLElement, { scroller = host, language, value, label, placeholder = '', describedBy, tip, onInput, history = createHistory(), onMove, membersAt, signal }: Options) {
   const area = document.createElement('textarea')
   area.value = value
   area.setSelectionRange(0, 0)
@@ -152,6 +152,7 @@ export function createEditor(host: HTMLElement, { scroller = host, language, val
       if (html !== painted[i]) line.innerHTML = html
     })
     painted = next
+    if (lines.dataset.start !== String(from)) lines.dataset.start = String(from)
 
     let numbers = ''
     for (let i = first; i < last; i++) numbers += i + 1 + '\n'.repeat(rows[i + 1] - rows[i])
@@ -189,7 +190,9 @@ export function createEditor(host: HTMLElement, { scroller = host, language, val
   /** Brings the caret into view. The browser only does that after its own edits. */
   const follow = () => {
     const y = top + rowOf(area.selectionEnd) * lineHeight
-    const to = Math.max(0, Math.min(scrollTop, y - MARGIN * lineHeight), y + MARGIN * lineHeight - height)
+    // Where only a few lines fit, less below it: else the caret itself would go out at the top, or under the heading.
+    const below = Math.max(1, Math.min(MARGIN, height / lineHeight - 2)) * lineHeight
+    const to = Math.max(0, Math.min(scrollTop, y - MARGIN * lineHeight), y + below - height)
     if (to !== scrollTop) scroller.scrollTop = to
   }
 
@@ -256,7 +259,7 @@ export function createEditor(host: HTMLElement, { scroller = host, language, val
   addEventListener('repaint', paint, { signal })
   signal?.addEventListener('abort', () => resized.disconnect())
   history.add(area, language, onMove)
-  addKeys(area, language)
+  addKeys(area, language, tip)
   // Not before the first second is over: a page may open with the focus in here.
   const later = (load: () => void) => setTimeout(load, 1000 - performance.now())
   // On the scroller: the arrow keys lead to editors that never had the focus.

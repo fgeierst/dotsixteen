@@ -1,6 +1,6 @@
 # d0050 feat(share): a modal dialog after Copy link, with a QR code
 
-- **Status:** Accepted
+- **Status:** Accepted, the QR code was taken out on 2026-12-28, see [d0070](d0070-cut.md)
 - **Date:** 2026-12-26
 - **Commits:** ed8e47a, a8efdaa, 62ab6ae
 - **Research:** [r0020](../research/r0020-qr.md)

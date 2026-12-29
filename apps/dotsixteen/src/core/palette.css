@@ -24,7 +24,7 @@
   /* With the result alone, what there is of the bar is at the bottom. */
   :where([data-wide][data-alone]) & { inset: 0 auto 4rem 0; }
   :where([data-wide]) & { width: max(var(--wide-min), var(--wide)); }
-  @media (max-height: 26rem) { inset-block: 0; }
+  @container page (max-height: 26rem) or (max-width: 19rem) { inset-block: 0; }
 }
 #dots h1 { position: absolute; clip-path: inset(50%); }
 #dots svg { flex: none; width: 1.25rem; }
@@ -32,20 +32,21 @@
 #dots search {
   flex: none;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.5rem;
   padding: 0 0.25rem 0.5rem;
-  label { grid-column: 2; padding-left: 0.5rem; }
-  .field { display: flex; align-items: center; gap: 0.75rem; padding: 0 calc(0.5rem - 1px); border: 1px solid var(--muted); border-radius: 0.5rem; &:has(input:focus) { outline: 2px solid var(--text); outline-offset: 2px; } }
+  label { padding-left: 0.5rem; }
+  /* Only a cross, in the line of the label. It reaches into the space around that, to be easier to touch. */
+  .close { --key: #0000; --edge: #0000; align-self: center; min-width: 0; width: 2.25rem; height: 2.25rem; margin: -0.5rem -0.25rem -0.5rem 0; padding: 0; /* The window can change its shape: the look of a key must not fade then. */ transition: none; &:focus-visible { outline-offset: -2px; } }
+  .field { grid-column: 1 / -1; display: flex; align-items: center; gap: 0.75rem; padding: 0 calc(0.5rem - 1px); border: 1px solid var(--muted); border-radius: 0.5rem; &:has(input:focus) { outline: 2px solid var(--text); outline-offset: 2px; } }
   input { flex: 1; min-width: 0; height: calc(3rem - 2px); font-size: 1rem; outline: none; }
   kbd { flex: none; color: var(--muted); font: inherit; }
 }
 /* In place of the logo, which cannot be pressed while the dialog is open. Where there is no logo in sight, it stays
-   beside the search. */
-@media (min-height: 26.01rem) {
+   above the search. */
+@container page (min-height: 26.01rem) and (min-width: 19.01rem) {
   :not([data-alone]:not([data-foreign])) > #dots {
-    search { grid-template-columns: minmax(0, 1fr); label { grid-column: 1; } }
-    .close { position: absolute; left: 0.5rem; bottom: -3.5rem; padding: 0; }
+    .close { --key: inherit; --edge: inherit; position: absolute; left: 0.5rem; bottom: -3.5rem; width: 3rem; height: 3rem; margin: 0; &:focus-visible { outline-offset: 3px; } }
     :where([data-wide]:not([data-alone])) & .close { top: -3.5rem; bottom: auto; }
   }
 }
@@ -113,7 +114,7 @@
   select { border: 0; background: none; font: inherit; cursor: pointer; @media (any-pointer: coarse) { font-size: max(1rem, 16px); } }
   option { background: var(--panel); }
   .login { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .version { color: var(--muted); }
+  .version, .hosting { color: var(--muted); }
   .sync:empty { display: none; }
 }
 
@@ -148,14 +149,22 @@
   @media (hover: hover) { &[role='option']:hover { background: var(--on); } }
   &:active { background: linear-gradient(var(--on), var(--on)) var(--on); }
   /* Chosen: Enter takes it. */
-  &[aria-selected='true'] { background: var(--text); color: var(--bg); > svg, .hint, .snippet { color: inherit; } }
-  @media (forced-colors: active) { &[aria-selected='true'] { outline: 2px solid Highlight; outline-offset: -2px; } }
+  /* Also under the pointer. A row before the search is only marked while the field has the focus: there Enter takes it. */
+  &[aria-selected='true'], &[aria-selected='true']:hover, #dots:has(input:focus) &[data-selected] { background: var(--text); color: var(--bg); > svg, .hint, .snippet { color: inherit; } }
+  /* High contrast mode would put a plate of the background behind the text. The system has colors for what is chosen. */
+  @media (forced-colors: active) { &[aria-selected='true'], &[aria-selected='true']:hover, #dots:has(input:focus) &[data-selected] { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
 }
 .hit, .snippet { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.empty { color: var(--muted); &:not(:empty) { padding: 0.75rem; } }
-
-@media (prefers-reduced-motion: no-preference) {
-  /* The dots drop in one after the other. No fading: it would hide for longer what is there already. */
-  .browse li { animation: drop 0.3s calc(min(sibling-index(), 12) * 25ms) var(--spring) backwards; }
-  @keyframes drop { from { translate: 0 0.75rem; } }
+/* A phone at 200%: names go on in the next line, and what is beside them goes below. */
+@container (max-width: 18rem) {
+  #dots kbd, .hint:not(.facts) { display: none; }
+  .hit { white-space: normal; overflow-wrap: anywhere; }
+  :is([role='option'], .tile):has(.facts) { flex-wrap: wrap; .facts { display: flex; justify-content: space-between; flex: 1 0 100%; .loc { line-height: inherit; } } }
+  .actions { margin: 0 0 0.25rem 0.75rem; }
+  .end {
+    label { flex-wrap: wrap; }
+    select { max-width: 100%; }
+    .login { padding-block: 0.875rem; line-height: 1.25rem; white-space: normal; text-align: start; }
+  }
 }
+.empty { color: var(--muted); &:not(:empty) { padding: 0.75rem; } }

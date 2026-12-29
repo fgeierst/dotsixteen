@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe } from 'node:test'
-import { accessible, catchCopies, closed, createScenarios, dots, editor, keyboard, leaveClipboard, makeDot, newDot, openDots, press, tapDivider, reopened, result, run, said, saved, search, settled, spoken, tile, time, write } from './harness.mjs'
+import { accessible, catchCopies, closed, createScenarios, dots, editor, endOfText, keyboard, leaveClipboard, makeDot, newDot, openDots, press, tapDivider, reopened, result, run, said, saved, search, settled, spoken, tile, time, write } from './harness.mjs'
 
 /** Where the focus is, by its accessible name. Fails if a keyboard user could not tell: focus lost, off screen, covered or not marked. */
 async function whereAmI(page) {
@@ -31,6 +31,8 @@ async function whereAmI(page) {
     if (!marked) problems.push('no focus indicator')
     return { name, problems }
   })
+  // In the result, what has the focus shows it itself, and there is no ring around all.
+  if (name?.startsWith('Inside ') && problems.includes('no focus indicator') && await result(page).locator(':focus').evaluate((e) => getComputedStyle(e).outlineStyle !== 'none')) problems.splice(problems.indexOf('no focus indicator'), 1)
   assert.deepEqual(problems, [], `at ${name}`)
   return name
 }
@@ -173,6 +175,8 @@ const SIZES = {
   // What a window of 1280 by 1024 has left.
   'zoomed to 200%': { viewport: { width: 640, height: 512 } },
   'zoomed to 400%': { viewport: { width: 320, height: 256 } },
+  // The same as a phone of 360 by 640 with its text at 200%.
+  'a phone at 200%': { viewport: { width: 180, height: 320 }, hasTouch: true, isMobile: true },
 }
 const MODES = { ...COLORS, ...SIZES }
 
@@ -211,12 +215,12 @@ describe('accessibility', { concurrency: 4 }, () => {
   }
 
   describe('by keyboard', () => {
-    const SKIP = ['Skip to HTML', 'Skip to CSS', 'Skip to JS', 'Skip to README.md', 'Skip to Result']
+    const SKIP = ['Skip to editor', 'Skip to result']
     const BAR = ['dotsixteen, dots', 'Time', 'Replay', 'Dot title', 'Copy link']
-    const PAGE = ['HTML', 'HTML code', 'CSS', 'CSS code', 'JS', 'JS code', 'README.md', 'README.md code', 'Resize code and result', 'Inside Result']
-    // The bar comes where it is seen: above the code, or in a tall window at the bottom.
-    const WIDE = [...SKIP, ...BAR, ...PAGE]
-    const TALL = [...SKIP, ...PAGE, ...BAR]
+    const CODE = ['HTML code', 'CSS code', 'JS code', 'README.md code']
+    // All comes where it is seen: from left to right, or in a tall window from top to bottom.
+    const WIDE = [...SKIP, ...BAR, ...CODE, 'Resize code and result', 'Inside Result']
+    const TALL = [...SKIP, 'Inside Result', 'Resize code and result', ...CODE, ...BAR]
 
     for (const [mode, STOPS, options] of [
       ['at normal size', WIDE, {}],
@@ -258,7 +262,7 @@ describe('accessibility', { concurrency: 4 }, () => {
       await page.keyboard.type('<b>hello')
       await page.keyboard.press('Escape')
       await tabTo(page, 'Dot title', 'Shift+Tab')
-      await page.keyboard.press('Control+a')
+      await page.keyboard.press('ControlOrMeta+a')
       await page.keyboard.type('By hand')
       await tabTo(page, 'Copy link')
       await page.keyboard.press('Enter')
@@ -272,29 +276,133 @@ describe('accessibility', { concurrency: 4 }, () => {
       await result(page).getByText('hello').waitFor()
     })
 
-    scenario('an editor says how to leave it, to screen readers', async (page) => {
+    scenario('an editor says how to leave it, and shows it while it has the focus', async (page) => {
+      const tip = page.locator('#js .tip')
+      const ring = () => editor(page, 'JS').evaluate((e) => getComputedStyle(e.closest('section'), '::after').borderStyle || 'none')
+      assert.equal(await tip.isVisible(), false)
       await editor(page, 'JS').focus()
-      assert.equal(await editor(page, 'JS').evaluate((e) => document.getElementById(e.getAttribute('aria-describedby')).textContent), 'Press Escape, then Tab to leave the editor')
+      assert.ok(await tip.isVisible())
+      assert.deepEqual(await page.locator('.tip:visible').allTextContents(), ['Press Escape, then Tab to leave the editor'], 'only there')
+      assert.match(await editor(page, 'JS').evaluate((e) => e.ariaDescribedByElements.map((hint) => hint.textContent).join(' ')), /^Press Escape, then Tab to leave the editor/)
       // Someone who only wanted to pass by.
       await keys(page, 'Shift+Tab')
       assert.equal(await lastSpoken(page), 'Press Escape, then Tab to leave the editor')
       await quiet(page)
       await keys(page, 'Tab', 'Tab')
       assert.deepEqual(await spoken(page), ['Press Escape, then Tab to leave the editor'], 'once is enough')
+      assert.ok(await tip.isVisible())
+      assert.equal(await tip.textContent(), 'Press Escape, then Tab to leave the editor')
       await keys(page, 'Escape')
+      assert.equal(await tip.textContent(), '')
+      assert.equal(await ring(), 'solid')
       assert.equal(await lastSpoken(page), 'Tab now leaves the editor')
-      await page.keyboard.type('x')
+      await page.keyboard.type('1') // No error: its key would be one more stop.
+      assert.equal(await tip.textContent(), 'Press Escape, then Tab to leave the editor')
+      assert.equal(await ring(), 'none')
       assert.equal(await keys(page, 'Tab'), 'JS code', 'no longer')
-      assert.equal(await keys(page, 'Escape', 'Tab'), 'README.md')
+      assert.equal(await keys(page, 'Escape', 'Tab'), 'README.md code')
+      assert.equal(await tip.isVisible(), false)
+      assert.equal(await ring(), 'none')
+      // On the way through, Tab goes on without Escape, and the ring shows it.
+      assert.equal(await keys(page, 'Shift+Tab'), 'JS code')
+      assert.equal(await ring(), 'solid')
+      assert.equal(await tip.textContent(), '')
+      assert.equal(await keys(page, 'Shift+Tab', 'Shift+Tab'), 'HTML code')
+    })
+
+    scenario('the result has the language that the dot gives itself', async (page) => {
+      const speaks = (lang) => result(page).locator(`html[lang="${lang}"] p`).waitFor()
+      await editor(page, 'HTML').fill('<!-- <html lang="fr"> --><html title="a>b" lang="de"><p>Tee')
+      await speaks('de')
+      await editor(page, 'HTML').fill('<html lang=fr><p>Tee')
+      await speaks('fr')
+      await editor(page, 'HTML').fill('<html data-lang="de"><p>Tee')
+      await speaks('en')
+    })
+
+    scenario('the caret shows and announces how to turn a value or open its options', async (page) => {
+      const css = editor(page, 'CSS')
+      await css.fill('p { display: flex; gap: 16px; opacity: 80%; color: pink }')
+      await page.locator('#css .option').waitFor()
+      assert.match(await css.evaluate((e) => e.ariaDescribedByElements.map((hint) => hint.textContent).join(' ')), /^Press Escape, then Tab to leave the editor On a number or color, press Alt.*On a value with options/)
+      const tip = page.locator('#css .tip')
+      const mark = page.locator('#css .at-caret')
+      const to = (text, offset = 0) => css.evaluate((area, [text, offset]) => {
+        const at = area.value.indexOf(text) + offset
+        area.setSelectionRange(at, at)
+      }, [text, offset])
+
+      await quiet(page)
+      await to('16px', -1)
+      await page.keyboard.press('ArrowRight')
+      await mark.filter({ hasText: '16px' }).waitFor()
+      assert.equal(await tip.getAttribute('data-value-tip'), 'Alt ↑↓ turns, Shift ×10')
+      assert.match(await tip.textContent(), /Escape, then Tab/)
+      assert.equal(await mark.evaluate((e) => getComputedStyle(e).outlineStyle), 'solid')
+      assert.equal(await lastSpoken(page), 'Alt with Up or Down Arrow turns this value. Add Shift for ten steps.')
+      await quiet(page)
+      await page.keyboard.press('ArrowRight')
+      await settled(page)
+      assert.deepEqual(await spoken(page), [], 'staying in the same value is quiet')
+      await page.keyboard.press('Alt+Shift+ArrowUp')
+      assert.match(await css.inputValue(), /gap: 26px/)
+
+      await to('80%', 2)
+      await mark.filter({ hasText: '80%' }).waitFor()
+      await to('pink', 1)
+      await mark.filter({ hasText: 'pink' }).waitFor()
+      await to('flex', 1)
+      await mark.filter({ hasText: 'flex' }).waitFor()
+      assert.equal(await tip.getAttribute('data-value-tip'), 'Alt ↑↓ opens options')
+      assert.equal(await lastSpoken(page), 'Alt with Up or Down Arrow opens the options for this value.')
+      await page.keyboard.press('Shift+ArrowRight')
+      await mark.waitFor({ state: 'detached' })
+      assert.equal(await tip.getAttribute('data-value-tip'), null)
+      await to('26px', 1)
+      await mark.waitFor()
+      await editor(page, 'JS').focus()
+      assert.equal(await mark.count(), 0)
+    })
+
+    scenario('what can be clicked stands out, also in high contrast', async (page) => {
+      const css = await write(page, 'CSS', '|', 'p { width: 640px; display: grid }')
+      await page.locator('#css .option').waitFor()
+      // Against --bg, as in WCAG.
+      const contrast = () => page.evaluate(() => {
+        const channels = (color) => {
+          const context = document.createElement('canvas').getContext('2d')
+          context.fillStyle = color
+          context.fillRect(0, 0, 1, 1)
+          return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3)
+        }
+        const light = (color) => channels(color).map((c) => c / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
+        const ground = light(getComputedStyle(document.querySelector('.sheet')).backgroundColor)
+        return ['.number', '.option'].map((s) => light(/^rgba?\([^)]*\)/.exec(getComputedStyle(document.querySelector(`#css ${s}`)).boxShadow)[0]))
+          .map((line) => (Math.max(line, ground) + 0.05) / (Math.min(line, ground) + 0.05))
+      })
+      for (const colorScheme of ['light', 'dark']) {
+        await page.emulateMedia({ colorScheme })
+        for (const ratio of await contrast()) assert.ok(ratio >= 3, `${ratio} in ${colorScheme}`)
+      }
+      await page.emulateMedia({ forcedColors: 'active' })
+      const [ground, icon] = await page.locator('.copy').evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e.querySelector('path')).stroke])
+      assert.notEqual(icon, ground)
+      assert.equal(await page.locator('#css .number').evaluate((e) => getComputedStyle(e).visibility), 'visible')
+      await page.emulateMedia({ forcedColors: 'none' })
+      // The number beyond 100, for which a slider needs a range.
+      await css.evaluate((a) => (a.focus(), a.setSelectionRange(a.value.indexOf('40px'), a.value.indexOf('40px'))))
+      await page.keyboard.press('Alt+ArrowUp')
+      const knob = page.getByRole('slider', { name: 'width, on the knob' })
+      assert.deepEqual(await knob.evaluate((e) => [e.ariaValueNow, e.ariaValueMin, e.ariaValueMax, e.ariaValueText]), ['641', '0', '641', '641px'])
     })
 
     scenario('undo and redo, up to the last step', async (page) => {
       const css = await write(page, 'CSS', '|', 'p')
-      await keys(page, 'Control+z')
+      await keys(page, 'ControlOrMeta+z')
       assert.equal(await lastSpoken(page), 'Undone in CSS: p removed')
-      await keys(page, 'Control+z')
+      await keys(page, 'ControlOrMeta+z')
       assert.equal(await lastSpoken(page), 'Nothing to undo')
-      assert.equal(await keys(page, 'Control+Shift+z', 'Control+Shift+z'), 'CSS code')
+      assert.equal(await keys(page, 'ControlOrMeta+Shift+z', 'ControlOrMeta+Shift+z'), 'CSS code')
       assert.equal(await css.inputValue(), 'p')
       assert.equal(await lastSpoken(page), 'Nothing to redo')
     })
@@ -447,7 +555,7 @@ describe('accessibility', { concurrency: 4 }, () => {
     scenario('switch the theme', async (page) => {
       await byLogo(page)
       await tabTo(page, 'Theme')
-      await keys(page, 'ArrowDown', 'ArrowDown')
+      await keys(page, 'd')
       assert.equal(await whereAmI(page), 'Theme')
       assert.equal(await page.evaluate(() => localStorage.theme), 'dark')
       assert.deepEqual(await spoken(page), [], 'the select says it itself')
@@ -485,6 +593,11 @@ describe('accessibility', { concurrency: 4 }, () => {
       await editor(page, 'JS').evaluate((a) => { a.value += ';'; a.dispatchEvent(new InputEvent('input')) })
       await result(page).locator(`[data-ran]:not([data-ran="${ran}"])`).waitFor()
       assert.equal(await whereAmI(page), 'Inside Result')
+      // The reload has left the focus on the result itself. On a button, that has its own ring, and there is no other.
+      await keys(page, 'Tab')
+      await page.locator('[data-focused]').waitFor({ state: 'detached' })
+      await result(page).locator('body').evaluate(() => document.activeElement.blur())
+      await page.locator('[data-focused]').waitFor()
       // In pixels, because an iframe covers most outlines: the frame must show at the bottom edge too, on top of the dot.
       const { x, y, width, height } = await page.getByRole('region', { name: 'Result', exact: true }).boundingBox()
       const edge = () => page.screenshot({ clip: { x: x + width / 2, y: y + height - 2, width: 20, height: 2 } }).then((png) => png.toString('base64'))
@@ -518,15 +631,19 @@ describe('accessibility', { concurrency: 4 }, () => {
     scenario('commands take the code away and bring it back without losing the focus', async (page) => {
       const at = async (query) => (await run(page, query), whereAmI(page))
       await editor(page, 'CSS').focus()
-      assert.equal(await at('go to result'), 'Inside Result')
-      await page.getByRole('separator').focus()
-      assert.equal(await keys(page, 'Enter'), 'Resize code and result')
-      await page.getByRole('button', { name: 'JS', exact: true }).focus()
-      assert.equal(await keys(page, 'Enter'), 'JS')
-      assert.equal(await at('go to css'), 'CSS code')
-      await page.getByRole('separator').focus()
-      assert.equal(await at('enlarge code'), 'Resize code and result')
-      assert.equal(await lastSpoken(page), 'code enlarged')
+      assert.equal(await at('hide source'), 'View source')
+      assert.equal(await at('view source'), 'CSS code')
+      for (let i = 0; i < 2; i++) {
+        assert.equal(await keys(page, 'ControlOrMeta+u'), 'View source')
+        assert.equal(await editor(page, 'CSS').count(), 0)
+        assert.equal(await keys(page, 'ControlOrMeta+u'), 'CSS code', 'back where it was')
+      }
+      // Not behind the dots.
+      await search(page)
+      await page.keyboard.press('ControlOrMeta+u')
+      await page.keyboard.press('Escape')
+      await closed(page)
+      assert.equal(await whereAmI(page), 'CSS code')
     })
 
     scenario('open a dot in a new tab from the search', async (page, context) => {
@@ -536,7 +653,7 @@ describe('accessibility', { concurrency: 4 }, () => {
       const field = dots(page).getByRole('combobox', { name: 'Search dots' })
       assert.match(await field.evaluate((i) => document.getElementById(i.getAttribute('aria-describedby')).textContent), /^(Control|Command) Enter opens a dot in a new tab$/)
       await page.keyboard.type('first')
-      const [other] = await Promise.all([context.waitForEvent('page'), page.keyboard.press('Control+Enter')])
+      const [other] = await Promise.all([context.waitForEvent('page'), page.keyboard.press('ControlOrMeta+Enter')])
       await reopened(other, 'First')
       assert.equal(await whereAmI(page), 'HTML code')
     })
@@ -562,19 +679,19 @@ describe('accessibility', { concurrency: 4 }, () => {
     scenario('commenting out, both ways', async (page) => {
       // Without errors when it runs: those are announced too.
       await write(page, 'JS', '1;\n2;|', '')
-      await keys(page, 'Control+/')
+      await keys(page, 'ControlOrMeta+/')
       assert.equal(await lastSpoken(page), 'Commented out')
-      await keys(page, 'Control+/')
+      await keys(page, 'ControlOrMeta+/')
       assert.equal(await lastSpoken(page), 'Uncommented')
       await quiet(page)
-      await keys(page, 'Control+a', 'Tab', 'Shift+Tab')
+      await keys(page, 'ControlOrMeta+a', 'Tab', 'Shift+Tab')
       assert.deepEqual(await withoutErrors(page), [], 'indenting is not announced')
     })
 
     scenario('undo tells what changed, but does not read out long code', async (page) => {
       await editor(page, 'JS').fill('one\ntwo\nthree')
       await editor(page, 'JS').fill('one\ntwo\nfour')
-      const undo = () => page.keyboard.press('Control+z')
+      const undo = () => page.keyboard.press('ControlOrMeta+z')
       await undo()
       assert.equal(await lastSpoken(page), 'Undone in JS: four removed, three added')
       await undo()
@@ -651,7 +768,7 @@ describe('accessibility', { concurrency: 4 }, () => {
       await dots(page).getByRole('status').getByText('No dot or command matches').waitFor()
       await page.waitForTimeout(1000)
       assert.equal((await spoken(page)).length, 2, 'the status says it when there are none')
-      await page.keyboard.press('Control+a')
+      await page.keyboard.press('ControlOrMeta+a')
       await page.keyboard.type('>t')
       await page.keyboard.press('Escape')
       await page.waitForTimeout(1000)
@@ -715,31 +832,6 @@ describe('accessibility', { concurrency: 4 }, () => {
       assert.equal(await css.inputValue(), 'p {\n  backg\n}')
     })
 
-    scenario('the code and the result resize without dragging', async (page) => {
-      const width = () => page.getByRole('region', { name: 'Result', exact: true }).evaluate((e) => e.offsetWidth)
-      for (const [name, sign] of [['result', 1], ['code', -1]]) {
-        const before = await width()
-        await say(page, 'dotsixteen, dots')
-        await dots(page).waitFor()
-        await page.keyboard.type('enlarge') // Dictated.
-        await say(page, `Enlarge ${name}`, 'option')
-        await closed(page)
-        assert.ok(sign * (await width() - before) > before * 0.1, name)
-        assert.equal(await lastSpoken(page), `${name} enlarged`)
-      }
-      // Not offered when it could not do anything.
-      await tapDivider(page)
-      await search(page, '>enlarge')
-      assert.equal(await dots(page).getByRole('option').count(), 0)
-    })
-
-    scenario('the result resizes without dragging when it is above the code, too', async (page) => {
-      const height = () => page.getByRole('region', { name: 'Result', exact: true }).evaluate((e) => e.offsetHeight)
-      const before = await height()
-      await run(page, 'enlarge result')
-      assert.ok(await height() > before * 1.1)
-    }, { viewport: { width: 700, height: 1000 } })
-
     scenario('the dots and what follows on copying', async (page) => {
       await makeDot(page, 'Tree', '<p>1</p>')
       await leaveClipboard(page)
@@ -764,6 +856,80 @@ describe('accessibility', { concurrency: 4 }, () => {
   })
 
   describe('zoomed in', () => {
+    const PHONE = MODES['a phone at 200%']
+    /** While an editor has the focus, the bar has other keys. */
+    const away = (page) => page.evaluate(() => document.activeElement.blur()).then(() => page.locator('.logo').waitFor())
+    const inside = async (page, ...locators) => {
+      for (const locator of locators) assert.ok(await isWithin(page, locator), `${locator} is in sight`)
+    }
+
+    scenario('everything in the bar has room on a phone at 200%', async (page) => {
+      // The page scrolls a little here.
+      await page.getByRole('button', { name: 'Copy link' }).scrollIntoViewIfNeeded()
+      await inside(page, page.locator('.logo'), time(page), page.getByLabel('Dot title'), page.getByRole('button', { name: 'Copy link' }))
+      assert.ok(await page.getByLabel('Dot title').evaluate((e) => e.clientWidth) >= 60, 'the name can be read')
+    }, PHONE)
+
+    scenario('the text follows the size that is set in the phone', async (page, context) => {
+      const cdp = await context.newCDPSession(page)
+      const size = () => editor(page, 'HTML').evaluate((e) => parseFloat(getComputedStyle(e).fontSize))
+      assert.equal(await size(), 16)
+      await cdp.send('Emulation.setEmulatedOSTextScale', { scale: 2 })
+      await page.waitForFunction(() => matchMedia('(max-width: 19rem)').matches)
+      assert.equal(await size(), 32)
+      await fits(page)
+    }, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+    // Only Apple's browsers know the font that tells the setting, so this plays it.
+    for (const [px, expected] of [[17, 16], [23, 21.6], [34, 32], [53, 32]]) scenario(`the text follows an iPhone whose own text has ${px}px`, async (page) => {
+      await page.addInitScript((px) => {
+        const [supports, style] = [CSS.supports.bind(CSS), window.getComputedStyle.bind(window)]
+        CSS.supports = (...query) => /-apple-system-body|touch-callout/.test(query.join()) || supports(...query)
+        window.getComputedStyle = (el, ...rest) => (el === document.documentElement && document.currentScript ? { fontSize: `${px}px` } : style(el, ...rest))
+      }, px)
+      await page.reload()
+      const size = await editor(page, 'HTML').evaluate((e) => parseFloat(getComputedStyle(e).fontSize))
+      assert.ok(Math.abs(size - expected) < 0.1, `${size}px`)
+      // The layout for little room comes too.
+      const [logo, link] = await Promise.all(['.logo', '.copy'].map((s) => page.locator(s).evaluate((e) => e.getBoundingClientRect().top)))
+      assert.equal(link > logo + 10, size === 32)
+      await fits(page)
+    }, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+    scenario('names of dots and commands are not cut off on a phone at 200%', async (page) => {
+      await makeDot(page, 'A name that is rather long', '<p>1</p>')
+      await away(page)
+      await openDots(page)
+      const cut = () => dots(page).evaluate((d) => [...d.querySelectorAll('.hit, select, .login')].filter((e) => e.checkVisibility() && (e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > innerWidth)).map((e) => e.outerHTML.slice(0, 80)))
+      assert.deepEqual(await cut(), [])
+      await page.getByRole('button', { name: 'Close dots' }).click()
+      await closed(page)
+      await search(page, '>')
+      assert.deepEqual(await cut(), [])
+    }, PHONE)
+
+    scenario('the keyboard can be hidden, and the cursor is in sight, on a phone at 200%', async (page) => {
+      await editor(page, 'CSS').fill('p {\n}\n'.repeat(20))
+      await keyboard(page, 130)
+      await page.keyboard.press(endOfText)
+      await page.keyboard.type('a')
+      await inside(page, page.getByRole('button', { name: 'Hide the keyboard' }))
+      // The last painted line, which has the cursor. Not under the heading, nor under the bar.
+      const [line, heading, bar] = await page.evaluate(() => [[...document.querySelectorAll('#css .code-lines > div')].at(-1), document.querySelector('#css h2'), document.querySelector('.bar')].map((e) => e.getBoundingClientRect().toJSON()))
+      assert.ok(line.top >= heading.bottom - 1 && line.bottom <= bar.top + 1, JSON.stringify({ line, heading, bar }))
+    }, PHONE)
+
+    scenario('the way to the code and the replay fit side by side or not at all, on a phone at 200%', async (page) => {
+      await editor(page, 'HTML').fill('<p>1</p>')
+      await away(page)
+      await ready(page)
+      await page.getByRole('separator').press('Enter')
+      await settled(page)
+      await inside(page, page.getByRole('separator'), page.getByRole('button', { name: 'Replay' }))
+      await page.evaluate(() => document.querySelector('#app').setAttribute('data-foreign', ''))
+      await inside(page, page.getByRole('separator'), page.getByRole('button', { name: 'Replay' }), page.locator('.logo'))
+    }, PHONE)
+
     for (const height of [256, 300, 420, 500, 560, 700]) scenario(`the search fits a window ${height}px high`, async (page) => {
       await search(page, '>')
       await settled(page)
@@ -803,8 +969,10 @@ describe('accessibility', { concurrency: 4 }, () => {
   describe('in high contrast', () => {
     scenario('dividers, keys and selections can be told apart', async (page) => {
       const style = (locator, name) => locator.evaluate((e, name) => getComputedStyle(e)[name], name)
-      const [ground] = [await style(page.locator('body'), 'backgroundColor')]
-      assert.notEqual(await style(page.getByRole('separator').locator('path'), 'stroke'), ground, 'the arrow')
+      // The divider is a line of its own here, with the arrow on it.
+      const strip = await style(page.getByRole('separator'), 'backgroundColor')
+      assert.notEqual(strip, await style(page.locator('body'), 'backgroundColor'), 'the divider')
+      assert.notEqual(await style(page.getByRole('separator').locator('path'), 'stroke'), strip, 'the arrow')
       // The colors come with knob.css.
       await page.locator('.readout').waitFor({ state: 'attached' })
       await tapDivider(page)
@@ -819,7 +987,7 @@ describe('accessibility', { concurrency: 4 }, () => {
       const [on, off] = [page.locator('.code-suggestions [aria-selected=true]'), page.locator('.code-suggestions [aria-selected=false]').first()]
       assert.notEqual(await style(on, 'outlineStyle'), await style(off, 'outlineStyle'))
       await search(page, '>')
-      assert.notEqual(await style(dots(page).locator('[aria-selected=true]'), 'outlineStyle'), await style(dots(page).locator('[aria-selected=false]').first(), 'outlineStyle'))
+      assert.notEqual(await style(dots(page).locator('[aria-selected=true]'), 'backgroundColor'), await style(dots(page).locator('[aria-selected=false]').first(), 'backgroundColor'))
     }, MODES['high contrast, dark'])
 
     scenario('code shows once, in the colors of the system', async (page) => {

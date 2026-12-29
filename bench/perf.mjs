@@ -28,6 +28,23 @@ const METRICS = {
   'HTML edit to result ms': { importance: 'important', budget: 100 },
   'JS edit to result ms': { importance: 'important', budget: 200 },
 }
+/** The same for each file that loads later, by its name without the hash: about 3% above what it had. A file that is not listed fails. */
+const LATER = {
+  account: 12_000,
+  at: 1_800,
+  complete: 14_000,
+  follow: 1_200,
+  format: 25_300,
+  list: 8_100,
+  palette: 34_500,
+  sharing: 900,
+  types: 72_500,
+  'types-rare': 22_100,
+  worker: 4_200,
+}
+const laterMetric = (name) => `${name} bytes (gz)`
+for (const [name, budget] of Object.entries(LATER)) METRICS[laterMetric(name)] = { importance: 'important', budget }
+
 /** A change must be at least this large, and clear of the noise, to count. */
 const THRESHOLD = { critical: 0.05, important: 0.1 }
 
@@ -105,14 +122,24 @@ async function measureEditing(browser, url) {
   return result
 }
 
+const sizeOf = (path) => gzipSync(readFileSync(path), { level: 9 }).length
+/** By metric. Files with the same name count together. */
+function sizes(dir) {
+  // Everything needed before the dot shows: the page, and the entry if that is not in it. All else comes later.
+  const found = { 'startup bytes (gz)': sizeOf(join(dir, 'index.html')) }
+  for (const file of readdirSync(join(dir, 'assets'))) {
+    const name = file.replace(/-[\w-]{8}\.\w+$/, '')
+    const metric = name === 'index' ? 'startup bytes (gz)' : laterMetric(name)
+    METRICS[metric] ??= { importance: 'important', budget: 0 }
+    found[metric] = (found[metric] ?? 0) + sizeOf(join(dir, 'assets', file))
+  }
+  return Object.fromEntries(Object.entries(found).map(([metric, size]) => [metric, [size]]))
+}
+
 const builds = await Promise.all(dirs.slice(0, 2).map(async (dir) => ({
   name: dir === 'dist' ? 'dist' : basename(dir),
   ...(await serve(dir)),
-  // Everything needed before the dot shows: the page, and the entry if that is not in it. All else comes later.
-  samples: { 'startup bytes (gz)': [
-    ['index.html', ...readdirSync(join(dir, 'assets')).filter((f) => f.startsWith('index-')).map((f) => join('assets', f))]
-      .reduce((sum, f) => sum + gzipSync(readFileSync(join(dir, f)), { level: 9 }).length, 0),
-  ] },
+  samples: sizes(dir),
 })))
 
 const browser = await launch()
@@ -146,6 +173,10 @@ for (const [name, { importance, budget }] of Object.entries(METRICS)) {
   if (!a) continue
   if (base) {
     const b = base.samples[name]
+    if (!b) {
+      console.log(`| ${name} (${importance}) | ${fmt(median(a))} | | | | new |`)
+      continue
+    }
     const change = median(a) / median(b) - 1
     const [lo, hi] = ratioCI(a, b)
     const worse = lo > 0 && change > THRESHOLD[importance]

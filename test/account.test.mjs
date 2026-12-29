@@ -116,9 +116,10 @@ const again = async (page) => {
 test('the lexicon and the metadata for login belong to the app', () => {
   const lexicon = JSON.parse(readFileSync('lexicons/dot.json', 'utf8'))
   assert.equal(lexicon.id, COLLECTION)
-  const site = /SITE = '(.*)'/.exec(source)[1]
+  const site = process.env.VITE_SITE || /SITE = '(.*)'/.exec(source)[1]
   const metadata = JSON.parse(readFileSync('dist/client-metadata.json', 'utf8'))
   assert.equal(metadata.client_id, `${site}/client-metadata.json`)
+  assert.equal(metadata.client_uri, site)
   assert.deepEqual(metadata.redirect_uris, [`${site}/`])
   assert.equal(metadata.scope, `atproto repo:${COLLECTION}`, 'dots, and nothing else in the account')
 })
@@ -187,7 +188,6 @@ describe('the account', { concurrency: 4 }, () => {
     const link = await copied(page)
     assert.match(link, new RegExp(`^${srv.url}/#at=${FERN}/[\\w-]+$`))
     await page.getByText('always as you have it now').waitFor()
-    await page.getByRole('img', { name: 'QR code of the link' }).waitFor()
     await page.keyboard.press('Escape')
     await editor(page, 'HTML').fill('<p>two</p>')
     await until(() => htmlOf([...records.values()][0]) === '<p>two</p>', 'the edit')
@@ -597,6 +597,7 @@ describe('the account', { concurrency: 4 }, () => {
     await field.fill('fern')
     await page.keyboard.press('Enter')
     await news(page, 'Enter your whole handle')
+    assert.equal(await page.getByLabel('Your handle').getAttribute('aria-invalid'), 'true')
     await field.fill('nobody.example')
     await page.keyboard.press('Enter')
     await news(page, 'There is no account with this handle')

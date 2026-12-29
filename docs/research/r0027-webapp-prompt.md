@@ -1,6 +1,6 @@
 # r0027 chore(app): what to take from default-web-app-prompt
 
-- **Status:** Open: nothing is built
+- **Status:** Done: 1 to 4 are built, without `frame-ancestors`, see [d0062](../decisions/d0062-from-prompt.md)
 - **Date:** 2026-12-27
 
 [default-web-app-prompt](https://github.com/PaulKinlan/default-web-app-prompt) is a start for apps with a server and many agents. Most of it does not fit. Worth taking:
