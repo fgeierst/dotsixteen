@@ -98,6 +98,7 @@ Those up to [d0060](decisions/d0060-embed.md) and [r0028](research/r0028-embed.m
 | [d0073](decisions/d0073-release.md) | build(release): preview each main commit and promote releases explicitly | Accepted |
 | [d0074](decisions/d0074-alt-arrows.md) | feat(editor): Alt ↑ and ↓ turn the value, and move the line elsewhere | Accepted |
 | [d0075](decisions/d0075-shortcuts.md) | feat(a11y): a list of all shortcuts, and a switch to turn them off | Accepted |
+| [d0076](decisions/d0076-enter.md) | feat(editor): Enter takes a suggestion too | Accepted |
 
 ## Research
 

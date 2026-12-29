@@ -339,7 +339,8 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, { r
       if (asked) update()
       // Without a word, the key would seem to be broken.
       if (!options.length) announce('No suggestions here')
-    } else if (e.key === 'Tab' && plain && !wasEscaped && area.selectionStart === area.selectionEnd) {
+    } else if (e.key === 'Enter' && plain && options.length) accept(active)
+    else if (e.key === 'Tab' && plain && !wasEscaped && area.selectionStart === area.selectionEnd) {
       if (options.length) accept(active)
       else {
         const { value, selectionStart: caret } = area

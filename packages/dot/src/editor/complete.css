@@ -29,7 +29,7 @@
     border-radius: 0.25rem;
     cursor: pointer;
     &:hover { background: var(--on); }
-    /* Chosen: Enter takes it. */
+    /* Chosen: Tab and Enter take it. */
     &[aria-selected='true'] { background: var(--lamp); color: var(--panel); @media (hover: hover) { &::after { content: 'tab' / ''; margin-left: auto; padding-left: 1.5rem; font-size: 0.75rem; } } }
     @media (pointer: coarse) { min-height: 3rem; }
     @media (forced-colors: active) { &[aria-selected='true'] { outline: 1px solid Highlight; outline-offset: -1px; } }

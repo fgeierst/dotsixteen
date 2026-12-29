@@ -32,7 +32,8 @@ const CUSTOM: Row[] = [
 const FIXED: Row[] = [
   ['Undo', withMod('Z')],
   ['Redo', MAC ? '⇧ ⌘ Z' : 'Shift Ctrl Z', 'Ctrl Y'],
-  ['Take a suggestion, expand or indent', 'Tab'],
+  ['Take a suggestion', 'Tab or Enter'],
+  ['Expand an abbreviation or indent', 'Tab'],
   ['Outdent', 'Shift Tab'],
   ['Leave an editor', 'Escape, then Tab'],
 ]

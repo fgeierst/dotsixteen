@@ -505,6 +505,20 @@ describe('accessibility', { concurrency: 4 }, () => {
       assert.equal(await active(), 'background-attachment')
       assert.equal(await keys(page, 'Tab'), 'CSS code')
       assert.deepEqual(await spoken(page), ['background-attachment inserted'])
+      // Enter takes it too. Without a list it starts a new line, also after Escape.
+      await write(page, 'CSS', 'p {\n  |\n}', 'backg')
+      await page.getByRole('listbox').waitFor()
+      await page.keyboard.press('Enter')
+      assert.equal(await css.inputValue(), 'p {\n  background: ;\n}')
+      await page.keyboard.press('Enter')
+      assert.equal(await css.inputValue(), 'p {\n  background: \n  ;\n}')
+      for (const [first, rest] of [['Escape', 'Enter'], ['Shift+Enter']]) {
+        await write(page, 'CSS', 'p {\n  |\n}', 'backg')
+        await page.getByRole('listbox').waitFor()
+        await page.keyboard.press(first)
+        if (rest) await page.keyboard.press(rest)
+        assert.match(await css.inputValue(), /^p \{\n  backg\n\s*\n\}$/, first)
+      }
       await write(page, 'HTML', '|', 'ul>li*2')
       await keys(page, 'Tab')
       assert.equal(await lastSpoken(page), 'Expanded to 4 lines')
