@@ -261,6 +261,7 @@ A failure prints the smallest case it found and the command that replays it (`SE
 
 - **The code** is one sheet that scrolls from HTML to CSS to JS. The arrow on the divider hides the code, to where it points, and the result has the page to itself. The divider is then a key at the bottom left, “View source”: a click brings the code back. Dragging the divider resizes both; all the way over the code hides that too, and “View source” can be pulled as well. With the keyboard, Enter on the divider does the same, and so does Ctrl U (⌘ U on a Mac) from anywhere but inside the result.
 - **The arrow keys** go through the languages as if they were one text: ↓ in the last line leads to the first line of the next language, and from the very bottom back to the top. ↑ does the reverse.
+- **Alt ↑ and ↓** move the line, or the selected ones, within their language. With the cursor on a number, a color or a value with options, they turn or list that instead.
 - **Long lines** go on in the next row, so the code never scrolls sideways.
 - **The time knob** is undo and redo: turn it left or right, or use the arrow keys. A click undoes one step.
 - **The play key** next to it types the dot again from its first step, in the code and the result. It changes nothing that is saved: Escape goes back, and turning the knob goes on from the step that is shown. Code that calls `alert` or `fetch` only runs at the end. More in [docs/REPLAY.md](docs/REPLAY.md).
@@ -290,7 +291,7 @@ Below the dots are the theme, which follows your device unless you choose one, a
 ## Accessibility
 
 **By keyboard.** Tab accepts a suggestion, expands an Emmet abbreviation (HTML and CSS) or indents; press Escape and then Tab to leave an editor. The heading of the editor shows this while Tab indents; screen readers are told, also when Tab is about to leave. An editor that is reached with Tab has a ring, and Tab goes on to the next until something is typed.
-The knobs turn with the arrow keys. Alt ↑ and ↓ turn the number or color at the cursor, or list the options of a value. Add Shift to turn by ten steps. The editor outlines the value at the cursor and shows the shortcut in its heading.
+The knobs turn with the arrow keys. Alt ↑ and ↓ turn the number or color at the cursor, or list the options of a value. Add Shift to turn by ten steps. Anywhere else, Alt ↑ and ↓ move the line. The editor outlines the value at the cursor and shows the shortcut in its heading.
 The first Tab stops on the page are skip links to the editor, the result and the menu. Suggestions are an ARIA listbox: arrow keys choose, Escape closes. The search works the same way.
 The divider moves with the arrow keys, Home and End. The dots and what follows on Copy link are modal dialogs: Tab stays inside, and the focus goes back to where it was when they close.
 

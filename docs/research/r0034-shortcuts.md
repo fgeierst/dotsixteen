@@ -1,6 +1,6 @@
 # r0034 feat(editor): keyboard shortcuts of code editors, and a small set for us
 
-- **Status:** Open: a recommendation, nothing is decided
+- **Status:** Open: only Alt ↑ ↓ is decided, on 2026-12-29 in [d0074](../decisions/d0074-alt-arrows.md). The rest is a recommendation
 - **Date:** 2026-12-27
 - **Decisions so far:** [d0013](../decisions/d0013-palette.md) (Ctrl/⌘ K), [d0026](../decisions/d0026-ctrl-m.md) (Ctrl Space, not merged), [d0030](../decisions/d0030-values.md) (Alt ↑ ↓), [d0034](../decisions/d0034-format.md) (Ctrl/⌘ S)
 

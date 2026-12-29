@@ -23,6 +23,8 @@ async function type(language, start, ...keys) {
   const [a, b] = start.includes('|') ? [start.indexOf('|'), start.indexOf('|')] : [start.indexOf('‹'), start.indexOf('›') - 1]
   await area.fill(start.replace(/[|‹›]/g, ''))
   await area.evaluate((el, [a, b]) => el.setSelectionRange(a, b), [a, b])
+  // Loads after the first focus.
+  if (keys.some((k) => k.startsWith('Alt+'))) await page.waitForFunction(() => document.activeElement.hasAttribute('aria-autocomplete'))
   for (const k of keys) await (k.length === 1 ? page.keyboard.type(k) : page.keyboard.press(k))
   const r = await area.evaluate((el) => [el.value, el.selectionStart, el.selectionEnd])
   const [v, s, e] = r
@@ -57,6 +59,17 @@ const cases = [
   ['does not close a tag inside an attribute', 'HTML', '<p title="a|"', ['>'], '<p title="a>|"'],
   ['closes a tag with > in an attribute', 'HTML', '<p title="a>b"|', ['>'], '<p title="a>b">|</p>'],
   ['undoes a closed pair in one step', 'JS', 'f|', ['(', 'ControlOrMeta+z'], 'f|'],
+  ['moves a line up, with the caret', 'JS', 'a\nb\nc|d', ['Alt+ArrowUp'], 'a\nc|d\nb'],
+  ['moves a line down', 'JS', 'a|b\nc\nd', ['Alt+ArrowDown'], 'c\na|b\nd'],
+  ['moves a line and back', 'JS', 'a\nb|\nc', ['Alt+ArrowUp', 'Alt+ArrowDown'], 'a\nb|\nc'],
+  ['moves a line past empty ones', 'JS', '\n\na|', ['Alt+ArrowUp', 'Alt+ArrowUp'], 'a|\n\n'],
+  ['moves an empty line', 'JS', '|\na', ['Alt+ArrowDown'], 'a\n|'],
+  ['moves selected lines', 'JS', 'a\nb‹b\nc›c\nd', ['Alt+ArrowUp'], 'b‹b\nc›c\na\nd'],
+  ['does not take the line after the selection along', 'JS', '‹a\n›b\nc', ['Alt+ArrowDown'], 'b\n‹a\n›c'],
+  ['moves whole lines to the end', 'JS', '‹a\n›b', ['Alt+ArrowDown'], 'b\n‹a›'],
+  ['leaves the first line at the top', 'JS', 'a|\nb', ['Alt+ArrowUp'], 'a|\nb'],
+  ['leaves the last line at the bottom', 'JS', 'a\n|b', ['Alt+ArrowDown'], 'a\n|b'],
+  ['undoes a moved line in one step', 'JS', 'abc\nxyz|', ['Alt+ArrowUp', 'ControlOrMeta+z', 'End'], 'abc\nxyz|'],
   ['undoes a block', 'JS', '{|}', ['Enter', 'ControlOrMeta+z'], '{|}'],
 ]
 for (const [name, language, start, keys, expected] of cases) test(name, async () => assert.equal(await type(language, start, ...keys), expected))

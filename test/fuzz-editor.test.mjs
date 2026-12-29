@@ -4,7 +4,7 @@
 //   Model:  every undo leads to a text there was before; redo leads back to where undo came from.
 //   Replay: whatever it shows, it ends at the very step it should, with all steps still there.
 //   Edits:  typing, Enter and pasting leave everything outside the selection alone.
-//           Commenting or indenting, and back, changes nothing.
+//           Commenting, indenting or moving lines, and back, changes nothing.
 //   Paint:  what is shown equals what an editor shows that starts with this text.
 import { after, before, test } from 'node:test'
 import * as fc from 'fast-check'
@@ -195,6 +195,15 @@ async function runCase(FIELDS, start, actions) {
           equal(area.value, value, `${a.key === '/' ? 'commenting' : 'indenting'} and back must change nothing`)
           stats.toggled++
         }
+      } else if (a.do === 'move') {
+        press(area, a.key, { altKey: true })
+        equal(area.value.split('\n').sort().join('\n'), value.split('\n').sort().join('\n'), 'moving lines must keep every line')
+        if (area.value !== value && area.selectionEnd - area.selectionStart === to - from) {
+          past.push(state())
+          press(area, a.key === 'ArrowUp' ? 'ArrowDown' : 'ArrowUp', { altKey: true })
+          equal(area.value, value, 'moving lines and back must change nothing')
+          equal(`${area.selectionStart} ${area.selectionEnd}`, `${from} ${to}`, 'moving lines and back must keep the selection')
+        }
       } else if (a.do === 'undo' || a.do === 'redo') {
         for (let i = 0; i < a.times; i++) step(area, a.do)
         painted()
@@ -247,7 +256,7 @@ async function runCase(FIELDS, start, actions) {
         past.push(state())
         // There and back again is an edit too, but the text may be where it was.
         redoable = []
-      } else if (['type', 'paste', 'drag', 'compose', 'there and back', 'backspace', 'delete', 'tab', 'complete'].includes(a.do) && redoable.length) {
+      } else if (['type', 'paste', 'drag', 'compose', 'there and back', 'move', 'backspace', 'delete', 'tab', 'complete'].includes(a.do) && redoable.length) {
         // Did that edit anything in between? Then nothing can be redone.
         const [, , undone] = JSON.parse(history.save())
         if (!undone.length) redoable = []
@@ -302,6 +311,7 @@ const actions = fc.array(fc.oneof(
   act(2, 'compose', { states: fc.array(fc.constantFrom('', 'k', 'か', '漢字', '´', 'é'), { minLength: 1, maxLength: 3 }) }),
   act(3, 'comment'),
   act(2, 'there and back', { key: fc.constantFrom('/', 'Tab') }),
+  act(2, 'move', { key: fc.constantFrom('ArrowUp', 'ArrowDown') }),
   act(6, 'undo', { times: fc.integer({ min: 1, max: 6 }) }),
   act(3, 'replay', { times: fc.nat(4), to: at }),
   act(5, 'redo', { times: fc.integer({ min: 1, max: 4 }) }),

@@ -688,6 +688,24 @@ describe('accessibility', { concurrency: 4 }, () => {
       assert.deepEqual(await withoutErrors(page), [], 'indenting is not announced')
     })
 
+    scenario('moving lines, but not away from a value', async (page) => {
+      const css = await write(page, 'CSS', 'a {\n  top: 1px;\n  c|olor: red;\n}', '')
+      await page.waitForFunction(() => document.activeElement.hasAttribute('aria-autocomplete') && document.querySelector('#css .number'))
+      await keys(page, 'Alt+ArrowUp')
+      assert.equal(await css.inputValue(), 'a {\n  color: red;\n  top: 1px;\n}')
+      assert.equal(await lastSpoken(page), 'Moved to line 2')
+      await keys(page, 'Alt+ArrowUp', 'Alt+ArrowUp')
+      assert.equal(await lastSpoken(page), 'Already at the top')
+      await css.evaluate((a) => a.setSelectionRange(a.value.indexOf('1px'), a.value.indexOf('1px')))
+      await keys(page, 'Alt+ArrowUp')
+      assert.equal(await css.inputValue(), '  color: red;\na {\n  top: 2px;\n}', 'the value wins')
+      // With several lines selected there is no value to turn.
+      await css.evaluate((a) => a.setSelectionRange(a.value.indexOf('2px'), a.value.length))
+      await keys(page, 'Alt+ArrowUp')
+      assert.equal(await css.inputValue(), '  color: red;\n  top: 2px;\n}\na {')
+      assert.equal(await lastSpoken(page), 'Moved to lines 2 to 3')
+    })
+
     scenario('undo tells what changed, but does not read out long code', async (page) => {
       await editor(page, 'JS').fill('one\ntwo\nthree')
       await editor(page, 'JS').fill('one\ntwo\nfour')
