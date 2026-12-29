@@ -310,6 +310,7 @@ export function addCompletion(area: HTMLTextAreaElement, language: Language, { r
       option.ariaSelected = 'false'
       return option
     }))
+    list.style.setProperty('--least', String(Math.min(3, options.length)))
     if (!wasOpen) list.showPopover()
     area.setAttribute('aria-controls', list.id)
     place(rect)

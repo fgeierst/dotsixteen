@@ -8,6 +8,18 @@
 /* The ring goes around the part that turns, or that is there to be grabbed. That one is over the code and the result:
    its halo keeps it apart from any dot. */
 .knob:focus-visible { outline: none; &::before { outline: 2px solid var(--text); outline-offset: 2px; } }
+.code-sheet {
+  /* As wide as its ring, with the text where it was. Screen magnifiers draw a frame around the field itself, and that is
+     to lie on the ring. */
+  .code textarea { width: calc(100% - 1rem); margin: 0 0.5rem; padding: 0 0.5rem 0 calc(var(--gutter) - 0.5rem); }
+  /* The ring of an editor that Tab goes on from, see keys.ts. Right around the field, so it begins in the heading: that
+     lets it show, and still covers what scrolls below. Until this is here, the field has the one of editor.css. */
+  section[data-leaving] {
+    textarea { outline: none; }
+    h2 { background: linear-gradient(var(--bg) 2.875rem, #0000 0); &::before { bottom: 2px; } }
+    &::after { content: ''; position: absolute; inset: 3rem 0.5rem 1.5rem; z-index: 1; outline: 2px solid var(--text); border-radius: 0.5rem; pointer-events: none; }
+  }
+}
 /* One hint at a time: it takes the place of the way out, which is the text in there. */
 .code-sheet .tip[data-value-tip] { font-size: 0; line-height: 0; &::before { content: attr(data-value-tip); display: block; font-size: 0.75rem; line-height: 1rem; } }
 [data-view='code'] [role='separator'] {

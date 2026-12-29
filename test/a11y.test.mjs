@@ -288,7 +288,8 @@ describe('accessibility', { concurrency: 4 }, () => {
 
     scenario('an editor says how to leave it, and shows it while it has the focus', async (page) => {
       const tip = page.locator('#js .tip')
-      const ring = () => editor(page, 'JS').evaluate((e) => getComputedStyle(e.closest('section'), '::after').borderStyle || 'none')
+      const ring = () => editor(page, 'JS').evaluate((e) => getComputedStyle(e.closest('section'), '::after').outlineStyle)
+      await page.locator('.readout').waitFor({ state: 'attached' }) // The ring comes with knob.css.
       assert.equal(await tip.isVisible(), false)
       await editor(page, 'JS').focus()
       assert.ok(await tip.isVisible())
@@ -318,6 +319,21 @@ describe('accessibility', { concurrency: 4 }, () => {
       assert.equal(await ring(), 'solid')
       assert.equal(await tip.textContent(), '')
       assert.equal(await keys(page, 'Shift+Tab', 'Shift+Tab'), 'HTML code')
+    })
+
+    scenario('the ring of an editor lies right around its field, where screen magnifiers draw their frame', async (page) => {
+      await page.locator('.readout').waitFor({ state: 'attached' }) // The ring comes with knob.css.
+      for (const text of ['', 'a {\n  color: red;\n}\n'.repeat(3)]) {
+        await editor(page, 'CSS').fill(text)
+        await keys(page, 'Escape')
+        const gaps = await editor(page, 'CSS').evaluate((area) => {
+          const section = area.closest('section')
+          const [field, around, style] = [area.getBoundingClientRect(), section.getBoundingClientRect(), getComputedStyle(section, '::after')]
+          const px = (side) => parseFloat(style[side])
+          return [field.top - around.top - section.clientTop - px('top'), field.left - around.left - px('left'), around.right - field.right - px('right'), around.bottom - field.bottom - px('bottom')].map(Math.round)
+        })
+        assert.deepEqual(gaps, [0, 0, 0, 0])
+      }
     })
 
     scenario('the result has the language that the dot gives itself', async (page) => {
@@ -1050,6 +1066,29 @@ describe('accessibility', { concurrency: 4 }, () => {
       await page.keyboard.press('ArrowUp')
       assert.ok(await isWithin(page, dots(page).locator('[aria-selected=true]')), 'the last command')
     }, { viewport: { width: 640, height } })
+
+    for (const [where, before, height] of [['below', '', 450], ['above', 'a {}\n'.repeat(40), 450]]) scenario(`suggestions ${where} the word leave it in sight, and the first one near it`, async (page) => {
+      await write(page, 'CSS', `${before}h1 {\n  |\n}`, '')
+      await page.keyboard.press('ArrowRight') // The browser brings the caret into view.
+      await page.keyboard.press('ArrowLeft')
+      await page.waitForFunction(() => [...document.querySelectorAll('#css .code-lines > div')].some((line) => line.textContent === 'h1 {'))
+      await page.keyboard.type('co')
+      await page.getByRole('option').first().waitFor()
+      const boxes = () => page.evaluate(() => {
+        const box = (e) => e.getBoundingClientRect().toJSON()
+        const list = document.querySelector('.code-suggestions:popover-open')
+        return { list: box(list), first: box(list.firstElementChild), word: box(list.parentElement.querySelector('.word')), room: innerHeight }
+      })
+      // All that start with `co`, and then only a few.
+      for (const more of ['', 'lor']) {
+        await page.keyboard.type(more)
+        await settled(page)
+        const { list, first, word, room } = await boxes()
+        assert.ok(list.top >= 0 && list.bottom <= room, 'in the window')
+        if (where === 'below') assert.ok(Math.abs(list.top - word.bottom) < 2, JSON.stringify({ list, word }))
+        else assert.ok(Math.abs(list.bottom - word.top) < 2 && word.top - first.top < 110, JSON.stringify({ list, first, word }))
+      }
+    }, { viewport: { width: 928, height } })
 
     scenario('the selected suggestion is always in sight', async (page) => {
       await write(page, 'CSS', 'p {\n  |\n}', 'backg')

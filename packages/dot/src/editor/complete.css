@@ -1,16 +1,20 @@
-/* Below the word, or above it where there is more room. The browser keeps it there when the code scrolls. */
+/* Below the word, and scrolling if there is less room, because above it covers the code before. Only if not even three
+   rows fit there it goes above, and shows three: so the first one stays near the word, also through a screen magnifier.
+   The browser keeps it there when the code scrolls. */
 .code { anchor-scope: --word; }
 .word { position: absolute; height: 1lh; pointer-events: none; anchor-name: --word; }
+@position-try --above { position-area: block-start span-inline-end; max-height: min(6.5rem + 2px, 50vh - 1rem); }
 .code-suggestions {
   position: fixed;
   position-anchor: --word;
   position-area: block-end span-inline-end;
-  position-try: flip-block, flip-inline, flip-block flip-inline;
+  position-try: --above, flip-inline, --above flip-inline;
   margin: 0;
   min-width: 12rem;
   max-width: 100vw;
-  /* Either above or below a line there is this much room. */
-  max-height: calc(50vh - 1rem);
+  max-height: 100%;
+  /* The rows, the padding and the border. Either above or below a line there is half of the window. */
+  min-height: min(var(--least, 0) * 2rem + 0.5rem + 2px, 50vh - 1rem);
   padding: 0.25rem;
   overflow: auto;
   scrollbar-width: thin;
@@ -50,6 +54,7 @@
     min-width: 0;
     height: 3.5rem;
     max-height: none;
+    min-height: 0;
     margin: 0;
     padding: 0;
     border: 0;

@@ -12,6 +12,8 @@
 }
 .code-suggestions.options {
   position-anchor: --choice;
+  position-try: flip-block, flip-inline, flip-block flip-inline;
+  min-height: 0;
   max-height: min(50vh - 1rem, 22rem);
   outline: none;
   > ::after { display: none; }

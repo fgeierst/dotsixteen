@@ -206,13 +206,6 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
     [id] { padding: 0 0.75rem; line-height: 3rem; text-transform: lowercase; }
   }
   section > div { display: grid; grid-template-rows: minmax(0, 1fr); overflow: clip; }
-  /* The ring of an editor that Tab goes on from, see keys.ts. With room around the code, so it begins in the heading: that
-     lets it show, and still covers what scrolls below. */
-  section[data-leaving] {
-    textarea { outline: none; }
-    h2 { background: linear-gradient(var(--bg) 2.625rem, #0000 0); &::before { bottom: 0.375rem; } }
-    &::after { content: ''; position: absolute; inset: 2.625rem 0.5rem 1.125rem; z-index: 1; border: 2px solid var(--text); border-radius: 0.5rem; pointer-events: none; }
-  }
   /* Until the code is here, only the first heading knows its place. */
   section:has(> :empty) ~ section { visibility: hidden; }
   /* So that the last language can go up too. Hidden, because browsers count what moves as a layout shift, even if it is empty. */
