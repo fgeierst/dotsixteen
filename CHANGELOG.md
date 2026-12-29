@@ -2,6 +2,10 @@
 
 One line for each version, the newest first. Why things are as they are: [decisions](docs/README.md).
 
+## 2026-12-29
+
+- **0.46.0** feat(a11y): a list of all shortcuts with a switch to turn them off, new ones to move and cut lines, value knobs and option lists that work better by keyboard and magnifier, and app updates that install on request
+
 ## 2026-12-28
 
 - **0.45.0** feat(deploy): preview main on Disco with AT Protocol login
