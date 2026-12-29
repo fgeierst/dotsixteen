@@ -1,9 +1,6 @@
 // Dots as files, and as Markdown: loads with the dots, a second after the start.
-import { element } from './element'
 import type { Session } from './session'
-import { fileName, fromHtml, toHtml, toMarkdown, toPen } from '@dotsixteen/dot/file'
-
-const CODEPEN = 'https://codepen.io/pen/define'
+import { fileName, fromHtml, toHtml, toMarkdown } from '@dotsixteen/dot/file'
 
 /** In bytes. More would not fit in a link, and could freeze the page. */
 const MAX_SIZE = 10_000_000
@@ -30,15 +27,6 @@ export function pickFile(session: Session) {
   input.accept = '.html,.htm,text/html'
   input.onchange = () => input.files![0] && openFile(session, input.files![0])
   input.click()
-}
-
-/** Opens a copy as a new pen in a new tab. CodePen only takes the code from a form. It keeps the pen once it is saved there. */
-export function openInCodePen({ dot }: Session) {
-  const form = element('form', { action: CODEPEN, method: 'post', target: '_blank', hidden: true },
-    element('input', { type: 'hidden', name: 'data', value: toPen(dot) }))
-  document.body.append(form)
-  form.submit()
-  form.remove()
 }
 
 // These return what was done, to be announced. Nothing, if it failed: then the session has reported it.

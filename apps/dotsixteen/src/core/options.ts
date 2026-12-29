@@ -172,7 +172,7 @@ export function addOptions({ history }: App) {
   // Before the editor's own handlers, and after those of the knobs.
   sheet.addEventListener('keydown', (e) => {
     const area = areaOf(e)
-    if (!area || !e.altKey || e.ctrlKey || e.metaKey || !/^Arrow(Up|Down)$/.test(e.key) || e.defaultPrevented) return
+    if (!area || !e.altKey || e.ctrlKey || e.metaKey || !/^Arrow(Up|Down)$/.test(e.key) || e.defaultPrevented || area.readOnly || area.selectionStart !== area.selectionEnd) return
     const found = pieceAtCaret(area, '.option')
     if (!found) return
     e.preventDefault()

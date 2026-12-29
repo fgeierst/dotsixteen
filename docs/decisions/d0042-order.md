@@ -1,6 +1,6 @@
 # d0042 fix(a11y): the line of controls comes where it is seen
 
-- **Status:** Accepted
+- **Status:** Accepted, since 2026-12-27 also for the code, the divider and the result: in a tall window they go from top to bottom
 - **Date:** 2026-12-25
 - **Commits:** e40d71f
 

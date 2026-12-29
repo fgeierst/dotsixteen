@@ -13,21 +13,25 @@ const SWAP_TIMEOUT = 1000
 /** A page that waits to become the next result: writing into it is much faster than a new iframe. */
 const SPARE = `<script>addEventListener('message',e=>{if(e.source===parent){document.open();document.write(e.data);document.close()}});parent.postMessage('ready','*')</script>`
 
-/** The script comes last in the body, wherever half-typed HTML puts that. */
-const buildBody = (html: string, script = '', type = '') => `<body>${html}\n<script${type}>${script}</script></body>`
+/** The script, when there is one, comes last in the body. */
+const buildBody = (html: string, script = '') => `<body>${html}\n${script}</body>`
 
 /** The language that the dot gives itself. The page around it has one already, so the browser would ignore it. */
 const langOf = (html: string) => /<html(?=\s)(?:"[^"]*"|'[^']*'|[^>"'])*?\slang\s*=\s*["']?([\w-]+)/i.exec(html.replace(/<!--[^]*?-->/g, ''))?.[1]
 
 export function buildDocument({ title, html, css, js }: Dot, id: number, top = 0, lang = 'en', before = ''): string {
   const style = css.replace(/<\/(style)/gi, '<\\/$1')
-  // Errors are found by the name, see errors.ts.
-  const script = `//# sourceURL=dot.js\n${js}`.replace(/<\/(script)/gi, '<\\/$1').replaceAll('<!--', '\\x3C!--') // `\\!` is an error in /…/u.
-  return `<!doctype html><html lang="${langOf(html) ?? lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title.replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</title><style>${style}</style><script>${before}(${bridge})(${id},${top},${patch})</script></head>${buildBody(html, script, isModule(js) ? ' type="module"' : '')}</html>`
+  let script = ''
+  if (js.trim()) {
+    // Errors are found by the name, see fault.ts.
+    const code = `//# sourceURL=dot.js\n${js}`.replace(/<\/(script)/gi, '<\\/$1').replaceAll('<!--', '\\x3C!--') // `\\!` is an error in /…/u.
+    script = `<script${isModule(js) ? ' type="module"' : ''}>${code}</script>`
+  }
+  return `<!doctype html><html lang="${langOf(html) ?? lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title.replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</title><style>${style}</style><script>${before}(${bridge})(${id},${top},${patch})</script></head>${buildBody(html, script)}</html>`
 }
 
-/** `id` is when it began to load. For errors.ts: the JS as it was written, what runs, `page` if it was loaded and not written, how far down it is scrolled, its background, and the first error, with where it happened. */
-export type Frame = { id: number; el: HTMLIFrameElement; css: string; html: string; js: string; dot: Dot; page: string; scroll: number; background?: string; error?: [message: string, stack: string] }
+/** `id` is when it began to load. For errors.ts: the JS as it was written, what runs, `page` if it was loaded and not written, how far down it is scrolled, whether something in it has the focus, its background, and the first error, with where it happened. */
+export type Frame = { id: number; el: HTMLIFrameElement; css: string; html: string; js: string; dot: Dot; page: string; scroll: number; inner?: boolean; background?: string; error?: [message: string, stack: string] }
 
 export type PreviewOptions = {
   /** The language that the dot is written in, for screen readers, unless its own <html> has one. A language tag, which is not checked here. */
@@ -100,6 +104,10 @@ export function createPreview(host: HTMLElement, onStale: () => void, { lang, fr
       onError?.(from)
     }
     if (data?.scroll >= 0) from.scroll = +data.scroll
+    if (typeof data?.inner === 'boolean') {
+      from.inner = data.inner
+      showFocus()
+    }
     if (data?.background) {
       from.background = String(data.background)
       if (from === live) onBackground?.(from.background)
@@ -115,8 +123,8 @@ export function createPreview(host: HTMLElement, onStale: () => void, { lang, fr
   }
   addEventListener('message', onMessage, { signal })
 
-  // An iframe does not match :focus while its page has the focus.
-  const showFocus = () => host.toggleAttribute('data-focused', root.activeElement === live?.el)
+  // An iframe does not match :focus while its page has the focus. Not if an element in there has its own.
+  const showFocus = () => host.toggleAttribute('data-focused', !!live && root.activeElement === live.el && !live.inner)
   for (const event of ['blur', 'focus', 'focusin']) addEventListener(event, showFocus, { signal })
 
   // Some browsers let a page take the focus although its iframe is inert. Give it back.
@@ -160,7 +168,8 @@ export function createPreview(host: HTMLElement, onStale: () => void, { lang, fr
       const message: Change = {}
       if (live.css !== css) live.css = message.css = css
       if (html !== undefined && live.html !== html) {
-        message.html = [buildBody(live.html), buildBody(html)]
+        const script = live.dot.js.trim() ? '<script></script>' : ''
+        message.html = [buildBody(live.html, script), buildBody(html, script)]
         live.html = html
         patching = true
       }

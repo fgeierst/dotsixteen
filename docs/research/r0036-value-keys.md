@@ -1,8 +1,8 @@
-# r0031 fix(a11y): knobs and option lists by keyboard, a UX study
+# r0036 fix(a11y): knobs and option lists by keyboard, a UX study
 
-- **Status:** Open: a recommendation, nothing is decided or built
+- **Status:** Done. Measured on 0.34.0; 0.44.0 had built numbers 2 to 4 on its own, and turns the whole value with its unit. The rest is built as decided in [d0074](../decisions/d0074-value-keys.md), without 5
 - **Date:** 2026-12-27
-- **Decisions:** [d0024](../decisions/d0024-line.md), [d0030](../decisions/d0030-values.md)
+- **Decisions:** [d0074](../decisions/d0074-value-keys.md), [d0024](../decisions/d0024-line.md), [d0030](../decisions/d0030-values.md)
 
 ## Question
 
@@ -88,8 +88,6 @@ The sequences were chosen by hand, and may not be the shortest.
 
 ## Open
 
-- **5:** on a Mac, Option ↑ moves by paragraph. It would no longer do so in any line with a value.
-- **6:** Escape on the knob could also keep the value and only go back to the code.
 - On Windows, Alt Shift can switch the keyboard layout. Does that get in the way of Alt Shift ↑?
 - Does a screen reader read all 30 announcements, or only the last?
 

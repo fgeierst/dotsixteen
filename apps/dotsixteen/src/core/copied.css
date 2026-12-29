@@ -3,8 +3,9 @@
   /* By its button, or in the middle if that is not in sight. */
   position-anchor: --copy;
   position-area: block-start span-inline-start;
-  /* Where there is more room. If that is still too little, it scrolls. */
-  position-try: most-height flip-block, flip-inline, flip-block flip-inline;
+  /* Where there is more room. If that is still too little, it scrolls. It can be too wide for either side of the button:
+     then across the page. Without that it would stay above, where the bar leaves no height at all. */
+  position-try: most-height flip-block, flip-inline, flip-block flip-inline, --below, --above;
   inset: 0.5rem 0;
   width: min(22rem, 100vw - 1rem);
   max-width: none;
@@ -22,13 +23,6 @@
   color-scheme: dark;
   &::backdrop { background: #0008; }
   svg { flex: none; width: 1.25rem; }
-  /* Black on white in every theme, for the scanners. */
-  .qr { display: block; max-width: calc(100% - 1rem); margin: 0.5rem auto; border-radius: 0.25rem; background: #fff; fill: #000; stroke: none; forced-color-adjust: none; }
-  /* Beside the rest, so that all is in sight at once. */
-  @container page (min-width: 48rem) {
-    &[open]:has(.qr) { display: grid; grid-template: auto 1fr / 21.5rem auto; width: fit-content; }
-    .qr { grid-area: 1 / 2 / 3; align-self: center; margin: 3rem 0.5rem 0.5rem; max-width: none; }
-  }
   h2 { padding: 0 3rem 0 0.5rem; line-height: 3rem; }
   p { padding: 0 0.5rem 0.25rem; color: var(--muted); text-wrap: pretty; }
   .replays {
@@ -42,14 +36,15 @@
     label { padding: 0.5rem 0.5rem 0.25rem; cursor: pointer; }
     p { grid-row: 2; }
   }
-  /* High contrast has no gradients. There it is an ordinary box. */
+  /* High contrast has no gradients. There it is an ordinary box, as wide as high, so that the ring fits it. */
   [role='switch'] {
     grid-area: 1 / 2 / 3;
-    width: 2.75rem;
+    width: 1.5rem;
     height: 1.5rem;
     margin: 0;
     cursor: pointer;
     @media not (forced-colors: active) {
+      width: 2.75rem;
       appearance: none;
       border: 1px solid var(--muted);
       border-radius: 1rem;
@@ -76,6 +71,8 @@
   .close { position: absolute; top: 0.25rem; right: 0.25rem; justify-content: center; width: 3rem; padding: 0; }
 }
 .copy { anchor-name: --copy; }
+@position-try --below { position-area: block-end span-all; }
+@position-try --above { position-area: block-start span-all; }
 
 @media (prefers-reduced-motion: no-preference) {
   .more { transition: translate 0.3s var(--spring); @starting-style { &[open] { translate: 0 0.5rem; } } }

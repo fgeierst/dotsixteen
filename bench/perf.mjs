@@ -36,7 +36,7 @@ const LATER = {
   follow: 1_200,
   format: 25_300,
   list: 8_100,
-  palette: 34_200,
+  palette: 34_500,
   sharing: 900,
   types: 72_500,
   'types-rare': 22_100,

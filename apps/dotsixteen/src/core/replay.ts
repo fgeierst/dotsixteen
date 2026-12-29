@@ -90,7 +90,6 @@ export function addReplay({ history, session, layout, tell }: App, dial: Dial) {
   const show = (field: string, text: string, caret: number) => {
     const area = areas[field as Field]
     if (area.value === text) return
-    layout.reveal(field as Field)
     const scroll = run!.following ? 0 : code.scrollTop
     area.value = text
     area.setSelectionRange(caret, caret)
@@ -222,7 +221,7 @@ export function addReplay({ history, session, layout, tell }: App, dial: Dial) {
   label('Replay')
   key.addEventListener('click', () => {
     // Without the code, one would only see a page that jumps.
-    if (main.dataset.view === 'result') layout.toggle('result', false)
+    if (main.dataset.view === 'result') layout.toggle()
     play()
   })
   const refresh = () => {

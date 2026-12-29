@@ -20,7 +20,7 @@ The worker answers with the page it has kept, and looks for a new one after that
 
 ## Consequences
 
-- A new version shows one visit later.
+- A downloaded version waits while a tab is using the app. **Update**, next to the version or commit, saves the current dot, activates the downloaded worker and reloads that tab. If all app tabs close, the browser activates the update for the next visit.
 - Files of the old version stay until no page is open that may load them.
 - **To get rid of it**, deploy a `sw.js` that calls `registration.unregister()`. Without the file, browsers go on with the last one.
 - Not installable: there is no manifest.

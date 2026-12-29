@@ -52,7 +52,6 @@ export function mount(dot: Dot, foreign: boolean, notice: string, signedIn?: str
   const move = (action: 'undo' | 'redo') => {
     const step = history[action]()
     if (!step) return tell(`Nothing to ${action}`)
-    layout.reveal(step.field as Field)
     // Names the language, because the change may be in another one, or behind the result.
     tell(`${action === 'undo' ? 'Undone' : 'Redone'} in ${LABELS[step.field as Field]}: ${[inWords(step.removed, 'removed'), inWords(step.added, 'added')].filter(Boolean).join(', ')}`)
   }
@@ -80,11 +79,14 @@ export function mount(dot: Dot, foreign: boolean, notice: string, signedIn?: str
   measure()
   if (notice) session.report(notice, notice, 'high') // Over the title of the page.
 
+  const logo = find('.logo')
   title.addEventListener('input', () => edit('title', showTitle(title.value)))
-  for (const key of document.querySelectorAll<HTMLElement>('.skip .key')) key.addEventListener('click', () => layout.go(key.dataset.to as Place, true))
-  // With a mouse, typing can go on at once. A finger would open the keyboard.
-  for (const f of FIELDS) find(`#${f}-label`).addEventListener('click', (e) => layout.toggle(f, (e as PointerEvent).pointerType === 'mouse'))
-  find('.logo').addEventListener('click', () => commands.openDots())
+  for (const key of document.querySelectorAll<HTMLElement>('.skip .key')) key.addEventListener('click', () => {
+    // The result is always in sight: going to it leaves the editors where they are.
+    if (key.dataset.to === 'result') find('#result iframe:not([inert])').focus()
+    else layout.go(key.dataset.to as Place, true)
+  })
+  logo.addEventListener('click', () => commands.openDots())
   find('.copy').addEventListener('click', () => commands.share())
 
   // A dot from someone else is there to be looked at, all others to go on with.

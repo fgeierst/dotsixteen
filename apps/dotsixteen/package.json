@@ -6,7 +6,6 @@
   "type": "module",
   "dependencies": {
     "@atcute/oauth-browser-client": "^7.0.3",
-    "@dotsixteen/dot": "0.1.0",
-    "uqr": "^0.1.3"
+    "@dotsixteen/dot": "0.1.0"
   }
 }

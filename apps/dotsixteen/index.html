@@ -34,7 +34,6 @@
           app.toggleAttribute('data-wide', !app.hidden && innerWidth >= Math.max(innerHeight, 40 * parseFloat(getComputedStyle(root).fontSize)))
           try {
             root.style.colorScheme = localStorage.theme ?? ''
-            root.style.setProperty('--code', localStorage.code ?? '')
             mine ||= localStorage['dot:' + history.state?.id] ?? Object.values(localStorage).includes(link)
             for (const [side, percent] of Object.entries(JSON.parse(localStorage.layout))) app.style.setProperty(`--${side}`, `round(${percent}%, 1px)`)
           } catch {} // Blocked, or the divider was never moved.
@@ -43,11 +42,8 @@
         }
       </script>
       <nav class="skip" aria-label="Skip to">
-        <button type="button" class="key" data-to="html">Skip to HTML</button>
-        <button type="button" class="key" data-to="css">Skip to CSS</button>
-        <button type="button" class="key" data-to="js">Skip to JS</button>
-        <button type="button" class="key" data-to="md">Skip to README.md</button>
-        <button type="button" class="key" data-to="result">Skip to Result</button>
+        <button type="button" class="key" data-to="html">Skip to editor</button>
+        <button type="button" class="key" data-to="result">Skip to result</button>
       </nav>
       <p id="hint" hidden>Press Escape, then Tab to leave the editor</p>
       <main class="app">
@@ -55,24 +51,24 @@
         <div class="sheet" id="sheet">
           <div class="code-sheet">
             <section id="html" aria-labelledby="html-label">
-              <h2><button type="button" id="html-label" title="Show this alone, or all" aria-pressed="false">HTML</button><span class="tip" aria-hidden="true"></span></h2>
+              <h2><span id="html-label">HTML</span><span class="tip" aria-hidden="true"></span></h2>
               <div></div>
             </section>
             <section id="css" aria-labelledby="css-label">
-              <h2><button type="button" id="css-label" title="Show this alone, or all" aria-pressed="false">CSS</button><span class="tip" aria-hidden="true"></span></h2>
+              <h2><span id="css-label">CSS</span><span class="tip" aria-hidden="true"></span></h2>
               <div></div>
             </section>
             <section id="js" aria-labelledby="js-label">
-              <h2><button type="button" id="js-label" title="Show this alone, or all" aria-pressed="false">JS</button><span class="tip" aria-hidden="true"></span></h2>
+              <h2><span id="js-label">JS</span><span class="tip" aria-hidden="true"></span></h2>
               <div></div>
             </section>
             <section id="md" aria-labelledby="md-label">
-              <h2><button type="button" id="md-label" title="Show this alone, or all" aria-pressed="false">README.md</button><span class="tip" aria-hidden="true"></span></h2>
+              <h2><span id="md-label">README.md</span><span class="tip" aria-hidden="true"></span></h2>
               <div></div>
             </section>
           </div>
         </div>
-        <div role="separator" tabindex="0" aria-label="Resize code and result" title="Click to hide or show the code. Drag to resize." aria-controls="sheet">
+        <div role="separator" tabindex="0" aria-label="Resize code and result" title="Click to hide or show the code (Ctrl or ⌘ U). Drag to resize." aria-controls="sheet">
           <!-- It points down, and app.css turns it. -->
           <svg viewBox="0 0 14 8" aria-hidden="true"><path d="M1 1h12L7 7z" /></svg>
         </div>

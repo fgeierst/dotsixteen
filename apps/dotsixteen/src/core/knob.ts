@@ -5,7 +5,7 @@ import { LABELS, type Field } from '@dotsixteen/dot/dot'
 import { COLORS } from '@dotsixteen/dot/colors'
 import { element, style } from './element'
 import css from './knob.css?inline'
-import { pieceAt, pieceAtCaret } from './pieces'
+import { numberOf, pieceAt, turnAtCaret } from './pieces'
 import { splice } from '@dotsixteen/dot/editor/splice'
 import { learnColors } from '@dotsixteen/dot/editor/languages'
 
@@ -365,7 +365,7 @@ export function addKnobs({ history, move }: App): Dial {
     const { piece, start } = found
     const isColor = piece.matches('.color')
     // Without its unit. Not `0xff`.
-    const text = isColor ? piece.textContent : /^([+-]?\d*\.?\d+)([a-z%]*)$/i.exec(piece.textContent)?.[1]
+    const text = isColor ? piece.textContent : numberOf(piece)
     if (!text) return
     // A finger wants the knob, and not the keyboard, which would cover it.
     if (matchMedia('(pointer: coarse)').matches) {
@@ -378,20 +378,14 @@ export function addKnobs({ history, move }: App): Dial {
   sheet.addEventListener('keydown', (e) => {
     const area = e.target as HTMLTextAreaElement
     const by = { ArrowUp: 1, ArrowDown: -1 }[e.key]
-    if (!by || !e.altKey || e.ctrlKey || e.metaKey || !area.matches('textarea')) return
-    const caret = area.selectionStart
-    if (!on || on.area !== area || caret < on.start || caret > on.start + on.text.length) {
-      const start = area.value.lastIndexOf('\n', caret - 1) + 1
-      const [line] = area.value.slice(start).split('\n', 1)
-      const found = [...line.matchAll(/(?<![\w#.])\d*\.?\d+/g)].find((m) => start + m.index <= caret && caret <= start + m.index + m[0].length)
-      const color = pieceAtCaret(area, '.color')
-      if (color) plug(area, color.start, color.piece.textContent, true)
-      else if (found) plug(area, start + found.index, found[0], false)
-      else return
-    }
+    if (!by || !e.altKey || e.ctrlKey || e.metaKey || !area.matches('textarea') || area.readOnly || area.selectionStart !== area.selectionEnd) return
+    const found = turnAtCaret(area)
+    if (!found) return
+    // The highlighter may paint a leading minus separately, but the knob keeps it with the number.
+    if (!on || on.area !== area || on.start + on.text.length !== found.start + found.text.length) plug(area, found.start, found.text, found.color)
     e.preventDefault()
     if (!e.repeat) history.hold(area, on)
-    turnValue(by, true)
+    turnValue(by * (e.shiftKey ? 10 : 1), true)
   }, true)
   sheet.addEventListener('keyup', () => history.hold())
 

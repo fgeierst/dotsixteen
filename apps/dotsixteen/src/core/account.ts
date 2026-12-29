@@ -19,11 +19,12 @@ const PAUSE = 5000
 const LOOK_AGAIN = 30_000
 
 const LOCAL = location.hostname === '127.0.0.1'
-const redirect = `${LOCAL ? location.origin : SITE}/`
+const site = import.meta.env.VITE_SITE || SITE
+const redirect = `${LOCAL ? location.origin : site}/`
 configureOAuth({
   metadata: {
     // A local address has no metadata to offer, so the rules let it say all in its name.
-    client_id: LOCAL ? `http://localhost?${new URLSearchParams({ redirect_uri: redirect, scope: SCOPE })}` : `${SITE}/client-metadata.json`,
+    client_id: LOCAL ? `http://localhost?${new URLSearchParams({ redirect_uri: redirect, scope: SCOPE })}` : `${site}/client-metadata.json`,
     redirect_uri: redirect,
   },
   identityResolver: { resolve },
@@ -215,7 +216,7 @@ export async function linkTo(app: App): Promise<string | undefined> {
 }
 
 async function signIn({ session }: App, handle: string, share: boolean) {
-  if (!LOCAL && location.origin !== SITE) throw new Problem(`Logging in only works at ${SITE}`)
+  if (!LOCAL && location.origin !== site) throw new Problem(`Logging in only works at ${site}`)
   const identifier = handle.trim().replace(/^@/, '')
   if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(identifier)) throw new Problem('Enter your whole handle, such as you.bsky.social.')
   // This page is left, and comes back with what the browser has kept.

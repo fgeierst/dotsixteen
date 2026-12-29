@@ -60,7 +60,7 @@ Others that we looked at: [r0007](research/r0007-lexicon.md).
 
 ## The name
 
-The lexicon is `de.dotsixteen.dot`, after the domain dotsixteen.de. It does not depend on where the app is: a new address changes only `SITE` in `apps/dotsixteen/src/core/site.ts`, and people have to sign in again.
+The lexicon is `de.dotsixteen.dot`, after the domain dotsixteen.de. It does not depend on where the app is. Set `VITE_SITE` at build time for a different deployment origin. The build uses it for both the OAuth client metadata and the browser callback, so people sign in separately on each origin.
 **Do not change `COLLECTION`** as long as there are dots under it. Records cannot be renamed, so the app would have to go on reading both names.
 
 Not done yet: publishing the schema, so that other apps can look it up. The app does not need it. It takes
@@ -76,7 +76,7 @@ Not done yet: publishing the schema, so that other apps can look it up. The app 
 - **Logins end** after at most [two weeks](https://atproto.com/blog/oauth-improvements), as there is no backend.
 - **A link needs the author's server** to be up, and the record to still exist.
 - **Embeds** (`/embed/`) only take links that hold the code.
-- **Login works at `SITE`, which is https://dotsixteen.de, and on `127.0.0.1`** only, not at the project's address on `workers.dev`, in preview deployments or on `localhost`.
+- **Login works at the origin the build was configured for** (`https://dotsixteen.de` by default) and on `127.0.0.1`. Other hostnames need their own configured build and must serve its `client-metadata.json` over HTTPS.
 
 ## Tests
 

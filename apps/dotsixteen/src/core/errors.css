@@ -1,5 +1,7 @@
 /* An error of the dot, in the heading of its language and at its line. Added by errors.ts. */
 .code-sheet h2:has(> .error) > :first-child { flex: none; padding-right: 0.5rem; }
+/* In two lines at the end, so that there is room for the error. */
+.code-sheet h2:has(> .error) > .tip { flex: 0 1 11.5rem; order: 1; }
 .code-sheet h2 > .error {
   flex: 1;
   display: flex;

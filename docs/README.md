@@ -43,7 +43,7 @@ Those up to [d0060](decisions/d0060-embed.md) and [r0028](research/r0028-embed.m
 | [d0018](decisions/d0018-a11y-tests.md) | test(a11y): every view and every keyboard flow | Accepted |
 | [d0019](decisions/d0019-announce.md) | feat(a11y): only say what a screen reader would miss | Accepted |
 | [d0020](decisions/d0020-sheet.md) | feat(ui): one sheet of code beside its result | Accepted |
-| [d0021](decisions/d0021-one-or-all.md) | feat(editor): show one language or all, never two | Accepted, folds by the name only since 2026-12-26 |
+| [d0021](decisions/d0021-one-or-all.md) | feat(editor): show one language or all, never two | Superseded by d0065 |
 | [d0022](decisions/d0022-keyboard.md) | feat(mobile): the browser makes room for the on-screen keyboard | Accepted |
 | [d0023](decisions/d0023-name-table.md) | feat(editor): the data of the language servers, not their code | Accepted |
 | [d0024](decisions/d0024-line.md) | feat(ui): one thin line of controls, with two knobs | Accepted |
@@ -67,16 +67,16 @@ Those up to [d0060](decisions/d0060-embed.md) and [r0028](research/r0028-embed.m
 | [d0042](decisions/d0042-order.md) | fix(a11y): the line of controls comes where it is seen | Accepted |
 | [d0043](decisions/d0043-bars.md) | feat(ui): the browser's bars get the color of the app | Accepted |
 | [d0044](decisions/d0044-account.md) | feat(account): all dots in an AT Protocol account, after a login | Accepted |
-| [d0045](decisions/d0045-domain.md) | chore(deploy): dotsixteen.de, deployed by Cloudflare | Accepted |
+| [d0045](decisions/d0045-domain.md) | chore(deploy): dotsixteen.de, deployed by Cloudflare | Accepted; release trigger changed by [d0073](decisions/d0073-release.md) |
 | [d0046](decisions/d0046-splice.md) | perf(editor): the browser types short edits | Accepted |
 | [d0047](decisions/d0047-offline.md) | feat(app): a service worker that answers from its cache first | Accepted, installable since 2026-12-27 |
 | [d0048](decisions/d0048-arrows.md) | feat(editor): the arrow keys go through all languages | Accepted |
-| [d0049](decisions/d0049-versions.md) | build(release): each merge into main is a minor version | Accepted, with a changelog since 2026-12-27, see [d0061](decisions/d0061-changelog.md) |
-| [d0050](decisions/d0050-copy.md) | feat(share): a modal dialog after Copy link, with a QR code | Accepted |
+| [d0049](decisions/d0049-versions.md) | build(release): each merge into main is a minor version | Superseded by [d0073](decisions/d0073-release.md) |
+| [d0050](decisions/d0050-copy.md) | feat(share): a modal dialog after Copy link, with a QR code | Accepted, without the QR code since [d0070](decisions/d0070-cut.md) |
 | [d0051](decisions/d0051-visitors.md) | feat(ui): an arrow hides the code, View source brings it back | Accepted |
 | [d0052](decisions/d0052-share-replay.md) | feat(share): a replay is only shared if someone asks for it | Accepted |
-| [d0053](decisions/d0053-mdn.md) | feat(search): look up the word at the cursor on MDN, in a new tab | Accepted |
-| [d0054](decisions/d0054-codepen.md) | feat(app): open a dot in CodePen | Accepted |
+| [d0053](decisions/d0053-mdn.md) | feat(search): look up the word at the cursor on MDN, in a new tab | Superseded by [d0070](decisions/d0070-cut.md) |
+| [d0054](decisions/d0054-codepen.md) | feat(app): open a dot in CodePen | Superseded by [d0070](decisions/d0070-cut.md) |
 | [d0055](decisions/d0055-loc.md) | feat(ui): lines of code, not the size of the link | Accepted |
 | [d0056](decisions/d0056-pictures.md) | feat(dots): the pictures run their scripts, and zoom in | Accepted |
 | [d0057](decisions/d0057-paint.md) | perf(app): the page shows before its script, and nothing fades in | Accepted |
@@ -86,6 +86,17 @@ Those up to [d0060](decisions/d0060-embed.md) and [r0028](research/r0028-embed.m
 | [d0061](decisions/d0061-changelog.md) | docs(changelog): one line for each version | Accepted |
 | [d0062](decisions/d0062-from-prompt.md) | feat(app): survive a 404, budgets for every file, a manifest, and the rules for security | Accepted |
 | [d0063](decisions/d0063-text-size.md) | feat(a11y): the text follows the phone, and all fits at 200% | Accepted, not yet tried on a real iPhone |
+| [d0064](decisions/d0064-no-code-size.md) | feat(a11y): no size of its own for the code | Accepted |
+| [d0065](decisions/d0065-no-folding.md) | feat(editor): all languages always show | Accepted |
+| [d0066](decisions/d0066-tab-through.md) | feat(a11y): Tab goes through the editors until something is typed | Accepted |
+| [d0067](decisions/d0067-long-links.md) | feat(share): say that some chats may not take a long link | Accepted |
+| [d0068](decisions/d0068-keyboard-slide.md) | fix(mobile): the app follows the screen when Safari slides the page for its keyboard | Accepted, not yet tried on a real iPhone |
+| [d0069](decisions/d0069-arrows.md) | feat(mobile): Safari's ⌃ ⌄ above the keyboard go from editor to editor | Accepted, not yet tried on a real iPhone |
+| [d0070](decisions/d0070-cut.md) | feat(app): take out the QR code and three commands | Accepted |
+| [d0071](decisions/d0071-value-hints.md) | fix(a11y): show the value shortcut at the caret | Accepted |
+| [d0072](decisions/d0072-disco-preview.md) | chore(deploy): try Disco at main.dotsixteen.de | Accepted |
+| [d0073](decisions/d0073-release.md) | build(release): preview each main commit and promote releases explicitly | Accepted |
+| [d0074](decisions/d0074-value-keys.md) | fix(a11y): keys of the knob and of the option list | Accepted |
 
 ## Research
 
@@ -121,4 +132,9 @@ Those up to [d0060](decisions/d0060-embed.md) and [r0028](research/r0028-embed.m
 | [r0028](research/r0028-embed.md) | perf(embed): `<dot-sixteen>` from 55 to 15 kB | Done |
 | [r0029](research/r0029-text-size.md) | feat(a11y): zoom and larger text on desktops, tablets and phones | Done, open on real devices |
 | [r0030](research/r0030-audit.md) | fix(a11y): an audit against WCAG 2.2 AA, BITV and EN 301 549 | Done: what it found is fixed, a test with real screen readers is open |
-| [r0031](research/r0031-value-keys.md) | fix(a11y): knobs and option lists by keyboard, a UX study | Open: a recommendation, nothing is decided |
+| [r0031](research/r0031-link-length.md) | feat(share): how long a link may sensibly be | Done: built, see [d0067](decisions/d0067-long-links.md) |
+| [r0032](research/r0032-web-components.md) | refactor(ui): web components, with and without shadow DOM | Done: nothing to gain in the app, a slow `:has()` that it found is fixed |
+| [r0033](research/r0033-containment.md) | perf(ui): more CSS containment | Open: a recommendation, nothing is decided |
+| [r0034](research/r0034-shortcuts.md) | feat(editor): keyboard shortcuts of code editors, and a small set for us | Open: a recommendation, nothing is decided |
+| [r0035](research/r0035-macos-tests.md) | test(app): use the platform’s shortcuts in Chromium | Done |
+| [r0036](research/r0036-value-keys.md) | fix(a11y): knobs and option lists by keyboard, a UX study | Done: built, see [d0074](decisions/d0074-value-keys.md) |

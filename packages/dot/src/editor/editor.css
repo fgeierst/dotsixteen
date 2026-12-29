@@ -7,9 +7,7 @@
   contain: strict;
   overflow: hidden;
   font: inherit;
-  /* --code: how much larger someone wants it, see code-size.ts of the app. */
-  font-size: calc(1em * var(--code, 1));
-  line-height: calc(1.5rem * var(--code, 1));
+  line-height: 1.5rem;
   min-height: 0;
   tab-size: 2;
   font-variant-ligatures: none;
@@ -38,6 +36,8 @@
   letter-spacing: inherit;
   tab-size: inherit;
 }
+/* While Tab goes on to the next, see keys.ts. Inside, because what is around it clips. */
+.code textarea[data-leaving] { outline: 2px solid var(--text); outline-offset: -2px; border-radius: 0.5rem; }
 .code textarea::placeholder { color: var(--muted); opacity: 1; }
 .code textarea::selection { background: color-mix(in srgb, var(--lamp) 25%, #0000); color: transparent; }
 
