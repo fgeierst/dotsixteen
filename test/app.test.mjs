@@ -1545,6 +1545,35 @@ describe('app', { concurrency: 6 }, () => {
     }))
   })
 
+  scenario('a dot before each color value has its color, and follows when it is turned', async (page) => {
+    const css = editor(page, 'CSS')
+    const dots = () => page.locator('#css .swatch').evaluateAll((all) => all.map((e) => [e.style.getPropertyValue('--color'), e.hasAttribute('data-tight')].join(' ')))
+    const code = 'p {\n  color: red;\n  /* blue #00f */\n  background: linear-gradient(gold, rgb(0 0 0 / 50%));\n  content: "rgb(1 2 3)";\n  fill: rgb(var(--x));\n}'
+    await css.fill(code)
+    await page.locator('#css .swatch').first().waitFor()
+    assert.deepEqual(await dots(), ['red false', 'gold true', 'rgb(0 0 0 / 50%) false'], 'not in comments and texts, nor with a variable')
+    // In the space before the value, and the text stays as it is.
+    const [dot, word] = [await page.locator('#css .swatch').first().boundingBox(), await page.locator('#css .color', { hasText: 'red' }).evaluate((e) => {
+      const range = new Range()
+      range.selectNodeContents(e.lastChild)
+      const { x, y, height } = range.getBoundingClientRect()
+      return { x, y, height }
+    })]
+    assert.ok(Math.abs(dot.x + dot.width - word.x) < 1 && Math.abs(dot.y + dot.height / 2 - word.y - word.height / 2) < 3, JSON.stringify([dot, word]))
+    assert.equal(await page.locator('#css .code-lines').evaluate((e) => [...e.children].map((l) => l.textContent).join('\n')), code)
+    await css.evaluate((a) => (a.focus(), a.setSelectionRange(14, 14)))
+    await page.keyboard.press('Alt+ArrowUp')
+    const next = (await css.inputValue()).match(/color: (\w+);/)[1]
+    assert.notEqual(next, 'red')
+    assert.equal((await dots())[0], `${next} false`)
+    const rgb = (color) => page.evaluate((color) => Object.assign(document.body.appendChild(document.createElement('i')), { style: `color: ${color}` }) && getComputedStyle(document.body.lastChild).color, color)
+    assert.equal(await page.locator('.value b').evaluate((e) => getComputedStyle(e).backgroundColor), await rgb('#ffb81c'))
+    // The knob is yellow in the other languages too.
+    await editor(page, 'JS').fill('const n = 5')
+    await page.keyboard.press('Alt+ArrowUp')
+    assert.equal(await page.locator('.value b').evaluate((e) => getComputedStyle(e).backgroundColor), await rgb('#ffb81c'))
+  })
+
   scenario('a color goes on the knob too, and keeps its text when turned back', async (page) => {
     const css = editor(page, 'CSS')
     await css.fill('h1 { background: #ffc0cb }\np { color: #808080; fill: #f008 }')

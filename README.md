@@ -208,6 +208,7 @@ It takes the part after `#` of any dot link.
 | `packages/dot/src/steps.ts` | Packs undo steps small enough for a link, see [how](docs/STEPS.md) |
 | `packages/dot/src/saved.ts` | Turns undo steps as the browser keeps them into packed ones, and back |
 | `apps/dotsixteen/src/core/layout.ts` | The sheet, the result and the divider |
+| `apps/dotsixteen/src/core/swatches.ts`, `apps/dotsixteen/src/core/swatches.css` | The dots before color values |
 | `apps/dotsixteen/src/core/knob.ts`, `apps/dotsixteen/src/core/knob.css` | The two knobs, the numbers in dots, and all that moves |
 | `apps/dotsixteen/src/core/replay.ts` | The play key: types a dot again from its undo steps, see [how](docs/REPLAY.md) |
 | `apps/dotsixteen/src/core/options.ts` | The lists of options for values in CSS and HTML |
@@ -269,6 +270,7 @@ A failure prints the smallest case it found and the command that replays it (`SE
 - **The time knob** is undo and redo: turn it left or right, or use the arrow keys. A click undoes one step.
 - **The play key** next to it types the dot again from its first step, in the code and the result. It changes nothing that is saved: Escape goes back, and turning the knob goes on from the step that is shown. Code that calls `alert` or `fetch` only runs at the end. More in [docs/REPLAY.md](docs/REPLAY.md).
 - **Numbers and colors** in the code are underlined. Click one, and it is on a knob at the end of its line, or close to it in a long line: drag that to the right or up, with Shift ten times as fast. Alt ↑ and ↓ do the same for the one at the cursor. In CSS, a color like `#abc` goes around the color wheel, or gets lighter and darker if it is gray. Its knob has a ring of dots with the colors to come. The knob goes when the cursor leaves the value. It stays where it is while it turns, until a longer value needs the room; at the edge it goes below the line. One like `pink` becomes the next named color, in the order of the wheel. A whole turn is one step to undo, and so are several of the same value with less than a second between them.
+- **Colors** in CSS, also in a `style` of the HTML, have a dot in their color before them.
 - **Values with options**, such as `flex` in `display: flex` or `email` in `type="email"`, have a thinner line. A click, or Alt ↑ or ↓ at the cursor, lists the options; the arrow keys, with Alt or without, try them out in the result, and Escape or undo takes that back. Typing the first letters finds one. Only where the value is that one word: not in shorthands such as `border: 1px solid`.
 - **Errors** of the dot are in the heading of their language, 500 ms after the last key, and the number of the line is marked. Only the first one, as the others often follow from it. A click goes there and shows the whole message. It goes as soon as its line is edited. Errors in scripts of the HTML have no line number.
 - **The result** reaches the edges of the window. Shown alone, it has the page to itself. The browser's own bars, where they take a color from the page, get the color of the app.

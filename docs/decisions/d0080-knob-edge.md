@@ -1,11 +1,11 @@
 # d0080 feat(knob): an edge like that of the keys, in place of the border
 
-- **Status:** Accepted
+- **Status:** Accepted. Since the same day the knob is yellow in all languages, and no longer in the color of its own
 - **Date:** 2026-12-29
 
 ## Context
 
-On light ground, the lamp colors of the value knob have a contrast of 1.4:1 to 2:1. WCAG 1.4.11 asks for 3:1 for what one needs to see a control, so the knob had a thin gray border (6.7:1). The user wanted it without, and with a shadow like the buttons. In dark, the colors have 6.6:1 or more by themselves.
+On light ground, the lamp colors of the value knob had a contrast of 1.4:1 to 2:1. WCAG 1.4.11 asks for 3:1 for what one needs to see a control, so the knob had a thin gray border (6.7:1). The user wanted it without, and with a shadow like the buttons. In dark, the colors have 6.6:1 or more by themselves.
 
 ## Decision
 
