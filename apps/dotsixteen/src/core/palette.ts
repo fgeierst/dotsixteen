@@ -15,7 +15,6 @@ import { addKnobs } from './knob'
 import { checkForUpdate, keepOffline, offerUpdate } from './offline'
 import { addOptions } from './options'
 import { addValueHints } from './pieces'
-import { addSwatches } from './swatches'
 import css from './palette.css?inline'
 import { draw } from './picture'
 import { addReplay, canReplay, endReplay, playReplay } from './replay'
@@ -38,7 +37,6 @@ export function addExtras(app: App) {
   addReplay(app, addKnobs(app))
   addOptions(app)
   addValueHints()
-  addSwatches()
   addFormatting(app, endReplay)
   addShortcuts()
   helpTyping()

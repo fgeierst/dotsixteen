@@ -67,8 +67,6 @@
 }
 
 @media (forced-colors: active) {
-  /* What a click can change. This mode drops shadows, and the text is that of the textarea. */
-  .code-lines :is(.number, .color, .option) { visibility: visible; forced-color-adjust: none; color: #0000; border-bottom: 1px solid CanvasText; }
   .app[data-view='result'] [role='separator'] { background: Canvas; }
   /* The arrow is in the color of the ground, to show on the line. Focused, there is ground around it. */
   [data-view='code'] [role='separator']:focus-visible { color: CanvasText; }

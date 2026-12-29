@@ -102,7 +102,6 @@ Those up to [d0060](decisions/d0060-embed.md) and [r0028](research/r0028-embed.m
 | [d0078](decisions/d0078-shortcuts.md) | feat(a11y): a list of all shortcuts, and a switch to turn them off | Accepted |
 | [d0079](decisions/d0079-enter.md) | feat(editor): Enter takes a suggestion too | Accepted |
 | [d0080](decisions/d0080-knob-edge.md) | feat(knob): an edge like that of the keys, in place of the border | Accepted |
-| [d0081](decisions/d0081-swatches.md) | feat(editor): a dot in its color before each color value | Accepted |
 
 ## Research
 
@@ -145,3 +144,4 @@ Those up to [d0060](decisions/d0060-embed.md) and [r0028](research/r0028-embed.m
 | [r0035](research/r0035-macos-tests.md) | test(app): use the platform’s shortcuts in Chromium | Done |
 | [r0036](research/r0036-value-keys.md) | fix(a11y): knobs and option lists by keyboard, a UX study | Done: built, see [d0074](decisions/d0074-value-keys.md) |
 | [r0037](research/r0037-magnifier.md) | feat(a11y): the app through a screen magnifier | Done: A to E are built, see [d0075](decisions/d0075-magnifier.md), a test with ZoomText is open |
+| [r0038](research/r0038-swatches.md) | feat(editor): a color dot before each color value | Done: built, tried and removed again |
