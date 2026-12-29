@@ -1,8 +1,8 @@
-# d0074 feat(a11y): answers where someone with a screen magnifier is looking
+# d0075 feat(a11y): answers where someone with a screen magnifier is looking
 
 - **Status:** Accepted, not yet tried with ZoomText
 - **Date:** 2026-12-29
-- **Research:** [r0036](../research/r0036-magnifier.md)
+- **Research:** [r0037](../research/r0037-magnifier.md)
 
 ## Context
 

@@ -120,7 +120,7 @@ function turnable(el: HTMLElement, pixels: () => number, hold: (on: boolean) => 
     if (!steps || e.ctrlKey || e.metaKey) return
     e.preventDefault()
     if (!e.repeat) hold(true)
-    by(steps, true)
+    by(e.shiftKey && Math.abs(steps) === 1 ? steps * 10 : steps, true)
   })
   el.addEventListener('keyup', () => hold(false))
   return { by, spin, drive, wasDragged: () => moved }
@@ -265,6 +265,8 @@ export function addKnobs({ history, move }: App): Dial {
   let turning = false
 
   const unplug = () => {
+    // Else the focus would be lost with the knob.
+    if (document.activeElement === knob) on?.area.focus()
     on = undefined
     patch.hidden = true
     value.remove()
@@ -355,7 +357,15 @@ export function addKnobs({ history, move }: App): Dial {
     if (on.isName) read(turned.text, '')
     else if (!turned.ring) read(name, turned.shown, `var(--${field}-lamp)`)
     // From inside the editor, the knob does not say it itself.
-    if (keys && document.activeElement !== knob) document.ariaNotify(`${name} ${turned.said}`)
+    if (keys && document.activeElement !== knob) document.ariaNotify(`${name} ${knob.ariaValueText}`)
+  })
+
+  knob.addEventListener('keydown', (e) => {
+    // Back to the code. The value stays as it is.
+    if (/^(Enter|Escape)$/.test(e.key)) on?.area.focus()
+    // A number has no first or last value. Else the code would scroll.
+    else if (!/^(Home|End)$/.test(e.key)) return
+    e.preventDefault()
   })
 
   // Any other edit moves the text away under it. Capture, because undo sends events that do not bubble.

@@ -1333,13 +1333,54 @@ describe('app', { concurrency: 6 }, () => {
     await css.evaluate((a) => (a.focus(), a.setSelectionRange(a.value.indexOf('7px'), a.value.indexOf('7px'))))
     await page.keyboard.press('Alt+ArrowUp')
     assert.match(await css.inputValue(), /margin: -6px 10px;/)
-    assert.equal((await page.evaluate(() => window.spoken)).at(-1), 'margin -6')
+    assert.equal((await page.evaluate(() => window.spoken)).at(-1), 'margin -6px')
     assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'CSS code')
     await page.waitForFunction(() => getComputedStyle(document.querySelector('.readout')).visibility === 'hidden') // Else axe sees it fade.
     await accessible(page)
     // A click on anything else is a click.
     await css.click({ position: { x: 60, y: 10 } })
     assert.equal(await knob.isVisible(), false)
+  })
+
+  scenario('from the knob, the keys lead back to the code', async (page) => {
+    const css = editor(page, 'CSS')
+    await css.fill(`p {\n  gap: 16px;\n}${'\n'.repeat(60)}`)
+    await time(page).and(page.locator('[aria-valuetext]')).waitFor() // Loaded.
+    const knob = page.locator('.patch .knob')
+    const at = () => page.evaluate(() => [document.activeElement.ariaLabel, document.activeElement.selectionStart])
+    const turn = async () => {
+      await css.evaluate((a) => (a.focus(), a.setSelectionRange(13, 13)))
+      await page.keyboard.press('Alt+ArrowUp')
+      await knob.focus()
+    }
+    const value = async () => (await css.inputValue()).match(/gap: (.*);/)[1]
+    await turn()
+    await page.keyboard.press('Shift+ArrowUp')
+    assert.equal(await value(), '27px', 'with Shift ten times as fast, as when dragged')
+    const top = await page.locator('.code-sheet').evaluate((e) => e.scrollTop)
+    for (const key of ['Home', 'End']) await page.keyboard.press(key)
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+    assert.equal(await page.locator('.code-sheet').evaluate((e) => e.scrollTop), top, 'the code does not scroll')
+    await page.keyboard.press('Escape')
+    assert.deepEqual([await value(), ...await at()], ['27px', 'CSS code', 13], 'Escape keeps the value')
+    await turn()
+    await page.keyboard.press('Enter')
+    assert.deepEqual([await value(), ...await at()], ['28px', 'CSS code', 13])
+    await turn()
+    await page.keyboard.press('ControlOrMeta+z')
+    assert.equal((await at())[0], 'CSS code', 'undo takes the knob away, but not the focus')
+    assert.equal(await knob.isVisible(), false)
+    // Beside the value the keys are those of the system: on a Mac they go by paragraph.
+    const before = await css.inputValue()
+    for (const caret of [6, 18]) {
+      await css.evaluate((a, caret) => {
+        a.setSelectionRange(caret, caret)
+        a.addEventListener('keydown', (e) => (window.taken = e.defaultPrevented), { once: true })
+      }, caret)
+      await page.keyboard.press('Alt+ArrowUp')
+      assert.equal(await page.evaluate(() => window.taken), false)
+    }
+    assert.equal(await css.inputValue(), before)
   })
 
   scenario('turning the same value again soon goes on with the same step', async (page) => {
@@ -1597,6 +1638,44 @@ describe('app', { concurrency: 6 }, () => {
     await page.keyboard.press('Escape')
     await list.waitFor({ state: 'hidden' })
     assert.match(await css.inputValue(), /overflow: scroll;/)
+    // As in a select: several letters find a word, the same one again goes on, and Alt ↑ closes.
+    const selectedIn = (name) => options(page, name).getByRole('option', { selected: true }).textContent()
+    const shutDisplay = async (text) => {
+      await options(page, 'display').waitFor({ state: 'hidden' })
+      await page.locator('.choice').waitFor({ state: 'detached' })
+      assert.equal(await css.inputValue(), text)
+      assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'CSS code')
+    }
+    const before = await css.inputValue()
+    await css.fill('p { display: flex; gap: 16px }')
+    await word.waitFor()
+    await css.evaluate((a) => a.setSelectionRange(14, 14))
+    await css.press('Alt+ArrowDown')
+    await options(page, 'display').waitFor()
+    await page.keyboard.type('inline-f')
+    assert.equal(await selectedIn('display'), 'inline-flex')
+    await page.waitForTimeout(750) // The next letter begins another word.
+    await page.keyboard.type('gg')
+    assert.equal(await selectedIn('display'), 'grid')
+    await page.keyboard.press('Home')
+    await page.keyboard.press('PageDown')
+    assert.equal(await selectedIn('display'), await options(page, 'display').getByRole('option').nth(10).textContent())
+    await page.keyboard.press('PageUp')
+    await page.keyboard.press('Alt+ArrowUp')
+    await shutDisplay('p { display: block; gap: 16px }')
+    // Undo takes back what was tried out, and closes the list: it would write over the wrong text.
+    for (const key of ['Escape', 'ArrowDown']) {
+      await css.press('Alt+ArrowDown')
+      await options(page, 'display').waitFor()
+      await page.keyboard.press('End')
+      await page.keyboard.press('ControlOrMeta+z')
+      await shutDisplay('p { display: block; gap: 16px }')
+      await page.keyboard.press(key)
+      assert.equal(await css.inputValue(), 'p { display: block; gap: 16px }')
+      await css.evaluate((a) => a.setSelectionRange(14, 14))
+    }
+    await css.fill(before)
+    await word.waitFor()
     // A click elsewhere closes it, and keeps what was chosen.
     await click()
     await page.keyboard.press('Home')
