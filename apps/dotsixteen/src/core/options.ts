@@ -7,6 +7,7 @@ import { element, style } from './element'
 import css from './options.css?inline'
 import { pieceAt, pieceAtCaret } from './pieces'
 import { marking } from '@dotsixteen/dot/editor/editor'
+import { historyKey } from '@dotsixteen/dot/editor/history'
 import { GROUPS } from '@dotsixteen/dot/editor/languages'
 import { splice } from '@dotsixteen/dot/editor/splice'
 
@@ -62,7 +63,7 @@ function* valuesIn(text: string, from: number, to: number, html: boolean): Gener
   }
 }
 
-export function addOptions({ history }: App) {
+export function addOptions({ history, move }: App) {
   styleLists()
   style(css)
   const NAME = GROUPS.indexOf('property') + 1
@@ -78,7 +79,7 @@ export function addOptions({ history }: App) {
   const mark = element('span', { className: 'choice', ariaHidden: 'true' })
   // Takes the focus, so that no on-screen keyboard opens. The browser closes it on a click elsewhere, and gives the focus back.
   const list = element('div', { className: 'code-suggestions options', role: 'listbox', popover: 'auto', tabIndex: 0 })
-  let on: (Omit<Value, 'options'> & { options: string[]; area: HTMLTextAreaElement; first: string }) | undefined
+  let on: (Omit<Value, 'options'> & { options: string[]; area: HTMLTextAreaElement; first: string; source: string }) | undefined
 
   /** What is typed for a word, and when the last letter was. */
   let [typed, last] = ['', 0]
@@ -101,10 +102,13 @@ export function addOptions({ history }: App) {
   }
   /** At once, so that the result shows it. All of them together are one step to undo. */
   const choose = (text: string) => {
-    const { area, start, text: { length } } = on!
-    if (text === on!.text) return
-    on!.text = text
-    splice(area, start, start + length, text)
+    if (!on) return
+    const { area, start, text: before, source } = on
+    if (area.readOnly || area.value !== source) return list.hidePopover()
+    if (text === before) return
+    splice(area, start, start + before.length, text)
+    on.text = text
+    on.source = area.value
     choosing = true
     area.dispatchEvent(new InputEvent('input'))
     choosing = false
@@ -116,7 +120,7 @@ export function addOptions({ history }: App) {
     // The line has it all, but for a tag or a value that began further up.
     const value = [...valuesIn(area.value, Math.max(0, start - 200), start + text.length + 50, area.closest('section')!.id === 'html')].find((v) => v.start === start)
     if (!value) return
-    on = { ...value, options: value.options(), area, first: text }
+    on = { ...value, options: value.options(), area, first: text, source: area.value }
     typed = '' // Not what was typed in another list just before.
     list.ariaLabel = `Options for ${on.name}`
     list.replaceChildren(...on.options.map((word, i) => element('div', { role: 'option', id: `option-${i}` }, word)))
@@ -127,26 +131,41 @@ export function addOptions({ history }: App) {
     list.focus({ preventScroll: true })
     select()
   }
-  list.addEventListener('toggle', (e) => {
-    if ((e as ToggleEvent).newState === 'open' || !on) return
-    // If nothing had the focus before, it would stay in here.
-    list.blur()
-    history.hold()
-    if (on.text !== on.first) document.ariaNotify(`${on.name} ${on.text}`)
+  list.addEventListener('beforetoggle', (e) => {
+    if ((e as ToggleEvent).newState !== 'closed' || !on) return
+    const { area, source, text, first, name } = on
     on = undefined
+    history.hold()
+    if (area.value === source && text !== first) document.ariaNotify(`${name} ${text}`)
     mark.remove()
   })
+  list.addEventListener('toggle', (e) => {
+    // If nothing had the focus before, it would stay in here.
+    if ((e as ToggleEvent).newState === 'closed') list.blur()
+  })
+  // An outside edit invalidates the saved range. Undo's input events do not bubble.
+  sheet.addEventListener('input', (e) => {
+    if (on && (e.target !== on.area || on.area.value !== on.source)) list.hidePopover()
+  }, true)
   // The browser does not see a click in the result, which is a page of its own.
   list.addEventListener('blur', () => list.hidePopover())
   list.addEventListener('mousedown', (e) => e.preventDefault())
   list.addEventListener('click', (e) => {
     const index = [...list.children].indexOf(e.target as Element)
-    if (index < 0) return
-    choose(on!.options[index])
+    if (index < 0 || !on) return
+    choose(on.options[index])
     list.hidePopover()
   })
   list.addEventListener('keydown', (e) => {
-    if (e.ctrlKey || e.metaKey || !on) return
+    if (!on) return
+    const action = historyKey(e)
+    if (action) {
+      e.preventDefault()
+      move(action)
+      list.hidePopover()
+      return
+    }
+    if (e.ctrlKey || e.metaKey) return
     const { options, text, first } = on
     const at = options.indexOf(text)
     let letter: string | undefined

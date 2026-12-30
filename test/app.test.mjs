@@ -1750,6 +1750,38 @@ describe('app', { concurrency: 6 }, () => {
     await page.locator('.choice').waitFor({ state: 'detached' }) // A moment after the list.
   })
 
+  scenario('undo inside the value list closes it and Escape preserves the next line', async (page) => {
+    const css = editor(page, 'CSS')
+    const original = 'p {\n  display: flex;\n  gap: 12px;\n}'
+    const changed = original.replace('flex', 'table-row-group')
+    const list = options(page, 'display')
+    await css.fill(original)
+    await page.locator('#css .option').waitFor()
+    await css.evaluate((area) => {
+      const at = area.value.indexOf('flex') + 1
+      area.setSelectionRange(at, at)
+    })
+    await page.keyboard.press('Alt+ArrowDown')
+    await list.waitFor()
+    await page.keyboard.press('End')
+    assert.equal(await css.inputValue(), changed)
+    await page.keyboard.press('ControlOrMeta+z')
+    assert.equal(await css.inputValue(), original)
+    await page.keyboard.press('Escape')
+    assert.equal(await css.inputValue(), original)
+    await list.waitFor({ state: 'hidden' })
+    await page.keyboard.press('ControlOrMeta+Shift+z')
+    assert.equal(await css.inputValue(), changed, 'Escape leaves redo available')
+
+    // Undo can also come from the editor's beforeinput handler while the list has focus.
+    await page.keyboard.press('Alt+ArrowUp')
+    await list.waitFor()
+    await css.evaluate((area) => area.dispatchEvent(new InputEvent('beforeinput', { inputType: 'historyUndo', cancelable: true })))
+    await list.waitFor({ state: 'hidden' })
+    await page.keyboard.press('Escape')
+    assert.equal(await css.inputValue(), original)
+  })
+
   scenario('with a finger, the options open and the keyboard stays closed', async (page) => {
     await editor(page, 'HTML').fill('<input type="email">')
     const word = page.locator('#html .option')

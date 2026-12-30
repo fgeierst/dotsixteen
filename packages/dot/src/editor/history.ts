@@ -27,6 +27,13 @@ function merge(last: Edit | undefined, next: Edit): boolean {
 
 type Stack = 'done' | 'undone'
 
+export function historyKey(e: KeyboardEvent): 'undo' | 'redo' | undefined {
+  if (e.altKey || !(e.ctrlKey || e.metaKey)) return
+  const key = e.key.toLowerCase()
+  if (key === 'z') return e.shiftKey ? 'redo' : 'undo'
+  if (key === 'y' && e.ctrlKey) return 'redo'
+}
+
 export function createHistory() {
   /** For app-history.ts too. */
   const state = {
@@ -110,11 +117,9 @@ export function createHistory() {
         record()
       })
       area.addEventListener('keydown', (e) => {
-        if (e.altKey || !(e.ctrlKey || e.metaKey)) return
-        const key = e.key.toLowerCase()
-        if (key === 'z') onMove(e.shiftKey ? 'redo' : 'undo')
-        else if (key === 'y' && e.ctrlKey) onMove('redo')
-        else return
+        const action = historyKey(e)
+        if (!action) return
+        onMove(action)
         e.preventDefault()
       })
       // The context menu, and shaking an iPhone.
