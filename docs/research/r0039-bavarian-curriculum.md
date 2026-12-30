@@ -3,7 +3,17 @@
 - **Status:** Done
 - **Date:** 2026-12-30
 
-Wo HTML, CSS und JavaScript im Lehrplan vorkommen und welche Aufgaben sich mit .16 umsetzen lassen.
+## Kurzfassung
+
+.16 passt zu einseitigen HTML- und CSS-Aufgaben im bayerischen LehrplanPLUS, besonders zum Webdesign-Wahlmodul der Realschule (IT 2.8.4) und zu IdiG 3.1 an Mittel- und den untersuchten Förderschulen. [Acht Beispiele](#acht-beispiele-zum-ausprobieren) zeigen den Einsatz: vom CSS-Agenturauftrag und Mini-Reiseführer bis zum Zinseszinsrechner für FOS und BOS. Jedes Beispiel hat einen Link zur Aufgabe mit Startgerüst und einen zur Beispiellösung. In den untersuchten Programmierbereichen an FOS und BOS ist JavaScript eine mögliche Unterrichtssprache. Die HTML-/CSS-Module setzen es nicht voraus.
+
+## Fazit
+
+Die Live-Vorschau zeigt, was Änderungen am Quelltext bewirken. Für mehrere verknüpfte Seiten, einen visuellen Editor, ein CMS oder echten Client-Server-Austausch braucht es weitere Werkzeuge. JPEG- und SVG-Anhänge könnten helfen, Bildpfade aus Vorlagen zu übernehmen und Abgaben mit Bildern weiterzugeben. Eine wählbare deutsche Oberfläche könnte den Einstieg und die Abgabe erleichtern. Beide Vorschläge sind im Unterricht noch nicht erprobt.
+
+## Empfehlung
+
+Mit dem [Mini-Reiseführer](#mini-reiseführer-sprungmarken-und-quellen) einen kleinen Unterrichtsversuch starten: Vorlage teilen, die deutschsprachige Aufgabe über **View source** öffnen und den Dot als HTML-Datei oder Link im schulischen Lernmanagementsystem abgeben. Bei einem Vergleich der englischen und einer deutschen Oberfläche prüfen, ob Lernende die README finden, den Dot richtig benennen und ihn ohne Rückfrage abgeben können. Bildanhänge getrennt erproben: Relative Bildpfade sollten im Export erhalten bleiben und die Bilder auf einem zweiten Gerät offline angezeigt werden.
 
 ## Wofür eignet sich .16?
 
