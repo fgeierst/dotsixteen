@@ -18,4 +18,4 @@ Announce results away from the focus, text changed by a key, keys that did nothi
 
 ## Consequences
 
-- The table is in the [README](../../README.md#accessibility).
+- The table is in [docs/ACCESSIBILITY.md](../ACCESSIBILITY.md).
