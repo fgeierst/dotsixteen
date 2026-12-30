@@ -1,17 +1,26 @@
 // Dots are untrusted code (anyone can send a link), so they run in a sandboxed,
 // opaque-origin iframe: no access to our DOM, storage or cookies.
 import { bridge, type Change } from './bridge'
-import type { Dot } from './dot'
+import type { Attachment, Dot } from './dot'
 import { isModule } from './module'
 import { patch } from './patch'
 import { afterPaint, mark } from './perf'
+
+type Rewriter = typeof import('./files-runtime')
+let rewriter: Rewriter | undefined
+let rewriterPromise: Promise<Rewriter> | undefined
+const loadRewriter = () => (rewriterPromise ??= import('./files-runtime').then((m) => (rewriter = m)))
 
 const SANDBOX = 'allow-scripts allow-forms allow-modals allow-popups'
 /** Show a slow dot anyway after this long, e.g. when it waits for a CDN. */
 const SWAP_TIMEOUT = 1000
 
-/** A page that waits to become the next result: writing into it is much faster than a new iframe. */
-const SPARE = `<script>addEventListener('message',e=>{if(e.source===parent){document.open();document.write(e.data);document.close()}});parent.postMessage('ready','*')</script>`
+/**
+ * A page that waits to become the next result: writing into it is much faster than a new iframe.
+ * When `e.data` is `{ page, files, nonce }`, it mints `blob:null/...#<name>` URLs inside the opaque iframe (avoiding
+ * cross-origin Blob URL partitioning) and fills per-render nonce placeholders before `document.write()`.
+ */
+const SPARE = `<script>addEventListener('message',e=>{if(e.source!==parent)return;let html=e.data;if(html&&typeof html==='object'&&Array.isArray(html.files)&&typeof html.page==='string'){const map={},n=String(html.nonce||'');html.files.forEach((f,i)=>{const u=URL.createObjectURL(new Blob([f.data],{type:f.type}))+'#'+encodeURIComponent(f.name);map[f.name]=map['#'+i]=u});html=html.page.replace(new RegExp('__dotfile_'+n+'_(\\\\d+)__','g'),(a,i)=>map['#'+i]??a).replace('__DOTFILES_'+n+'__',()=>JSON.stringify(map).replace(/</g,'\\\\u003c'))}document.open();document.write(html);document.close()});parent.postMessage('ready','*')</script>`
 
 /** The script, when there is one, comes last in the body. */
 const buildBody = (html: string, script = '') => `<body>${html}\n${script}</body>`
@@ -19,19 +28,31 @@ const buildBody = (html: string, script = '') => `<body>${html}\n${script}</body
 /** The language that the dot gives itself. The page around it has one already, so the browser would ignore it. */
 const langOf = (html: string) => /<html(?=\s)(?:"[^"]*"|'[^']*'|[^>"'])*?\slang\s*=\s*["']?([\w-]+)/i.exec(html.replace(/<!--[^]*?-->/g, ''))?.[1]
 
-export function buildDocument({ title, html, css, js }: Dot, id: number, top = 0, lang = 'en', before = ''): string {
-  const style = css.replace(/<\/(style)/gi, '<\\/$1')
+const tokenMap = (files: readonly Attachment[] | undefined, nonce: string) => new Map((files ?? []).map((f, i) => [f.name, `__dotfile_${nonce}_${i}__`]))
+
+/** `tokens`: when true, uses per-render nonce placeholders that `SPARE` swaps for `blob:null/...` URLs. Otherwise inlines `data:` URLs. */
+export function buildDocument({ title, html, css, js, files }: Dot, id: number, top = 0, lang = 'en', before = '', tokens = false, nonce = ''): string {
+  const hasFiles = !!(files?.length && rewriter)
+  const map = hasFiles ? (tokens ? tokenMap(files, nonce) : rewriter!.dataUrlMap(files)) : undefined
+  const bodyHtml = map ? rewriter!.rewriteHtml(html, map) : html
+  const style = (map ? rewriter!.rewriteCss(css, map) : css).replace(/<\/(style)/gi, '<\\/$1')
   let script = ''
   if (js.trim()) {
     // Errors are found by the name, see fault.ts.
     const code = `//# sourceURL=dot.js\n${js}`.replace(/<\/(script)/gi, '<\\/$1').replaceAll('<!--', '\\x3C!--') // `\\!` is an error in /…/u.
     script = `<script${isModule(js) ? ' type="module"' : ''}>${code}</script>`
   }
-  return `<!doctype html><html lang="${langOf(html) ?? lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title.replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</title><style>${style}</style><script>${before}(${bridge})(${id},${top},${patch})</script></head>${buildBody(html, script)}</html>`
+  const filesJson = !hasFiles
+    ? ''
+    : tokens
+      ? `__DOTFILES_${nonce}__`
+      : JSON.stringify(Object.fromEntries([...map!, ...files!.map((f, i) => [`#${i}`, map!.get(f.name)!])])).replace(/</g, '\\u003c')
+  const init = filesJson ? `const __f=${filesJson};(${rewriter!.fileShim})(__f);(${bridge})(${id},${top},${patch},__f,${JSON.stringify(nonce)})` : `(${bridge})(${id},${top},${patch})`
+  return `<!doctype html><html lang="${langOf(html) ?? lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title.replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</title><style>${style}</style><script>${before}${init}</script></head>${buildBody(bodyHtml, script)}</html>`
 }
 
 /** `id` is when it began to load. For errors.ts: the JS as it was written, what runs, `page` if it was loaded and not written, how far down it is scrolled, whether something in it has the focus, its background, and the first error, with where it happened. */
-export type Frame = { id: number; el: HTMLIFrameElement; css: string; html: string; js: string; dot: Dot; page: string; scroll: number; inner?: boolean; background?: string; error?: [message: string, stack: string] }
+export type Frame = { id: number; el: HTMLIFrameElement; css: string; html: string; js: string; dot: Dot; page: string; scroll: number; nonce?: string; inner?: boolean; background?: string; error?: [message: string, stack: string] }
 
 export type PreviewOptions = {
   /** The language that the dot is written in, for screen readers, unless its own <html> has one. A language tag, which is not checked here. */
@@ -146,17 +167,25 @@ export function createPreview(host: HTMLElement, onStale: () => void, { lang, fr
     /** Whether a newer page is on its way. */
     isLoading: () => !!next,
     render(dot: Dot, js = dot.js) {
+      if (dot.files?.length && !rewriter) {
+        void loadRewriter().then(() => {
+          if (!signal?.aborted) this.render(dot, js)
+        })
+        return
+      }
       clearTimeout(timer)
       next?.el.remove()
       started = performance.now()
       const scroll = live?.scroll || 0
-      const page = buildDocument(dot, started, scroll, lang, before)
       const waiting = spare?.ready && spare.el
+      const files = dot.files
+      const nonce = files?.length ? crypto.randomUUID().replaceAll('-', '') : ''
+      const page = buildDocument(dot, started, scroll, lang, before, !!(waiting && files?.length), nonce)
       if (waiting) {
         spare = null
-        waiting.contentWindow!.postMessage(page, '*')
+        waiting.contentWindow!.postMessage(files?.length ? { page, files, nonce } : page, '*')
       }
-      next = { id: started, el: waiting || createFrame(page), css: dot.css, html: dot.html, js, dot, page: waiting ? '' : page, scroll }
+      next = { id: started, el: waiting || createFrame(page), css: dot.css, html: dot.html, js, dot, page: waiting ? '' : page, scroll, nonce }
       timer = window.setTimeout(swap, SWAP_TIMEOUT)
     },
     /** Fast path: changes the running page, keeping its state. False if a render is needed. */
@@ -165,11 +194,17 @@ export function createPreview(host: HTMLElement, onStale: () => void, { lang, fr
       if (!live || gone.has(live.id)) return false
       // An edit only reaches the body.
       if (html !== undefined && langOf(live.html) !== langOf(html)) return false
+      const map = live.dot.files?.length && rewriter && live.nonce ? tokenMap(live.dot.files, live.nonce) : undefined
       const message: Change = {}
-      if (live.css !== css) live.css = message.css = css
+      if (live.css !== css) {
+        live.css = css
+        message.css = map ? rewriter!.rewriteCss(css, map) : css
+      }
       if (html !== undefined && live.html !== html) {
         const script = live.dot.js.trim() ? '<script></script>' : ''
-        message.html = [buildBody(live.html, script), buildBody(html, script)]
+        const oldHtml = map ? rewriter!.rewriteHtml(live.html, map) : live.html
+        const nowHtml = map ? rewriter!.rewriteHtml(html, map) : html
+        message.html = [buildBody(oldHtml, script), buildBody(nowHtml, script)]
         live.html = html
         patching = true
       }

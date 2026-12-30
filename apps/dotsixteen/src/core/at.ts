@@ -1,6 +1,6 @@
 // Reads published dots from AT Protocol: whose server has it, and what is in it. No login, no library.
 // Loaded when a link needs it.
-import type { Dot, Field } from '@dotsixteen/dot/dot'
+import type { Attachment, Dot, Field } from '@dotsixteen/dot/dot'
 import type { Source } from './dots'
 import { COLLECTION } from './site'
 
@@ -90,7 +90,24 @@ export function fromRecord(value: unknown): Dot {
   })
   if (files.reduce((sum, f) => sum + f.contents.length, value.title.length) > MAX_CODE) throw new Error('Too large')
   const code = (field: Field) => (files.find((f) => f.name === FILES[field])?.contents ?? '').replace(/\r\n?/g, '\n')
-  return { title: value.title.replace(/\s+/g, ' '), html: code('html'), css: code('css'), js: code('js'), md: code('md') }
+  const attached: Attachment[] = []
+  const seen = new Set<string>()
+  let sum = 0
+  for (const f of files) {
+    const ext = /^[a-zA-Z0-9][\w.-]{0,79}\.(jpe?g|svg)$/i.exec(f.name)?.[1].toLowerCase()
+    const m = ext && /^data:(image\/(?:jpeg|svg\+xml));base64,([A-Za-z0-9+/=]+)$/.exec(f.contents)
+    if (!m || (ext === 'svg') !== (m[1] === 'image/svg+xml') || seen.has(f.name.toLowerCase())) continue
+    try {
+      const data = Uint8Array.fromBase64(m[2])
+      if (attached.length < 5 && data.byteLength <= 350_000 && sum + data.byteLength <= 500_000) {
+        seen.add(f.name.toLowerCase())
+        sum += data.byteLength
+        attached.push({ name: f.name, type: m[1] as Attachment['type'], data })
+      }
+    } catch {}
+  }
+  const dot: Dot = { title: value.title.replace(/\s+/g, ' '), html: code('html'), css: code('css'), js: code('js'), md: code('md') }
+  return attached.length ? { ...dot, files: attached } : dot
 }
 
 /** Of a record that is a dot. Whether they fit it shows when they are unpacked. */
@@ -105,7 +122,10 @@ export const hasReplay = (value: unknown) => (value as DotRecord).steps !== unde
 export const toRecord = (dot: Dot, now: string): DotRecord => ({
   $type: COLLECTION,
   title: [...dot.title.toWellFormed()].slice(0, MAX_TITLE).join(''),
-  files: (Object.keys(FILES) as Field[]).filter((f) => dot[f]).map((f) => ({ name: FILES[f], contents: dot[f].toWellFormed() })),
+  files: [
+    ...(Object.keys(FILES) as Field[]).filter((f) => dot[f]).map((f) => ({ name: FILES[f], contents: dot[f].toWellFormed() })),
+    ...(dot.files ?? []).map((f) => ({ name: f.name, contents: `data:${f.type};base64,${f.data.toBase64()}` })),
+  ],
   createdAt: now,
   updatedAt: now,
 })

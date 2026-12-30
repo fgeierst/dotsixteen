@@ -6,13 +6,15 @@ export type Change = { css?: string; html?: [old: string, now: string] }
 /**
  * Runs first inside the dot, and connects it to the app: applies edits without a reload, and reports what happens.
  * Like `patch`, it is sent there as its source text, so it must not use anything from outside itself.
- * `id`: of this run. `top`: how far down the page before it was scrolled.
+ * `id`: of this run. `top`: how far down the page before it was scrolled. `files`: attached filenames to their local URLs.
  */
-export function bridge(id: number, top: number, applyPatch: typeof patch) {
+export function bridge(id: number, top: number, applyPatch: typeof patch, files?: Record<string, string>, nonce = '') {
   const script = document.currentScript!
   const style = script.previousElementSibling!
   script.remove()
   const tell = (message: unknown) => parent.postMessage(message, '*')
+  const tokenRe = files && nonce ? new RegExp(`__dotfile_${nonce}_(\\d+)__`, 'g') : null
+  const fillTokens = (text: string) => (tokenRe ? text.replace(tokenRe, (all, n) => files!['#' + n] ?? all) : text)
 
   // The background, also when a script or an animation changes it. Looked up twice a second, so that what is
   // around the page cannot flash more often.
@@ -41,12 +43,12 @@ export function bridge(id: number, top: number, applyPatch: typeof patch) {
   addEventListener('focusin', tellFocus)
   addEventListener('focusout', tellFocus)
   addEventListener('message', (e: MessageEvent<Change>) => {
-    if (e.source !== parent) return
+    if (e.source !== parent || !e.data || typeof e.data !== 'object') return
     e.stopImmediatePropagation()
     const { css, html } = e.data
-    if (css != null) style.textContent = css
+    if (css != null) style.textContent = fillTokens(css)
     if (html) try {
-      const [old, now] = html.map((source) => new DOMParser().parseFromString(source, 'text/html').body)
+      const [old, now] = html.map((source) => new DOMParser().parseFromString(fillTokens(source), 'text/html').body)
       applyPatch(document.body, old, now)
     } catch {
       tell('stale')
