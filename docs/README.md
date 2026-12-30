@@ -145,3 +145,4 @@ Those up to [d0060](decisions/d0060-embed.md) and [r0028](research/r0028-embed.m
 | [r0036](research/r0036-value-keys.md) | fix(a11y): knobs and option lists by keyboard, a UX study | Done: built, see [d0074](decisions/d0074-value-keys.md) |
 | [r0037](research/r0037-magnifier.md) | feat(a11y): the app through a screen magnifier | Done: A to E are built, see [d0075](decisions/d0075-magnifier.md), a test with ZoomText is open |
 | [r0038](research/r0038-swatches.md) | feat(editor): a color dot before each color value | Done: built, tried and removed again |
+| [r0039](research/r0039-bavarian-curriculum.md) | research(education): Bavarian LehrplanPLUS web assignments and where .16 fits | Done |
