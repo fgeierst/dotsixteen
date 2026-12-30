@@ -2,7 +2,7 @@
 
 - **Status:** Done: what it found is fixed, a test with real screen readers is open
 - **Date:** 2026-12-27
-- **Decisions:** [d0018](../decisions/d0018-a11y-tests.md), [d0019](../decisions/d0019-announce.md), [d0026](../decisions/d0026-ctrl-m.md)
+- **Decisions:** [d0017](../decisions/d0017-announce.md)
 
 ## Question
 

@@ -2,7 +2,7 @@
 
 - **Status:** Steps 1 and 3 are built, step 2 is not
 - **Date:** 2026-12-24
-- **Decisions:** [d0023](../decisions/d0023-name-table.md), [d0025](../decisions/d0025-ts7.md), [d0027](../decisions/d0027-types.md)
+- **Decisions:** [d0020](../decisions/d0020-name-table.md), [d0022](../decisions/d0022-types.md)
 
 What would language servers add to the editor, what do they cost, and how do Monaco and Zed use them?
 

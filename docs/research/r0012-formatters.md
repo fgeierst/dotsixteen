@@ -2,7 +2,7 @@
 
 - **Status:** Done for the app, open for our own code
 - **Date:** 2026-12-25
-- **Decisions:** [d0034](../decisions/d0034-format.md)
+- **Decisions:** [d0026](../decisions/d0026-format.md)
 
 ## In the app
 

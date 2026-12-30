@@ -2,7 +2,7 @@
 
 - **Status:** Done: none is
 - **Date:** 2026-12-26
-- **Decisions:** [d0059](../decisions/d0059-loops.md)
+- **Decisions:** [d0038](../decisions/d0038-loops.md)
 
 acorn is most of the worker. Is there something smaller? Each bundled alone, minified and gzipped, with 11 samples of current syntax:
 
@@ -18,4 +18,4 @@ acorn is most of the worker. Is there something smaller? Each bundled alone, min
 | @babel/parser | 76.1 kB | not noted |
 
 Taking acorn's tables of Unicode and its check of regular expressions from the browser saves 12 kB, but that is a fork.
-To only guard loops, a small scanner is enough: on 13,041 files with 47,247 loops it missed and broke none. See [d0059](../decisions/d0059-loops.md).
+To only guard loops, a small scanner is enough: on 13,041 files with 47,247 loops it missed and broke none. See [d0038](../decisions/d0038-loops.md).

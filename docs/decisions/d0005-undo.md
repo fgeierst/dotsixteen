@@ -20,4 +20,4 @@ One stack for each dot, across its editors, kept with the recent dots. Ctrl/⌘ 
 ## Consequences
 
 - The title is not part of it.
-- It made the time knob ([d0024](d0024-line.md)) and the replay ([d0033](d0033-replay.md)) possible.
+- It made the time knob ([d0021](d0021-line.md)) and the replay ([d0025](d0025-replay.md)) possible.

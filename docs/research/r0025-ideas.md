@@ -2,7 +2,6 @@
 
 - **Status:** Done
 - **Date:** 2026-12-27
-- **Decisions:** [d0057](../decisions/d0057-paint.md)
 
 About 40 ideas were tried in December 2026, and 16 were kept. Those about loading are in [r0014](r0014-startup.md), those about the dots in [r0017](r0017-inp.md), and those about the pause before the result in [r0005](r0005-result.md). Besides:
 

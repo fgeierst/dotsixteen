@@ -2,7 +2,7 @@
 
 - **Status:** Done
 - **Date:** 2026-12-25
-- **Decisions:** [d0007](../decisions/d0007-inline.md), [d0040](../decisions/d0040-no-solid.md), [d0047](../decisions/d0047-offline.md), [d0057](../decisions/d0057-paint.md)
+- **Decisions:** [d0007](../decisions/d0007-inline.md), [d0029](../decisions/d0029-no-solid.md), [d0034](../decisions/d0034-offline.md)
 
 Unless it says otherwise: Chromium 159, CPU slowed down 4x, 4G (60 ms, 9 Mbit/s) where loading is involved, medians. The numbers compare options on one machine, and lower is better.
 
@@ -52,4 +52,4 @@ Since the script comes last in the page, see above, a repeat visit paints after 
 
 - **Letting the browser answer without starting the worker** (Static Routing API): the page arrives 7 ms sooner, but paints no sooner.
 
-How it behaves, and how to get rid of it: [d0047](../decisions/d0047-offline.md).
+How it behaves, and how to get rid of it: [d0034](../decisions/d0034-offline.md).

@@ -2,7 +2,7 @@
 
 - **Status:** Done
 - **Date:** 2026-12-23
-- **Decisions:** [d0044](../decisions/d0044-account.md)
+- **Decisions:** [d0032](../decisions/d0032-account.md)
 
 Can dots be stored on AT Protocol in a format that other apps know, like a gist?
 

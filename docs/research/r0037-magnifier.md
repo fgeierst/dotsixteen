@@ -1,6 +1,6 @@
 # r0037 feat(a11y): the app through a screen magnifier
 
-- **Status:** Done: A to E are built, see [d0075](../decisions/d0075-magnifier.md). A test with ZoomText is open
+- **Status:** Done: A to E are built, see [d0045](../decisions/d0045-magnifier.md). A test with ZoomText is open
 - **Date:** 2026-12-27
 - **Version:** 0.31.0
 
@@ -42,9 +42,9 @@ Each was tried in the running app with a few lines from outside, and seen throug
 |:--|:--|:--|:--|
 | A | The chosen row stays black under the pointer | 14.7:1 instead of 1.2:1 | None |
 | B | The knob beside its number | All of the knob, and the number | Covers what follows on the line |
-| C | One column after Copy link | “Link copied” and all about the replay | The QR code goes below, see [d0050](../decisions/d0050-copy.md) |
+| C | One column after Copy link | “Link copied” and all about the replay | The QR code goes below |
 | D | Undo says on the display what it did | The message, beside the knob | One more thing on the display |
-| E | A click on the red number opens the message there | All of the message | Covers two or three lines. Adds to [d0028](../decisions/d0028-errors.md) |
+| E | A click on the red number opens the message there | All of the message | Covers two or three lines. Adds to [d0023](../decisions/d0023-errors.md) |
 | F | A key that swaps code and result | The result, in place of the code | One more key. Not if the lens has moved to the right: then it is 48 px outside |
 | G | A narrow column of code | 84 px of the result | Works today, with Home on the divider. Long lines wrap |
 

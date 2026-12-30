@@ -1,7 +1,7 @@
 # The account, on AT Protocol
 
 Whoever logs in keeps all dots in an AT Protocol account of their own, the kind Bluesky uses. The dots are then on every device, a link to one has about 120 characters however long the code is, and we still run no server.
-Without a login nothing changes: dots are in this browser, and in links that hold the code. Why: [d0044](decisions/d0044-account.md).
+Without a login nothing changes: dots are in this browser, and in links that hold the code. Why: [d0032](decisions/d0032-account.md).
 
 **Records are public.** So logging in makes all dots public, and the login says that before anything is sent. There are no private dots in an account; whoever needs one logs out.
 **Their history is only public if one asks for it**, as it shows what was deleted. Each dot has a switch for that, see [sharing replays](STEPS.md#sharing-replays).

@@ -2,13 +2,13 @@
 
 - **Status:** Done, with most chat and mail apps not checked at the source
 - **Date:** 2026-12-28
-- **Decisions:** [d0067](../decisions/d0067-long-links.md), [d0003](../decisions/d0003-link.md), [d0055](../decisions/d0055-loc.md)
+- **Decisions:** [d0003](../decisions/d0003-link.md)
 
 There is no one limit. Who opens the link allows about a megabyte, who passes it on much less. The server does not matter: what follows the `#` is never sent to it.
 
 ## Recommendation
 
-Built on the day it was written, see [d0067](../decisions/d0067-long-links.md).
+Built on the day it was written: Copy link warns from 2,000 characters on that some chats may not take the link.
 
 | Link, characters | About lines of code | What it is good for |
 |--:|--:|:--|

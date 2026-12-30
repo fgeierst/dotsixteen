@@ -2,7 +2,7 @@
 
 - **Status:** Done
 - **Date:** 2026-12-25
-- **Decisions:** [d0033](../decisions/d0033-replay.md)
+- **Decisions:** [d0025](../decisions/d0025-replay.md)
 
 ## Why not just call redo on a timer
 

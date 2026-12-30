@@ -2,7 +2,6 @@
 
 - **Status:** Done
 - **Date:** 2026-12-26
-- **Decisions:** [d0053](../decisions/d0053-mdn.md)
 
 Can pages of MDN show beside the code? All of it is on https://developer.mozilla.org. We found no documentation that calls it a public API.
 

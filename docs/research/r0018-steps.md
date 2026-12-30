@@ -2,7 +2,7 @@
 
 - **Status:** Done
 - **Date:** 2026-12-26
-- **Decisions:** [d0052](../decisions/d0052-share-replay.md)
+- **Decisions:** [d0036](../decisions/d0036-share-replay.md)
 
 Undo steps take about 12,000 characters for a session of 1,500, when some apps cut links off after 8,000. How small can they get? How the format works: [STEPS.md](../STEPS.md).
 

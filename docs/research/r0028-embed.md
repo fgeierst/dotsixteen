@@ -2,7 +2,7 @@
 
 - **Status:** Done
 - **Date:** 2026-12-27
-- **Decisions:** [d0059](../decisions/d0059-loops.md), [d0060](../decisions/d0060-embed.md)
+- **Decisions:** [d0038](../decisions/d0038-loops.md)
 
 What a dot on another page loads, gzipped, before and after December 2026:
 

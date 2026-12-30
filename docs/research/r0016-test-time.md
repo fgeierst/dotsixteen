@@ -2,7 +2,6 @@
 
 - **Status:** Done
 - **Date:** 2026-12-25
-- **Decisions:** [d0038](../decisions/d0038-tests.md)
 
 The tests are `node --test`, with Playwright as a library.
 

@@ -2,7 +2,7 @@
 
 The play key next to the time knob types the dot again from its first step, in the code and in the result, while the knob turns by itself.
 
-Why a key of its own: [d0033](decisions/d0033-replay.md). The steps were already there: undo keeps them for each dot, across all three editors, and they survive a reload. What was missing is a way to run through them without touching the saved dot, and room for longer sessions.
+Why a key of its own: [d0025](decisions/d0025-replay.md). The steps were already there: undo keeps them for each dot, across all three editors, and they survive a reload. What was missing is a way to run through them without touching the saved dot, and room for longer sessions.
 
 ## What it looks like
 

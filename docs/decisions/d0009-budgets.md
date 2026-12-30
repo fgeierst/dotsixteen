@@ -1,6 +1,6 @@
 # d0009 test(perf): speed budgets, and builds compared with each other
 
-- **Status:** Accepted, also for files that load later since 2026-12-27, see [d0062](d0062-from-prompt.md)
+- **Status:** Accepted, also for files that load later since 2026-12-27, see [r0027](../research/r0027-webapp-prompt.md)
 - **Date:** 2026-12-22
 - **Commits:** 1af6580, d124dfa
 
@@ -27,5 +27,4 @@ Speed should be guaranteed, not measured once.
 ## Consequences
 
 - Comparing a build with itself has to report "noise" on every row.
-- A budget is only raised with a reason in the commit. They went up to 36,000 bytes and 70 ms on 25 December, and back down to 23,000 and 60 after [d0040](d0040-no-solid.md).
-- Nothing on GitHub checks them, see [d0037](d0037-no-ci.md).
+- A budget is only raised with a reason in the commit. They went up to 36,000 bytes and 70 ms on 25 December, and back down to 23,000 and 60 after [d0029](d0029-no-solid.md).

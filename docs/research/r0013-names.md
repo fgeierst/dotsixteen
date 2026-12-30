@@ -2,7 +2,6 @@
 
 - **Status:** Open: see what is still to do
 - **Date:** 2026-12-25
-- **Decisions:** [d0036](../decisions/d0036-name.md)
 
 Checked on 25 December 2026. Finding no match is not legal clearance: a trademark lawyer still has to run a similarity search.
 

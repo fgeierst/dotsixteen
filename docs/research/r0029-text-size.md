@@ -2,7 +2,6 @@
 
 - **Status:** Done in Chromium and WebKit, open on real devices
 - **Date:** 2026-12-27
-- **Decisions:** [d0063](../decisions/d0063-text-size.md)
 
 Does the app hold up at 200%, as WCAG asks ([Resize Text](https://github.com/w3c/wcag/blob/main/understanding/20/resize-text.html), [Reflow](https://github.com/w3c/wcag/blob/main/understanding/21/reflow.html))? 10 views on 6 kinds of screen, with page zoom and with a larger default font size: `npm run build && node bench/text-size/audit.mjs dist <folder>`.
 

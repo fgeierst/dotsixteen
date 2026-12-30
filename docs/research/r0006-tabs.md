@@ -2,7 +2,7 @@
 
 - **Status:** Done
 - **Date:** 2026-12-23
-- **Decisions:** [d0014](../decisions/d0014-tab.md)
+- **Decisions:** [d0013](../decisions/d0013-tab.md)
 
 How can a second tab show the result live, and is that safe? Tried with a prototype, in Chromium only.
 

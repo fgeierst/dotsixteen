@@ -1,8 +1,8 @@
 # r0036 fix(a11y): knobs and option lists by keyboard, a UX study
 
-- **Status:** Done. Measured on 0.34.0; 0.44.0 had built numbers 2 to 4 on its own, and turns the whole value with its unit. The rest is built as decided in [d0074](../decisions/d0074-value-keys.md), without 5
+- **Status:** Done. Measured on 0.34.0; 0.44.0 had built numbers 2 to 4 on its own, and turns the whole value with its unit. The rest is built as decided in [d0044](../decisions/d0044-value-keys.md), without 5
 - **Date:** 2026-12-27
-- **Decisions:** [d0074](../decisions/d0074-value-keys.md), [d0024](../decisions/d0024-line.md), [d0030](../decisions/d0030-values.md)
+- **Decisions:** [d0044](../decisions/d0044-value-keys.md), [d0021](../decisions/d0021-line.md), [d0024](../decisions/d0024-values.md)
 
 ## Question
 

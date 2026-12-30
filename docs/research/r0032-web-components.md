@@ -2,7 +2,7 @@
 
 - **Status:** Done: nothing to gain in the app. The slow `:has()` that this found is fixed
 - **Date:** 2026-12-28
-- **Decisions:** [d0035](../decisions/d0035-package.md), [d0040](../decisions/d0040-no-solid.md)
+- **Decisions:** [d0027](../decisions/d0027-package.md), [d0029](../decisions/d0029-no-solid.md)
 
 `<dot-sixteen>` is a web component with a shadow root already. Would the app gain something from them too? Tried on the four editors, which fit best: they are used more than once, and stand on their own. Version 0.35.0, Chromium, CPU slowed down 4x. The prototypes are not kept.
 

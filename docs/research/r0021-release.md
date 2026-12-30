@@ -2,7 +2,6 @@
 
 - **Status:** Open: not used so far
 - **Date:** 2026-12-26
-- **Decisions:** [d0049](../decisions/d0049-versions.md)
 
 ## Tools for notes written by hand
 
@@ -12,7 +11,7 @@
 | Wrong kind | Refused. A wrong component is not | Not checked |
 | Made for | One product with one version | Several packages on npm |
 
-Changie would fit, and can be added without changing how versions are counted, see [d0049](../decisions/d0049-versions.md).
+Changie would fit, and can be added without changing how versions are counted.
 
 ## Why cloud sessions cannot push tags
 

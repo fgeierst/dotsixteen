@@ -44,7 +44,7 @@ If its replay is shared, the record of a dot has the steps too, as `steps` in `l
 
 ## Sharing replays
 
-**Each dot remembers whether its replay is shared, and it is off at first**, because the steps show what was deleted, see [d0052](decisions/d0052-share-replay.md). The play key and undo work either way; this is only about links and records.
+**Each dot remembers whether its replay is shared, and it is off at first**, because the steps show what was deleted, see [d0036](decisions/d0036-share-replay.md). The play key and undo work either way; this is only about links and records.
 
 - **The switch** is in what follows on Copy link, because that is where one shares. It says who can watch: whoever gets the link, or with an account, everyone. Turning it copies the link again. The search has it too, as **Share replay** and **Stop sharing replay**.
 - **The record says it too:** it has `steps`, or not. So all devices of an account agree, without a setting of their own. If a dot is shared but there are no steps that fit, `steps` is empty.

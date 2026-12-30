@@ -1,8 +1,8 @@
 # r0034 feat(editor): keyboard shortcuts of code editors, and a small set for us
 
-- **Status:** Done: built on 2026-12-29, without copying lines, see [d0077](../decisions/d0077-alt-arrows.md) and [d0078](../decisions/d0078-shortcuts.md)
+- **Status:** Done: built on 2026-12-29, without copying lines, see [d0046](../decisions/d0046-alt-arrows.md) and [d0047](../decisions/d0047-shortcuts.md)
 - **Date:** 2026-12-27
-- **Decisions so far:** [d0013](../decisions/d0013-palette.md) (Ctrl/⌘ K), [d0026](../decisions/d0026-ctrl-m.md) (Ctrl Space, not merged), [d0030](../decisions/d0030-values.md) (Alt ↑ ↓), [d0034](../decisions/d0034-format.md) (Ctrl/⌘ S)
+- **Decisions so far:** [d0012](../decisions/d0012-palette.md) (Ctrl/⌘ K), [d0024](../decisions/d0024-values.md) (Alt ↑ ↓), [d0026](../decisions/d0026-format.md) (Ctrl/⌘ S)
 
 ## Summary
 
@@ -10,7 +10,7 @@
 
 1. **Ctrl/⌘ X and C with nothing selected** cut and copy the line. That deletes and duplicates lines too, without a new key to learn.
 2. **Alt ↑ and ↓** move the line, where there is no value to turn.
-3. **Ctrl Space** asks for suggestions, as d0026 already decided.
+3. **Ctrl Space** asks for suggestions, as [r0009](r0009-a11y.md) proposed.
 4. **Ctrl/⌘ /** comments lines today, but neither the search nor the README says so.
 
 ## What people use
@@ -90,7 +90,7 @@ Pressed in the app at 22833d4 or shortly before, in headless Chromium 153 on a M
 
 **Alt ↑ ↓ is the only conflict.** In a sample of 9 lines of CSS, it was taken at 17 of 89 positions of the cursor, on 4 lines. Everywhere else it is free for moving lines.
 
-**Alt ↓ for the options probably comes from the select.** In the [select-only combobox](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/examples/combobox-select-only/) of the ARIA Authoring Practices, Alt ↓ opens the list without moving the focus or changing what is selected. Our commits and d0030 do not record where it is from: the knob had Alt ↑ ↓ a day earlier (2ab489e, then 34aa5d7), so it may also just follow that. Either way it is a reason to keep Alt ↓ on values with options. It says nothing about turning numbers and colors, or about Alt ↑ on a closed list. In an open list, Alt ↑ takes the option and closes it there; ours goes to the option above (from the code, not pressed).
+**Alt ↓ for the options probably comes from the select.** In the [select-only combobox](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/examples/combobox-select-only/) of the ARIA Authoring Practices, Alt ↓ opens the list without moving the focus or changing what is selected. Our commits and [d0024](../decisions/d0024-values.md) do not record where it is from: the knob had Alt ↑ ↓ a day earlier (2ab489e, then 34aa5d7), so it may also just follow that. Either way it is a reason to keep Alt ↓ on values with options. It says nothing about turning numbers and colors, or about Alt ↑ on a closed list. In an open list, Alt ↑ takes the option and closes it there; ours goes to the option above (from the code, not pressed).
 
 ## Suggestion
 
@@ -108,7 +108,7 @@ Pressed in the app at 22833d4 or shortly before, in headless Chromium 153 on a M
 | Alt ↑ ↓ on a value | Turn it, or list its options | is there |
 | **Ctrl/⌘ X, C with nothing selected** | **Cut or copy the line** | new |
 | **Alt ↑ ↓ elsewhere** | **Move the line, or the selected ones** | new |
-| **Ctrl Space** | **Ask for suggestions** | new here, decided in d0026 |
+| **Ctrl Space** | **Ask for suggestions** | new here, proposed in [r0009](r0009-a11y.md) |
 
 In this order, as each stands alone:
 
@@ -135,7 +135,7 @@ With the cursor on `10px`, Alt ↑ would go on turning the number, and people us
 | Delete line, Shift Mod K | Cutting does it, but replaces what is in the clipboard |
 | Mod Enter | Contested, and nothing here needs to be run |
 | Mod ], Mod [ | Tab does it. On a Mac they are Back and Forward in Chrome, and on a German keyboard [ and ] need Alt |
-| Go to line | Dots are short. d0026 has `:12` in the search |
+| Go to line | Dots are short. [r0009](r0009-a11y.md) had `:12` in the search |
 | Two keys in a row, or a choice of keymaps | Not small |
 
 ## Not checked

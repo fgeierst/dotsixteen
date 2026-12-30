@@ -19,4 +19,4 @@ Tab accepts a suggestion, expands an abbreviation, or indents. All of it loads w
 
 ## Consequences
 
-- Tab no longer leaves the editor. Escape and then Tab does, and screen readers are told so. See also [d0026](d0026-ctrl-m.md).
+- Tab no longer leaves the editor. Escape and then Tab does, and screen readers are told so. See also [r0009](../research/r0009-a11y.md).

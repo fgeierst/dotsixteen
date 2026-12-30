@@ -2,7 +2,6 @@
 
 - **Status:** Prototype in `bench/cards`, nothing in the app
 - **Date:** 2026-12-27
-- **Decisions:** [d0058](../decisions/d0058-cards.md)
 
 What is said here about AT Protocol and about other sites has not been tried.
 

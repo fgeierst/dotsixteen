@@ -2,7 +2,7 @@
 
 - **Status:** Done
 - **Date:** 2026-12-23
-- **Decisions:** [d0012](../decisions/d0012-patching.md)
+- **Decisions:** [d0011](../decisions/d0011-patching.md)
 
 Unless it says otherwise: Chromium 159, CPU slowed down 4x, 4G (60 ms, 9 Mbit/s) where loading is involved, medians. The numbers compare options on one machine, and lower is better.
 

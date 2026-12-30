@@ -2,7 +2,7 @@
 
 - **Status:** Done, the row without one added on 2026-12-25
 - **Date:** 2026-12-23
-- **Decisions:** [d0011](../decisions/d0011-solid.md), [d0040](../decisions/d0040-no-solid.md)
+- **Decisions:** [d0029](../decisions/d0029-no-solid.md)
 
 Unless it says otherwise: Chromium 159, CPU slowed down 4x, 4G (60 ms, 9 Mbit/s) where loading is involved, medians. The numbers compare options on one machine, and lower is better.
 
