@@ -22,8 +22,8 @@ const SWAP_TIMEOUT = 1000
  */
 const SPARE = `<script>addEventListener('message',e=>{if(e.source!==parent)return;let html=e.data;if(html&&typeof html==='object'&&Array.isArray(html.files)&&typeof html.page==='string'){const map={},n=String(html.nonce||'');html.files.forEach((f,i)=>{const u=URL.createObjectURL(new Blob([f.data],{type:f.type}))+'#'+encodeURIComponent(f.name);map[f.name]=map['#'+i]=u});html=html.page.replace(new RegExp('__dotfile_'+n+'_(\\\\d+)__','g'),(a,i)=>map['#'+i]??a).replace('__DOTFILES_'+n+'__',()=>JSON.stringify(map).replace(/</g,'\\\\u003c'))}document.open();document.write(html);document.close()});parent.postMessage('ready','*')</script>`
 
-/** The script, when there is one, comes last in the body. */
-const buildBody = (html: string, script = '') => `<body>${html}\n${script}</body>`
+/** The script, when there is one, comes last in the body. No closing tags after it, so an unclosed raw-text element such as `<textarea>` does not show `</body></html>` inside itself. */
+const buildBody = (html: string, script = '') => `<body>${html}${script ? `\n${script}` : ''}`
 
 /** The language that the dot gives itself. The page around it has one already, so the browser would ignore it. */
 const langOf = (html: string) => /<html(?=\s)(?:"[^"]*"|'[^']*'|[^>"'])*?\slang\s*=\s*["']?([\w-]+)/i.exec(html.replace(/<!--[^]*?-->/g, ''))?.[1]
@@ -48,7 +48,7 @@ export function buildDocument({ title, html, css, js, files }: Dot, id: number, 
       ? `__DOTFILES_${nonce}__`
       : JSON.stringify(Object.fromEntries([...map!, ...files!.map((f, i) => [`#${i}`, map!.get(f.name)!])])).replace(/</g, '\\u003c')
   const init = filesJson ? `const __f=${filesJson};(${rewriter!.fileShim})(__f);(${bridge})(${id},${top},${patch},__f,${JSON.stringify(nonce)})` : `(${bridge})(${id},${top},${patch})`
-  return `<!doctype html><html lang="${langOf(html) ?? lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title.replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</title><style>${style}</style><script>${before}${init}</script></head>${buildBody(bodyHtml, script)}</html>`
+  return `<!doctype html><html lang="${langOf(html) ?? lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title.replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</title><style>${style}</style><script>${before}${init}</script></head>${buildBody(bodyHtml, script)}`
 }
 
 /** `id` is when it began to load. For errors.ts: the JS as it was written, what runs, `page` if it was loaded and not written, how far down it is scrolled, whether something in it has the focus, its background, and the first error, with where it happened. */

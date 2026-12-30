@@ -35,12 +35,17 @@ describe('app', { concurrency: 6 }, () => {
     await page.evaluate(() => performance.clearMarks('preview-painted'))
     await html.fill('<h1>Hello World</')
     await page.waitForFunction(() => performance.getEntriesByName('preview-painted').length)
-    assert.equal(await body.innerText(), 'Hello World')
+    assert.equal(await body.innerText(), 'Hello World</')
 
     await page.evaluate(() => performance.clearMarks('patch-painted'))
     await html.fill('<h1>Hello World</h1>')
     await page.waitForFunction(() => performance.getEntriesByName('patch-painted').length)
     assert.equal(await body.innerText(), 'Hello World')
+
+    await html.fill('<textarea>')
+    const box = result(page).locator('textarea')
+    await box.waitFor()
+    assert.equal(await box.inputValue(), '')
   })
 
   scenario('a CSS edit restyles in place and keeps the state of the dot', async (page) => {
