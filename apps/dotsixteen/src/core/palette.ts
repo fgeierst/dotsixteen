@@ -545,15 +545,10 @@ function createDots() {
   dialog.addEventListener('close', () => {
     if (dialog.open) return // Again, in the meantime.
     remember()
-    // While it still goes away, it is only a picture.
-    dialog.inert = true
-    void Promise.allSettled(dialog.getAnimations().map((a) => a.finished)).then(() => {
-      if (dialog.open) return
-      // Pictures take memory, and dots change.
-      known.clear()
-      list.replaceChildren()
-      recent.rows.replaceChildren()
-    })
+    // Pictures take memory, and dots change.
+    known.clear()
+    list.replaceChildren()
+    recent.rows.replaceChildren()
   })
   // A click in the list keeps the focus in the field.
   list.addEventListener('mousedown', (e) => e.preventDefault())
@@ -586,7 +581,6 @@ function createDots() {
     showTiles()
     // Gives the focus back to its button, which can take it back from here.
     closeMore()
-    dialog.inert = false
     dialog.showModal()
     checkForUpdate()
     search(kept ? left.key : '')

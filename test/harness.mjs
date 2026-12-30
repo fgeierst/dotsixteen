@@ -128,10 +128,8 @@ export const tapDivider = async (page) => {
 }
 /** The knob for undo and redo. */
 export const time = (page) => page.getByRole('slider', { name: 'Time' })
-/** Not while they still go away. */
-export const dots = (page) => page.getByRole('dialog', { name: 'Dots' }).and(page.locator('[open]'))
-/** Until they have gone away. */
-export const closed = (page) => page.locator('#dots').waitFor({ state: 'hidden' })
+export const dots = (page) => page.getByRole('dialog', { name: 'Dots' })
+export const closed = (page) => dots(page).waitFor({ state: 'hidden' })
 /** By the logo. */
 export const openDots = async (page) => {
   await page.getByRole('button', { name: 'dotsixteen, dots' }).click()
@@ -149,7 +147,7 @@ export const search = async (page, query = '') => {
 export const run = async (page, query) => {
   await search(page, `>${query}`)
   await page.keyboard.press('Enter')
-  await dots(page).waitFor({ state: 'hidden' }) // Not until they have gone away: by then a short replay is over.
+  await closed(page)
   await settled(page)
 }
 export const tile = (page, title) => dots(page).locator('.tile', { hasText: title })
