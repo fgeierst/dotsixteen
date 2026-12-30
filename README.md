@@ -3,7 +3,7 @@
 A research prototype: what could a browser-first code editor look like, built with modern web techniques?
 Built for learners, it is a tiny HTML/CSS/JS playground with a live preview, direct-manipulation knobs, step-by-step replay, image attachments, and link-based sharing—with optional AT Protocol storage.
 
-<img src="docs/screenshot.png" alt="dotsixteen showing HTML, CSS, JS, a README, and an attached llama.svg next to its live preview" width="720">
+<a href="https://dotsixteen.de/#at=did:plc:y3zkcheff6qz7jnyftttet2f/d5a94af8-a60b-4f25-ac24-82e00260b9b8"><img src="docs/screenshot.jpg" alt="dotsixteen showing CSS, a README, and an attached NotoV1Panda.svg next to its live preview" width="720"></a>
 
 All documentation lives in [docs/](docs/README.md): [how it works & limits](docs/GUIDE.md), [architecture & benchmarks](docs/ARCHITECTURE.md), [accessibility](docs/ACCESSIBILITY.md), [embedding](docs/EMBED.md), [security](docs/SECURITY.md), and the [decisions and research](docs/README.md) behind it.
 
