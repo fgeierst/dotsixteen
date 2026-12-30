@@ -13,8 +13,6 @@ Does the app hold up at 200%, as WCAG asks ([Resize Text](https://github.com/w3c
 - **WebKit 26.6 lays the app out like Chromium,** with the same number of letters and lines on all six screens, zoomed to 200%.
 - **WCAG has no smallest font size.** Ours is 12px.
 
-![A phone at 200%, before and after: the code, the dots, and the result alone.](text-size/phone-200.png)
-
 ## Options
 
 1. **Make room on small screens.** Below 19rem the bar has a second row, names wrap and keys stack. It costs one or two lines of code at 200%. Hiding the knob instead would take undo away from thumbs, and a bar that scrolls sideways hides the link key.

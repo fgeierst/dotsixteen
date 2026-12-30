@@ -23,13 +23,13 @@ It is in the history: `4b18150` is the first version, `ed30d16` the last. The do
 
 ## Positions without a space
 
-![Four times the same CSS with gradients. From the top: a small dot above the first letter, a small dot between the two characters, a dot over the character before, and a bar under the word.](swatches/positions.png)
+Four placements were tried on CSS gradients:
 
-| From the top | Result |
+| Placement | Result |
 |:--|:--|
-| Above the first letter | Looks misplaced |
-| Between the two characters | Covers a part of the bracket or comma |
-| Over the character before | Covers it |
+| Small dot above the first letter | Looks misplaced |
+| Small dot between the two characters | Covers a part of the bracket or comma |
+| Dot over the character before | Covers it |
 | A bar under the word | Covers nothing, but looks unlike the other dots |
 
 ## Invisible characters in the text field

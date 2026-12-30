@@ -21,9 +21,7 @@ Not used: people, a screen reader, Firefox, Safari, macOS, Windows. Severity is 
 
 ### Severe: undo inside an open list, then Escape, eats the next line
 
-The list keeps the length of the value it wrote last. `Ctrl Z` changes the text below it, and the next key (Escape or an arrow) replaces too many characters.
-
-![1: End picks table-row-group in the list. 2: after Ctrl Z the list still says table-row-group. 3: after Escape, line 2 reads flexpx, and the line with gap is gone.](value-keys/undo.png)
+The list keeps the length of the value it wrote last. `Ctrl Z` changes the text below it, and the next key (Escape or an arrow) replaces too many characters: e.g. picking `table-row-group` with `End`, pressing `Ctrl Z` (while the list still holds `table-row-group`), and then pressing `Escape` turns line 2 into `flexpx` and deletes the `gap` line below it.
 
 ### Severe: `0xff` becomes `1xff`
 
@@ -31,19 +29,13 @@ The list keeps the length of the value it wrote last. `Ctrl Z` changes the text 
 
 ### Major: nothing says that a value can be turned
 
-Only the README and the tooltip of the knob name Alt ↑, and the knob is there only once a value is on it. The description of the editor names only the way out.
+Only the README and the tooltip of the knob name Alt ↑, and the knob is there only once a value is on it. The description of the editor names only the way out. Nothing changes visually when the cursor enters a value like `16px` (proposed: highlight the value and show “Alt ↑↓ turns, Shift ×10” in the heading).
 
-![Now, with the cursor in 16px, nothing changes. Proposed: a box around the value, and the heading says “Alt ↑↓ turns, Shift ×10”.](value-keys/cue.png)
-
-The cursor has to be at the digits. In the unit or behind the semicolon, the key does nothing:
-
-![Of the 13 cursor positions in “  gap: 16px;”, Alt ↑ works at 3: before, in and after 16.](value-keys/caret.png)
+The cursor has to be at the digits. In the unit or behind the semicolon, the key does nothing: of the 13 cursor positions in `  gap: 16px;`, Alt ↑ works at only 3 (before, in, and after `16`).
 
 ### Major: no large step in the editor
 
-The tooltip promises ten with Shift, but that only works while dragging. Page Up takes ten steps, only on the knob, and no text names it.
-
-![Key presses from the first character of the CSS. The values are in the table.](value-keys/effort.png)
+The tooltip promises ten with Shift, but that only works while dragging. Page Up takes ten steps, only on the knob, and no text names it. Key presses from the first character of the CSS:
 
 | Task | Alt and arrows | By the knob, Page Up | Typed over | Proposed |
 |:--|--:|--:|--:|--:|
@@ -55,10 +47,8 @@ The sequences were chosen by hand, and may not be the shortest.
 
 ### Moderate: on the knob, keys lose the user
 
-![The knob with its focus ring. After Ctrl Z the knob is gone and nothing has the focus. After End the code has scrolled and the knob is out of view.](value-keys/focus.png)
-
 - `Ctrl Z` removes the knob, and the focus falls to the page. Tab then goes to the next language.
-- Home and End scroll the code.
+- Home and End scroll the code, leaving the knob out of view.
 - Enter and Escape do nothing. In the list they keep the value or take it back, and return to the code.
 
 ### Minor

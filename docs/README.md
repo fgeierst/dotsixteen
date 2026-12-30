@@ -147,4 +147,4 @@ Those up to [d0060](decisions/d0060-embed.md) and [r0028](research/r0028-embed.m
 | [r0037](research/r0037-magnifier.md) | feat(a11y): the app through a screen magnifier | Done: A to E are built, see [d0075](decisions/d0075-magnifier.md), a test with ZoomText is open |
 | [r0038](research/r0038-swatches.md) | feat(editor): a color dot before each color value | Done: built, tried and removed again |
 | [r0039](research/r0039-bavarian-curriculum.md) | research(education): Bavarian LehrplanPLUS web assignments and where .16 fits | Done |
-| [r0040](research/r0040-attachments-ui.html) | feat(files): UI and interaction options for JPEG and SVG attachments | Open |
+| [r0040](research/r0040-attachments-ui.md) | feat(files): UI and interaction options for JPEG and SVG attachments | Done |

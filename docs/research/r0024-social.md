@@ -53,7 +53,7 @@ It makes a card of each of 30 test dots in two ways, with the same moment and th
 FONT=<any .woff2> node bench/cards/run.mjs <folder for the images>
 ```
 
-![Six dots as cards, each as a screenshot and as a snapshot. The button, WebGL and the clock look the same. In the snapshot the photo is missing, the web font is replaced, and the glass effect has a darker shadow](social/social-cards.png)
+Across the sample cards (button, WebGL, clock, photo, web font, glass effect), the button, WebGL and clock look identical in both; in the snapshot, external photos are missing, web fonts fall back, and glass effects show a darker shadow.
 
 | | Screenshot by a server | Snapshot by the author |
 |:--|:--|:--|
