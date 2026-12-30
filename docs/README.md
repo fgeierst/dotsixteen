@@ -102,7 +102,8 @@ Those up to [d0060](decisions/d0060-embed.md) and [r0028](research/r0028-embed.m
 | [d0078](decisions/d0078-shortcuts.md) | feat(a11y): a list of all shortcuts, and a switch to turn them off | Accepted |
 | [d0079](decisions/d0079-enter.md) | feat(editor): Enter takes a suggestion too | Accepted |
 | [d0080](decisions/d0080-knob-edge.md) | feat(knob): an edge like that of the keys, in place of the border | Accepted |
-| [d0081](decisions/d0081-zoomtext.md) | fix(a11y): suggestions and the ring of an editor, as seen through ZoomText | Accepted, not yet tried with ZoomText again |
+| [d0081](decisions/d0081-dots-iris.md) | feat(dots): the dots open and close as a circle from the logo | Accepted |
+| [d0082](decisions/d0082-zoomtext.md) | fix(a11y): suggestions and the ring of an editor, as seen through ZoomText | Accepted, not yet tried with ZoomText again |
 
 ## Research
 

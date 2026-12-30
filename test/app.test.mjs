@@ -2488,6 +2488,32 @@ describe('app', { concurrency: 6 }, () => {
     assert.equal(await page.evaluate(() => localStorage.theme), undefined)
   })
 
+  scenario('the dots open and close as a circle from the logo, and nothing waits for it', async (page) => {
+    /** Halfway: how far the circle is from the logo, and whether a click beside that would go to the dots. */
+    const halfway = (name) => page.evaluate(async (name) => {
+      let dialog, circle
+      while (!(circle = (dialog = document.querySelector('#dots'))?.getAnimations().find((a) => a.animationName === name))) await new Promise(requestAnimationFrame)
+      circle.pause()
+      circle.currentTime = 150
+      const { left, top, width, height } = document.querySelector('.logo').getBoundingClientRect()
+      const box = dialog.getBoundingClientRect()
+      // As the browser has computed it, from the corner of the dots.
+      const at = getComputedStyle(dialog)[name === 'iris' ? 'clipPath' : 'maskImage'].match(/at ([-\d.]+)px ([-\d.]+)px/).slice(1).map(Number)
+      const hit = !!document.elementFromPoint(box.left + 100, box.top + 60).closest('#dots')
+      circle.play()
+      return { off: [box.left + at[0] - left - width / 2, box.top + at[1] - top - height / 2], hit }
+    }, name)
+    await page.locator('.logo').click()
+    assert.deepEqual(await halfway('iris'), { off: [0, 0], hit: true })
+    await tile(page, 'New dot').hover() // Can be reached at once.
+    await page.keyboard.press('Escape')
+    assert.deepEqual(await halfway('hole'), { off: [0, 0], hit: false }, 'clicks go to the page')
+    await editor(page, 'HTML').click()
+    assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'HTML code')
+    await closed(page)
+    assert.equal(await dots(page).count(), 0)
+  })
+
   scenario('nothing moves for people who prefer that', async (page) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     const shown = await page.getByRole('separator').evaluate((b) => (b.click(), [document.querySelector('main').dataset.view, document.activeViewTransition]))

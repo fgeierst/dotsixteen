@@ -1,4 +1,4 @@
-# d0081 fix(a11y): suggestions and the ring of an editor, as seen through ZoomText
+# d0082 fix(a11y): suggestions and the ring of an editor, as seen through ZoomText
 
 - **Status:** Accepted, not yet tried with ZoomText again
 - **Date:** 2026-12-29

@@ -18,13 +18,29 @@
   overflow: visible;
   container-type: inline-size;
   overscroll-behavior: contain;
-  &[open] { display: flex; flex-direction: column; }
+  &[open] { display: flex; }
+  /* Also while they close. */
+  flex-direction: column;
   &::backdrop { background: none; }
   :where([data-wide]) & { inset: 4rem auto 0 0; }
   /* With the result alone, what there is of the bar is at the bottom. */
   :where([data-wide][data-alone]) & { inset: 0 auto 4rem 0; }
   :where([data-wide]) & { width: max(var(--wide-min), var(--wide)); }
   @container page (max-height: 26rem) or (max-width: 19rem) { inset-block: 0; }
+}
+/* They open like an eye, as a theme does, from the middle of the logo. Closing is the same for the page: a hole opens in
+   the dots. No view transition: for as long as that runs, all clicks are lost. */
+@property --at { syntax: '*'; inherits: false; }
+@property --hole { syntax: '<percentage>'; inherits: false; initial-value: 100%; }
+@keyframes iris { from { clip-path: circle(0 at var(--at, 0 100%)); } to { clip-path: circle(150% at var(--at, 0 100%)); } }
+@keyframes hole { from { --hole: 0%; } }
+@media (prefers-reduced-motion: no-preference) {
+  #dots {
+    /* Not as transition-property: then the build drops allow-discrete. */
+    transition: display 0.5s allow-discrete, overlay 0.5s allow-discrete;
+    animation: iris 0.5s ease-out;
+    &:not([open]) { animation-name: hole; mask: radial-gradient(circle at var(--at, 0 100%), #0000 var(--hole), #000 0); }
+  }
 }
 #dots h1 { position: absolute; clip-path: inset(50%); }
 #dots svg { flex: none; width: 1.25rem; }
@@ -46,6 +62,8 @@
    above the search. */
 @container page (min-height: 26.01rem) and (min-width: 19.01rem) {
   :not([data-alone]:not([data-foreign])) > #dots {
+    --at: 2rem calc(100% + 2rem);
+    :where([data-wide]:not([data-alone])) > & { --at: 2rem -2rem; }
     .close { --key: inherit; --edge: inherit; position: absolute; left: 0.5rem; bottom: -3.5rem; width: 3rem; height: 3rem; margin: 0; &:focus-visible { outline-offset: 3px; } }
     :where([data-wide]:not([data-alone])) & .close { top: -3.5rem; bottom: auto; }
   }
