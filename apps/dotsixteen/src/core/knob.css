@@ -99,7 +99,7 @@
   /* With the result alone the editors are not there: then over all of it. */
   [data-alone] > main { position: relative; }
   :is(.sheet, [data-alone] > main)::after {
-    content: 'Drop an HTML file to open it';
+    content: 'Drop an HTML file to open, or JPEG / SVG to attach';
     position: absolute;
     inset: 0.5rem 1rem 0.5rem 0.5rem;
     z-index: 4;
@@ -113,6 +113,8 @@
     text-align: center;
     pointer-events: none;
   }
+  &[data-dropping='html'] :is(.sheet, [data-alone] > main)::after { content: 'Drop an HTML file to open it'; }
+  &[data-dropping='image'] :is(.sheet, [data-alone] > main)::after { content: 'Drop image to attach'; }
   /* The name and the lines are those of the dot that is about to be left. */
   .screen > * { opacity: 0; }
   /* Beside the result, at the height of what that says: it has the room of the bar too. */

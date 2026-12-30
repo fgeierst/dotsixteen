@@ -1,0 +1,72 @@
+/* Peer file sections styled like the dots list in palette.css:
+   preview image on the left, filename with text-only actions below it, and only the size on the right. */
+.code-sheet section.file-sec {
+  cursor: grab;
+  &[data-dragging] { opacity: 0.45; }
+  /* Override `.code-sheet section > div { display: grid; }` for the file row. */
+  > .file-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 3.75rem;
+    padding: 0.5rem 1rem;
+    @media (hover: hover) { &:hover { background: var(--on); } }
+  }
+  .file-thumb {
+    flex: none;
+    width: 3.5rem;
+    height: 2.5rem;
+    border: 1px solid var(--line);
+    border-radius: 0.25rem;
+    object-fit: cover;
+    background:
+      conic-gradient(#00000018 90deg, transparent 90deg 180deg, #00000018 180deg 270deg, transparent 270deg) 0 0 / 8px 8px,
+      #fff;
+  }
+  .file-info {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .file-name {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .file-actions {
+    display: flex;
+    gap: 1.5rem;
+    margin-top: 0.125rem;
+  }
+  .file-size {
+    flex: none;
+    color: var(--muted);
+    font-size: 0.75rem;
+    text-align: end;
+  }
+}
+
+/* Text-only underlined links matching the dots list in palette.css. */
+.file-action {
+  position: relative;
+  min-height: 1.5rem;
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 0.1875rem;
+  /* Easier to touch, as in palette.css .actions button. */
+  &::after { content: ''; position: absolute; inset: 0 -0.75rem -0.25rem; }
+  &:hover { text-decoration-thickness: 2px; }
+  &:active { color: var(--muted); }
+  &:focus-visible { outline-offset: 0; border-radius: 0.25rem; }
+}
+
+/* Drop highlight on an editor when dragging an attached file into it (attribute, never :has()). */
+.code-sheet section[data-drop-target]::after {
+  content: '';
+  position: absolute;
+  inset: 2.625rem 0.5rem 0.5rem;
+  z-index: 1;
+  border: 2px dashed var(--lamp);
+  border-radius: 0.5rem;
+  pointer-events: none;
+}

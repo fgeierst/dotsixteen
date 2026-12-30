@@ -1,6 +1,8 @@
 // What a dot looks like, small: the dot itself in an iframe, so that no pictures need to be made or kept. Its scripts
 // run on a clock of our own, which passes the first second and a half as fast as the machine can. Then all stands still,
 // and the dot tells where in it something happens. The picture shows only that part.
+import { dataUrlMap, rewriteCss, rewriteHtml } from '@dotsixteen/dot/assets'
+import type { Attachment } from '@dotsixteen/dot/dot'
 import { GUARD } from '@dotsixteen/dot/guard'
 import { guardLoops } from '@dotsixteen/dot/loops'
 import { isModule } from '@dotsixteen/dot/module'
@@ -284,7 +286,12 @@ const pageOf = (html: string, css: string, js: string, module: boolean) => {
 }
 
 /** Puts the picture into `el`. Resolves when the next one can be drawn. */
-export async function draw(el: HTMLElement, { html, css, js }: { html: string; css: string; js: string }) {
+export async function draw(el: HTMLElement, { html, css, js, files }: { html: string; css: string; js: string; files?: readonly Attachment[] }) {
+  const map = files?.length ? dataUrlMap(files) : undefined
+  if (map) {
+    html = rewriteHtml(html, map)
+    css = rewriteCss(css, map)
+  }
   // In the rare case that the guard breaks the code, it does not run at all. Better than without the guard.
   const guarded = HAS_LOOP.test(js) ? guardLoops(js) : js
   const frame = element('iframe', { tabIndex: -1, inert: true })

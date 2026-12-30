@@ -51,6 +51,8 @@ export function mount(dot: Dot, foreign: boolean, notice: string, signedIn?: str
   const tell = (message: string) => document.ariaNotify(message)
 
   const move = (action: 'undo' | 'redo') => {
+    const fileEvent = new CustomEvent('file-undo', { detail: action, cancelable: true })
+    if (!dispatchEvent(fileEvent)) return
     const step = history[action]()
     if (!step) return tell(`Nothing to ${action}`)
     // Names the language, because the change may be in another one, or behind the result.

@@ -32,8 +32,12 @@ import { decodeDot } from '@dotsixteen/dot/codec'
 
 export { betterLink, offerMore } from './copied'
 
+const loadAttachments = () => import('./attachments')
+const isImageFile = (file: File) => file.type === 'image/jpeg' || file.type === 'image/svg+xml' || /\.(jpe?g|svg)$/i.test(file.name)
+
 /** All that the editors can do without at the start. */
 export function addExtras(app: App) {
+  if (app.session.dot.files?.length) void loadAttachments().then((m) => m.mountAttachments(app))
   addReplay(app, addKnobs(app))
   addOptions(app)
   addValueHints()
@@ -46,8 +50,19 @@ export function addExtras(app: App) {
   dispatchEvent(new Event('repaint'))
 }
 
-/** For a file that was dropped on the page. */
-export const openDropped = ({ session }: App, file: File) => openFile(session, file)
+/** For files that were dropped on the page: HTML opens a new dot, JPEG/SVG attaches to this dot. */
+export function openDropped(app: App, files: File[]) {
+  const html = files.find((f) => /\.html?$/i.test(f.name) || f.type === 'text/html')
+  const images = files.filter(isImageFile)
+  if (images.length && !html) {
+    return void loadAttachments().then((m) => {
+      m.mountAttachments(app)
+      return m.attachImages(app, images)
+    })
+  }
+  if (html) return void openFile(app.session, html)
+  return void openFile(app.session, files[0])
+}
 
 /** `lower` is what gets searched. */
 type Code = { label: string; text: string; lower: string }
@@ -93,19 +108,20 @@ const THEMES: Record<Theme, { title: string; option: string; icon: string }> = {
 const codeOf = (dot: Dot): Code[] => FIELDS.map((f) => ({ label: LABELS[f], text: dot[f], lower: dot[f].toLowerCase() }))
 
 /** The code of the recent dots, by id. Unpacked when it is first needed, and again when a dot has changed. */
-const unpacked = new Map<string, { url: string; code: Code[] }>()
+const unpacked = new Map<string, { url: string; code: Code[]; dot: Dot | null }>()
 
 const isStale = (id: string) => unpacked.get(id)?.url !== dotUrl(id)
 
-async function unpack(id: string): Promise<Code[]> {
+async function unpackDot(id: string): Promise<{ code: Code[]; dot: Dot | null }> {
   const url = dotUrl(id)
   const known = unpacked.get(id)
-  if (!url || known?.url === url) return known?.code ?? []
+  if (!url || known?.url === url) return { code: known?.code ?? [], dot: known?.dot ?? null }
   const dot = await decodeDot(url.slice(url.indexOf('=') + 1)).catch(() => null) // Damaged: only its title is found.
   const code = dot ? codeOf(dot) : []
-  unpacked.set(id, { url, code })
-  return code
+  unpacked.set(id, { url, code, dot })
+  return { code, dot }
 }
+const unpack = (id: string) => unpackDot(id).then((r) => r.code)
 
 const UNITS = [['day', 86_400_000], ['hour', 3_600_000], ['minute', 60_000]] as const
 
@@ -164,6 +180,7 @@ const commandsOf = (app: App): Item[] => {
     { title: 'New dot', icon: ICONS.plus, words: 'create', url: () => './', run: () => leave(app) },
     { title: 'Fork', icon: ICONS.copy, words: 'copy duplicate', run: () => fork(app) },
     { title: 'Open HTML file…', icon: ICONS.open, words: 'load import upload', run: () => pickFile(session) },
+    { title: 'Upload image…', icon: ICONS.plus, words: 'attach file jpeg jpg svg picture photo', run: () => void loadAttachments().then((m) => { m.mountAttachments(app); m.pickImages(app) }) },
     { title: 'Copy link', icon: ICONS.link, words: 'share url', run: () => find('.copy').click() },
     { title: 'Open result in a new tab', icon: ICONS.out, words: 'preview', url: previewLink, run: () => open(previewLink(), '_blank', 'noopener') },
     { title: 'Save as HTML', icon: ICONS.save, words: 'download export file', run: () => done(saveHtml(session)) },
@@ -321,22 +338,22 @@ function createDots() {
   document.querySelector('main')!.before(dialog)
 
   // Pictures are drawn when they come into view, one after the other.
-  const code = new WeakMap<Element, () => Code[] | Promise<Code[]>>()
+  const code = new WeakMap<Element, () => { code: Code[]; files?: Dot['files'] } | Promise<{ code: Code[]; files?: Dot['files'] }>>()
   let drawing = Promise.resolve()
   const seen = new IntersectionObserver((entries) => {
     for (const { target, isIntersecting } of entries) {
       if (!isIntersecting) continue
       seen.unobserve(target)
       drawing = drawing.then(async () => {
-        const found = await code.get(target)!()
+        const { code: found, files } = await code.get(target)!()
         if (!found.length || !target.isConnected) return
         const [html, css, js] = found.map((c) => c.text)
         target.parentElement!.querySelector('.loc')!.textContent = locOf({ html, css, js })
-        await draw(target as HTMLElement, { html, css, js })
+        await draw(target as HTMLElement, { html, css, js, files })
       })
     }
   }, { scrollMargin: '100px' } as IntersectionObserverInit)
-  const picture = (of: () => Code[] | Promise<Code[]>) => {
+  const picture = (of: () => { code: Code[]; files?: Dot['files'] } | Promise<{ code: Code[]; files?: Dot['files'] }>) => {
     const el = element('span', { className: 'picture', ariaHidden: 'true' })
     code.set(el, of)
     seen.observe(el)
@@ -421,7 +438,7 @@ function createDots() {
     if (!option) {
       const { key: id, icon: path, hint } = item
       const here = !!id && id === currentDot()
-      option = element('div', { id: `palette-${encodeURIComponent(key)}`, role: 'option' }, path ? icon(path) : picture(() => unpack(id!)), element('span', { className: 'text' }))
+      option = element('div', { id: `palette-${encodeURIComponent(key)}`, role: 'option' }, path ? icon(path) : picture(() => unpackDot(id!).then(({ code, dot }) => ({ code, files: dot?.files }))), element('span', { className: 'text' }))
       if (here) option.ariaCurrent = 'page'
       if (hint) option.append(path ? element('span', { className: 'hint' }, hint) : facts(hint))
       known.set(key, option)
@@ -501,7 +518,7 @@ function createDots() {
     const dots = recentDots()
     const here = dots.find(({ id }) => id === currentDot())
     if (here || FIELDS.some((f) => session.dot[f].trim())) {
-      const current = tile(picture(() => codeOf(session.dot)), session.dot.title || 'Untitled', () => {}, () => undefined, facts('Open now'))
+      const current = tile(picture(() => ({ code: codeOf(session.dot), files: session.dot.files })), session.dot.title || 'Untitled', () => {}, () => undefined, facts('Open now'))
       current.ariaCurrent = 'page'
       const copy = element('button', { type: 'button', title: 'Continue in a copy' }, 'Fork')
       copy.addEventListener('click', () => {
@@ -518,7 +535,7 @@ function createDots() {
     for (const { id, title, time } of dots) {
       if (id === currentDot()) continue
       const when = element('time', { dateTime: new Date(time).toISOString() }, timeAgo(time))
-      rows.push(removable(id, title || 'Untitled', tile(picture(() => unpack(id)), title || 'Untitled', () => session.open(id), () => dotUrl(id), facts(when))))
+      rows.push(removable(id, title || 'Untitled', tile(picture(() => unpackDot(id).then(({ code, dot }) => ({ code, files: dot?.files }))), title || 'Untitled', () => session.open(id), () => dotUrl(id), facts(when))))
     }
     recent.rows.replaceChildren(...rows)
     none.hidden = !!dots.length

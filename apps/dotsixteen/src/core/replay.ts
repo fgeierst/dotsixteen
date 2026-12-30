@@ -232,7 +232,7 @@ export function addReplay({ history, session, layout, tell }: App, dial: Dial) {
   history.watch(refresh)
   document.querySelector('.title')!.addEventListener('input', refresh)
   if (linkedSteps()) {
-    const { title, ...texts } = session.dot
+    const { title, files, ...texts } = session.dot
     // Damaged ones are none.
     work('decodeSteps', { steps: linkedSteps(), texts }).then(({ done }) => {
       brought = done

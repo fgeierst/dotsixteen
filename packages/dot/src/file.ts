@@ -1,4 +1,5 @@
 // Dots as files and as Markdown.
+import { dataUrlMap, rewriteCss, rewriteHtml } from './assets'
 import type { Dot } from './dot'
 import { isModule, parses } from './module'
 
@@ -110,7 +111,12 @@ export function fromHtml(source: string, fileName: string): Dot {
 const lines = (code: string) => (code.trim() ? `\n${code.trimEnd()}\n` : '')
 
 /** A page that works by itself, and that `fromHtml` takes apart again. */
-export function toHtml({ title, html, css, js, md }: Dot): string {
+export function toHtml({ title, html, css, js, md, files }: Dot): string {
+  const map = files?.length ? dataUrlMap(files) : undefined
+  if (map) {
+    html = rewriteHtml(html, map)
+    css = rewriteCss(css, map)
+  }
   // Escaped as in preview.ts.
   const style = lines(css).replace(/<\/(style)/gi, '<\\/$1')
   const script = lines(js).replace(/<\/(script)/gi, '<\\/$1').replaceAll('<!--', '\\x3C!--')

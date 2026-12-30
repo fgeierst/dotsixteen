@@ -58,16 +58,18 @@ export function createCommands(shell: Shell) {
     // In place of the browser's own, which would show the page of the editor.
     else if (!e.repeat && !document.querySelector('dialog[open]')) shell.layout.viewSource()
   })
-  // Ahead of time, so that they open at once. The knobs, the replay, formatting, the errors and the help for on-screen keyboards come with them.
+  // Files that load later, or at once if the dot already has attached images.
+  const extras = () => load().then((m) => m.addExtras(app)).catch(() => {})
+  if (shell.session.dot.files?.length) void extras()
   setTimeout(() => {
-    load().then((m) => m.addExtras(app)).catch(() => {})
+    if (!shell.session.dot.files?.length) void extras()
     if (isSignedIn()) void sync()
   }, 1000)
 
-  acceptDrops((file) => {
+  acceptDrops((files) => {
     // The bar says it if the file cannot be used.
     document.querySelector<HTMLDialogElement>('dialog[open]')?.close()
-    load().then((m) => m.openDropped(app, file)).catch(() => shell.session.report('Not loaded: the file could not be read'))
+    load().then((m) => m.openDropped(app, files)).catch(() => shell.session.report('Not loaded: the file could not be read'))
   })
 
   return {

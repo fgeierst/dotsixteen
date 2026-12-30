@@ -138,7 +138,12 @@ export function createRunner(host: HTMLElement, dot: Readonly<Dot>, { onRender, 
   return {
     live: preview.live,
     /** The title only counts when the dot runs again. */
-    edited(field: Field | 'title') {
+    edited(field: Field | 'title' | 'files') {
+      if (field === 'files') {
+        shown.files = dot.files
+        queueRender(0)
+        return
+      }
       shown[field] = dot[field]
       if (field === 'js') queueRender(EFFECTS.test(dot.js) ? RENDER_DELAY : Math.min(RENDER_DELAY, Math.max(MIN_DELAY, 3 * preview.runTime())))
       else if (field === 'html' || field === 'css') {

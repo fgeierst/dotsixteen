@@ -26,6 +26,7 @@
   --css-lamp: #ffb81c;
   --js-lamp: #f77fbe;
   --md-lamp: #4fc98a;
+  --file-lamp: #8b9491;
   @media (prefers-contrast: more) { --muted: var(--text); --line: var(--text); }
   @media (forced-colors: active) { --text: CanvasText; --muted: CanvasText; --error: CanvasText; }
 }

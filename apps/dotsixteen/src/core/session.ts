@@ -1,6 +1,6 @@
 import { warmUp } from '@dotsixteen/dot/background'
 import type { AppHistory } from '@dotsixteen/dot/editor/app-history'
-import { FIELDS, type Field, type Dot } from '@dotsixteen/dot/dot'
+import { FIELDS, type Attachment, type Dot, type Field } from '@dotsixteen/dot/dot'
 import { createMirror } from './mirror'
 import { createRunner } from '@dotsixteen/dot/runner'
 import { isSignedIn, loadUndo, openDot, rememberDot, saveUndo } from './dots'
@@ -141,6 +141,18 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
     return true
   }
 
+  /** Replaces the dot's attached files and schedules a save + re-render. */
+  const setFiles = (files: Attachment[]) => {
+    dot.files = files.length ? files : undefined
+    edits++
+    dropSteps()
+    if (!tooLarge) refresh()
+    clearTimeout(saveTimer)
+    saveTimer = window.setTimeout(save, SAVE_DELAY, true)
+    runner.edited('files')
+    dispatchEvent(new Event('files'))
+  }
+
   return {
     dot: dot as Readonly<Dot>,
     cursor,
@@ -158,6 +170,7 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
     unsaved: () => edits !== savedEdits,
     saveAll,
     edit,
+    setFiles,
     replaying: runner.replaying,
     startReplay: runner.startReplay,
     replayed: runner.replayed,
