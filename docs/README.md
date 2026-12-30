@@ -118,3 +118,4 @@ Those up to [d0038](decisions/d0038-loops.md) and [r0028](research/r0028-embed.m
 | [r0038](research/r0038-swatches.md) | feat(editor): a color dot before each color value | Done: built, tried and removed again |
 | [r0039](research/r0039-bavarian-curriculum.md) | research(education): Bavarian LehrplanPLUS web assignments and where .16 fits | Done |
 | [r0040](research/r0040-attachments-ui.md) | feat(files): UI and interaction options for JPEG and SVG attachments | Done |
+| [r0042](research/r0042-name-to-publish.md) | feat(account): naming a dot publishes it | Open: researched, not built |
