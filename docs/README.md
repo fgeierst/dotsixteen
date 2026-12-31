@@ -2,7 +2,7 @@
 
 **How it works now:** [how it works & limits](GUIDE.md), [architecture & benchmarks](ARCHITECTURE.md), [embedding](EMBED.md), [accessibility](ACCESSIBILITY.md), [the account](ATPROTO.md), [the replay](REPLAY.md), [packed steps](STEPS.md), [security](SECURITY.md) and [known issues](KNOWN-ISSUES.md). These change with the code.
 
-**What was new:** the [changelog](../CHANGELOG.md), with a line for each version.
+**What was new:** [GitHub Releases](https://github.com/fgeierst/dotsixteen/releases).
 
 **Why it is like that:** decisions (`d0001`) and research (`r0001`), below. These are a record of their day.
 
@@ -65,7 +65,7 @@ Those up to [d0038](decisions/d0038-loops.md) and [r0028](research/r0028-embed.m
 | [d0040](decisions/d0040-keyboard-slide.md) | fix(mobile): the app follows the screen when Safari slides the page for its keyboard | Accepted, not yet tried on a real iPhone |
 | [d0041](decisions/d0041-arrows.md) | feat(mobile): Safari's ⌃ ⌄ above the keyboard go from editor to editor | Accepted, not yet tried on a real iPhone |
 | [d0042](decisions/d0042-disco-preview.md) | chore(deploy): try Disco at main.dotsixteen.de | Accepted |
-| [d0043](decisions/d0043-release.md) | build(release): preview each main commit and promote releases explicitly | Accepted |
+| [d0043](decisions/d0043-release.md) | build(release): preview each main commit and promote releases explicitly | Superseded in part by [d0051](decisions/d0051-lean-release.md) |
 | [d0044](decisions/d0044-value-keys.md) | fix(a11y): keys of the knob and of the option list | Accepted, since then Alt ↑ goes to the previous option, and beside a value [d0046](decisions/d0046-alt-arrows.md) holds |
 | [d0045](decisions/d0045-magnifier.md) | feat(a11y): answers where someone with a screen magnifier is looking | Accepted, not yet tried with ZoomText |
 | [d0046](decisions/d0046-alt-arrows.md) | feat(editor): Alt ↑ and ↓ turn the value, and move the line elsewhere | Accepted |
@@ -73,6 +73,7 @@ Those up to [d0038](decisions/d0038-loops.md) and [r0028](research/r0028-embed.m
 | [d0048](decisions/d0048-enter.md) | feat(editor): Enter takes a suggestion too | Accepted |
 | [d0049](decisions/d0049-knob-edge.md) | feat(knob): an edge like that of the keys, in place of the border | Accepted |
 | [d0050](decisions/d0050-zoomtext.md) | fix(a11y): suggestions and the ring of an editor, as seen through ZoomText | Accepted, not yet tried with ZoomText again |
+| [d0051](decisions/d0051-lean-release.md) | build(release): tag-driven releases on GitHub Releases, without CHANGELOG.md | Accepted |
 | [d0052](decisions/d0052-visibility-switch.md) | feat(account): a per-dot switch between In your browser and Public | Accepted |
 
 ## Research
@@ -120,4 +121,5 @@ Those up to [d0038](decisions/d0038-loops.md) and [r0028](research/r0028-embed.m
 | [r0039](research/r0039-bavarian-curriculum.md) | research(education): Bavarian LehrplanPLUS web assignments and where .16 fits | Done |
 | [r0040](research/r0040-attachments-ui.md) | feat(files): UI and interaction options for JPEG and SVG attachments | Done |
 | [r0041](research/r0041-elk-releases.md) | build(release): how Elk cuts releases and writes the notes | Done |
-| [r0042](research/r0042-name-to-publish.md) | feat(account): naming a dot publishes it | Open: researched, not built |
+| [r0042](research/r0042-name-to-publish.md) | feat(account): naming a dot publishes it | Superseded by [d0052](decisions/d0052-visibility-switch.md) |
+| [r0043](research/r0043-lean-release.md) | build(release): lean release options without CHANGELOG.md | Done: Option A built in [d0051](decisions/d0051-lean-release.md) |

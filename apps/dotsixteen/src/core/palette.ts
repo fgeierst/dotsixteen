@@ -624,7 +624,8 @@ function createEnd(app: () => App, close: () => void) {
     app().account()
   })
   const commit = document.querySelector<HTMLMetaElement>('meta[name="build-commit"]')?.content
-  const build = element('span', { className: 'version' }, commit ? commit.slice(0, 7) : `v${version.replace(/\.0$/, '')}`)
+  const releaseVersion = import.meta.env.VITE_APP_VERSION?.trim() || version
+  const build = element('span', { className: 'version' }, commit ? commit.slice(0, 7) : `v${releaseVersion.replace(/\.0$/, '')}`)
   const update = element('button', { type: 'button', hidden: true }, 'Update')
   offerUpdate(update, () => app().session.saveAll())
   const end = element('div', { className: 'end' },

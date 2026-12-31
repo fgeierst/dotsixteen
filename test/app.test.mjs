@@ -2424,7 +2424,7 @@ describe('app', { concurrency: 6 }, () => {
   })
 
   scenario('the dots show the build', async (page) => {
-    const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+    const version = process.env.VITE_APP_VERSION || JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
     await openDots(page)
     const previewCommit = process.env.VITE_SITE === 'https://main.dotsixteen.de' && process.env.VITE_BUILD_COMMIT
     const build = previewCommit ? previewCommit.slice(0, 7) : `v${version.replace(/\.0$/, '')}`

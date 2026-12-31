@@ -1,6 +1,6 @@
 # d0043 build(release): preview each main commit and promote releases explicitly
 
-- **Status:** Accepted; first production release through the workflow pending
+- **Status:** Superseded in part by [d0051](d0051-lean-release.md) (tag-driven versions and GitHub Releases instead of `CHANGELOG.md`)
 - **Date:** 2026-12-28
 - **Supersedes:** the release trigger in [d0033](d0033-domain.md)
 

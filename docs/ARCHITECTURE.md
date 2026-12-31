@@ -192,4 +192,4 @@ A failure prints the smallest case it found and the command that replays it (`SE
 
 `dist/` works on any static host at the root of a domain. Disco deploys pushes to `main` at [main.dotsixteen.de](https://main.dotsixteen.de/), where the dots show the deployed commit hash.
 
-[dotsixteen.de](https://dotsixteen.de/) shows the public release version. Use the **Cut release** GitHub workflow to promote a reviewed commit from `main` to Cloudflare. See the [release procedure](decisions/d0043-release.md) and [changelog](../CHANGELOG.md).
+[dotsixteen.de](https://dotsixteen.de/) shows the public release version. Use the **Cut release** GitHub workflow to promote a reviewed commit from `main` to Cloudflare. See the [release procedure](decisions/d0051-lean-release.md) and [GitHub Releases](https://github.com/fgeierst/dotsixteen/releases).
