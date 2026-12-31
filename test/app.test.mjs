@@ -2485,14 +2485,14 @@ describe('app', { concurrency: 6 }, () => {
   })
 
   scenario('the dots show the build and link to the changelog', async (page) => {
-    const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+    const version = process.env.VITE_APP_VERSION || JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
     await openDots(page)
     const previewCommit = process.env.VITE_SITE === 'https://main.dotsixteen.de' && process.env.VITE_BUILD_COMMIT
     const build = previewCommit ? previewCommit.slice(0, 7) : `v${version.replace(/\.0$/, '')}`
     await dots(page).getByText(build, { exact: true }).waitFor()
     assert.equal(await dots(page).locator('.version').textContent(), build)
     assert.equal(await dots(page).getByRole('link', { name: 'Changelog' }).getAttribute('href'),
-      'https://github.com/fgeierst/dotsixteen/blob/main/CHANGELOG.md')
+      'https://github.com/fgeierst/dotsixteen/releases')
   })
 
   scenario('the theme follows the device, or is light or dark', async (page) => {

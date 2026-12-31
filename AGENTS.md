@@ -16,7 +16,7 @@ Run `npm run perf` on its own, after the others: anything else that uses the CPU
 
 Merging to `main` deploys the Disco preview at `main.dotsixteen.de`. Verify the deployed commit there. Do not bump the version or tag routine merges.
 
-Only an explicit request to release authorizes deployment to `dotsixteen.de`. Follow [the release procedure](docs/decisions/d0043-release.md): prepare and review the release commit on the preview, dispatch **Cut release** with its exact SHA, and verify production. GitHub creates the tag; agents do not need Cloudflare credentials or permission to push tags.
+Only an explicit request to release authorizes deployment to `dotsixteen.de`. Follow [the release procedure](docs/decisions/d0051-lean-release.md): review the commit on the preview, dispatch **Cut release** with its exact SHA and bump, and verify production. GitHub creates the tag and release notes; agents do not need Cloudflare credentials or permission to push tags.
 
 ## Decisions and research
 

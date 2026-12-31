@@ -97,11 +97,13 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, root)
   const site = env.VITE_SITE || SITE
   const commit = env.VITE_BUILD_COMMIT || ''
+  const version = env.VITE_APP_VERSION || pkg.version
   const url = URL.parse(site)
   if (url?.protocol !== 'https:' || url.port || url.origin !== site) {
     throw new Error('VITE_SITE must be an HTTPS origin without a port or trailing slash, such as https://main.dotsixteen.de')
   }
   if (commit && !/^[a-f0-9]{40}$/.test(commit)) throw new Error('VITE_BUILD_COMMIT must be a full Git commit SHA')
+  if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('VITE_APP_VERSION must be a semantic version such as 0.48.0')
   return {
     root,
     plugins: [clientMetadata(site), {
@@ -110,7 +112,7 @@ export default defineConfig(({ mode }) => {
         if (site === 'https://main.dotsixteen.de') return [{ tag: 'meta', attrs: { name: 'build-commit', content: commit } }]
       },
       generateBundle() {
-        this.emitFile({ type: 'asset', fileName: 'build-info.json', source: JSON.stringify({ version: pkg.version, commit }) })
+        this.emitFile({ type: 'asset', fileName: 'build-info.json', source: JSON.stringify({ version, commit }) })
       },
     }, dot(), licenses(), process.env.NO_INLINE ? null : inlineEntry(), offlineFiles()],
     build: {
