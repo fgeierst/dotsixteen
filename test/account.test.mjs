@@ -91,7 +91,11 @@ const makePublic = async (page, records) => {
   const before = records ? records.size : 0
   await press(page, 'Copy link')
   await page.getByRole('dialog', { name: /Link copied!/ }).getByRole('button', { name: 'Public' }).click()
-  await page.waitForFunction(() => location.hash.startsWith('#at='))
+  await page.waitForFunction(() => {
+    const id = history.state?.id
+    const src = id && localStorage.getItem(`at:${id}`)
+    return location.hash.startsWith('#at=') && !!src && !!JSON.parse(src).cid
+  })
   if (records) await until(() => records.size > before, 'published record')
   await page.keyboard.press('Escape')
 }
