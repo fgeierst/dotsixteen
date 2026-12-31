@@ -625,8 +625,12 @@ function createEnd(app: () => App, close: () => void) {
   })
   const commit = document.querySelector<HTMLMetaElement>('meta[name="build-commit"]')?.content
   const releaseVersion = import.meta.env.VITE_APP_VERSION?.trim() || version
-  const build = element('span', { className: 'version' }, commit ? commit.slice(0, 7) : `v${releaseVersion.replace(/\.0$/, '')}`)
-  const update = element('button', { type: 'button', hidden: true }, 'Update')
+  const tag = `v${releaseVersion.replace(/^v/, '')}`
+  const build = element('a', {
+    className: 'version',
+    href: commit ? `${GITHUB}/commit/${commit}` : `${GITHUB}/releases/tag/${tag}`,
+  }, commit ? commit.slice(0, 7) : `v${releaseVersion.replace(/^v/, '').replace(/\.0$/, '')}`)
+  const update = element('button', { type: 'button', className: 'update', hidden: true }, 'Update')
   offerUpdate(update, () => app().session.saveAll())
   const end = element('div', { className: 'end' },
     createThemeSelect(), element('a', { href: GITHUB }, 'GitHub'),

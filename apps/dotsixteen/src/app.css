@@ -275,17 +275,17 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   > * { color: var(--text); color-scheme: dark; }
   &:focus-within { outline: 2px solid var(--text); outline-offset: 3px; }
 }
-.about { flex: 1; min-width: 0; }
-.about label { display: block; margin-bottom: -0.25rem; color: var(--muted); font-size: 0.75rem; line-height: 0.75rem; }
-.meta {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  justify-content: center;
-  &:not(:has(:not([hidden]))) { display: none; }
+.about {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 0.75rem;
+  align-items: center;
+  label { margin-bottom: -0.25rem; color: var(--muted); font-size: 0.75rem; line-height: 0.75rem; }
 }
 .public-lamp {
+  justify-self: end;
   display: inline-flex;
   align-items: center;
   gap: 0.3125rem;
@@ -293,14 +293,24 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   color: var(--md-lamp);
   font-size: 0.75rem;
   line-height: 0.75rem;
+  white-space: nowrap;
   &::before { content: ''; width: 0.4375rem; height: 0.4375rem; border-radius: 50%; background: var(--md-lamp); }
 }
-/* The status takes the room below the name, so the label goes beside it. */
-.about:has(.status:not([hidden])) { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 0.5rem; align-items: center; label { margin: 0; } .status { grid-column: 1 / -1; } }
-.title { display: block; width: 100%; height: 1.75rem; font-size: 1rem; text-overflow: ellipsis; outline: none; }
+.title { grid-row: 2; grid-column: 1; display: block; width: 100%; height: 1.75rem; font-size: 1rem; text-overflow: ellipsis; outline: none; }
 .status, .loc { color: var(--muted); font-size: 0.75rem; }
-.loc { line-height: 1.75rem; }
-.status { line-height: 1rem; &[data-problem] { color: var(--error); } }
+.loc { grid-row: 2; grid-column: 2; justify-self: end; line-height: 1.75rem; white-space: nowrap; }
+.status { grid-column: 1 / -1; line-height: 1rem; &[data-problem] { color: var(--error); } }
+/* Without LOC (narrow screen or status shown), the title spans the full width below the top row. */
+.about:has(.loc[hidden]) .title { grid-column: 1 / -1; }
+/* The status takes the room below the name, so the label goes beside it. */
+.about:has(.status:not([hidden])) {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: 0.5rem;
+  label, .public-lamp { margin: 0; }
+  .title { grid-row: 1; grid-column: 2; }
+  .public-lamp { grid-row: 1; grid-column: 3; }
+  .status { grid-row: 2; grid-column: 1 / -1; }
+}
 
 /* High contrast drops the backgrounds that set the areas apart: lines, as thick as between the editors, do it then. */
 @media (forced-colors: active) {
@@ -310,8 +320,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   .screen { border: 1px solid CanvasText; }
 }
 
-/* The name goes first. */
-@container (max-width: 14rem) { .loc { display: none; } }
+/* The name goes first: hide LOC and let the title span both columns, while `public` stays on the top row. */
+@container (max-width: 14rem) { .loc { display: none; } .title { grid-column: 1 / -1; } }
 
 /* A preview tab: the result alone. */
 main.preview { height: 100%; }

@@ -115,6 +115,10 @@
   option { background: var(--panel); }
   .login { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .version, .hosting { color: var(--muted); }
+  .update {
+    position: relative;
+    &::after { content: ''; position: absolute; top: 0.75rem; right: -0.625rem; width: 0.4375rem; height: 0.4375rem; border-radius: 50%; background: var(--html-lamp); }
+  }
   .sync:empty { display: none; }
 }
 

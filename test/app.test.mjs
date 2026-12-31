@@ -2431,13 +2431,18 @@ describe('app', { concurrency: 6 }, () => {
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>one</p>')
   })
 
-  scenario('the dots show the build', async (page) => {
+  scenario('the dots show the build and link it to GitHub', async (page) => {
     const version = process.env.VITE_APP_VERSION || JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
     await openDots(page)
     const previewCommit = process.env.VITE_SITE === 'https://main.dotsixteen.de' && process.env.VITE_BUILD_COMMIT
     const build = previewCommit ? previewCommit.slice(0, 7) : `v${version.replace(/\.0$/, '')}`
-    await dots(page).getByText(build, { exact: true }).waitFor()
-    assert.equal(await dots(page).locator('.version').textContent(), build)
+    const link = dots(page).locator('a.version')
+    await link.getByText(build, { exact: true }).waitFor()
+    assert.equal(await link.textContent(), build)
+    assert.equal(await link.getAttribute('href'),
+      previewCommit
+        ? `https://github.com/fgeierst/dotsixteen/commit/${previewCommit}`
+        : `https://github.com/fgeierst/dotsixteen/releases/tag/v${version.replace(/^v/, '')}`)
     assert.equal(await dots(page).getByRole('link', { name: 'Changelog' }).count(), 0)
   })
 
