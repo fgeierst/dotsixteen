@@ -168,7 +168,7 @@ export function offerMore(app: App, done: string) {
   const result = element('a', { href: previewLink(), target: '_blank', rel: 'noopener', title: 'Follows your edits while this editor is open' }, icon(ICONS.out), 'Open result in a new tab')
   result.addEventListener('click', close)
   const ways = element('div', {},
-    ...('share' in navigator ? [row(ICONS.send, 'Send with another app', async () => {
+    ...('share' in navigator && matchMedia('(pointer: coarse)').matches ? [row(ICONS.send, 'Send with another app', async () => {
       close()
       await navigator.share({ title: session.dot.title, url: link || location.href }).catch(() => {}) // Canceled.
     })] : []),

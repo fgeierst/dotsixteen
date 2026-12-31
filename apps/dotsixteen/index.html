@@ -87,14 +87,14 @@
         <button type="button" class="key play" aria-label="Replay" aria-disabled="true"><svg viewBox="0 0 12 15" aria-hidden="true"><path d="M1 .5v14l11-7z" /></svg></button>
         <div class="screen">
           <div class="about">
-            <div class="about-top">
-              <label for="title">title</label>
-              <span class="public-lamp" hidden>public</span>
-            </div>
+            <label for="title">title</label>
             <input class="title" id="title" aria-label="Dot title" autocomplete="off" />
             <p class="status" hidden></p>
           </div>
-          <span class="loc" title="Lines of code"></span>
+          <div class="meta">
+            <span class="public-lamp" hidden>public</span>
+            <span class="loc" title="Lines of code"></span>
+          </div>
         </div>
         <button type="button" class="key ink copy" aria-label="Copy link" title="Copy link"><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" /></svg></button>
         <!-- keyboard.ts adds the help for on-screen keyboards. -->
