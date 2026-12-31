@@ -4,8 +4,10 @@ import { createAppHistory } from '@dotsixteen/dot/editor/app-history'
 import { run } from '@dotsixteen/dot/background'
 import { FIELDS, LABELS, type Field, type Dot } from '@dotsixteen/dot/dot'
 import { createCommands } from './core/commands'
+import { isPublicDot } from './core/dots'
 import { createLayout, type Place } from './core/layout'
 import { createSession, type Session, type Status } from './core/session'
+import { currentDot } from './core/store'
 import { find, locOf, PLACEHOLDERS } from './core/ui'
 
 /** Long code would take too long to read out. */
@@ -30,6 +32,20 @@ export function mount(dot: Dot, foreign: boolean, notice: string, signedIn?: str
     return name
   }
   find('.blank').textContent = 'Your page shows up here'
+  const lamp = find('.public-lamp')
+  let lampTimer = 0
+  const setPublic = (on: boolean, animate = false) => {
+    clearTimeout(lampTimer)
+    lamp.removeAttribute('data-lamp')
+    if (on) {
+      lamp.hidden = false
+      if (animate) (lamp.offsetWidth, (lamp.dataset.lamp = 'on'))
+    } else if (animate && !lamp.hidden) {
+      lamp.offsetWidth
+      lamp.dataset.lamp = 'off'
+      lampTimer = window.setTimeout(() => ((lamp.hidden = true), lamp.removeAttribute('data-lamp')), 420)
+    } else lamp.hidden = true
+  }
   const status = find('.status')
   const showStatus = ({ text, problem = false, passing = false }: Status) => {
     write(status, text)
@@ -80,7 +96,9 @@ export function mount(dot: Dot, foreign: boolean, notice: string, signedIn?: str
       membersAt: (at) => run('membersAt', at),
     })
   session = createSession(dot, foreign, find('#result'), history, showStatus)
-  const commands = createCommands({ history, session, layout, tell, move, showTitle })
+  const commands = createCommands({ history, session, layout, tell, move, showTitle, setPublic })
+  setPublic(isPublicDot(currentDot()))
+  addEventListener('synced', () => setPublic(isPublicDot(currentDot())))
   measure()
   if (notice) session.report(notice, notice, 'high') // Over the title of the page.
 

@@ -1,31 +1,12 @@
-// What follows on copying the link: says so, and offers other ways to share, with the switch for the replay.
+// What follows on copying the link: says so, and offers the In your browser / Public switch and other ways to share.
 import type { App } from './commands'
 import css from './copied.css?inline'
-import { isSignedIn, loadSource } from './dots'
+import { isPublicDot, isSignedIn, savedAccount } from './dots'
 import { closeOutside, element, icon, style } from './element'
 import { copyMarkdown, saveHtml } from './files'
 import { ICONS } from './icons'
-import { replayLink } from './replay'
 import { copiedLink, copyLink } from './session'
-import { isShared, share } from './sharing'
 import { currentDot, linkedSteps, previewLink } from './store'
-
-/** Whether this dot has steps of one's own to share, or its record has some. */
-export const hasReplay = ({ history }: App) => !!history.can('undo') || !!loadSource(currentDot())?.replay
-
-export function setSharing(app: App, on: boolean) {
-  if (!share(currentDot(), on)) return app.session.report('Not changed: the browser does not allow storage'), false
-  app.tell(on ? 'This dot is shared with its replay' : 'This dot is shared without its replay')
-  return true
-}
-/** What sharing the replay means. The same whether it is on or off. */
-const meaning = ({ history }: App) => {
-  const count = history.can('undo')
-  const steps = count ? `your ${count} ${count === 1 ? 'step' : 'steps'}` : 'how you made it'
-  return isSignedIn()
-    ? `Stores ${steps} in your AT Protocol account. Everyone can then watch, not only those with the link.`
-    : `Whoever has the link can then watch ${steps}.`
-}
 
 /** In characters. Discord, for one, takes no more in a message. */
 const LONG = 2000
@@ -40,25 +21,138 @@ export function styleMore() {
 let more: HTMLDialogElement | undefined
 export const closeMore = () => more?.close()
 
-/** The short link, or one with the steps. Nothing, if the address is the best there is. */
+/** The short `#at=` link for a public dot, or nothing for a browser-only dot. */
 export const betterLink = async (app: App) =>
-  (isSignedIn() && (await import('./account').then((m) => m.linkTo(app)).catch(() => undefined))) || replayLink(app)
+  isSignedIn() && isPublicDot(currentDot())
+    ? await import('./account').then((m) => m.linkTo(app)).catch(() => undefined)
+    : undefined
 
-/** After copying: says so, and offers other ways to share. */
+/** What the visibility switch note says, before and after flipping. */
+function visibilityNote(app: App, isPublic: boolean, tooLong: boolean) {
+  if (isPublic) {
+    const handle = savedAccount()?.handle
+    return `Public on AT Protocol${handle ? ` (@${handle})` : ''}. Syncs to your devices and always shows your latest edits.`
+  }
+  const count = app.history.can('undo')
+  const steps = count ? ` Includes your ${count} earlier ${count === 1 ? 'step' : 'steps'} (including deleted text).` : ''
+  return tooLong
+    ? `Make it Public on AT Protocol for a short link, or use Save as HTML below.${steps}`
+    : `Only in this browser. Make it Public on AT Protocol for a short link.${steps}`
+}
+
+/** Native modal confirmation before removing a public dot from AT Protocol. */
+function confirmUnpublish(title: string): Promise<boolean> {
+  styleMore()
+  return new Promise((resolve) => {
+    const box = element('dialog', { className: 'confirm-unpublish' })
+    box.setAttribute('aria-labelledby', 'unpublish-title')
+    box.setAttribute('aria-describedby', 'unpublish-desc')
+    closeOutside(box)
+    let answered = false
+    const finish = (yes: boolean) => {
+      if (answered) return
+      answered = true
+      box.close()
+      box.remove()
+      resolve(yes)
+    }
+    const cancel = element('button', { type: 'button', className: 'key' }, 'Cancel')
+    const remove = element('button', { type: 'button', className: 'key ink' }, 'Remove')
+    cancel.addEventListener('click', () => finish(false))
+    remove.addEventListener('click', () => finish(true))
+    box.addEventListener('close', () => finish(false))
+    box.append(
+      element('h2', { id: 'unpublish-title' }, `Remove “${title || 'Untitled'}” from AT Protocol?`),
+      element('p', { id: 'unpublish-desc' }, 'Its short link will stop working. The dot stays in this browser.'),
+      element('div', { className: 'confirm-actions' }, cancel, remove),
+    )
+    document.querySelector('main')!.before(box)
+    box.showModal()
+    cancel.focus()
+  })
+}
+
+/**
+ * Switches the current dot between In your browser and Public (used by `.more` and the command palette).
+ * Returns whether the dot is now public, or `undefined` if canceled / redirecting to login.
+ */
+export async function toggleVisibility(app: App, toPublic: boolean, onCopy?: (done: string, link: string) => void): Promise<boolean | undefined> {
+  if (toPublic) {
+    if (!isSignedIn()) {
+      closeMore()
+      app.account('', true)
+      return undefined
+    }
+    try {
+      const account = await import('./account')
+      const published = await account.publishCurrent(app)
+      let link = ''
+      const done = await copyLink(app.session, async () => (link = published || location.href))
+      if (done) {
+        onCopy?.(done, link)
+        app.tell(done)
+      }
+      return true
+    } catch (error) {
+      app.session.report(error instanceof Error ? error.message : String(error))
+      return false
+    }
+  }
+  if (!isPublicDot(currentDot())) return false
+  const ok = await confirmUnpublish(app.session.dot.title)
+  if (!ok) return undefined
+  try {
+    const account = await import('./account')
+    await account.unpublishCurrent(app)
+    let link = ''
+    const done = await copyLink(app.session, async () => (link = location.href))
+    if (done !== undefined) {
+      onCopy?.(done || 'Too long for a link', done ? link : '')
+      if (done) app.tell(done)
+    }
+    return false
+  } catch (error) {
+    app.session.report(error instanceof Error ? error.message : String(error))
+    return true
+  }
+}
+
+/** Green checkmark + spark burst shown next to "Link copied!" when the dialog opens. */
+function createCheckIcon() {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  svg.setAttribute('viewBox', '0 0 24 24')
+  svg.setAttribute('aria-hidden', 'true')
+  svg.classList.add('copied-check')
+  const sparks = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+  sparks.setAttribute('d', 'M12 1v3M12 20v3M1 12h3M20 12h3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M19.8 4.2l-2.1 2.1M6.3 17.7l-2.1 2.1')
+  sparks.classList.add('check-sparks')
+  const check = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+  check.setAttribute('d', 'M5 13l4.5 4.5L19 7.5')
+  check.classList.add('check-mark')
+  svg.append(sparks, check)
+  return svg
+}
+
+/** After copying: says so, and offers the In your browser / Public switch and other ways to share. */
 export function offerMore(app: App, done: string) {
   const { session, tell } = app
+  const isTooLong = done === 'Too long for a link'
   const link = done.startsWith('Link') ? copiedLink() : ''
-  // One of them was to copy something else. The focus stays where it is.
-  if (!link && more?.open) {
-    more.ariaLabel = more.querySelector('h2')!.textContent = done
-    more.querySelectorAll('.switch, .notes').forEach((el) => el.remove())
+  // One of them was to copy something else (e.g. Markdown). The focus stays where it is.
+  if (!link && !isTooLong && more?.open) {
+    more.ariaLabel = more.querySelector('h2 .heading-text')!.textContent = done
+    more.querySelectorAll('.visibility, .notes').forEach((el) => el.remove())
     return
   }
   styleMore()
   // Closed first, so that the focus is back where the next one is to return it to.
   more?.close()
   more?.remove()
-  const heading = element('h2', {}, done)
+  const check = createCheckIcon()
+  check.toggleAttribute('hidden', isTooLong)
+  const headingText = element('span', { className: 'heading-text' }, done)
+  const heading = element('h2', {}, check, headingText)
+  if (isTooLong) heading.dataset.problem = ''
   const row = (path: string, title: string, run: () => unknown) => {
     const button = element('button', { type: 'button' }, icon(path), title)
     button.addEventListener('click', run)
@@ -85,27 +179,33 @@ export function offerMore(app: App, done: string) {
       if (saved) tell(saved)
     }),
     row(ICONS.copy, 'Copy as Markdown', () => markdown(app)),
-    ...(isSignedIn() ? [] : [row(ICONS.account, 'Log in, for short links', () => {
-      close()
-      app.account()
-    })]),
   )
   const notes = element('div', { className: 'notes' })
   dialog.append(element('div', {}, heading, exit, notes), ways)
+
   /** What there is to say about this link. */
-  const describe = (link: string) => {
-    const isLong = link.length > LONG
+  const describe = (currentLink: string) => {
+    const isLong = currentLink.length > LONG
     notes.replaceChildren(...[
-      `Whoever opens it sees the result first${link.includes('#at=') ? ', always as you have it now' : ''}. What they change is their own copy.`,
-      linkedSteps() && !hasReplay(app) && 'They can also replay it.',
-      isLong && `Some chats may not take a link this long.${isSignedIn() ? '' : ' Log in for a short one.'}`,
+      currentLink && `Whoever opens it sees the result first${currentLink.includes('#at=') ? ', always as you have it now' : ''}. What they change is their own copy.`,
+      currentLink && linkedSteps() && !isPublicDot(currentDot()) && 'They can also replay it.',
+      isLong && 'Some chats may not take a link this long.',
     ].filter((note) => !!note).map((note) => element('p', {}, note as string)))
   }
   if (link) describe(link)
-  if (link && hasReplay(app)) notes.after(createSwitch(app, (done, link) => {
-    dialog.ariaLabel = heading.textContent = done
-    if (link) describe(link)
-  }))
+  if (link || isTooLong) {
+    notes.after(createVisibilityRocker(app, isTooLong, (nextDone, nextLink) => {
+      const problem = nextDone === 'Too long for a link'
+      dialog.ariaLabel = headingText.textContent = nextDone
+      heading.toggleAttribute('data-problem', problem)
+      // Do not replay the checkmark animation on toggle; only hide/show if switching from/to Too long.
+      check.toggleAttribute('hidden', problem)
+      check.dataset.static = ''
+      if (nextLink) describe(nextLink)
+      else notes.replaceChildren()
+    }))
+  }
+
   const button = document.querySelector<HTMLElement>('.copy')!
   // Not `close`: that comes after the focus is back on the button, which would be read out with the old name.
   dialog.addEventListener('beforetoggle', (e) => (button.ariaLabel = (e as ToggleEvent).newState === 'open' ? 'Copied' : 'Copy link'))
@@ -114,22 +214,46 @@ export function offerMore(app: App, done: string) {
   dialog.showModal()
 }
 
-/** Whether the replay goes along. Copies the link again, at once: Safari only allows that on the click. */
-function createSwitch(app: App, onCopy: (done: string, link: string) => void) {
-  const box = element('input', { id: 'share-replay', type: 'checkbox', role: 'switch', checked: isShared(currentDot()) })
-  box.setAttribute('aria-describedby', 'share-replay-note')
-  box.addEventListener('change', async () => {
-    const on = box.checked
-    if (!setSharing(app, on)) return void (box.checked = !on)
-    let link = ''
-    const done = await copyLink(app.session, async () => (link = (await betterLink(app)) || location.href))
-    // Not if it was changed again meanwhile.
-    if (box.checked !== on) return
-    // Else the old one would be taken for this.
-    onCopy(done ?? 'Link not copied', done ? link : '')
-    if (done) app.tell(done)
-  })
-  return element('div', { className: 'switch' }, element('label', { htmlFor: box.id }, 'Share replay'), box, element('p', { id: 'share-replay-note' }, meaning(app)))
+/** Borderless sliding segmented control: In your browser ↔ Public. */
+function createVisibilityRocker(app: App, initialTooLong: boolean, onCopy: (done: string, link: string) => void) {
+  let pub = isSignedIn() && isPublicDot(currentDot())
+  let tooLong = initialTooLong
+  let busy = false
+
+  const thumb = element('span', { className: 'seg-thumb', ariaHidden: 'true' })
+  const bulb = element('span', { className: 'seg-bulb', ariaHidden: 'true' })
+  const btnBrowser = element('button', { type: 'button', className: 'seg-btn' }, 'In your browser')
+  const btnPublic = element('button', { type: 'button', className: 'seg-btn' }, bulb, 'Public')
+  const track = element('div', { className: 'seg', role: 'group', ariaLabel: 'Where this dot lives' }, thumb, btnBrowser, btnPublic)
+  const note = element('p', { id: 'visibility-note' })
+  track.setAttribute('aria-describedby', note.id)
+
+  const syncUi = () => {
+    track.dataset.public = String(pub)
+    btnBrowser.ariaPressed = String(!pub)
+    btnPublic.ariaPressed = String(pub)
+    note.textContent = visibilityNote(app, pub, tooLong)
+  }
+  syncUi()
+
+  const flip = async (toPublic: boolean) => {
+    if (busy || toPublic === pub) return
+    busy = true
+    const result = await toggleVisibility(app, toPublic, (done, link) => {
+      tooLong = done === 'Too long for a link'
+      onCopy(done, link)
+    })
+    if (result !== undefined) {
+      pub = result
+      syncUi()
+    }
+    busy = false
+  }
+
+  btnBrowser.addEventListener('click', () => void flip(false))
+  btnPublic.addEventListener('click', () => void flip(true))
+
+  return element('div', { className: 'visibility' }, track, note)
 }
 
 export async function markdown(app: App) {

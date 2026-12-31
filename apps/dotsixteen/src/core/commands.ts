@@ -16,10 +16,12 @@ type Shell = {
   move: (action: 'undo' | 'redo') => void
   /** Puts it into the bar and the window, and returns it. */
   showTitle: (title: string) => string
+  /** Updates the top-right `● public` lamp in `.screen`. `animate`: play the filament warm-up / cool-down. */
+  setPublic: (on: boolean, animate?: boolean) => void
 }
 export type App = Shell & {
-  /** Opens the login, or the account. */
-  account: (note?: string) => void
+  /** Opens the login, or the account. `publish`: make the current dot public right after login. */
+  account: (note?: string, publish?: boolean) => void
   /** What there is to say about the account. The event `sync` tells when it changes, and `synced` when the dots may have. */
   syncing: string
 }
@@ -28,7 +30,7 @@ const load = () => import('./palette')
 const loadAccount = () => import('./account')
 
 export function createCommands(shell: Shell) {
-  const app: App = { ...shell, syncing: '', account: (note) => void loadAccount().then((m) => m.openAccount(app, note)).catch(failed) }
+  const app: App = { ...shell, syncing: '', account: (note, publish) => void loadAccount().then((m) => m.openAccount(app, note, publish)).catch(failed) }
   /** Said, not swallowed: on a tablet nobody can look into the console. */
   const failed = (error: unknown) => shell.session.report(`Not opened: ${error}`)
   const sync = () => loadAccount().then((m) => m.start(app)).catch(() => {}) // Offline. The next page tries again.
@@ -80,12 +82,12 @@ export function createCommands(shell: Shell) {
       void sync()
       void openDots()
     },
-    /** Copies the link at once. Other ways to share are offered after that. */
+    /** Copies the link at once. Other ways to share are offered after that, also if the dot is too long for a link. */
     async share() {
       const done = await copyLink(shell.session, () => load().then((m) => m.betterLink(app)).catch(() => {}))
-      if (!done) return
-      shell.tell(done)
-      await load().then((m) => m.offerMore(app, done)).catch(failed)
+      if (done === undefined) return
+      if (done) shell.tell(done)
+      await load().then((m) => m.offerMore(app, done || 'Too long for a link')).catch(failed)
     },
   }
 }

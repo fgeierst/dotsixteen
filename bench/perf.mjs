@@ -16,7 +16,7 @@ import { median, quantile, ratioCI } from './lib/stats.mjs'
 // Budgets are for a 4x slower CPU and 4G. Times leave room for slower machines;
 // bytes do not vary, so they are tight. Raise one only with a reason in the commit.
 const METRICS = {
-  'startup bytes (gz)': { importance: 'critical', budget: 24_200 },
+  'startup bytes (gz)': { importance: 'critical', budget: 24_500 },
   'first paint ms': { importance: 'critical', budget: 600 },
   'editors ready ms': { importance: 'critical', budget: 700 },
   'result painted ms': { importance: 'critical', budget: 1000 },
@@ -35,12 +35,12 @@ const LATER = {
   at: 2_000,
   attachments: 3_200,
   complete: 14_700,
+  element: 600,
   'files-runtime': 2_500,
   follow: 1_200,
   format: 25_300,
   list: 8_100,
-  palette: 34_500,
-  sharing: 900,
+  palette: 35_000,
   types: 72_500,
   'types-rare': 22_100,
   worker: 4_200,

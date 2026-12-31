@@ -1,17 +1,16 @@
-// Signing in to an account on AT Protocol, the one people have with Bluesky for example, and keeping the dots
+// Signing in to an account on AT Protocol, the one people have with Bluesky for example, and keeping public dots
 // there: when to sync, and what to say about it. How is in sync.ts. Loaded when someone is signed in, or wants to.
 import { configureOAuth, createAuthorizationUrl, deleteStoredSession, finalizeAuthorization, getStoredSession, listStoredSessions, OAuthUserAgent, signOut, TokenRefreshError } from '@atcute/oauth-browser-client'
 import { AtError, linkOf, resolve, type Account } from './at'
 import type { App } from './commands'
-import { dotUrl, isSignedIn, loadSource, recentDots, savedAccount, type Account as Saved } from './dots'
+import { dotUrl, isPublicDot, isSignedIn, loadSource, read, recentDots, savedAccount, type Account as Saved, type Source } from './dots'
 import { closeOutside, element, style, text } from './element'
 import css from './account.css?inline'
-import { shareAll, sharesAll } from './sharing'
-import { SCOPE, SITE } from './site'
-import { Changed, createSync, dropDots } from './sync'
-import { atLink, currentDot } from './store'
+import { COLLECTION, SCOPE, SITE } from './site'
+import { Changed, createSync, dropDots, TooLarge } from './sync'
+import { atLink, currentDot, showAt, showLocal } from './store'
 
-/** The dot to come back to after signing in. */
+/** The dot to come back to after signing in, and whether it should be made public right away. */
 const PENDING = 'signing-in'
 /** A pause in editing this long puts the edits into the account. Servers count writes, and everyone gets to see each. */
 const PAUSE = 5000
@@ -35,9 +34,38 @@ class Problem extends Error {}
 
 const explain = (error: unknown) => {
   if (error instanceof Problem) return error.message
+  if (error instanceof TooLarge) return 'This dot is too large for AT Protocol (1 MB max). It stays in this browser.'
   // Fetch says this for everything from no network to a wrong address, and AbortSignal the other.
   if (error instanceof TypeError || (error instanceof DOMException && error.name === 'TimeoutError')) return navigator.onLine ? 'The server cannot be reached. Try again later.' : 'You are offline.'
   return error instanceof Error ? error.message : String(error)
+}
+
+/** Marks a dot as public in the signed-in account, or removes it while keeping the local copy. */
+function setPublicDot(id: string, on: boolean): boolean {
+  const did = savedAccount()?.did
+  if (!did) return false
+  try {
+    const source = loadSource(id)
+    const own = !!source && !source.fork && source.uri.startsWith(`at://${did}/`)
+    if (on) {
+      if (own) return true
+      if (!localStorage.getItem(`dot:${id}`)) return false
+      const uri = `at://${did}/${COLLECTION}/${id}`
+      const { [uri]: _, ...rest } = read<Record<string, number>>('gone') ?? {}
+      localStorage.setItem('gone', JSON.stringify(rest))
+      if (source?.cid) localStorage.setItem(`fork:${id}`, JSON.stringify({ uri: source.uri, cid: source.cid }))
+      localStorage.setItem(`at:${id}`, JSON.stringify({ uri, cid: '', time: 0 } satisfies Source))
+      dispatchEvent(new Event('dots'))
+      return true
+    }
+    if (!own) return true
+    if (source.cid) localStorage.setItem('gone', JSON.stringify({ ...read('gone'), [source.uri]: Date.now() }))
+    localStorage.removeItem(`at:${id}`)
+    dispatchEvent(new Event('dots'))
+    return true
+  } catch {
+    return false
+  }
 }
 
 /** Comes back from the server of the account, to the dot from before. Returns what went wrong: nothing, if all went well. */
@@ -46,9 +74,9 @@ export async function finishLogin(params: URLSearchParams): Promise<string> {
   history.replaceState(history.state, '', location.pathname)
   let id: string | null = null
   let link = ''
-  let share = false
+  let publish = false
   try {
-    ;({ id, link, share } = JSON.parse(sessionStorage.getItem(PENDING) ?? '{"id":null,"link":""}'))
+    ;({ id, link, publish } = JSON.parse(sessionStorage.getItem(PENDING) ?? '{"id":null,"link":""}'))
     sessionStorage.removeItem(PENDING)
   } catch {} // Blocked. The dot is still in the recent ones.
   history.replaceState(id && { id }, '', location.pathname + link)
@@ -61,17 +89,14 @@ export async function finishLogin(params: URLSearchParams): Promise<string> {
     const before = localStorage.getItem('account')
     if (before) localStorage.setItem('account-before', JSON.parse(before).did)
     localStorage.setItem('account', JSON.stringify({ did, handle } satisfies Saved))
-    // Only now: a login that fails changes nothing.
-    // Of what was chosen for links nothing is left: they go to a few, a record goes to everyone.
-    const isSame = before && JSON.parse(before).did === did
-    if (!isSame || share !== sharesAll()) shareAll(share, share || !!isSame)
+    // If the user logged in by flipping a dot to Public, mark only that dot as public now.
+    if (publish && id) setPublicDot(id, true)
     return ''
   } catch (error) {
     return params.get('error') === 'access_denied' ? 'You did not log in.' : `Logging in failed. ${explain(error)}`
   }
 }
 
-const NOT_CHANGED = 'Not changed: the browser does not allow storage.'
 const SIGNED_OUT = 'Your login has ended. Log in again to go on syncing.'
 
 const agentOf = () => {
@@ -133,7 +158,7 @@ async function sync(app: App, look: boolean): Promise<string> {
     if (look) tell(app, 'Syncing…')
     await app.session.saveAll()
     const { reload, large } = await alone(async () => {
-      const { pull, pushAll, removeHistory } = open(app)
+      const { pull, pushAll } = open(app)
       let reload = look && await pull()
       const large = await pushAll().catch(async (error) => {
         if (!(error instanceof Changed)) throw error
@@ -141,11 +166,10 @@ async function sync(app: App, look: boolean): Promise<string> {
         reload = await pull() || reload
         return pushAll()
       })
-      await removeHistory()
       return { reload, large }
     })
     if (look) looked = Date.now()
-    if (large) problem = 'A dot is too large for your account. It is only in this browser.'
+    if (large) problem = 'A dot is too large for your account. It stays in this browser.'
     if (reload) return again(app), ''
   } catch (error) {
     if (error instanceof Changed) {
@@ -209,13 +233,57 @@ export function start(app: App) {
   return sync(app, true)
 }
 
-/** A short link to the dot of this page, once the account has it as it is now. */
+/** A short link to the dot of this page, if it is public and the account has it as it is now. */
 export async function linkTo(app: App): Promise<string | undefined> {
+  if (!isPublicDot(currentDot())) return undefined
   const uri = await alone(() => open(app).push(currentDot()))
+  if (uri) showAt(uri)
   return uri && atLink(linkOf(uri))
 }
 
-async function signIn({ session }: App, handle: string, share: boolean) {
+/**
+ * Makes the current dot public on AT Protocol and pushes it right away.
+ * Returns the short link if pushed, or `undefined` if queued offline. Throws on size/storage error.
+ */
+export async function publishCurrent(app: App): Promise<string | undefined> {
+  if (!(await app.session.saveAll())) throw new Problem('This dot is too large to be saved.')
+  if (!setPublicDot(currentDot(), true)) throw new Problem('Not changed: the browser does not allow storage.')
+  app.setPublic(true, true)
+  const did = savedAccount()?.did
+  if (did) showAt(`at://${did}/${COLLECTION}/${currentDot()}`)
+  try {
+    const uri = await alone(() => open(app).push(currentDot()))
+    if (uri) {
+      showAt(uri)
+      dispatchEvent(new Event('synced'))
+      return atLink(linkOf(uri))
+    }
+  } catch (error) {
+    if (error instanceof TooLarge) {
+      setPublicDot(currentDot(), false)
+      app.setPublic(false, false)
+      showLocal()
+      throw new Problem(explain(error))
+    }
+    if (!agentOf()) markOut()
+    // Offline or transient network issue: keep queued as public and fall back to local link.
+    if (!navigator.onLine || error instanceof TypeError || (error instanceof DOMException && error.name === 'TimeoutError')) {
+      tell(app, `Not synced: ${explain(error)}`)
+      return undefined
+    }
+    throw error
+  }
+}
+
+/** Removes the current dot from AT Protocol while keeping its code and undo history in this browser. */
+export async function unpublishCurrent(app: App): Promise<void> {
+  if (!setPublicDot(currentDot(), false)) throw new Problem('Not changed: the browser does not allow storage.')
+  app.setPublic(false, true)
+  showLocal()
+  void sync(app, false)
+}
+
+async function signIn({ session }: App, handle: string, publish: boolean) {
   if (!LOCAL && location.origin !== site) throw new Problem(`Logging in only works at ${site}`)
   const identifier = handle.trim().replace(/^@/, '')
   if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(identifier)) throw new Problem('Enter your whole handle, such as you.bsky.social.')
@@ -229,7 +297,7 @@ async function signIn({ session }: App, handle: string, share: boolean) {
   }
   const url = await createAuthorizationUrl({ target: { type: 'account', identifier: target.did }, scope: SCOPE })
   if (!/^https?:$/.test(url.protocol)) throw new Problem('The server of this account is not secure.')
-  sessionStorage.setItem(PENDING, JSON.stringify({ id: currentDot(), link: location.hash, share }))
+  sessionStorage.setItem(PENDING, JSON.stringify({ id: currentDot(), link: location.hash, publish }))
   location.assign(url)
 }
 
@@ -239,11 +307,10 @@ async function leave(app: App) {
   await alone(async () => {
     if (saved) dropDots(saved.did)
     localStorage.removeItem('account')
-    shareAll(false, false)
   })
   // Forgotten here either way, even if the server does not hear of it.
   await agentOf()?.signOut().catch(() => {})
-  // On to a new dot: this one may have left with the others.
+  // On to a new dot: this one may have left with the public ones.
   if (!problem) return location.assign('./')
   complained = false
   tell(app, '')
@@ -252,8 +319,8 @@ async function leave(app: App) {
 
 let dialog: HTMLDialogElement | undefined
 
-/** The login, or the account if someone is signed in. */
-export function openAccount(app: App, note = '') {
+/** The login, or the account if someone is signed in. `publish`: make the current dot public right after login. */
+export function openAccount(app: App, note = '', publish = false) {
   if (!dialog) {
     style(css)
     dialog = element('dialog', { id: 'account' })
@@ -288,28 +355,15 @@ export function openAccount(app: App, note = '') {
     busy = false
   }
 
-  /** Whether the replays of all dots are shared. If not, each can still be. */
-  const createChoice = (on: boolean) => {
-    const box = element('input', { type: 'checkbox', checked: on })
-    box.setAttribute('aria-describedby', 'account-replays')
-    const el = element('div', { className: 'replays' }, element('label', {}, box, 'Share replays of all dots'),
-      element('div', { id: 'account-replays' },
-        element('p', {}, 'Everyone can then watch how you made your dots.'),
-        element('p', {}, 'If this is off, you can still share the replay of a single dot, when you copy its link.')))
-    return { box, el }
-  }
-
   const showLogin = () => {
     title.textContent = 'Log in with AT Protocol'
     const field = element('input', { id: 'account-handle', name: 'handle', autocomplete: 'username', autocapitalize: 'none', spellcheck: false, required: true, placeholder: 'you.bsky.social', value: savedAccount()?.handle ?? '' })
     field.setAttribute('aria-describedby', status.id)
-    // After a login that has ended it is as it was.
-    const { box, el: choice } = createChoice(!!savedAccount() && sharesAll())
-    const form = element('form', {}, element('label', { htmlFor: field.id }, 'Your handle'), field, choice, element('button', { className: 'key ink' }, 'Log in'))
+    const form = element('form', {}, element('label', { htmlFor: field.id }, 'Your handle'), field, element('button', { className: 'key ink' }, 'Log in'))
     form.addEventListener('submit', (e) => {
       e.preventDefault()
       void during('Looking for your account…', async () => {
-        await signIn(app, field.value, box.checked)
+        await signIn(app, field.value, publish)
         say('Going to the server of your account…')
       }).then(() => {
         const wrong = status.classList.contains('problem')
@@ -317,27 +371,24 @@ export function openAccount(app: App, note = '') {
         if (wrong) field.focus()
       })
     })
-    const count = recentDots().filter(({ id }) => loadSource(id)?.time === undefined).length
     body.replaceChildren(
-      element('p', {}, 'Keeps your dots in your own account, such as the one you have with Bluesky. You find them there on every device.'),
-      element('p', {}, element('strong', {}, 'All your dots become public'), text(`${count ? `, also ${count === 1 ? 'the one' : `the ${count}`} in this browser` : ''}. Every edit does too, a few seconds later. Others may keep copies, even after you delete a dot.`)),
+      element('p', {}, publish
+        ? 'Log in to make this dot public on AT Protocol, with a short link and its replay. Your other dots stay in this browser.'
+        : 'Keeps your public dots in your own account, such as the one you have with Bluesky. Dots stay in this browser until you switch one to Public.'),
+      element('p', {}, 'Public dots and their edit history can be read by everyone. Others may keep copies even after you remove one.'),
       form,
     )
   }
 
   const showAccount = () => {
-    const { box, el: choice } = createChoice(sharesAll())
-    box.addEventListener('change', () => {
-      if (shareAll(box.checked)) return say(box.checked ? 'The replays of all dots are shared.' : 'All replays are taken out of your account.')
-      box.checked = !box.checked
-      say(NOT_CHANGED, true)
-    })
+    const localCount = recentDots().filter(({ id }) => !isPublicDot(id)).length
     title.textContent = 'Your account'
     body.replaceChildren(
       element('p', {}, text('Logged in as '), element('strong', {}, `@${savedAccount()!.handle}`)),
-      element('p', {}, 'Your dots are in this account, and everyone can read them. Deleting a dot here deletes it there.'),
-      choice,
-      element('p', {}, 'Logging out takes them out of this browser. They stay in the account.'),
+      element('p', {}, 'Public dots are stored in this account with their replay and sync across your devices. Browser-only dots stay on this device.'),
+      element('p', {}, localCount
+        ? `Logging out takes public dots out of this browser. Your ${localCount === 1 ? '1 browser-only dot stays' : `${localCount} browser-only dots stay`} here.`
+        : 'Logging out takes public dots out of this browser. They stay in your account.'),
       button('Log out', () => during('Logging out…', async () => {
         const problem = await leave(app)
         if (!problem) return

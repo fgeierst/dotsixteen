@@ -3,7 +3,7 @@ import type { AppHistory } from '@dotsixteen/dot/editor/app-history'
 import { FIELDS, type Attachment, type Dot, type Field } from '@dotsixteen/dot/dot'
 import { createMirror } from './mirror'
 import { createRunner } from '@dotsixteen/dot/runner'
-import { isSignedIn, loadUndo, openDot, rememberDot, saveUndo } from './dots'
+import { isPublicDot, loadUndo, openDot, rememberDot, saveUndo } from './dots'
 import { currentDot, dropSteps, forkDot, isPublishedLink, packDot, saveDot } from './store'
 
 const SAVE_DELAY = 300
@@ -45,8 +45,8 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
     kept = false
     clearTimeout(noteTimer)
     const origin = foreign && (edits ? 'Your copy' : 'From a link')
-    // With an account, a short link is what gets copied.
-    const length = linkLength > LONG_LINK && !isSignedIn() && `${(linkLength / 1000).toFixed(1)} kB link, some apps may cut it off`
+    // Public dots use a short `#at=` link.
+    const length = linkLength > LONG_LINK && !isPublicDot(currentDot()) && `${(linkLength / 1000).toFixed(1)} kB link, some apps may cut it off`
     onStatus({ text: [origin, length].filter(Boolean).join(' · '), saved })
   }
   /** `spoken` is empty for what is shown again, but no news. */
@@ -162,10 +162,9 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
     /** Takes back what report() said. */
     refresh: () => refresh(),
     /**
-     * Also puts the dot into the recent ones. Not one that is as it was opened, if its link is short, or if that would
-     * put someone else's dot into one's own account.
+     * Also puts the dot into the recent ones. Not one that is as it was opened, if its link is short.
      */
-    save: async () => (!edits && (isPublishedLink() || (foreign && isSignedIn()))) || save(),
+    save: async () => (!edits && isPublishedLink()) || save(),
     /** Whether there are edits that no save has reached. */
     unsaved: () => edits !== savedEdits,
     saveAll,
@@ -211,8 +210,12 @@ let copied = ''
 /** The link that was copied last. */
 export const copiedLink = () => copied
 
-/** `better` finds a better link, if there is one. Returns what was done, to be announced. Nothing, if it failed: then the session has reported it. */
-export async function copyLink(session: Session, better: () => Promise<string | void>): Promise<string | void> {
+/**
+ * `better` finds a better link, if there is one. Returns what was done, to be announced.
+ * Returns `''` when the dot is too long for a link (so `.more` can still offer Public / Save as HTML).
+ * Returns `undefined` if copying itself failed: then the session has reported it.
+ */
+export async function copyLink(session: Session, better: () => Promise<string | void>): Promise<string | undefined> {
   let unsaved = false
   try {
     await copy(session.save().then(async (saved) => {
@@ -220,8 +223,9 @@ export async function copyLink(session: Session, better: () => Promise<string | 
       if (unsaved) throw new Error('Not saved')
       return (copied = (await better()) || location.href)
     }))
-    return copied.length > LONG_LINK ? 'Link copied. It is long: some apps may cut it off' : 'Link copied'
+    return copied.length > LONG_LINK ? 'Link copied! It is long: some apps may cut it off' : 'Link copied!'
   } catch {
-    if (!unsaved) session.report('Not copied: copy the address bar instead')
+    if (unsaved) return ''
+    session.report('Not copied: copy the address bar instead')
   }
 }

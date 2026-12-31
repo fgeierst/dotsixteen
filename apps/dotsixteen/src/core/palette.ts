@@ -3,7 +3,7 @@
 // Escape and Back, and returns the focus. The search is a combobox: the focus stays in the field.
 import type { App } from './commands'
 import { FIELDS, LABELS, type Dot } from '@dotsixteen/dot/dot'
-import { closeMore, hasReplay, markdown, setSharing } from './copied'
+import { closeMore, markdown, toggleVisibility } from './copied'
 import { closeOutside, element, icon, style, text } from './element'
 import { showErrors } from './errors'
 import { openFile, pickFile, saveHtml } from './files'
@@ -18,12 +18,11 @@ import { addValueHints } from './pieces'
 import css from './palette.css?inline'
 import { draw } from './picture'
 import { addReplay, canReplay, endReplay, playReplay } from './replay'
-import { isShared } from './sharing'
 import { addShortcuts, hintOf, openShortcuts, shortcutsOn, withMod } from './shortcuts'
 import { applyTheme, currentTheme, type Theme } from './theme'
 import { watchSlowInteractions } from '@dotsixteen/dot/slow'
 import { version } from '../../../../package.json'
-import { deleteDot, dotUrl, isSignedIn, recentDots, savedAccount } from './dots'
+import { deleteDot, dotUrl, isPublicDot, isSignedIn, linkOf, recentDots, savedAccount } from './dots'
 import { currentDot, previewLink } from './store'
 import { tintAsApp } from './tint'
 import { transition } from './transition'
@@ -110,15 +109,15 @@ const codeOf = (dot: Dot): Code[] => FIELDS.map((f) => ({ label: LABELS[f], text
 /** The code of the recent dots, by id. Unpacked when it is first needed, and again when a dot has changed. */
 const unpacked = new Map<string, { url: string; code: Code[]; dot: Dot | null }>()
 
-const isStale = (id: string) => unpacked.get(id)?.url !== dotUrl(id)
+const isStale = (id: string) => unpacked.get(id)?.url !== linkOf(id)
 
 async function unpackDot(id: string): Promise<{ code: Code[]; dot: Dot | null }> {
-  const url = dotUrl(id)
+  const link = linkOf(id)
   const known = unpacked.get(id)
-  if (!url || known?.url === url) return { code: known?.code ?? [], dot: known?.dot ?? null }
-  const dot = await decodeDot(url.slice(url.indexOf('=') + 1)).catch(() => null) // Damaged: only its title is found.
+  if (!link || known?.url === link) return { code: known?.code ?? [], dot: known?.dot ?? null }
+  const dot = await decodeDot(link).catch(() => null) // Damaged: only its title is found.
   const code = dot ? codeOf(dot) : []
-  unpacked.set(id, { url, code, dot })
+  unpacked.set(id, { url: link, code, dot })
   return { code, dot }
 }
 const unpack = (id: string) => unpackDot(id).then((r) => r.code)
@@ -188,9 +187,9 @@ const commandsOf = (app: App): Item[] => {
     ...(history.can('undo') ? [{ title: 'Undo', icon: ICONS.undo, hint: withMod('Z'), run: () => move('undo') }] : []),
     ...(history.can('redo') ? [{ title: 'Redo', icon: ICONS.redo, hint: MAC ? '⇧ ⌘ Z' : 'Shift Ctrl Z', run: () => move('redo') }] : []),
     ...(canReplay() ? [{ title: 'Replay', icon: ICONS.play, words: 'play session time history', run: playReplay }] : []),
-    ...(hasReplay(app) ? [isShared(currentDot())
-      ? { title: 'Stop sharing replay', icon: ICONS.undo, words: 'undo steps history deleted text private privacy off disable link account atproto', run: () => setSharing(app, false) }
-      : { title: 'Share replay', icon: ICONS.undo, words: 'undo steps history on enable link account atproto', run: () => setSharing(app, true) }] : []),
+    ...(isSignedIn() && isPublicDot(currentDot())
+      ? [{ title: 'Keep only in this browser', icon: ICONS.account, words: 'unpublish private local browser remove atproto account', run: () => void toggleVisibility(app, false) }]
+      : [{ title: 'Make public', icon: ICONS.account, words: 'publish share short link atproto account sync replay', run: () => void toggleVisibility(app, true) }]),
     { title: 'Format code', icon: ICONS.lines, hint: hintOf('S'), words: 'tidy beautify prettier indent clean', run: () => formatCode(app) },
     ...(last && find('main').dataset.view !== 'result' ? [{ title: 'Comment lines', icon: ICONS.comment, hint: hintOf('/'), words: 'uncomment toggle out disable', run: () => toggleComment(history.state.areas.get(last)!, last as Language) }] : []),
     { title: 'Rename this dot', icon: ICONS.pencil, words: 'title', run: () => find<HTMLInputElement>('.title').select() },
@@ -205,9 +204,10 @@ const commandsOf = (app: App): Item[] => {
 }
 
 /** Goes on in a copy, which begins its own undo steps. */
-async function fork({ history, session, showTitle, tell }: App) {
+async function fork({ history, session, showTitle, tell, setPublic }: App) {
   const name = await session.fork()
   if (!name) return
+  setPublic(false)
   const [sum] = JSON.parse(history.save())
   history.hold()
   history.load(JSON.stringify([sum, [], []]))
@@ -348,7 +348,9 @@ function createDots() {
         const { code: found, files } = await code.get(target)!()
         if (!found.length || !target.isConnected) return
         const [html, css, js] = found.map((c) => c.text)
-        target.parentElement!.querySelector('.loc')!.textContent = locOf({ html, css, js })
+        const locEl = target.parentElement!.querySelector<HTMLElement>('.loc')!
+        const loc = locOf({ html, css, js })
+        locEl.textContent = locEl.dataset.public ? (loc ? `Public · ${loc}` : 'Public') : loc
         await draw(target as HTMLElement, { html, css, js, files })
       })
     }
@@ -360,8 +362,12 @@ function createDots() {
     return el
   }
 
-  /** On the right of a dot: when it was edited, and below that its lines of code, once its picture is drawn. */
-  const facts = (when: string | HTMLElement) => element('span', { className: 'hint facts' }, when, element('span', { className: 'loc' }))
+  /** On the right of a dot: when it was edited, and below that `Public · N lines` (or `N lines`), all in uniform muted text. */
+  const facts = (when: string | HTMLElement, pub = false) => {
+    const loc = element('span', { className: 'loc' }, pub ? 'Public' : '')
+    if (pub) loc.dataset.public = '1'
+    return element('span', { className: 'hint facts' }, when, loc)
+  }
 
   const activate = (index: number) => {
     options[active]?.setAttribute('aria-selected', 'false')
@@ -440,7 +446,7 @@ function createDots() {
       const here = !!id && id === currentDot()
       option = element('div', { id: `palette-${encodeURIComponent(key)}`, role: 'option' }, path ? icon(path) : picture(() => unpackDot(id!).then(({ code, dot }) => ({ code, files: dot?.files }))), element('span', { className: 'text' }))
       if (here) option.ariaCurrent = 'page'
-      if (hint) option.append(path ? element('span', { className: 'hint' }, hint) : facts(hint))
+      if (hint) option.append(path ? element('span', { className: 'hint' }, hint) : facts(hint, isSignedIn() && isPublicDot(id!)))
       known.set(key, option)
     }
     return option
@@ -518,7 +524,7 @@ function createDots() {
     const dots = recentDots()
     const here = dots.find(({ id }) => id === currentDot())
     if (here || FIELDS.some((f) => session.dot[f].trim())) {
-      const current = tile(picture(() => ({ code: codeOf(session.dot), files: session.dot.files })), session.dot.title || 'Untitled', () => {}, () => undefined, facts('Open now'))
+      const current = tile(picture(() => ({ code: codeOf(session.dot), files: session.dot.files })), session.dot.title || 'Untitled', () => {}, () => undefined, facts('Open now', isSignedIn() && isPublicDot(currentDot())))
       current.ariaCurrent = 'page'
       const copy = element('button', { type: 'button', title: 'Continue in a copy' }, 'Fork')
       copy.addEventListener('click', () => {
@@ -535,12 +541,12 @@ function createDots() {
     for (const { id, title, time } of dots) {
       if (id === currentDot()) continue
       const when = element('time', { dateTime: new Date(time).toISOString() }, timeAgo(time))
-      rows.push(removable(id, title || 'Untitled', tile(picture(() => unpackDot(id).then(({ code, dot }) => ({ code, files: dot?.files }))), title || 'Untitled', () => session.open(id), () => dotUrl(id), facts(when))))
+      rows.push(removable(id, title || 'Untitled', tile(picture(() => unpackDot(id).then(({ code, dot }) => ({ code, files: dot?.files }))), title || 'Untitled', () => session.open(id), () => dotUrl(id), facts(when, isSignedIn() && isPublicDot(id)))))
     }
     recent.rows.replaceChildren(...rows)
     none.hidden = !!dots.length
     browse.querySelector('select')!.value = currentTheme()
-    where.textContent = isSignedIn() ? 'Public, in your account' : 'Kept only in this browser'
+    where.textContent = isSignedIn() ? '' : 'Kept only in this browser'
     browse.querySelector('.login')!.textContent = isSignedIn() ? nameOf() : LOGIN
     browse.querySelector('.sync')!.textContent = app.syncing
     keys.textContent = hintOf('K') ?? ''
@@ -612,17 +618,6 @@ const nameOf = () => `@${savedAccount()!.handle}`
 
 /** Below the pictures, for what is seldom needed. The theme is only here and in the search. */
 function createEnd(app: () => App, close: () => void) {
-  const file = element('button', { type: 'button', title: 'Or drop a file on the page' }, 'Open a file')
-  file.addEventListener('click', () => {
-    // The bar says it if the file cannot be used.
-    close()
-    pickFile(app().session)
-  })
-  const shortcuts = element('button', { type: 'button' }, 'Keyboard shortcuts')
-  shortcuts.addEventListener('click', () => {
-    close()
-    openShortcuts(app().session.report)
-  })
   const login = element('button', { type: 'button', className: 'login' })
   login.addEventListener('click', () => {
     close()
@@ -633,9 +628,8 @@ function createEnd(app: () => App, close: () => void) {
   const update = element('button', { type: 'button', hidden: true }, 'Update')
   offerUpdate(update, () => app().session.saveAll())
   const end = element('div', { className: 'end' },
-    file, createThemeSelect(), shortcuts, element('a', { href: GITHUB }, 'GitHub'),
+    createThemeSelect(), element('a', { href: GITHUB }, 'GitHub'),
     build, update,
-    element('a', { href: `${GITHUB}/blob/main/CHANGELOG.md` }, 'Changelog'),
     login, element('span', { className: 'sync', role: 'status' }))
   const hosting = import.meta.env.VITE_HOSTING?.trim()
   if (hosting) end.insertBefore(element('span', { className: 'hosting' }, hosting), login)

@@ -1,5 +1,5 @@
-// The account on AT Protocol: signing in, keeping the dots there and here the same, and links to them. The servers are played by `fakeServers`: they
-// answer as real ones do, but do not check signatures. Tried by hand against a real one, @atproto/dev-env, too.
+// The account on AT Protocol: signing in, switching dots between In your browser and Public, syncing public dots
+// and their replay history, and links to them. The servers are played by `fakeServers`.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
@@ -75,17 +75,25 @@ async function fakeServers(context, { deny = false, records = new Map() } = {}) 
 
 const dialog = (page, name = 'Log in with AT Protocol') => page.getByRole('dialog', { name })
 const news = (page, text) => page.locator('#account').getByRole('status').getByText(text).waitFor()
-/** Signs in from the menu, and waits until all is in the account. */
-const signIn = async (page, handle = 'fern.example', share = false) => {
+/** Signs in from the menu, and waits until sync settles. */
+const signIn = async (page, handle = 'fern.example') => {
   await openDots(page)
   await press(page, 'Log in with AT Protocol')
-  if (share) await page.getByLabel('Share replays of all dots').check()
   await page.getByLabel('Your handle').fill(handle)
   await page.keyboard.press('Enter')
   await synced(page, handle)
   await page.keyboard.press('Escape')
   await dots(page).waitFor({ state: 'hidden' })
   await catchCopies(page) // Signing in has loaded the page again.
+}
+/** Switches the current dot to Public via the share dialog rocker and waits for the record to be pushed. */
+const makePublic = async (page, records) => {
+  const before = records ? records.size : 0
+  await press(page, 'Copy link')
+  await page.getByRole('dialog', { name: /Link copied!/ }).getByRole('button', { name: 'Public' }).click()
+  await page.waitForFunction(() => location.hash.startsWith('#at='))
+  if (records) await until(() => records.size > before, 'published record')
+  await page.keyboard.press('Escape')
 }
 /** The dots are open, and have come in. */
 const synced = async (page, handle = 'fern.example') => {
@@ -141,32 +149,46 @@ describe('the account', { concurrency: 4 }, () => {
     return { page, servers, close: () => context.close() }
   }
 
-  scenario('signing in puts all dots into the account, and edits follow', async (page, context) => {
+  scenario('signing in leaves browser dots local, and switching one to Public syncs it and its edits', async (page, context) => {
     const { asked, records, writes } = await fakeServers(context)
     await makeDot(page, 'First', '<p>1</p>')
     await newDot(page)
     await makeDot(page, 'Second', '<p>2</p>')
     await openDots(page)
     await press(page, 'Log in with AT Protocol')
-    await dialog(page).getByText('All your dots become public, also the 2 in this browser').waitFor()
+    await dialog(page).getByText('Dots stay in this browser until you switch one to Public').waitFor()
     await accessible(page, 'login')
     assert.equal(asked.length, 0, 'nothing is sent before')
     await press(page, 'Close')
     await signIn(page, '@fern.example'.slice(1))
-    await openDots(page)
-    await dots(page).getByText('Public, in your account').waitFor()
-    await page.keyboard.press('Escape')
     assert.equal(asked[0].scope, `atproto repo:${COLLECTION}`)
     assert.doesNotMatch(page.url(), /code=/)
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>2</p>', 'back at the same dot')
-    assert.deepEqual([...records.values()].map((r) => [r.value.title, htmlOf(r)]).sort(), [['First', '<p>1</p>'], ['Second', '<p>2</p>']])
+    assert.equal(records.size, 0, 'existing local dots stay in this browser')
+    assert.equal(await page.locator('.public-lamp').isHidden(), true, 'bar stays quiet for local dots')
+
+    // Switch Second to Public via the share dialog rocker.
+    await press(page, 'Copy link')
+    await page.getByText('Includes your 1 earlier step (including deleted text).').waitFor()
+    await accessible(page, 'share dialog with rocker')
+    await page.getByRole('dialog', { name: 'Link copied!' }).getByRole('button', { name: 'Public' }).click()
+    await until(() => records.size === 1, 'published')
+    assert.match(page.url(), new RegExp(`^${srv.url}/#at=${FERN}/[\\w-]+$`), 'address bar switches to #at=')
+    assert.equal(await page.locator('.public-lamp').isVisible(), true, 'top-right public lamp lights up')
+    await page.keyboard.press('Escape')
+
+    // Palette shows Public · lines only on public rows.
+    await openDots(page)
+    await tile(page, 'Second').getByText(/Public/).waitFor()
+    assert.equal(await tile(page, 'First').getByText(/Public/).count(), 0)
+    await page.keyboard.press('Escape')
 
     const [before] = titled(records, 'Second')
     const count = writes.length
     const start = Date.now()
     for (const text of ['<p>3</p>', '<p>4</p>', '<p>5</p>']) {
       await editor(page, 'HTML').fill(text)
-      await saved(page)
+      await page.waitForTimeout(350)
     }
     await until(() => htmlOf(titled(records, 'Second')[0]) === '<p>5</p>', 'the edit')
     assert.ok(Date.now() - start > 4500, 'after a pause')
@@ -178,13 +200,57 @@ describe('the account', { concurrency: 4 }, () => {
     assert.equal(writes.length, count + 1, 'nothing is written without a change')
   })
 
-  scenario('Copy link gives a short link, which shows later edits', async (page, context) => {
+  scenario('flipping Public while logged out invites login and publishes only that dot', async (page, context) => {
+    const { records } = await fakeServers(context)
+    await makeDot(page, 'Local draft', '<p>stay</p>')
+    await newDot(page)
+    await makeDot(page, 'To publish', '<p>go</p>')
+    await catchCopies(page)
+    await press(page, 'Copy link')
+    await page.getByRole('dialog', { name: 'Link copied!' }).getByRole('button', { name: 'Public' }).click()
+    await dialog(page).getByText('Log in to make this dot public on AT Protocol').waitFor()
+    await page.getByLabel('Your handle').fill('fern.example')
+    await page.keyboard.press('Enter')
+    await synced(page)
+    await until(() => records.size === 1, 'only the chosen dot is published')
+    assert.deepEqual([...records.values()].map((r) => r.value.title), ['To publish'])
+  })
+
+  scenario('switching Public back to In your browser asks in a modal and removes the AT Protocol record', async (page, context) => {
+    const { records } = await fakeServers(context)
+    await signIn(page)
+    await makeDot(page, 'Synth clock', '<p>tick</p>')
+    await makePublic(page)
+    await until(() => records.size === 1, 'published')
+    assert.match(page.url(), /#at=/)
+
+    // Cancel leaves it Public.
+    await press(page, 'Copy link')
+    await page.getByRole('dialog', { name: 'Link copied!' }).getByRole('button', { name: 'In your browser' }).click()
+    const confirm = page.getByRole('dialog', { name: 'Remove “Synth clock” from AT Protocol?' })
+    await confirm.waitFor()
+    await confirm.getByText('Its short link will stop working. The dot stays in this browser.').waitFor()
+    await accessible(page, 'unpublish modal')
+    await confirm.getByRole('button', { name: 'Cancel' }).click()
+    await confirm.waitFor({ state: 'hidden' })
+    assert.equal(records.size, 1)
+
+    // Remove deletes the record, switches URL back to #dot=, and keeps the dot locally.
+    await page.getByRole('dialog', { name: 'Link copied!' }).getByRole('button', { name: 'In your browser' }).click()
+    await confirm.getByRole('button', { name: 'Remove' }).click()
+    await until(() => records.size === 0, 'removed from AT Protocol')
+    assert.match(page.url(), /#dot=1/, 'address bar returns to #dot=')
+    assert.equal(await editor(page, 'HTML').inputValue(), '<p>tick</p>', 'dot stays in this browser')
+  })
+
+  scenario('Copy link gives a short link for a public dot, which shows later edits', async (page, context) => {
     const { records } = await fakeServers(context)
     await signIn(page)
     assert.equal(records.size, 0, 'an empty dot is none')
     await makeDot(page, 'Tree', '<p>one</p>')
+    await makePublic(page)
     await press(page, 'Copy link')
-    await said(page, 'Link copied')
+    await said(page, 'Link copied!')
     const link = await copied(page)
     assert.match(link, new RegExp(`^${srv.url}/#at=${FERN}/[\\w-]+$`))
     await page.getByText('always as you have it now').waitFor()
@@ -204,17 +270,16 @@ describe('the account', { concurrency: 4 }, () => {
 
   const knob = (page, text) => page.waitForFunction((t) => document.querySelector('.knob')?.ariaValueText === t, text)
 
-  scenario('the history is in the account: for one’s other devices to undo, and for others to replay', async (page, context) => {
+  scenario('public dots include their history: for one’s other devices to undo, and for others to replay', async (page, context) => {
     const { records } = await fakeServers(context)
+    await signIn(page)
     await makeDot(page, 'Oak', '<p>1</p>')
     await editor(page, 'HTML').fill('<p>2</p>')
     await saved(page)
-    await signIn(page)
+    await makePublic(page)
+    await until(() => [...records.values()][0]?.value.steps, 'the replay goes along with Public')
     const [{ uri, value: { steps } }] = records.values()
-    assert.equal(steps, undefined, 'not unless asked for')
-    await run(page, 'share replay')
-    await until(() => records.get(uri).value.steps, 'the replay, without an edit')
-    assert.match(records.get(uri).value.steps, /^1[\w-]+$/)
+    assert.match(steps, /^1[\w-]+$/)
     await newDot(page)
     // Another device has it to undo.
     const other = await device(records)
@@ -224,7 +289,7 @@ describe('the account', { concurrency: 4 }, () => {
     await knob(other.page, '2 of 2 steps')
     await editor(other.page, 'HTML').fill('<p>3</p>')
     await until(() => htmlOf(records.get(uri)) === '<p>3</p>', 'the edit')
-    assert.ok(records.get(uri).value.steps, 'it knows from the record that the replay is shared')
+    assert.ok(records.get(uri).value.steps, 'public dot keeps sharing its steps')
     await other.close()
     // And so has this one, also of the dot that is open while the newer one comes in.
     await openDots(page)
@@ -244,10 +309,10 @@ describe('the account', { concurrency: 4 }, () => {
 
   scenario('the open dot gets its history too when a newer one comes in', async (page, context) => {
     const { records } = await fakeServers(context)
-    await makeDot(page, 'Oak', '<p>1</p>')
     await signIn(page)
-    await run(page, 'share replay')
-    await until(() => [...records.values()][0].value.steps, 'the replay')
+    await makeDot(page, 'Oak', '<p>1</p>')
+    await makePublic(page)
+    await until(() => [...records.values()][0]?.value.steps, 'the replay')
     const other = await device(records)
     await signIn(other.page)
     await openDots(other.page)
@@ -261,136 +326,24 @@ describe('the account', { concurrency: 4 }, () => {
     await knob(page, '2 of 2 steps')
   })
 
-  const replays = (records) => Object.fromEntries([...records.values()].map(({ value }) => [value.title, 'steps' in value]))
-  const openAccount = async (page) => {
-    await openDots(page)
-    await dots(page).locator('.login').click()
-  }
-  const allDots = (page) => page.getByLabel('Share replays of all dots')
-
-  scenario('at the login there is one choice for all dots, off at first, and what links have does not count', async (page, context) => {
+  scenario('a second device shows public dots (not local ones), and each takes in what the other did', async (page, context) => {
     const { records } = await fakeServers(context)
-    await makeDot(page, 'Oak', '<p>1</p>')
-    await run(page, 'share replay')
-    await openDots(page)
-    await press(page, 'Log in with AT Protocol')
-    await dialog(page).getByText('Everyone can then watch how you made your dots').waitFor()
-    await dialog(page).getByText('you can still share the replay of a single dot').waitFor()
-    assert.equal(await allDots(page).isChecked(), false)
-    await press(page, 'Close')
     await signIn(page)
-    assert.deepEqual(replays(records), { Oak: false }, 'a link goes to a few, a record to everyone')
-    await run(page, 'share replay')
-    await until(() => replays(records).Oak, 'a single one still can')
+    await makeDot(page, 'Oak', '<p>1</p>')
+    await makePublic(page)
     await newDot(page)
     await makeDot(page, 'Elm', '<p>1</p>')
-    await until(() => titled(records, 'Elm').length, 'the second')
-    assert.deepEqual(replays(records), { Oak: true, Elm: false })
-  })
-
-  scenario('replays of all dots can be shared, except single ones, and all can be taken out again', async (page, context) => {
-    const { records, writes } = await fakeServers(context)
-    await makeDot(page, 'Oak', '<p>1</p>')
-    await newDot(page)
-    await makeDot(page, 'Elm', '<p>1</p>')
-    await signIn(page, undefined, true)
-    assert.deepEqual(replays(records), { Oak: true, Elm: true })
-    const all = () => [...records.values()].map(({ value }) => ({ ...value, steps: undefined }))
-    const before = all()
-    await run(page, 'stop sharing')
-    await until(() => !replays(records).Elm, 'one without')
-    await again(page)
-    assert.deepEqual(replays(records), { Oak: true, Elm: false }, 'it stays so')
-    await page.keyboard.press('Escape')
-    // One that this browser does not have, as when there are too many.
-    await page.evaluate(() => {
-      const { id } = JSON.parse(localStorage.dots).find((d) => d.title === 'Oak')
-      localStorage.dots = JSON.stringify(JSON.parse(localStorage.dots).filter((d) => d.id !== id))
-      for (const key of ['dot', 'undo', 'at']) localStorage.removeItem(`${key}:${id}`)
-    })
-    await openAccount(page)
-    assert.equal(await allDots(page).isChecked(), true)
-    await accessible(page, 'account')
-    await allDots(page).uncheck()
-    await news(page, 'All replays are taken out of your account')
-    await press(page, 'Close')
-    await until(() => !Object.values(replays(records)).includes(true), 'none')
-    assert.deepEqual(all(), before, 'nothing else has changed')
-    await until(() => page.evaluate(() => !JSON.parse(localStorage.replays).waiting), 'done')
-    const count = writes.length
-    await again(page)
-    assert.equal(writes.length, count, 'its own change is not taken for one of another device')
-    await page.keyboard.press('Escape')
-    await openAccount(page)
-    await allDots(page).check()
-    await news(page, 'The replays of all dots are shared')
-    await until(() => replays(records).Elm, 'on again')
-  })
-
-  scenario('the replay of a dot goes in and out of the account with its switch, on all devices', async (page, context) => {
-    const { records, writes } = await fakeServers(context)
-    await makeDot(page, 'Oak', '<p>1</p>')
-    await signIn(page)
-    const [key] = records.keys()
-    const value = () => records.get(key).value
-    const before = value()
-    const other = await device(records)
-    await signIn(other.page)
-    await press(page, 'Copy link')
-    await page.getByText('Stores your 1 step in your AT Protocol account. Everyone can then watch, not only those with the link.').waitFor()
-    await page.getByRole('switch').check()
-    await until(() => value().steps, 'with')
-    await page.waitForFunction(() => window.copied?.includes('#at='))
-    assert.deepEqual({ ...value(), steps: undefined }, { ...before, steps: undefined }, 'nothing else has changed')
-    await page.keyboard.press('Escape')
-
-    await again(other.page)
-    const count = writes.length
-    await tile(other.page, 'Oak').click()
-    await other.page.waitForFunction(() => document.querySelector('.title')?.value === 'Oak')
-    await catchCopies(other.page)
-    await press(other.page, 'Copy link')
-    const box = other.page.getByRole('switch')
-    assert.equal(await box.isChecked(), true, 'it has read that')
-    assert.equal(writes.length, count)
-    await box.uncheck()
-    await until(() => !('steps' in value()), 'without')
-    await other.close()
-    await again(page)
-    await page.keyboard.press('Escape')
-    await editor(page, 'HTML').fill('<p>2</p>')
-    await until(() => htmlOf(records.get(key)) === '<p>2</p>', 'the edit')
-    assert.ok(!('steps' in value()), 'this device does not put it back')
-    await openDots(page)
-    assert.equal(await dots(page).getByText('(older)').count(), 0)
-  })
-
-  scenario('a dot whose replay is still to be taken out does not leave with the login', async (page, context) => {
-    const { records, state } = await fakeServers(context)
-    await makeDot(page, 'Oak', '<p>1</p>')
-    await signIn(page)
-    await run(page, 'share replay')
-    await until(() => replays(records).Oak, 'shared')
-    await page.waitForFunction(() => Object.keys(localStorage).some((k) => k.startsWith('at:') && JSON.parse(localStorage[k]).replay))
-    state.online = false
-    await run(page, 'stop sharing')
-    await logOut(page)
-    await news(page, 'Logged out')
-    assert.equal(await page.evaluate(() => JSON.parse(localStorage.dots).length), 1)
-  })
-
-  scenario('a second device shows the same dots, and each takes in what the other did', async (page, context) => {
-    const { records } = await fakeServers(context)
-    await makeDot(page, 'Oak', '<p>1</p>')
-    await newDot(page)
-    await makeDot(page, 'Elm', '<p>1</p>')
+    await makePublic(page)
     await newDot(page)
     await makeDot(page, 'Fir', '<p>1</p>')
-    await signIn(page)
+    await makePublic(page)
+    await newDot(page)
+    await makeDot(page, 'LocalOnly', '<p>stay</p>')
     const other = await device(records)
     await signIn(other.page)
     await openDots(other.page)
     for (const title of ['Oak', 'Elm', 'Fir']) await tile(other.page, title).waitFor()
+    assert.equal(await tile(other.page, 'LocalOnly').count(), 0, 'browser-only dots do not sync')
     // Deleted and edited there.
     await remove(other.page, 'Oak').click()
     await tile(other.page, 'Fir').click()
@@ -399,7 +352,8 @@ describe('the account', { concurrency: 4 }, () => {
     await until(() => records.size === 2 && htmlOf(titled(records, 'Fir')[0]) === '<p>there</p>', 'both')
     await other.close()
     // The open dot is replaced too.
-    await page.reload()
+    await openDots(page)
+    await tile(page, 'Fir').click()
     await result(page).getByText('there').waitFor()
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>there</p>')
     await openDots(page)
@@ -409,40 +363,45 @@ describe('the account', { concurrency: 4 }, () => {
   })
 
   for (const [name, time, wins] of [['newer', Date.now() + 60_000, 'there'], ['older', Date.UTC(2020, 0), 'here']])
-    scenario(`edited in both places, and ${name} there: the newer one wins, the other stays as a copy`, async (page, context) => {
+    scenario(`edited in both places, and ${name} there: the newer one wins, the other stays as a local copy`, async (page, context) => {
       const { put, records, state } = await fakeServers(context)
-      await makeDot(page, 'Tree', '<p>1</p>')
       await signIn(page)
+      await makeDot(page, 'Tree', '<p>1</p>')
+      await makePublic(page, records)
       const [{ uri }] = records.values()
       state.online = false
       await editor(page, 'HTML').fill('<p>here</p>')
-      await saved(page)
-      await new Promise((r) => setTimeout(r, 50))
+      await page.waitForTimeout(450)
       const record = recordOf({ 'index.html': '<p>there</p>' }, 'Tree', new Date(time).toISOString())
       put({ repo: FERN, collection: COLLECTION, rkey: uri.split('/').at(-1) }, record)
       state.online = true
       await page.reload()
-      await until(() => records.size === 2 && htmlOf(records.get(uri)) === `<p>${wins}</p>`, 'both')
-      assert.equal(htmlOf(titled(records, 'Tree (older)')[0]), wins === 'here' ? '<p>there</p>' : '<p>here</p>')
+      await until(() => htmlOf(records.get(uri)) === `<p>${wins}</p>`, 'winner synced')
+      assert.equal(records.size, 1, 'conflict copy stays in this browser')
       await result(page).getByText(wins).waitFor()
       assert.equal(await editor(page, 'HTML').inputValue(), `<p>${wins}</p>`)
+      await openDots(page)
+      await tile(page, 'Tree (older)').waitFor()
+      await page.keyboard.press('Escape')
     })
 
   scenario('dots with the same name are different dots', async (page, context) => {
     const { put, records } = await fakeServers(context)
     put({ repo: FERN, collection: COLLECTION, rkey: 'k1' }, recordOf({ 'index.html': '<p>there</p>' }, 'Tree'))
-    await makeDot(page, 'Tree', '<p>here</p>')
     await signIn(page)
+    await makeDot(page, 'Tree', '<p>here</p>')
+    await makePublic(page)
     assert.deepEqual([...records.values()].map(htmlOf).sort(), ['<p>here</p>', '<p>there</p>'])
     await openDots(page)
     assert.equal(await tile(page, 'Tree').count(), 2)
   })
 
-  scenario('deleting can be undone, before and after the account knows', async (page, context) => {
+  scenario('deleting a public dot can be undone, before and after the account knows', async (page, context) => {
     const { records } = await fakeServers(context)
-    await makeDot(page, 'Oak', '<p>1</p>')
-    await newDot(page)
     await signIn(page)
+    await makeDot(page, 'Oak', '<p>1</p>')
+    await makePublic(page)
+    await newDot(page)
     await openDots(page)
     await remove(page, 'Oak').click()
     await page.getByRole('button', { name: 'Undo deleting Oak' }).click()
@@ -456,14 +415,14 @@ describe('the account', { concurrency: 4 }, () => {
 
   scenario('without a connection all goes on, and is made up for', async (page, context) => {
     const { records, state } = await fakeServers(context)
-    await makeDot(page, 'Oak', '<p>1</p>')
     await signIn(page)
+    await makeDot(page, 'Oak', '<p>1</p>')
+    await makePublic(page, records)
     state.online = false
     await editor(page, 'HTML').fill('<p>2</p>')
     await page.locator('.status').getByText('Not synced: The server cannot be reached').waitFor({ timeout: 10_000 })
     await press(page, 'Copy link')
-    await said(page, 'Link copied')
-    assert.match(await copied(page), /#dot=1/, 'the long link works without the account')
+    await said(page, 'Link copied!')
     await page.keyboard.press('Escape')
     state.online = true
     await page.evaluate(() => dispatchEvent(new Event('online')))
@@ -473,8 +432,9 @@ describe('the account', { concurrency: 4 }, () => {
 
   scenario('being offline is no problem to report, and is made up for', async (page, context) => {
     const { records, state } = await fakeServers(context)
-    await makeDot(page, 'Oak', '<p>1</p>')
     await signIn(page)
+    await makeDot(page, 'Oak', '<p>1</p>')
+    await makePublic(page)
     await editor(page, 'HTML').focus()
     await completing(editor(page, 'HTML')) // Without the service worker, nothing more loads from here on.
     state.online = false
@@ -489,54 +449,56 @@ describe('the account', { concurrency: 4 }, () => {
     await page.waitForFunction(() => !document.querySelector('.sync').textContent)
   })
 
-  scenario('logging out takes the dots along, and the next account does not get them', async (page, context) => {
+  scenario('logging out removes public dots from this browser and keeps browser-only dots', async (page, context) => {
     const { records } = await fakeServers(context)
-    await makeDot(page, 'Oak', '<p>1</p>')
     await signIn(page)
+    await makeDot(page, 'Oak', '<p>1</p>')
+    await makePublic(page)
+    await newDot(page)
+    await makeDot(page, 'LocalDraft', '<p>local</p>')
     await openDots(page)
     await dots(page).locator('.login').click()
     await dialog(page, 'Your account').getByText('@fern.example').waitFor()
+    await dialog(page, 'Your account').getByText('1 browser-only dot stays here').waitFor()
     await accessible(page, 'account')
     await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Log out' }).click()])
     await openDots(page)
-    await page.getByText('Dots you edit show up here.').waitFor()
-    assert.equal(await page.evaluate(() => Object.keys(localStorage).filter((k) => /^(dot|at|undo):|^account/.test(k)).length), 0)
+    await tile(page, 'LocalDraft').waitFor()
+    assert.equal(await tile(page, 'Oak').count(), 0, 'public dot left this browser')
     await page.keyboard.press('Escape')
-    // Without an account it works as before.
-    await makeDot(page, 'Ash', '<p>local</p>')
+    // Signing into another account keeps LocalDraft local unless explicitly published.
     await signIn(page, 'robin.example')
-    assert.deepEqual([...records.values()].map((r) => [r.value.title, r.uri.includes(ROBIN)]), [['Oak', false], ['Ash', true]])
+    assert.deepEqual([...records.values()].map((r) => [r.value.title, r.uri.includes(ROBIN)]), [['Oak', false]])
   })
 
   scenario('a login that ends by itself keeps the dots', async (page, context) => {
     const { records, state } = await fakeServers(context)
-    await makeDot(page, 'Oak', '<p>1</p>')
     await signIn(page)
+    await makeDot(page, 'Oak', '<p>1</p>')
+    await makePublic(page)
     state.expired = true
     await editor(page, 'HTML').fill('<p>2</p>')
     await page.locator('.status').getByText('Your login has ended').waitFor({ timeout: 10_000 })
     state.expired = false
     await signIn(page)
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>2</p>')
-    assert.equal(htmlOf([...records.values()][0]), '<p>2</p>')
+    await until(() => htmlOf([...records.values()][0]) === '<p>2</p>', 'synced after re-login')
     assert.equal(records.size, 1)
   })
 
-  scenario('a dot that is too large stays here, and does not hold up the others', async (page, context) => {
+  scenario('a dot that is too large for AT Protocol stays in this browser', async (page, context) => {
     const { records } = await fakeServers(context)
+    await signIn(page)
     await makeDot(page, 'Large', 'x'.repeat(1_000_001))
-    await newDot(page)
-    await makeDot(page, 'Small', '<p>1</p>')
-    await openDots(page)
-    await press(page, 'Log in with AT Protocol')
-    await page.getByLabel('Your handle').fill('fern.example')
-    await page.keyboard.press('Enter')
-    await dots(page).getByText('A dot is too large for your account').waitFor()
-    assert.deepEqual([...records.values()].map((r) => r.value.title), ['Small'])
-    await tile(page, 'Large').waitFor()
+    await press(page, 'Copy link')
+    await page.getByRole('dialog', { name: /Link copied!|Too long for a link/ }).getByRole('button', { name: 'Public' }).click()
+    await page.keyboard.press('Escape')
+    await page.locator('.status').getByText('too large for AT Protocol').waitFor()
+    assert.equal(records.size, 0)
+    assert.equal(await page.locator('.public-lamp').isHidden(), true)
   })
 
-  scenario('a dot of someone else opens on its result, and only an edit makes it one’s own', async (page, context) => {
+  scenario('a dot of someone else opens on its result, and editing creates a local copy until made Public', async (page, context) => {
     const { put, records } = await fakeServers(context)
     const theirs = put({ repo: ROBIN, collection: COLLECTION, rkey: 'k1' }, { ...recordOf({ 'index.html': '<p>theirs</p>', 'style.css': 'p { color: rgb(1, 2, 3) }', 'README.md': '# Hi', 'other.txt': 'x' }), later: 1 })
     await signIn(page)
@@ -550,26 +512,33 @@ describe('the account', { concurrency: 4 }, () => {
     await catchCopies(page)
     await tapDivider(page)
     await press(page, 'Copy link')
-    await said(page, 'Link copied')
+    await said(page, 'Link copied!')
     assert.equal(await copied(page), url)
     assert.equal(page.url(), url)
     await page.keyboard.press('Escape')
     await page.getByLabel('Dot title').fill('Mine')
     await page.getByText('Your copy').waitFor()
-    await until(() => records.size === 2, 'the copy')
+    await saved(page)
+    assert.equal(records.size, 1, 'editing someone else’s dot stays in this browser')
+    await makePublic(page)
+    await until(() => records.size === 2, 'published copy')
     const [mine] = titled(records, 'Mine')
     assert.ok(mine.uri.includes(FERN))
     assert.deepEqual(mine.value.forkedFrom, { uri: theirs.uri, cid: theirs.cid })
     assert.equal(records.get(theirs.uri).cid, theirs.cid)
   })
 
-  scenario('a fork is a dot of its own, and says what it was made from', async (page, context) => {
+  scenario('a fork starts in this browser and keeps forkedFrom when made Public', async (page, context) => {
     const { records } = await fakeServers(context)
-    await makeDot(page, 'Tree', '<p>1</p>')
     await signIn(page)
+    await makeDot(page, 'Tree', '<p>1</p>')
+    await makePublic(page, records)
     const [first] = records.values()
     await run(page, 'fork')
     await said(page, 'Forked')
+    assert.equal(records.size, 1, 'fork starts in this browser')
+    assert.equal(await page.locator('.public-lamp').isHidden(), true)
+    await makePublic(page)
     await until(() => records.size === 2, 'the fork')
     const [, second] = records.values()
     assert.equal(second.value.title, 'Tree 2')
@@ -580,8 +549,9 @@ describe('the account', { concurrency: 4 }, () => {
   scenario('records of other apps are left alone', async (page, context) => {
     const { put, records } = await fakeServers(context)
     const odd = put({ repo: FERN, collection: COLLECTION, rkey: 'odd' }, { $type: COLLECTION, title: 'Odd', files: 'none' })
-    await makeDot(page, 'Tree', '<p>1</p>')
     await signIn(page)
+    await makeDot(page, 'Tree', '<p>1</p>')
+    await makePublic(page)
     await again(page)
     assert.equal(records.get(odd.uri).cid, odd.cid)
     assert.equal(await tile(page, 'Odd').count(), 0)

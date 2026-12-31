@@ -1064,19 +1064,25 @@ describe('app', { concurrency: 6 }, () => {
     const at = (page) => time(page).getAttribute('aria-valuetext')
     const play = (page) => page.getByRole('button', { name: 'Replay', exact: true })
     const playable = (page) => page.waitForFunction(() => document.querySelector('.play').ariaDisabled === 'false')
-    /** Makes a dot in which something was deleted, and opens its link as somebody else. */
+    /** Makes a legacy `#dot=…&steps=…` link (which older versions created) and opens it as somebody else. */
     const received = async (page, fn, open = true) => {
       await page.getByLabel('Dot title').fill('Shared')
       for (const html of ['<p>first</p>', '<p>second</p>', '<p>last</p>']) await editor(page, 'HTML').fill(html)
       await saved(page)
       await playable(page)
-      await catchCopies(page)
-      await page.getByRole('button', { name: 'Copy link' }).click()
-      await page.getByRole('switch', { name: 'Share replay' }).check()
-      await page.waitForFunction(() => window.copied?.includes('&steps='))
-      const link = await page.evaluate(() => window.copied)
+      // Pack the saved steps the same way older shared links did, to verify backwards-compatible playback.
+      const { encodeSteps } = await import('../packages/dot/src/steps.ts')
+      const steps = encodeSteps({
+        texts: { html: '<p>last</p>', css: '', js: '', md: '' },
+        done: [
+          { field: 'html', at: 0, del: '', ins: '<p>first</p>', before: [0, 0], after: [12, 12] },
+          { field: 'html', at: 0, del: '<p>first</p>', ins: '<p>second</p>', before: [12, 12], after: [13, 13] },
+          { field: 'html', at: 0, del: '<p>second</p>', ins: '<p>last</p>', before: [13, 13], after: [11, 11] },
+        ],
+        undone: [],
+      })
+      const link = `${page.url()}&steps=${steps}`
       assert.match(link, /#dot=1[\w-]+&steps=1[\w-]+$/)
-      assert.ok(!page.url().includes('steps'), 'only the copied link has them')
       const stranger = await newStranger()
       try {
         const other = await stranger.newPage()
@@ -1115,7 +1121,6 @@ describe('app', { concurrency: 6 }, () => {
       await other.waitForFunction(() => window.copied)
       assert.equal(await other.evaluate(() => window.copied), link)
       await other.getByText('They can also replay it').waitFor()
-      assert.equal(await other.getByRole('switch').count(), 0, 'not for this one to choose')
       await other.reload()
       await playable(other)
     }))
@@ -1190,72 +1195,6 @@ describe('app', { concurrency: 6 }, () => {
         await said(page, 'Replay finished')
         assert.ok(await editor(page, 'HTML').isVisible())
       }
-    })
-
-    scenario('each dot remembers whether its replay is shared, off at first', async (page) => {
-      await makeDot(page, 'Oak', '<p>1</p>')
-      await playable(page)
-      await catchCopies(page)
-      const box = page.getByRole('switch', { name: 'Share replay' })
-      const copied = (brings) => page.waitForFunction((brings) => window.copied && window.copied.includes('&steps=') === brings, brings)
-      const isOn = async () => {
-        await page.evaluate(() => (window.copied = undefined))
-        await page.getByRole('button', { name: 'Copy link' }).click()
-        const on = await box.isChecked()
-        await copied(on)
-        await page.keyboard.press('Escape')
-        await box.waitFor({ state: 'hidden' })
-        return on
-      }
-      assert.equal(await isOn(), false)
-      await page.getByRole('button', { name: 'Copy link' }).click()
-      await page.getByText('Whoever has the link can then watch your 1 step.').waitFor()
-      await box.check()
-      await copied(true)
-      await accessible(page, 'the switch')
-      await box.uncheck()
-      await copied(false)
-      await box.check()
-      await copied(true)
-      await page.keyboard.press('Escape')
-      await page.reload()
-      await playable(page)
-      await catchCopies(page)
-      assert.equal(await isOn(), true, 'after a reload')
-
-      await run(page, 'fork')
-      await said(page, 'Forked: this is now Oak 2')
-      await editor(page, 'HTML').fill('<p>2</p>')
-      assert.equal(await isOn(), false, 'a fork is a dot of its own')
-      await openDots(page)
-      await dots(page).getByRole('button', { name: /^Oak(?! 2)/ }).click()
-      await page.waitForFunction(() => document.querySelector('.title')?.value === 'Oak')
-      await playable(page)
-      await catchCopies(page)
-      assert.equal(await isOn(), true, 'the first one')
-      await run(page, 'stop sharing')
-      await said(page, 'This dot is shared without its replay')
-      assert.equal(await isOn(), false)
-      await run(page, 'share replay')
-      await said(page, 'This dot is shared with its replay')
-      assert.equal(await isOn(), true)
-    })
-
-    scenario('a link that is only long because of the replay says so', async (page) => {
-      await makeDot(page, 'Oak', '<p>1</p>')
-      // Hard to pack, and gone again.
-      await editor(page, 'HTML').fill(randomBytes(2000).toString('base64'))
-      await editor(page, 'HTML').fill('<p>2</p>')
-      await playable(page)
-      await catchCopies(page)
-      await page.getByRole('button', { name: 'Copy link' }).click()
-      const note = page.getByText('Some chats may not take a link this long. Log in for a short one.')
-      await page.getByRole('switch').waitFor()
-      assert.equal(await note.count(), 0)
-      await page.getByRole('switch').check()
-      await note.waitFor()
-      await page.getByRole('switch').uncheck()
-      await note.waitFor({ state: 'detached' })
     })
 
     scenario('damaged steps do no harm to the dot', (page) => received(page, async (other, link) => {
@@ -2484,15 +2423,14 @@ describe('app', { concurrency: 6 }, () => {
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>one</p>')
   })
 
-  scenario('the dots show the build and link to the changelog', async (page) => {
+  scenario('the dots show the build', async (page) => {
     const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
     await openDots(page)
     const previewCommit = process.env.VITE_SITE === 'https://main.dotsixteen.de' && process.env.VITE_BUILD_COMMIT
     const build = previewCommit ? previewCommit.slice(0, 7) : `v${version.replace(/\.0$/, '')}`
     await dots(page).getByText(build, { exact: true }).waitFor()
     assert.equal(await dots(page).locator('.version').textContent(), build)
-    assert.equal(await dots(page).getByRole('link', { name: 'Changelog' }).getAttribute('href'),
-      'https://github.com/fgeierst/dotsixteen/blob/main/CHANGELOG.md')
+    assert.equal(await dots(page).getByRole('link', { name: 'Changelog' }).count(), 0)
   })
 
   scenario('the theme follows the device, or is light or dark', async (page) => {
@@ -2994,15 +2932,15 @@ describe('app', { concurrency: 6 }, () => {
     await saved(page)
     assert.deepEqual(await page.evaluate(() => window.spoken), [])
     await page.getByRole('button', { name: 'Copy link' }).click()
-    await page.getByText('Link copied').waitFor()
-    assert.deepEqual(await page.evaluate(() => window.spoken), ['Link copied'])
+    await page.getByText('Link copied!').waitFor()
+    assert.deepEqual(await page.evaluate(() => window.spoken), ['Link copied!'])
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()).then((link) => link.split('&steps=')[0]), page.url())
   })
 
   const htmlFile = (text, name = 'page.html', mimeType = 'text/html') => ({ name, mimeType, buffer: Buffer.from(text) })
   const load = async (page, file) => {
     const chooser = page.waitForEvent('filechooser')
-    await (await openDots(page)).getByRole('button', { name: 'Open a file' }).click()
+    await run(page, 'open html')
     await (await chooser).setFiles(file)
   }
   const panes = (page) => Promise.all(['HTML', 'CSS', 'JS'].map((name) => editor(page, name).inputValue()))
@@ -3185,7 +3123,7 @@ describe('app', { concurrency: 6 }, () => {
     await catchCopies(page)
     await makeDot(page, 'Tree', '<p>1</p>')
     const copy = page.getByRole('button', { name: /^Cop(y link|ied)$/ })
-    const more = page.getByRole('dialog', { name: 'Link copied' })
+    const more = page.getByRole('dialog', { name: 'Link copied!' })
     await copy.press('Enter')
     await more.waitFor()
     assert.equal(await page.evaluate(() => window.copied.split('&steps=')[0]), page.url(), 'the link is copied at once')
@@ -3193,9 +3131,7 @@ describe('app', { concurrency: 6 }, () => {
     assert.ok(await more.evaluate((e) => e.matches(':modal')))
     assert.ok(await more.getByRole('button', { name: 'Close' }).evaluate((b) => b === document.activeElement), 'the focus is on what does no harm')
     await accessible(page)
-    await page.keyboard.press('Tab')
-    assert.ok(await more.getByRole('switch', { name: 'Share replay' }).evaluate((b) => b === document.activeElement), 'the switch comes first')
-    for (const name of ['Open result in a new tab', 'Save as HTML', 'Copy as Markdown']) {
+    for (const name of ['In your browser', 'Public', 'Open result in a new tab', 'Save as HTML', 'Copy as Markdown']) {
       await page.keyboard.press('Tab')
       const at = await more.locator('a, button', { hasText: name }).evaluate((b) => [b === document.activeElement, b.getBoundingClientRect().left >= 0, b.getBoundingClientRect().right <= innerWidth])
       assert.deepEqual(at, [true, true, true], name)
@@ -3232,10 +3168,10 @@ describe('app', { concurrency: 6 }, () => {
   scenario('all ways to share can be reached in the smallest window', async (page) => {
     await leaveClipboard(page)
     await page.locator('.copy').press('Enter')
-    const more = page.getByRole('dialog', { name: 'Link copied' })
+    const more = page.getByRole('dialog', { name: 'Link copied!' })
     await more.waitFor()
     await settled(page)
-    for (const name of ['Open result in a new tab', 'Save as HTML', 'Copy as Markdown', 'Log in, for short links']) {
+    for (const name of ['In your browser', 'Public', 'Open result in a new tab', 'Save as HTML', 'Copy as Markdown']) {
       await page.keyboard.press('Tab')
       const [focused, top, bottom, height] = await more.locator('a, button', { hasText: name }).evaluate((b) => [b === document.activeElement, b.getBoundingClientRect().top, b.getBoundingClientRect().bottom, innerHeight])
       assert.ok(focused && top >= 0 && bottom <= height, `${name}: ${top} to ${bottom}`)

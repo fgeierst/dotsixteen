@@ -54,11 +54,11 @@ Those up to [d0038](decisions/d0038-loops.md) and [r0028](research/r0028-embed.m
 | [d0029](decisions/d0029-no-solid.md) | refactor(ui): no UI framework | Accepted |
 | [d0030](decisions/d0030-design.md) | feat(design): a small set of colors, sizes and kinds of control | Accepted, without the bar beside the editor since 2026-12-26 |
 | [d0031](decisions/d0031-order.md) | fix(a11y): the line of controls comes where it is seen | Accepted |
-| [d0032](decisions/d0032-account.md) | feat(account): all dots in an AT Protocol account, after a login | Accepted |
+| [d0032](decisions/d0032-account.md) | feat(account): all dots in an AT Protocol account, after a login | Superseded by [d0052](decisions/d0052-visibility-switch.md) |
 | [d0033](decisions/d0033-domain.md) | chore(deploy): dotsixteen.de, deployed by Cloudflare | Accepted; release trigger changed by [d0043](decisions/d0043-release.md) |
 | [d0034](decisions/d0034-offline.md) | feat(app): a service worker that answers from its cache first | Accepted, installable since 2026-12-27 |
 | [d0035](decisions/d0035-visitors.md) | feat(ui): an arrow hides the code, View source brings it back | Accepted |
-| [d0036](decisions/d0036-share-replay.md) | feat(share): a replay is only shared if someone asks for it | Accepted |
+| [d0036](decisions/d0036-share-replay.md) | feat(share): a replay is only shared if someone asks for it | Superseded by [d0052](decisions/d0052-visibility-switch.md) |
 | [d0037](decisions/d0037-pictures.md) | feat(dots): the pictures run their scripts, and zoom in | Accepted |
 | [d0038](decisions/d0038-loops.md) | build(worker): our own loop guard, and acorn as it is | Accepted |
 | [d0039](decisions/d0039-tab-through.md) | feat(a11y): Tab goes through the editors until something is typed | Accepted |
@@ -73,6 +73,7 @@ Those up to [d0038](decisions/d0038-loops.md) and [r0028](research/r0028-embed.m
 | [d0048](decisions/d0048-enter.md) | feat(editor): Enter takes a suggestion too | Accepted |
 | [d0049](decisions/d0049-knob-edge.md) | feat(knob): an edge like that of the keys, in place of the border | Accepted |
 | [d0050](decisions/d0050-zoomtext.md) | fix(a11y): suggestions and the ring of an editor, as seen through ZoomText | Accepted, not yet tried with ZoomText again |
+| [d0052](decisions/d0052-visibility-switch.md) | feat(account): a per-dot switch between In your browser and Public | Accepted |
 
 ## Research
 
@@ -118,4 +119,5 @@ Those up to [d0038](decisions/d0038-loops.md) and [r0028](research/r0028-embed.m
 | [r0038](research/r0038-swatches.md) | feat(editor): a color dot before each color value | Done: built, tried and removed again |
 | [r0039](research/r0039-bavarian-curriculum.md) | research(education): Bavarian LehrplanPLUS web assignments and where .16 fits | Done |
 | [r0040](research/r0040-attachments-ui.md) | feat(files): UI and interaction options for JPEG and SVG attachments | Done |
+| [r0041](research/r0041-elk-releases.md) | build(release): how Elk cuts releases and writes the notes | Done |
 | [r0042](research/r0042-name-to-publish.md) | feat(account): naming a dot publishes it | Open: researched, not built |

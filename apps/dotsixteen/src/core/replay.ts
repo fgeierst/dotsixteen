@@ -4,9 +4,7 @@
 import type { App } from './commands'
 import { FIELDS, type Field } from '@dotsixteen/dot/dot'
 import type { Dial } from './knob'
-import { isShared } from './sharing'
-import { dotUrl } from './dots'
-import { currentDot, linkedSteps, packDot } from './store'
+import { linkedSteps } from './store'
 import { transition } from './transition'
 import { PLAY } from './ui'
 import { run as work } from '@dotsixteen/dot/background'
@@ -29,18 +27,6 @@ let end = () => {}
 let can = () => false
 /** For the search. */
 export const [playReplay, endReplay, canReplay] = [() => play(), () => end(), () => can()]
-
-/** In characters, as in store.ts. */
-const MAX_LINK = 1_000_000
-
-/** A link that also has the steps, see docs/STEPS.md. Nothing, if there are none of one's own: the address has those that came with it. */
-export async function replayLink({ history, session }: App) {
-  const steps = history.steps()
-  if (!steps.done.length || !isShared(currentDot())) return
-  // Not what was undone: nobody sees it in the replay.
-  const [link, packed] = await Promise.all([packDot({ ...session.dot }), work('encodeSteps', { ...steps, undone: [] })])
-  if (link.length + packed.length < MAX_LINK) return `${location.origin}${dotUrl('', link)}&steps=${packed}`
-}
 
 export function addReplay({ history, session, layout, tell }: App, dial: Dial) {
   const key = document.querySelector<HTMLButtonElement>('.play')!

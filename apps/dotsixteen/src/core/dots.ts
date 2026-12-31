@@ -12,9 +12,8 @@ export type Entry = { id: string; title: string; time: number; size: number }
 /**
  * A record on AT Protocol, in this version, or none yet if `cid` is empty. `fork`: the dot is a copy of it, also if
  * both are by the same person. `time`: that of the dot when the two were the same. If it has another one now, it was edited.
- * `replay`: the record is shared with its replay, see sharing.ts.
  */
-export type Source = { uri: string; cid: string; fork?: true; time?: number; replay?: boolean }
+export type Source = { uri: string; cid: string; fork?: true; time?: number }
 /** `out`: the login has ended by itself. The dots are still that account's. */
 export type Account = { did: string; handle: string; out?: true }
 
@@ -68,6 +67,7 @@ const forget = ({ id }: Entry) => {
   localStorage.removeItem(`dot:${id}`)
   localStorage.removeItem(`undo:${id}`)
   localStorage.removeItem(`at:${id}`)
+  localStorage.removeItem(`fork:${id}`)
 }
 
 /**
@@ -146,6 +146,10 @@ export const deleteDot = (id: string): (() => boolean) | undefined =>
   })
 
 export function dotUrl(id: string, link = linkOf(id)) {
+  if (isPublicDot(id)) {
+    const [, , did, , key] = loadSource(id)!.uri.split('/')
+    if (did && key) return `${location.pathname}#at=${did}/${key}`
+  }
   return link ? `${location.pathname}#dot=${link}` : undefined
 }
 
@@ -183,3 +187,10 @@ export const saveSource = (id: string, source: Source | undefined) =>
     else if (localStorage.getItem(`dot:${id}`)) localStorage.setItem(`at:${id}`, JSON.stringify(source))
   })
 export const loadSource = (id: string) => read<Source>(`at:${id}`)
+
+/** Whether this dot is public in the signed-in account (or queued to be pushed there). */
+export function isPublicDot(id: string): boolean {
+  const did = savedAccount()?.did
+  const source = loadSource(id)
+  return !!did && !!source && !source.fork && source.uri.startsWith(`at://${did}/`)
+}

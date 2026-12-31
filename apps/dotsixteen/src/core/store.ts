@@ -2,7 +2,7 @@
 import { run } from '@dotsixteen/dot/background'
 import { decodeDot, encodeDot } from '@dotsixteen/dot/codec'
 import type { Dot } from '@dotsixteen/dot/dot'
-import { dotId, latestLink, linkOf, loadSource, recentDots, rememberDot, savedAccount, saveSource, type Source } from './dots'
+import { dotId, isPublicDot, latestLink, linkOf, loadSource, recentDots, rememberDot, savedAccount, saveSource, type Source } from './dots'
 import { VIEW } from './mirror'
 
 const PARAM = 'dot'
@@ -27,9 +27,23 @@ export const atLink = (link: string) => `${location.origin}/#${AT}=${link}`
 let address = ''
 
 /** Puts a dot in the address, and when: see latestLink(). */
-function show(link: string) {
-  history.replaceState({ id: currentDot(), time: Date.now() }, '', `${location.pathname}#${PARAM}=${link}${steps && `&steps=${steps}`}`)
+function show(hash: string) {
+  history.replaceState({ id: currentDot(), time: Date.now() }, '', `${location.pathname}${hash}`)
   address = location.href
+}
+const showDot = (link: string) => show(`#${PARAM}=${link}${steps && `&steps=${steps}`}`)
+
+/** Switches the address bar to `#at=<account>/<key>` for a public dot. */
+export function showAt(uri: string) {
+  const [, , did, , key] = uri.split('/')
+  if (did && key) show(`#${AT}=${did}/${key}`)
+}
+
+/** Switches the address bar back to `#dot=<packed>` for a browser-only dot. */
+export function showLocal() {
+  const link = linkOf(currentDot())
+  if (link) showDot(link)
+  else show('')
 }
 
 let id = ''
@@ -69,9 +83,9 @@ export async function loadDot(): Promise<Dot | null> {
       return dot.id === key || (at && !at.fork && at.uri.startsWith(`at://${did}/`) && at.uri.endsWith(`/${key}`))
     })
     id = known?.id ?? key
-    history.replaceState({ id }, '')
+    history.replaceState({ id, time: Date.now() }, '')
+    address = location.href
     text = known ? linkOf(id) ?? null : null
-    if (text) show(text)
   }
   if (at && !text) {
     const found = await (await import('./at')).read(at)
@@ -80,9 +94,12 @@ export async function loadDot(): Promise<Dot | null> {
     return found.dot
   }
   if (!text) return null
-  if (text !== linkedDot()) {
+  if (isPublicDot(currentDot())) {
+    const own = loadSource(currentDot())
+    if (own) showAt(own.uri)
+  } else if (text !== linkedDot()) {
     steps = '' // Those of an older version.
-    show(text)
+    showDot(text)
   }
   return decodeDot(text)
 }
@@ -102,7 +119,10 @@ export async function saveDot(dot: Dot): Promise<number> {
   rememberDot(id, dot.title, text)
   if (id === currentDot()) {
     if (source && !loadSource(id)) saveSource(id, source)
-    if (location.href === address) show(text)
+    if (location.href === address) {
+      if (isPublicDot(id)) showAt(loadSource(id)!.uri)
+      else showDot(text)
+    }
   }
   return location.href.length
 }
