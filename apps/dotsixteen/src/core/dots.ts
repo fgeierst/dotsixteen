@@ -70,6 +70,14 @@ const forget = ({ id }: Entry) => {
   localStorage.removeItem(`fork:${id}`)
 }
 
+/** Removes a browser-only dot without recording a remote deletion (used when a dot becomes empty). */
+export const forgetDot = (id: string) =>
+  attempt(() => {
+    const dots = recentDots()
+    if (dots.some((p) => p.id === id)) localStorage.setItem(INDEX, JSON.stringify(dots.filter((p) => p.id !== id)))
+    forget({ id } as Entry)
+  })
+
 /**
  * Makes room by giving up the undo steps of one dot, the last of these that has any. False if none has.
  * Throws if storage refuses to write at all: then the problem is not space, and nothing may be deleted.

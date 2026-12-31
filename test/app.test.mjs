@@ -715,6 +715,7 @@ describe('app', { concurrency: 6 }, () => {
 
   for (const [width, height] of [[390, 844], [700, 600], [1024, 768], [1280, 720]]) scenario(`at ${width} by ${height} the name has room`, async (page) => {
     await page.getByLabel('Dot title').fill('Brave otter')
+    await editor(page, 'HTML').fill('<p>1</p>')
     await saved(page)
     assert.ok(await page.locator('.title').evaluate((e) => e.scrollWidth <= e.clientWidth))
   }, { viewport: { width, height } })
@@ -1847,6 +1848,13 @@ describe('app', { concurrency: 6 }, () => {
   scenario('the dots list edited dots and switches between them, each with its own undo', async (page) => {
     await (await openDots(page)).getByText('Dots you edit show up here').waitFor()
     assert.deepEqual(await titles(page), [], 'an empty dot is not one yet')
+    // Typing only whitespace or renaming an empty dot does not save it locally.
+    await page.keyboard.press('Escape')
+    await editor(page, 'HTML').fill('   \n\t  ')
+    await page.getByLabel('Dot title').fill('Just spaces')
+    await page.waitForTimeout(500)
+    await openDots(page)
+    assert.deepEqual(await titles(page), [], 'a whitespace-only dot is not saved')
     await page.keyboard.press('Escape')
     assert.equal(await page.evaluate(() => document.activeElement.className), 'key logo', 'the focus returns')
     await makeDot(page, 'First', '<p>1</p>')

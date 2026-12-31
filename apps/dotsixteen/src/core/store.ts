@@ -1,8 +1,8 @@
 // Where dots live: in the URL. Those that link to an account are read from AT Protocol, see at.ts, and go on in the URL once they are edited.
 import { run } from '@dotsixteen/dot/background'
 import { decodeDot, encodeDot } from '@dotsixteen/dot/codec'
-import type { Dot } from '@dotsixteen/dot/dot'
-import { dotId, isPublicDot, latestLink, linkOf, loadSource, recentDots, rememberDot, savedAccount, saveSource, type Source } from './dots'
+import { FIELDS, type Dot } from '@dotsixteen/dot/dot'
+import { dotId, forgetDot, isPublicDot, latestLink, linkOf, loadSource, recentDots, rememberDot, savedAccount, saveSource, type Source } from './dots'
 import { VIEW } from './mirror'
 
 const PARAM = 'dot'
@@ -111,10 +111,18 @@ export async function packDot(dot: Dot): Promise<string> {
   return text
 }
 
+/** A dot with no attachments and only whitespace in all code/README fields. */
+export const isEmptyDot = (dot: Dot) => !dot.files?.length && FIELDS.every((f) => !dot[f].trim())
+
 /** Resolves with the length of the link. Throws if the dot does not fit. The dot must not change meanwhile. */
-export async function saveDot(dot: Dot): Promise<number> {
+export async function saveDot(dot: Dot, force = false): Promise<number> {
   // Not after the wait: by then this page may show a fork.
   const id = currentDot()
+  if (!force && isEmptyDot(dot) && !isPublicDot(id)) {
+    if (linkOf(id)) forgetDot(id)
+    if (id === currentDot() && location.href === address && location.hash) show('')
+    return location.href.length
+  }
   const text = await packDot(dot)
   rememberDot(id, dot.title, text)
   if (id === currentDot()) {

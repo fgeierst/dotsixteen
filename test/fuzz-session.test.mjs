@@ -105,13 +105,19 @@ async function simulate(actions, stats) {
       // KNOWN LIMIT: with one dot open in two editors, the last one to save wins.
       if (openElsewhere(page.dot, page)) known.shared = true
       const at = known.versions.findLastIndex((v) => same(v, list(dot)))
-      if (at < 0) problem(`${page.dot} came back with text that was never typed`)
+      // An unsaved empty dot reopens as a fresh dot (title: 'New') on Back.
+      if (!stored(page.dot) && !['html', 'css', 'js', 'md'].some((f) => dot[f].trim())) {
+        known.versions.push(list(dot))
+        known.edited = false
+      } else if (at < 0) problem(`${page.dot} came back with text that was never typed`)
       // Also when an older entry of the browser's history is opened again.
       else if (!known.shared && stored(page.dot) && !same(stored(page.dot), list(dot))) problem(`${page.dot} came back as ${JSON.stringify(list(dot))}, but was stored as ${JSON.stringify(stored(page.dot))}`)
       else if (at < known.promised && !known.shared) problem(`${page.dot} came back older than it was when it was "Saved"`)
-      known.versions.push(list(dot))
-      // See the known limit in checkLeft: its edits were never saved.
-      if (!stored(page.dot)) known.edited = false
+      else {
+        known.versions.push(list(dot))
+        // See the known limit in checkLeft: its edits were never saved.
+        if (!stored(page.dot)) known.edited = false
+      }
     }
     page.onPush = (state) => {
       if (!page.forking) {
@@ -120,7 +126,9 @@ async function simulate(actions, stats) {
       }
       // Fork: from here on this page is another dot. The original must be safe.
       const original = dots.get(page.dot)
-      if (!original.shared && original.edited && !same(stored(page.dot), original.versions.at(-1))) problem(`forking ${page.dot} dropped its last edit`)
+      const latest = original.versions.at(-1)
+      const nonEmpty = latest.slice(1).some((s) => s.trim())
+      if (!original.shared && original.edited && nonEmpty && !same(stored(page.dot), latest)) problem(`forking ${page.dot} dropped its last edit`)
       page.dot = state.id
       const title = page.typed.title
       const numbers = title.match(/\d+/g)
@@ -171,6 +179,7 @@ async function simulate(actions, stats) {
     // saved yet (300 ms). Whatever was said to be saved is still checked, when the dot is opened.
     if (page.unloads) return void stats.unloaded++
     if (dot.shared || page.typed.html.includes(HUGE) || !dot.edited) return
+    if (!['html', 'css', 'js', 'md'].some((f) => page.typed[f].trim())) return
     if (!same(stored(page.dot), list(page.typed))) problem(`leaving ${page.dot} dropped its last edit: ${JSON.stringify(list(page.typed))}, stored ${JSON.stringify(stored(page.dot))}`)
     stats.left++
   }
@@ -324,6 +333,11 @@ async function simulate(actions, stats) {
         continue
       }
       if (!dot.edited) continue // Then it has no link of its own, and is not listed.
+      // Empty / whitespace-only dots are intentionally not saved locally (d0052).
+      if (!['html', 'css', 'js', 'md'].some((f) => page.typed[f].trim())) {
+        if (stored(page.dot)) problem(`saved an empty dot ${page.dot} locally`)
+        continue
+      }
       const link = linkOf(page)
       if (!link || !same(decode(link), list(page.typed))) problem(`the link of ${page.dot} holds ${link && JSON.stringify(decode(link))} instead of ${JSON.stringify(list(page.typed))}`)
       if (!same(stored(page.dot), list(page.typed))) problem(`the recent dots hold ${JSON.stringify(stored(page.dot))} instead of ${JSON.stringify(list(page.typed))}`)

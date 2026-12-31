@@ -66,10 +66,10 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
     noteTimer = window.setTimeout(refresh, NOTE)
   }
 
-  const write = async (auto: boolean) => {
+  const write = async (auto: boolean, force = false) => {
     const saving = edits
     try {
-      const length = await saveDot({ ...dot })
+      const length = await saveDot({ ...dot }, force)
       savedEdits = saving
       // Not if there was an edit in the meantime: its own save will tell.
       if (saving === edits) {
@@ -88,11 +88,11 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
   }
   // One after the other: a small dot packs faster, and would be overwritten by the large one before it.
   let lastSave = Promise.resolve(true)
-  /** Resolves with whether the link now holds the dot. */
-  const save = (auto = false) => {
+  /** Resolves with whether the link now holds the dot. `force`: also save an empty dot (e.g. when publishing to AT Protocol). */
+  const save = (auto = false, force = false) => {
     clearTimeout(saveTimer)
     saveTimer = 0
-    return (lastSave = lastSave.then(() => write(auto)))
+    return (lastSave = lastSave.then(() => write(auto, force)))
   }
   /** Before leaving this dot. Again, if there was an edit during the save. False if it does not fit. */
   const saveAll = async () => {
@@ -163,8 +163,9 @@ export function createSession(initial: Dot, foreign: boolean, previewHost: HTMLE
     refresh: () => refresh(),
     /**
      * Also puts the dot into the recent ones. Not one that is as it was opened, if its link is short.
+     * `force`: also save an empty dot (when publishing to AT Protocol).
      */
-    save: async () => (!edits && isPublishedLink()) || save(),
+    save: async (force = false) => (!force && !edits && isPublishedLink()) || save(false, force),
     /** Whether there are edits that no save has reached. */
     unsaved: () => edits !== savedEdits,
     saveAll,

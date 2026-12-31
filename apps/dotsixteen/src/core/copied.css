@@ -162,11 +162,14 @@
 @position-try --below { position-area: block-end span-all; }
 @position-try --above { position-area: block-start span-all; }
 
-@media (prefers-reduced-motion: no-preference) {
-  .more { transition: translate 0.3s var(--spring); @starting-style { &[open] { translate: 0 0.5rem; } } }
+  @media (prefers-reduced-motion: no-preference) {
+  .more {
+    transition: translate 0.28s var(--spring), scale 0.28s var(--spring), opacity 0.2s ease-out;
+    @starting-style { &[open] { translate: 0 0.5rem; scale: 0.96; opacity: 0; } }
+  }
   .more[open] .copied-check:not([data-static]) {
-    .check-mark { animation: check-draw 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
-    .check-sparks { animation: spark-pop 0.55s ease-out forwards; }
+    .check-mark { stroke-dashoffset: 24; animation: check-draw 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.24s forwards; }
+    .check-sparks { animation: spark-pop 0.55s ease-out 0.28s forwards; }
   }
   .public-lamp[data-lamp='on']::before { animation: lamp-warm 0.55s ease-out forwards; }
   .public-lamp[data-lamp='off'] { animation: lamp-fade 0.42s ease-out forwards; &::before { animation: lamp-cool 0.42s ease-in forwards; } }

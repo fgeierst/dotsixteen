@@ -246,7 +246,7 @@ export async function linkTo(app: App): Promise<string | undefined> {
  * Returns the short link if pushed, or `undefined` if queued offline. Throws on size/storage error.
  */
 export async function publishCurrent(app: App): Promise<string | undefined> {
-  if (!(await app.session.saveAll())) throw new Problem('This dot is too large to be saved.')
+  if (!(await app.session.saveAll()) || !(await app.session.save(true))) throw new Problem('This dot is too large to be saved.')
   if (!setPublicDot(currentDot(), true)) throw new Problem('Not changed: the browser does not allow storage.')
   app.setPublic(true, true)
   const did = savedAccount()?.did
@@ -288,7 +288,7 @@ async function signIn({ session }: App, handle: string, publish: boolean) {
   const identifier = handle.trim().replace(/^@/, '')
   if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(identifier)) throw new Problem('Enter your whole handle, such as you.bsky.social.')
   // This page is left, and comes back with what the browser has kept.
-  if (!(await session.saveAll())) throw new Problem('This dot is too large to be kept, so it would be lost while you log in.')
+  if (!(await session.saveAll()) || (publish && !(await session.save(true)))) throw new Problem('This dot is too large to be kept, so it would be lost while you log in.')
   let target: Account
   try {
     target = await resolve(identifier)

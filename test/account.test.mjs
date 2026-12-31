@@ -558,6 +558,20 @@ describe('the account', { concurrency: 4 }, () => {
     assert.equal(records.size, 2)
   })
 
+  scenario('an empty dot is not saved locally, but can be made Public on AT Protocol', async (page, context) => {
+    const { records } = await fakeServers(context)
+    await signIn(page)
+    await editor(page, 'HTML').fill('   \n ')
+    await page.waitForTimeout(500)
+    await openDots(page)
+    assert.equal(await dots(page).locator('.dots .tile').count(), 0, 'not saved locally while empty')
+    await page.keyboard.press('Escape')
+    await makePublic(page, records)
+    assert.equal(records.size, 1, 'persisted once made Public on AT Protocol')
+    await openDots(page)
+    assert.equal(await dots(page).locator('.dots .tile').count(), 1, 'listed now that it is Public')
+  })
+
   scenario('signing in can fail, and the dot is still there', async (page, context) => {
     const { asked, records } = await fakeServers(context, { deny: true })
     await makeDot(page, 'Tree', '<p>1</p>')
