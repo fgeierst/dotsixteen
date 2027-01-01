@@ -92,15 +92,17 @@ export function createRunner(host: HTMLElement, dot: Readonly<Dot>, { onRender, 
     updateFrame = 0
     const halfTyped = HALF_TYPED.test(shown.html)
     scripted ||= NEEDS_RUN.test(shown.html)
-    const html = halfTyped ? undefined : shown.html
+    const hasScript = shown.js.trim() || scripted
+    // A library such as Vue fills in `{{ … }}`. Patched into the page, that would show as it is until the script has run again.
+    const html = halfTyped || (hasScript && shown.html.includes('{{')) ? undefined : shown.html
     const updated = preview.update(shown.css, html)
     onUpdate?.(shown.css, html)
     if (replay) {
       if (!updated) replay.stale = replay.reset = true
       // The rest of the tag is about to come.
       if (halfTyped) return
-      if (htmlEdited && (shown.js.trim() || scripted)) replay.stale = true
-    } else if (!updated || (htmlEdited && (halfTyped || shown.js.trim() || scripted))) queueRender()
+      if (htmlEdited && hasScript) replay.stale = true
+    } else if (!updated || (htmlEdited && (halfTyped || hasScript))) queueRender()
     htmlEdited = false
   }
 

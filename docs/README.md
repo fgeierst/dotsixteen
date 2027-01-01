@@ -129,3 +129,4 @@ Those up to [d0038](decisions/d0038-loops.md) and [r0028](research/r0028-embed.m
 | [r0043](research/r0043-lean-release.md) | build(release): lean release options without CHANGELOG.md | Done: Option A built in [d0051](decisions/d0051-lean-release.md) |
 | [r0044](research/r0044-motion.md) | feat(motion): how iOS moves, and a system of motion for the app | Done: built in [d0054](decisions/d0054-motion.md) |
 | [r0045](research/r0045-dials.md) | feat(knob): what the dials do for hand and eye, and four kinds compared | Done: built, see [d0055](decisions/d0055-dials.md), a test on a real phone is open |
+| [r0046](research/r0046-libraries.md) | perf(preview): dots with GSAP, Vue, Tailwind and eight more libraries | Done: built, open in Safari and Firefox |

@@ -23,6 +23,7 @@ The whole app is one 22 kB page (gzipped). On a CPU slowed down 4x and simulated
 | A sandboxed, double-buffered `<iframe>` | Isolation, and no white flash when the result reloads |
 | HTML and CSS edits patched into the running page | They show in about one frame (9 to 17 ms) at full CPU speed; HTML used to take 166 ms |
 | A spare iframe, ready before it is needed | JS edits show in about 55 ms, down from 166 |
+| The spare iframe loads the libraries of the dot ahead of time | With a library from a CDN, JS edits show in about 65 ms, down from 210 to 265, see [r0046](research/r0046-libraries.md) |
 | `<iframe sandbox>` as a picture | The recent dots show what they look like, without storing or making images. Their scripts run on a clock of our own, which passes the first 1.5 seconds in a few ms and then stops. Each picture zooms in on what moves, changes or can be pressed, and puts it in the middle |
 | `BroadcastChannel` | The full-page result in another tab follows edits, without a server |
 | View transitions | The result slides over the code, and a new theme opens like an eye, in a few lines and never while typing |
