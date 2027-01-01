@@ -2,7 +2,7 @@
 // It is kept in localStorage under `shortcuts`, for all dots.
 import { styleMore } from './copied'
 import { read } from './dots'
-import { closeOutside, element, icon, style } from './element'
+import { byKeyboard, closeOutside, element, icon, style } from './element'
 import { ICONS } from './icons'
 import css from './shortcuts.css?inline'
 import { MAC } from './ui'
@@ -111,5 +111,6 @@ export function openShortcuts(report: (problem: string) => void) {
     show()
     document.querySelector('main')!.before(made)
   }
+  dialog.toggleAttribute('data-still', byKeyboard())
   dialog.showModal()
 }

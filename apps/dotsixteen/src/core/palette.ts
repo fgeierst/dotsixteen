@@ -4,7 +4,7 @@
 import type { App } from './commands'
 import { FIELDS, LABELS, type Dot } from '@dotsixteen/dot/dot'
 import { closeMore, markdown, toggleVisibility } from './copied'
-import { closeOutside, element, icon, style, text } from './element'
+import { byKeyboard, collapse, closeOutside, element, icon, style, text } from './element'
 import { showErrors } from './errors'
 import { openFile, pickFile, saveHtml } from './files'
 import { addFormatting, formatCode } from './formatting'
@@ -219,6 +219,20 @@ const switchTheme = (to: Theme) => transition('theme', () => {
   tintAsApp()
 })
 
+/** The next page begins where this one was: with the picture that was clicked, or from below. index.html and app.css do it. */
+function arrive(picture?: Element) {
+  const result = document.querySelector('#result')!.getBoundingClientRect()
+  if (byKeyboard() || matchMedia('(prefers-reduced-motion)').matches || !result.width) return
+  const { left, top, width } = picture?.getBoundingClientRect() ?? result
+  const from = picture ? `translate(${left - result.left}px,${top - result.top}px)scale(${width / result.width})` : 'translateY(100%)'
+  // Only if the page really goes: the last edits may not fit.
+  addEventListener('pagehide', () => {
+    try {
+      sessionStorage.from = from
+    } catch {} // Blocked.
+  }, { signal: AbortSignal.timeout(2000) })
+}
+
 /** To a new dot. Saves the last edits first, and stays if they do not fit. */
 async function leave({ session }: App) {
   if (await session.saveAll()) location.href = './'
@@ -329,12 +343,29 @@ function createDots() {
   const recent = section('Dots', where)
   const none = element('p', {}, 'Dots you edit show up here.')
   const browse = element('div', { id: 'palette-browse', className: 'browse' }, commands.el, recent.el, none, createEnd(() => app, () => close()))
+  /** What was deleted since the dots were opened. Undo goes back one by one. */
+  const deleted: { title: string; undo: () => boolean }[] = []
+  /** When the rows have moved up after that. */
+  let settled = 0
+  const bin = element('p', { className: 'deleted', hidden: true }, element('span'), element('button', { type: 'button', className: 'restore' }, 'Undo'))
+  const showDeleted = () => {
+    const title = deleted.at(-1)?.title
+    bin.hidden = title === undefined
+    bin.firstChild!.textContent = `Deleted ${title}`
+    bin.querySelector('button')!.ariaLabel = `Undo deleting ${title}`
+  }
+  bin.querySelector('button')!.addEventListener('click', () => {
+    const last = deleted.at(-1)!
+    if (!last.undo()) return void (bin.firstChild!.textContent = `No room to bring back ${last.title}`)
+    deleted.pop()
+    showDeleted()
+  })
   const exit = element('button', { type: 'button', className: 'key close', ariaLabel: 'Close dots', title: 'Close' }, icon(ICONS.close))
   const close = () => dialog.close()
   exit.addEventListener('click', close)
   // The search is first, so that Tab goes from there to what it is for. On touch screens it is shown at the bottom.
   // The bar, which has the other heading, is hidden.
-  dialog.append(element('h1', {}, 'Dots'), element('search', {}, label, exit, element('div', { className: 'field' }, input, keys)), list, empty, hint, browse)
+  dialog.append(element('h1', {}, 'Dots'), element('search', {}, label, exit, element('div', { className: 'field' }, input, keys)), list, empty, hint, browse, bin)
   document.querySelector('main')!.before(dialog)
 
   // Pictures are drawn when they come into view, one after the other.
@@ -409,6 +440,7 @@ function createDots() {
     const url = newTab && item.url?.()
     // Not only when it has closed: a dot that opens replaces the page.
     remember()
+    if (!url && (!item.icon || item.title === 'New dot')) arrive(options[index].querySelector('.picture') ?? undefined)
     // Closing first gives the focus back, so that a command can move it.
     close()
     if (item.icon) rememberCommand(item.title)
@@ -488,6 +520,7 @@ function createDots() {
       button.addEventListener('click', (e) => {
         const to = (e.ctrlKey || e.metaKey) && url()
         if (to) return open(to, '_blank', 'noopener')
+        if (title === 'New dot' || !button.ariaCurrent && pic.matches('.picture')) arrive(pic.matches('.picture') ? pic : undefined)
         close()
         void run()
       })
@@ -503,20 +536,36 @@ function createDots() {
       return button
     }
     const actions = (...buttons: HTMLElement[]) => element('div', { className: 'actions' }, ...buttons)
-    /** Without a question before it. Until the dots are closed, its row can bring it back. */
+    /** Without a question before it. Until the dots are closed, the line below the list can bring it back. */
     const removable = (id: string, title: string, button: HTMLElement) => {
       const row = element('li', {}, button, actions(remover(title, () => {
+        // The next row comes under the pointer: a double click must not delete that too.
+        if (performance.now() < settled) return
         const restore = deleteDot(id)
         if (!restore) return
-        const undo = element('button', { type: 'button', className: 'restore', ariaLabel: `Undo deleting ${title}` }, 'Undo')
-        const gone = element('li', { className: 'deleted' }, element('span', {}, `Deleted ${title}`), undo)
-        undo.addEventListener('click', () => {
-          if (!restore()) return void (gone.firstChild!.textContent = `No room to bring back ${title}`)
-          gone.replaceWith(row)
-          button.focus()
+        const spot = new Comment()
+        row.before(spot)
+        row.inert = true
+        const moving = collapse(row)
+        if (moving) {
+          settled = performance.now() + 500
+          moving.onfinish = () => row.remove()
+        } else row.remove()
+        deleted.push({
+          title,
+          undo() {
+            if (!restore()) return false
+            for (const animation of row.getAnimations({ subtree: true })) animation.cancel()
+            spot.replaceWith(row)
+            row.inert = false
+            settled = 0
+            collapse(row, true)
+            button.focus()
+            return true
+          },
         })
-        row.replaceWith(gone)
-        undo.focus()
+        showDeleted()
+        bin.querySelector('button')!.focus()
       })))
       return row
     }
@@ -532,6 +581,7 @@ function createDots() {
         void fork(app)
       })
       const remove = remover(session.dot.title || 'Untitled', () => {
+        arrive()
         close()
         void deleteThis(app)
       })
@@ -557,7 +607,7 @@ function createDots() {
   addEventListener('synced', () => {
     if (!dialog.open) return
     // Not under the finger of someone who is about to delete one, or to bring it back.
-    if (recent.rows.contains(document.activeElement) || recent.rows.querySelector('.deleted')) return
+    if (recent.rows.contains(document.activeElement) || deleted.length) return
     showTiles()
     if (!browse.hidden) selectTile(tiles()[0])
   })
@@ -572,6 +622,8 @@ function createDots() {
     known.clear()
     list.replaceChildren()
     recent.rows.replaceChildren()
+    deleted.length = settled = 0
+    showDeleted()
   })
   // A click in the list keeps the focus in the field.
   list.addEventListener('mousedown', (e) => e.preventDefault())

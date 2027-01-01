@@ -1836,7 +1836,7 @@ describe('app', { concurrency: 6 }, () => {
   }, { viewport: { width, height: 500 }, hasTouch: true, isMobile: true })
 
   /** The dots in the list, without the commands. */
-  const titles = async (page) => dots(page).locator('.dots .tile .text').allInnerTexts()
+  const titles = async (page) => dots(page).locator('.dots li:not([inert]) .tile .text').allInnerTexts() // Not what is just going.
   const fork = async (page, title) => {
     await (await openDots(page)).getByRole('button', { name: 'Fork', exact: true }).click()
     await page.waitForFunction((t) => document.querySelector('.title').value === t, title)
@@ -2511,6 +2511,15 @@ describe('app', { concurrency: 6 }, () => {
     await page.keyboard.press('Enter') // The focus is on Undo.
     assert.deepEqual(await titles(page), ['Third', 'Second', 'First'])
     assert.equal(await stored(), before)
+    // The next row comes under the pointer.
+    await remove(page, 'Second').dblclick()
+    await page.waitForTimeout(600)
+    assert.deepEqual(await titles(page), ['Third', 'First'], 'a double click deletes one')
+    await remove(page, 'First').click()
+    // Undo goes back one by one.
+    await dots(page).getByRole('button', { name: 'Undo deleting First' }).click()
+    await dots(page).getByRole('button', { name: 'Undo deleting Second' }).click()
+    assert.deepEqual(await titles(page), ['Third', 'Second', 'First'])
     await remove(page, 'Second').click()
     await page.keyboard.press('Escape')
     await openDots(page)
@@ -2521,6 +2530,28 @@ describe('app', { concurrency: 6 }, () => {
     await reopened(page, 'First')
     await undo(page)
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>1</p>', 'with its undo steps')
+  })
+
+  scenario('another dot grows out of its picture, and a new one comes from below, but not with the keyboard', async (page) => {
+    const from = () => page.evaluate(() => document.querySelector('#app').dataset.from)
+    await makeDot(page, 'First', '<p>1</p>')
+    await openDots(page)
+    await dots(page).locator('.tile', { hasText: 'New dot' }).click()
+    await page.waitForFunction(() => document.querySelector('.title')?.value !== 'First' && document.querySelector('#html textarea'))
+    assert.equal(await from(), 'translateY(100%)')
+    await openDots(page)
+    await tile(page, 'First').click()
+    await reopened(page, 'First')
+    assert.match(await from(), /^translate\(.+px,.+px\)scale\(0\.\d+\)$/)
+    await page.reload()
+    await reopened(page, 'First')
+    assert.equal(await from(), '', 'only once')
+    await page.keyboard.press('ControlOrMeta+k')
+    await dots(page).waitFor()
+    await page.keyboard.type('New dot')
+    await page.keyboard.press('Enter')
+    await page.waitForFunction(() => document.querySelector('.title')?.value !== 'First' && document.querySelector('#html textarea'))
+    assert.equal(await from(), '')
   })
 
   for (const by of ['its row', 'the search']) scenario(`deleting the dot that is open, by ${by}, leads to a new one, and Back returns`, async (page) => {

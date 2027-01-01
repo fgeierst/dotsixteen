@@ -27,6 +27,30 @@ export const style = (css: string) => {
   document.adoptedStyleSheets.push(sheet)
 }
 
+/** A surface grows out of what opened it, see `--glide` in knob.css. Wherever it has found room, so only once it is open. */
+export function growFrom(surface: HTMLElement, from: Element) {
+  const { left, top, width, height } = from.getBoundingClientRect()
+  // These do not count the scale that it starts with.
+  if (width) surface.style.transformOrigin = `${left + width / 2 - surface.offsetLeft}px ${top + height / 2 - surface.offsetTop}px`
+}
+
+/** What opens from the keyboard is there at once. Also after a click in a menu, when the focus is back in an editor. */
+export const byKeyboard = () => !!document.querySelector(':focus-visible')
+
+/**
+ * What is removed shrinks, and what is below moves up; `back`, the other way round. By `--glide` of knob.css.
+ * Not for what was done with the keyboard. Returns nothing if it does not move.
+ */
+export function collapse(row: HTMLElement, back = false) {
+  if (matchMedia('(prefers-reduced-motion)').matches || byKeyboard()) return
+  const order = back ? [1, 0] : [0, 1]
+  const from = { height: `${row.offsetHeight}px`, borderTopWidth: getComputedStyle(row).borderTopWidth, overflow: 'clip' }
+  const to = { height: '0px', borderTopWidth: '0px', overflow: 'clip' }
+  const easing = getComputedStyle(document.documentElement).getPropertyValue('--glide') || 'ease-out'
+  for (const part of row.children) part.animate(order.map((i) => [{ scale: '1', opacity: 1 }, { scale: '0.9', opacity: 0 }][i]), { duration: 130, easing: 'ease-out', fill: 'forwards' })
+  return row.animate(order.map((i) => [from, to][i]), { duration: 300, easing })
+}
+
 /** A click outside closes it, also where the browser does not know closedby. The page behind gets no clicks either way. */
 export function closeOutside(dialog: HTMLDialogElement) {
   dialog.setAttribute('closedby', 'any')

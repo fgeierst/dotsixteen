@@ -180,6 +180,17 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   [role='separator'] { inset: auto auto 0.5rem 4rem; }
 }
 
+/* Another dot, from the dots: its picture there grows to the result. A new one comes from below, with its code. Here, because
+   it begins with the first frame. The code stands still, so it can be read at once. */
+[data-from]:not([data-from='']) {
+  .app { overflow: clip; }
+  .preview { transform-origin: 0 0; animation: arrive 0.3s cubic-bezier(0.2, 0.8, 0.3, 1); }
+  .title { animation: roll 0.3s ease-out; }
+}
+[data-from='translateY(100%)'] .sheet { animation: arrive 0.3s cubic-bezier(0.2, 0.8, 0.3, 1); }
+@keyframes arrive { from { transform: var(--from); z-index: 4; } to { z-index: 4; } }
+@keyframes roll { from { translate: 0 100%; } }
+
 /* One sheet, read from top to bottom. Each editor has a set height, so a key press never lays out the others. */
 .code-sheet {
   position: relative;

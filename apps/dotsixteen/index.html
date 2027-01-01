@@ -37,6 +37,11 @@
             mine ||= localStorage['dot:' + history.state?.id] ?? Object.values(localStorage).includes(link)
             for (const [side, percent] of Object.entries(JSON.parse(localStorage.layout))) app.style.setProperty(`--${side}`, `round(${percent}%, 1px)`)
           } catch {} // Blocked, or the divider was never moved.
+          // Where the result grows from, see arrive() in palette.ts.
+          try {
+            if ((app.dataset.from = sessionStorage.from ?? '')) app.style.setProperty('--from', app.dataset.from)
+            delete sessionStorage.from
+          } catch {}
           // Someone else's dot shows only its result.
           if (!mine) app.dataset.alone = app.dataset.foreign = ''
         }

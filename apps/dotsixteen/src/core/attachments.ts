@@ -4,7 +4,7 @@ import { cleanName, formatBytes, MAX_FILE_BYTES, MAX_FILES, MAX_TOTAL_BYTES, toD
 import type { Attachment, AttachmentType, Field } from '@dotsixteen/dot/dot'
 import { replace } from '@dotsixteen/dot/editor/keys'
 import type { App } from './commands'
-import { element, style } from './element'
+import { collapse, element, style } from './element'
 import css from './attachments.css?inline'
 
 /** Longest side in pixels when resizing uploaded JPEGs. */
@@ -198,7 +198,11 @@ export function mountAttachments(app: App) {
 
   /** Active blob URLs for thumbnails, revoked on re-render. */
   let thumbUrls: string[] = []
-  const sections: HTMLElement[] = []
+  let sections: HTMLElement[] = []
+  /** As they were last shown, to see what came and went. */
+  let shown: string[] | undefined
+  /** Undone with the keyboard, when the focus is nowhere. */
+  let byKey = false
 
   const insertInto = (field: Field, name: string, at?: number) => {
     const area = document.querySelector<HTMLTextAreaElement>(`#${field} textarea`)!
@@ -223,8 +227,9 @@ export function mountAttachments(app: App) {
   const render = () => {
     for (const url of thumbUrls) URL.revokeObjectURL(url)
     thumbUrls = []
-    for (const el of sections) el.remove()
-    sections.length = 0
+    for (const el of sheet.querySelectorAll('.file-sec')) el.remove()
+    const before = sections
+    sections = []
 
     const files = app.session.dot.files ?? []
     for (const file of files) {
@@ -271,6 +276,24 @@ export function mountAttachments(app: App) {
       sheet.append(sec)
       sections.push(sec)
     }
+
+    // Not when the dot opens.
+    const names = files.map(({ name }) => name)
+    if (shown && !byKey) {
+      names.forEach((name, i) => shown!.includes(name) || collapse(sections[i], true))
+      shown.forEach((name, i) => {
+        if (names.includes(name)) return
+        const old = before[i]
+        // Where it was: before the next one that is still there.
+        const next = sections[names.findIndex((n) => shown!.indexOf(n) > i)]
+        old.inert = true
+        sheet.insertBefore(old, next ?? null)
+        const moving = collapse(old)
+        if (moving) moving.onfinish = () => old.remove()
+        else old.remove()
+      })
+    }
+    shown = names
   }
 
   // Wire drop targets on all four code editors for dragging an attached file from below.
@@ -302,7 +325,9 @@ export function mountAttachments(app: App) {
     const key = e.key.toLowerCase()
     const action = key === 'z' ? (e.shiftKey ? 'redo' : 'undo') : key === 'y' && e.ctrlKey ? 'redo' : undefined
     if (!action) return
+    byKey = true
     if (moveFileHistory(app, action)) e.preventDefault()
+    byKey = false
   })
 
   addEventListener('file-undo', (e) => {

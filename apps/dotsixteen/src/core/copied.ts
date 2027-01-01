@@ -2,7 +2,7 @@
 import type { App } from './commands'
 import css from './copied.css?inline'
 import { isPublicDot, isSignedIn, savedAccount } from './dots'
-import { closeOutside, element, icon, style } from './element'
+import { byKeyboard, closeOutside, element, growFrom, icon, style } from './element'
 import { copyMarkdown, saveHtml } from './files'
 import { ICONS } from './icons'
 import { copiedLink, copyLink } from './session'
@@ -211,7 +211,9 @@ export function offerMore(app: App, done: string) {
   dialog.addEventListener('beforetoggle', (e) => (button.ariaLabel = (e as ToggleEvent).newState === 'open' ? 'Copied' : 'Copy link'))
   // Not beside the button: with the result alone, the bar is not shown, and nothing in it.
   document.querySelector('main')!.before(dialog)
+  dialog.toggleAttribute('data-still', byKeyboard())
   dialog.showModal()
+  growFrom(dialog, button)
 }
 
 /** Borderless sliding segmented control: In your browser ↔ Public. */

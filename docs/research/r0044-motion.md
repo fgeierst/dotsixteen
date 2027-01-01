@@ -1,6 +1,6 @@
 # r0044 feat(motion): how iOS moves, and a system of motion for the app
 
-- **Status:** Open: the system is decided in [d0054](../decisions/d0054-motion.md), the dots, deleting and going to another dot are not
+- **Status:** Done: decided and built in [d0054](../decisions/d0054-motion.md)
 - **Date:** 2027-01-01
 
 Four screen recordings of iOS (Mail and Notes), read frame by frame, mostly at 60 frames per second, so to about 17 ms. What moved was found in the pixels, and a spring fitted to it. A playground with all options exists outside of the repository.

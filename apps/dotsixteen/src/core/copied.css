@@ -164,12 +164,28 @@
 
   @media (prefers-reduced-motion: no-preference) {
   .more {
-    transition: translate 0.28s var(--spring), scale 0.28s var(--spring), opacity 0.2s ease-out;
-    @starting-style { &[open] { translate: 0 0.5rem; scale: 0.96; opacity: 0; } }
+    /* No fading in: it can be read from the first frame, see r0017. */
+    &:not([data-still]) {
+      &[open] { transition: scale 0.3s var(--glide); &::backdrop { transition: opacity 0.2s; } }
+      @starting-style { &[open] { scale: 0.86; &::backdrop { opacity: 0; } } }
+      /* Goes faster than it came. Without `overlay` it would fall behind the page on the way, so there it is gone at once. */
+      @supports (overlay: auto) {
+        &:not([open]) {
+          scale: 0.86;
+          pointer-events: none;
+          /* Not the shorthand: the build would drop allow-discrete from it. */
+          transition-property: scale, display, overlay;
+          transition-duration: 0.13s;
+          transition-timing-function: ease-in;
+          transition-behavior: allow-discrete;
+          &::backdrop { opacity: 0; pointer-events: none; transition-property: opacity, display, overlay; transition-duration: 0.13s; transition-behavior: allow-discrete; }
+        }
+      }
+    }
   }
   .more[open] .copied-check:not([data-static]) {
-    .check-mark { stroke-dashoffset: 24; animation: check-draw 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.24s forwards; }
-    .check-sparks { animation: spark-pop 0.55s ease-out 0.28s forwards; }
+    .check-mark { stroke-dashoffset: 24; animation: check-draw 0.25s ease-out forwards; }
+    .check-sparks { animation: spark-pop 0.45s ease-out 0.1s forwards; }
   }
   .public-lamp[data-lamp='on']::before { animation: lamp-warm 0.55s ease-out forwards; }
   .public-lamp[data-lamp='off'] { animation: lamp-fade 0.42s ease-out forwards; &::before { animation: lamp-cool 0.42s ease-in forwards; } }
