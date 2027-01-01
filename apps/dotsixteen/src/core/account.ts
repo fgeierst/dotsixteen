@@ -123,6 +123,17 @@ async function call(agent: OAuthUserAgent, method: string, input: object): Promi
   throw new Error(data.message || data.error || `The server answered with ${response.status}`)
 }
 
+const MOVED = 'Your account has moved to another server. Log in again to go on syncing.'
+
+/** A login only counts for the server it was made at. If the account has left that one, it ends. */
+async function endIfMoved(): Promise<boolean> {
+  const info = agentOf()?.session.info
+  const pds = info && await resolve(info.sub).then((a) => a.pds, () => undefined) // Nobody to ask now. The next time will do.
+  if (!pds || pds === new URL(info.aud).origin) return false
+  deleteStoredSession(info.sub)
+  return true
+}
+
 /** Its dots stay here, for the next login. */
 const markOut = () => {
   const saved = savedAccount()
@@ -175,7 +186,7 @@ async function sync(app: App, look: boolean): Promise<string> {
     if (error instanceof Changed) {
       problem = 'A dot is being edited somewhere else. Trying again soon.'
       timer = window.setTimeout(sync, PAUSE, app, true)
-    } else problem = explain(error)
+    } else problem = await endIfMoved() ? MOVED : explain(error)
     if (!agentOf()) markOut()
   }
   // Once, and not after every pause in typing.

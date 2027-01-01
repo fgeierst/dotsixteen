@@ -11,6 +11,7 @@ Without a login nothing changes: dots are in this browser, and in links that hol
 - **`localStorage` stays what the app works with**, so it starts at once and works offline. `apps/dotsixteen/src/core/sync.ts` keeps it and the account the same.
 - **When:** edits go into the account after a pause of 5 seconds, on leaving the page, and on Copy link. What other devices did comes in when a page opens, and on coming back to it. Servers count writes, and each version is sent to everyone who listens, so not every save goes there.
 - **The bar only speaks up if syncing fails.** The menu shows it too. Being offline is no failure: only the menu says so. The dots stay here, and the next try makes up for it.
+- **If the account moves to another server**, its login still belongs to the old one. After a failed sync the app asks the directory. If the account has moved, the login ends, and the app asks for a new one. The dots stay.
 - **Copy link** gives `#at=<account>/<key>`, which always shows the latest version. If the account cannot be reached, it gives the long link.
 - **Opening** such a link needs no login. `at.ts` asks [the directory of accounts](https://plc.directory) whose server has the account, and fetches the record there. The address stays until the first edit; from then on it is a copy of one's own, with `forkedFrom`. A link to one's own dot opens that dot.
 - **The app may write dots, and nothing else**: the scope is `atproto repo:<the lexicon>`.
