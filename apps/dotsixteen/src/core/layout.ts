@@ -1,5 +1,5 @@
 // The sheet, the result, and the divider between them. Works on the markup alone:
-//   #app              data-alone if the result has the page to itself, data-wide if the code is beside it; index.html sets both first
+//   #app              data-alone if the result has the page to itself, data-wide if the code is beside it, which index.html sets first
 //   main.app          data-view is `code` or `result`, the same for others to read
 //   .code-sheet       scrolls one section per language, under headings that stay in view
 //   [role=separator]  moves with the pointer and the keyboard; pulled all the way over the code, or tapped, it leaves the result alone

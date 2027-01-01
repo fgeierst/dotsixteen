@@ -88,7 +88,7 @@ async function measureEditing(browser, url) {
   await page.waitForTimeout(600) // The worker has started by now.
   const focus = (field) => page.evaluate(async (f) => {
     const area = document.querySelector(`[aria-label="${f} code"]`)
-    // A dot from a link opens on its result. Older builds have a button for this, newer ones the divider.
+    // In older builds a dot from a link opens on its result. Some have a button for this, newer ones the divider.
     if (!area.checkVisibility()) ([...document.querySelectorAll('button')].find((b) => b.textContent === 'Code' || (b.textContent === f && b.checkVisibility())) ?? document.querySelector('[role=separator]')).click()
     await document.activeViewTransition?.finished
     const middle = area.value.indexOf('\n', area.value.length / 2)

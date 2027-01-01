@@ -77,7 +77,7 @@ export function mount(dot: Dot, foreign: boolean, notice: string, signedIn?: str
     session.note(done)
   }
 
-  // As index.html has guessed, unless the link is damaged. The logo stays beside the way to the code.
+  // With its result alone, the logo stays beside the way to the code.
   find('#app').toggleAttribute('data-foreign', foreign)
   showTitle(dot.title)
   const layout = createLayout()
@@ -112,8 +112,7 @@ export function mount(dot: Dot, foreign: boolean, notice: string, signedIn?: str
   logo.addEventListener('click', () => commands.openDots())
   find('.copy').addEventListener('click', () => commands.share())
 
-  // A dot from someone else is there to be looked at, all others to go on with.
   // Not into the editor on a touch screen: no keyboard opens without a tap.
-  layout.go(foreign ? 'result' : session.cursor ?? 'html', !foreign && !matchMedia('(pointer: coarse)').matches)
+  layout.go(session.cursor ?? 'html', !matchMedia('(pointer: coarse)').matches)
   if (signedIn !== undefined) commands.arrive(signedIn)
 }

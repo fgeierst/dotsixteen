@@ -49,6 +49,7 @@
     padding: 0.5rem;
     border-block: 1px solid var(--line);
     p { padding: 0; font-size: 0.75rem; line-height: 1.15rem; }
+    .seg-error { color: var(--error); overflow-wrap: anywhere; }
   }
   /* Borderless sliding segmented rocker: In your browser | Public */
   .seg {

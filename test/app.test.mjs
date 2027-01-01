@@ -300,6 +300,7 @@ describe('app', { concurrency: 6 }, () => {
     await settled(page)
     const all = page.locator('.error-text')
     await all.waitFor()
+    await settled(page) // It has grown out of what opened it.
     assert.equal(await all.textContent(), "TypeError: Failed to execute 'fillRect' on 'CanvasRenderingContext2D': 4 arguments required, but only 3 present.")
     assert.match(await js.evaluate((a) => a.value.slice(a.selectionStart)), /^fillRect\(1/)
     assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'JS code')
@@ -319,6 +320,7 @@ describe('app', { concurrency: 6 }, () => {
     await marked(page).click()
     const all = page.locator('.error-text')
     await all.waitFor()
+    await settled(page) // It has grown out of what opened it.
     assert.equal(await all.textContent(), "TypeError: Cannot set properties of null (setting 'textContent')")
     assert.deepEqual(await cursor(), before)
     const [mark, text] = [await marked(page).boundingBox(), await all.boundingBox()]
@@ -368,10 +370,12 @@ describe('app', { concurrency: 6 }, () => {
     await saved(page)
     const url = page.url()
     for (const [i, [name, place]] of [['editor', 'HTML code'], ['result', 'Result']].entries()) {
-      await forget(page) // Then it opens on its result, without the editors.
+      await forget(page)
+      await tapDivider(page) // The result alone, without the editors.
       assert.equal(await editor(page, 'HTML').count(), 0)
       await result(page).getByText('x').waitFor()
-      for (let n = 0; n <= i; n++) await page.keyboard.press('Tab')
+      await page.getByRole('button', { name: 'Skip to editor' }).focus()
+      for (let n = 0; n < i; n++) await page.keyboard.press('Tab')
       const link = page.getByRole('button', { name: `Skip to ${name}` })
       assert.ok(await link.evaluate((e) => e === document.activeElement && e.checkVisibility()))
       await page.keyboard.press('Enter')
@@ -513,6 +517,8 @@ describe('app', { concurrency: 6 }, () => {
     assert.equal(await logo.isVisible(), false)
     await page.evaluate(() => localStorage.clear())
     await page.reload()
+    await page.getByText('From a link').waitFor()
+    await tapDivider(page)
     await key.waitFor()
     assert.deepEqual([await bottom(key), await bottom(logo)], [8, 8])
     // The dots leave both in sight, with the key to close them in place of the logo.
@@ -1090,7 +1096,7 @@ describe('app', { concurrency: 6 }, () => {
         await other.addInitScript(() => { window.spoken = []; Document.prototype.ariaNotify = (message) => window.spoken.push(message) })
         await other.goto(link)
         await playable(other)
-        if (open) await tapDivider(other) // It opens on the result.
+        if (!open) await tapDivider(other) // The result alone.
         await fn(other, link)
       } finally {
         await stranger.close()
@@ -1170,6 +1176,8 @@ describe('app', { concurrency: 6 }, () => {
       assert.ok(await key.isVisible() && await editor(other, 'HTML').isVisible(), 'the code stays open')
       await other.goto('about:blank')
       await other.goto(link.split('&')[0])
+      await editor(other, 'HTML').waitFor()
+      await tapDivider(other)
       await source.waitFor()
       await other.waitForTimeout(1500)
       assert.ok(!(await key.isVisible()), 'only if there is one')
@@ -1202,7 +1210,6 @@ describe('app', { concurrency: 6 }, () => {
       await other.goto('about:blank')
       await other.goto(link.slice(0, -4))
       await result(other).getByText('last').waitFor()
-      await tapDivider(other)
       await other.waitForTimeout(1500)
       assert.equal(await play(other).getAttribute('aria-disabled'), 'true')
       assert.equal(await editor(other, 'HTML').inputValue(), '<p>last</p>')
@@ -2127,7 +2134,7 @@ describe('app', { concurrency: 6 }, () => {
     await (await drawn(page, 'Loop in HTML')).getByText('tag').waitFor()
   })
 
-  scenario('a dot from a link opens on its result, and becomes a copy when edited', async (page, context) => {
+  scenario('a dot from a link opens with its code, and becomes a copy when edited', async (page, context) => {
     await makeDot(page, 'Shared', '<p>look</p>')
     assert.equal(await page.getByText('From a link').count(), 0)
     const stranger = await newStranger()
@@ -2135,13 +2142,16 @@ describe('app', { concurrency: 6 }, () => {
       const other = await stranger.newPage()
       await other.goto(page.url())
       await result(other).getByText('look').waitFor()
+      await editor(other, 'HTML').waitFor()
+      await other.getByText('From a link').waitFor()
+      assert.equal(await other.evaluate(() => document.activeElement.ariaLabel), 'HTML code')
+      await tapDivider(other)
       const [logo, key] = [other.getByRole('button', { name: 'dotsixteen, dots' }), other.getByRole('separator', { name: 'View source' })]
       const place = await logo.boundingBox()
       const { x, y } = await key.boundingBox()
       assert.ok(y === place.y && x - place.x - place.width === 8, 'the logo, and the key beside it')
       assert.equal(await other.locator('.status').isVisible(), false)
       assert.equal(await editor(other, 'HTML').count(), 0)
-      assert.equal(await other.evaluate(() => document.activeElement.tagName), 'BODY')
       assert.equal(await other.evaluate(() => Object.keys(localStorage).join()), '', 'looking keeps nothing')
       await tapDivider(other)
       assert.ok((await logo.boundingBox()).x === place.x && (await logo.boundingBox()).y < place.y, 'the logo is above the code')

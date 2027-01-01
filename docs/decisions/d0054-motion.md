@@ -31,7 +31,7 @@ The dots themselves open as before.
 
 The first version guessed the keyboard from `:focus-visible`, and only some surfaces followed the rules. A review for consistency on the same day found that, and led to the wording above.
 
-Known and left: the switch for **Public** moves when the server has answered, not when it is touched, and the one in the keyboard shortcuts does not move.
+A switch moves when it is touched, and does not wait for a server. **Public** says below that it is at work, and claims nothing before the answer. If the server refuses, it goes back, the dot is as it was, and the error is shown below it. Without a connection it stays where it was put, and the next sync makes up for it.
 
 ## How another dot arrives
 
@@ -48,6 +48,6 @@ Not as a view transition: opening a dot reloads the page, and a reload has none.
 
 - The share dialog loses its fade, as [r0017](../research/r0017-inp.md) had found.
 - Closing with a transition shows in Chromium only. Elsewhere it closes at once.
-- The start grows by 215 bytes, so its budget goes from 24,600 to 24,900: the next dot has to begin in its first frame, and the last input has to be known from the start. Later files grow by 2.9 kB together. Against the version before, with a CPU 4x slower, no time changed beyond the noise: first paint 128 and 124 ms, the editors ready after 205 and 203 ms, typing 25 and 26 ms per key.
+- The start grows by 130 bytes, so its budget goes from 24,600 to 24,900: the next dot has to begin in its first frame, and the last input has to be known from the start. Later files grow by 2.9 kB together. Against the version before, with a CPU 4x slower, no time changed beyond the noise: first paint 128 and 124 ms, the editors ready after 205 and 203 ms, typing 25 and 26 ms per key.
 - Vite's build drops `allow-discrete` from the shorthand `transition`. So closing uses the single properties.
 - Hiding the code shows its first frame about 9 ms later (44 to 53 ms, one round with a CPU 4x slower), because the code is a picture of its own now. With Ctrl/⌘ U it has no transition anymore.

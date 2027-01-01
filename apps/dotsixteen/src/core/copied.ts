@@ -73,48 +73,50 @@ function confirmUnpublish(title: string): Promise<boolean> {
   })
 }
 
-/**
- * Switches the current dot between In your browser and Public (used by `.more` and the command palette).
- * Returns whether the dot is now public, or `undefined` if canceled / redirecting to login.
- */
-export async function toggleVisibility(app: App, toPublic: boolean, onCopy?: (done: string, link: string) => void): Promise<boolean | undefined> {
-  if (toPublic) {
-    if (!isSignedIn()) {
-      closeMore()
-      app.account('', true)
-      return undefined
-    }
-    try {
-      const account = await import('./account')
-      const published = await account.publishCurrent(app)
-      let link = ''
-      const done = await copyLink(app.session, async () => (link = published || location.href))
-      if (done) {
-        onCopy?.(done, link)
-        app.tell(done)
-      }
-      return true
-    } catch (error) {
-      app.session.report(error instanceof Error ? error.message : String(error))
-      return false
-    }
+/** What the switch shows while the server is asked. */
+type Watch = {
+  /** It begins now: nobody has to log in or to confirm any more. */
+  start: () => void
+  copied: (done: string, link: string) => void
+  /** The server has refused it, so all is as before. */
+  refused: (problem: string) => void
+}
+
+/** Switches the current dot between In your browser and Public (used by `.more` and the command palette). */
+export async function toggleVisibility(app: App, toPublic: boolean, watch?: Watch): Promise<void> {
+  const fail = (problem: string) => {
+    const text = `${toPublic ? 'Not public' : 'Still public'}: ${problem}`
+    app.session.report(text)
+    watch?.refused(text)
   }
-  if (!isPublicDot(currentDot())) return false
-  const ok = await confirmUnpublish(app.session.dot.title)
-  if (!ok) return undefined
+  if (toPublic && !isSignedIn()) {
+    closeMore()
+    app.account('', true)
+    return
+  }
+  if (!toPublic && (!isPublicDot(currentDot()) || !(await confirmUnpublish(app.session.dot.title)))) return
+  watch?.start()
   try {
     const account = await import('./account')
-    await account.unpublishCurrent(app)
     let link = ''
+    if (toPublic) {
+      const published = await account.publishCurrent(app)
+      const done = await copyLink(app.session, async () => (link = published || location.href))
+      if (!done) return
+      watch?.copied(done, link)
+      app.tell(done)
+      return
+    }
+    const { refused } = account.unpublishCurrent(app)
     const done = await copyLink(app.session, async () => (link = location.href))
     if (done !== undefined) {
-      onCopy?.(done || 'Too long for a link', done ? link : '')
+      watch?.copied(done || 'Too long for a link', done ? link : '')
       if (done) app.tell(done)
     }
-    return false
+    const problem = await refused
+    if (problem) fail(problem)
   } catch (error) {
-    app.session.report(error instanceof Error ? error.message : String(error))
-    return true
+    fail(error instanceof Error ? error.message : String(error))
   }
 }
 
@@ -189,7 +191,7 @@ export function offerMore(app: App, done: string) {
   const describe = (currentLink: string) => {
     const isLong = currentLink.length > LONG
     notes.replaceChildren(...[
-      currentLink && `Whoever opens it sees the result first${currentLink.includes('#at=') ? ', always as you have it now' : ''}. What they change is their own copy.`,
+      currentLink && `${currentLink.includes('#at=') ? 'It always shows the dot as you have it now. ' : ''}What others change is their own copy.`,
       currentLink && linkedSteps() && !isPublicDot(currentDot()) && 'They can also replay it.',
       isLong && 'Some chats may not take a link this long.',
     ].filter((note) => !!note).map((note) => element('p', {}, note as string)))
@@ -219,7 +221,6 @@ export function offerMore(app: App, done: string) {
 
 /** Borderless sliding segmented control: In your browser ↔ Public. */
 function createVisibilityRocker(app: App, initialTooLong: boolean, onCopy: (done: string, link: string) => void) {
-  let pub = isSignedIn() && isPublicDot(currentDot())
   let tooLong = initialTooLong
   let busy = false
 
@@ -229,34 +230,44 @@ function createVisibilityRocker(app: App, initialTooLong: boolean, onCopy: (done
   const btnPublic = element('button', { type: 'button', className: 'seg-btn' }, bulb, 'Public')
   const track = element('div', { className: 'seg', role: 'group', ariaLabel: 'Where this dot lives' }, thumb, btnBrowser, btnPublic)
   const note = element('p', { id: 'visibility-note' })
+  const error = element('p', { className: 'seg-error', hidden: true })
   track.setAttribute('aria-describedby', note.id)
 
-  const syncUi = () => {
+  const isPublic = () => isSignedIn() && isPublicDot(currentDot())
+  const show = (pub: boolean, text = visibilityNote(app, pub, tooLong)) => {
     track.dataset.public = String(pub)
     btnBrowser.ariaPressed = String(!pub)
     btnPublic.ariaPressed = String(pub)
-    note.textContent = visibilityNote(app, pub, tooLong)
+    note.textContent = text
   }
-  syncUi()
+  show(isPublic())
 
   const flip = async (toPublic: boolean) => {
-    if (busy || toPublic === pub) return
+    if (busy || toPublic === isPublic()) return
     busy = true
-    const result = await toggleVisibility(app, toPublic, (done, link) => {
-      tooLong = done === 'Too long for a link'
-      onCopy(done, link)
+    await toggleVisibility(app, toPublic, {
+      // At once. The note does not claim it before the server has answered.
+      start: () => {
+        error.hidden = true
+        show(toPublic, toPublic ? 'Making it public…' : 'Removing it from AT Protocol…')
+      },
+      copied: (done, link) => {
+        tooLong = done === 'Too long for a link'
+        onCopy(done, link)
+      },
+      refused: (problem) => {
+        error.textContent = problem
+        error.hidden = false
+      },
     })
-    if (result !== undefined) {
-      pub = result
-      syncUi()
-    }
     busy = false
+    show(isPublic())
   }
 
   btnBrowser.addEventListener('click', () => void flip(false))
   btnPublic.addEventListener('click', () => void flip(true))
 
-  return element('div', { className: 'visibility' }, track, note)
+  return element('div', { className: 'visibility' }, track, error, note)
 }
 
 export async function markdown(app: App) {

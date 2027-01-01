@@ -27,14 +27,11 @@
             // Up to 200%, which is tested. Page zoom goes further.
             if (size !== 1) root.style.fontSize = Math.min(2, size) * 100 + '%'
           }
-          const [, link] = /[#?&](?:dot|at)=([^&]+)/.exec(location) ?? []
-          let mine = !link
           // A preview tab shows nothing of the app.
           app.hidden = location.hash.startsWith('#view=')
           app.toggleAttribute('data-wide', !app.hidden && innerWidth >= Math.max(innerHeight, 40 * parseFloat(getComputedStyle(root).fontSize)))
           try {
             root.style.colorScheme = localStorage.theme ?? ''
-            mine ||= localStorage['dot:' + history.state?.id] ?? Object.values(localStorage).includes(link)
             for (const [side, percent] of Object.entries(JSON.parse(localStorage.layout))) app.style.setProperty(`--${side}`, `round(${percent}%, 1px)`)
           } catch {} // Blocked, or the divider was never moved.
           // Where the result grows from, see arrive() in palette.ts.
@@ -42,8 +39,6 @@
             if ((app.dataset.from = sessionStorage.from ?? '')) app.style.setProperty('--from', app.dataset.from)
             delete sessionStorage.from
           } catch {}
-          // Someone else's dot shows only its result.
-          if (!mine) app.dataset.alone = app.dataset.foreign = ''
         }
       </script>
       <nav class="skip" aria-label="Skip to">

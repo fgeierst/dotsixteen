@@ -3,7 +3,7 @@
 import { configureOAuth, createAuthorizationUrl, deleteStoredSession, finalizeAuthorization, getStoredSession, listStoredSessions, OAuthUserAgent, signOut, TokenRefreshError } from '@atcute/oauth-browser-client'
 import { AtError, linkOf, resolve, type Account } from './at'
 import type { App } from './commands'
-import { dotUrl, isPublicDot, isSignedIn, loadSource, read, recentDots, savedAccount, type Account as Saved, type Source } from './dots'
+import { dotUrl, isPublicDot, isSignedIn, loadSource, read, recentDots, savedAccount, saveSource, type Account as Saved, type Source } from './dots'
 import { closeOutside, element, style, surface, text } from './element'
 import css from './account.css?inline'
 import { COLLECTION, SCOPE, SITE } from './site'
@@ -32,11 +32,13 @@ configureOAuth({
 /** What to tell people, in place of what the programs tell each other. */
 class Problem extends Error {}
 
+/** No answer from a server. Fetch says the first for everything from no network to a wrong address, and AbortSignal the other. */
+const isUnreached = (error: unknown) => !navigator.onLine || error instanceof TypeError || (error instanceof DOMException && error.name === 'TimeoutError')
+
 const explain = (error: unknown) => {
   if (error instanceof Problem) return error.message
   if (error instanceof TooLarge) return 'This dot is too large for AT Protocol (1 MB max). It stays in this browser.'
-  // Fetch says this for everything from no network to a wrong address, and AbortSignal the other.
-  if (error instanceof TypeError || (error instanceof DOMException && error.name === 'TimeoutError')) return navigator.onLine ? 'The server cannot be reached. Try again later.' : 'You are offline.'
+  if (isUnreached(error)) return navigator.onLine ? 'The server cannot be reached. Try again later.' : 'You are offline.'
   return error instanceof Error ? error.message : String(error)
 }
 
@@ -254,7 +256,8 @@ export async function linkTo(app: App): Promise<string | undefined> {
 
 /**
  * Makes the current dot public on AT Protocol and pushes it right away.
- * Returns the short link if pushed, or `undefined` if queued offline. Throws on size/storage error.
+ * Returns the short link if pushed, or `undefined` if it waits for a connection.
+ * Throws if it is too large, or the server refuses it. Then the dot is as before.
  */
 export async function publishCurrent(app: App): Promise<string | undefined> {
   if (!(await app.session.saveAll()) || !(await app.session.save(true))) throw new Problem('This dot is too large to be saved.')
@@ -262,36 +265,57 @@ export async function publishCurrent(app: App): Promise<string | undefined> {
   app.setPublic(true, true)
   const did = savedAccount()?.did
   if (did) showAt(`at://${did}/${COLLECTION}/${currentDot()}`)
-  try {
-    const uri = await alone(() => open(app).push(currentDot()))
-    if (uri) {
-      showAt(uri)
-      dispatchEvent(new Event('synced'))
-      return atLink(linkOf(uri))
-    }
-  } catch (error) {
-    if (error instanceof TooLarge) {
-      setPublicDot(currentDot(), false)
-      app.setPublic(false, false)
-      showLocal()
-      throw new Problem(explain(error))
-    }
+  const id = currentDot()
+  // Taken back before others get their turn: a sync that waits would push it after all.
+  const uri = await alone(() => open(app).push(id).catch((error) => {
+    if (isUnreached(error) || error instanceof Changed) throw error
+    const source = loadSource(id)
+    setPublicDot(id, false)
+    // It may be there in spite of the error. Then the next sync deletes it.
+    if (source && !(error instanceof TooLarge)) localStorage.setItem('gone', JSON.stringify({ ...read('gone'), [source.uri]: Date.now() }))
+    app.setPublic(false)
+    showLocal()
+    throw new Problem(explain(error))
+  })).catch((error) => {
     if (!agentOf()) markOut()
-    // Offline or transient network issue: keep queued as public and fall back to local link.
-    if (!navigator.onLine || error instanceof TypeError || (error instanceof DOMException && error.name === 'TimeoutError')) {
-      tell(app, `Not synced: ${explain(error)}`)
-      return undefined
-    }
-    throw error
-  }
+    if (error instanceof Problem) throw error
+    // It stays public. The next sync makes up for it, also if there still is an older one.
+    if (isUnreached(error)) tell(app, `Not synced: ${explain(error)}`)
+  })
+  if (!uri) return undefined
+  showAt(uri)
+  dispatchEvent(new Event('synced'))
+  return atLink(linkOf(uri))
 }
 
-/** Removes the current dot from AT Protocol while keeping its code and undo history in this browser. */
-export async function unpublishCurrent(app: App): Promise<void> {
-  if (!setPublicDot(currentDot(), false)) throw new Problem('Not changed: the browser does not allow storage.')
+/**
+ * Removes the current dot from AT Protocol while keeping its code and undo history in this browser.
+ * That is done here at once. `refused` resolves with what the server has against it, and then the dot is public again.
+ */
+export function unpublishCurrent(app: App): { refused: Promise<string> } {
+  const id = currentDot()
+  const source = loadSource(id)
+  if (!setPublicDot(id, false)) throw new Problem('Not changed: the browser does not allow storage.')
   app.setPublic(false, !matchMedia('(prefers-reduced-motion)').matches) // Otherwise it goes only after a moment.
   showLocal()
-  void sync(app, false)
+  const refused = alone(async () => {
+    try {
+      await open(app).pushDeletions()
+    } catch (error) {
+      const { [source?.uri ?? '']: waiting, ...rest } = read<Record<string, number>>('gone') ?? {}
+      if (waiting && !isUnreached(error) && !(error instanceof Changed)) {
+        localStorage.setItem('gone', JSON.stringify(rest))
+        saveSource(id, source)
+        app.setPublic(true)
+        showAt(source!.uri)
+        if (!agentOf()) markOut()
+        return explain(error)
+      }
+    }
+    void sync(app, false) // For the rest. It also tells if there is no connection.
+    return ''
+  })
+  return { refused }
 }
 
 async function signIn({ session }: App, handle: string, publish: boolean) {

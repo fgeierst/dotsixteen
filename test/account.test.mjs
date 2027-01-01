@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
-import { accessible, catchCopies, completing, createScenarios, dots, editor, makeDot, newDot, openDots, press, remove, result, run, said, saved, tapDivider, tile } from './harness.mjs'
+import { accessible, catchCopies, completing, createScenarios, dots, editor, makeDot, newDot, openDots, press, remove, result, run, said, saved, tile } from './harness.mjs'
 
 const source = readFileSync('apps/dotsixteen/src/core/site.ts', 'utf8')
 const COLLECTION = /COLLECTION = '(.*)'/.exec(source)[1]
@@ -65,6 +65,8 @@ async function fakeServers(context, { deny = false, records = new Map() } = {}) 
     const body = request.postData()
     const input = !body ? Object.fromEntries(url.searchParams) : body[0] === '{' ? JSON.parse(body) : Object.fromEntries(new URLSearchParams(body))
     if (request.method() === 'POST' && url.pathname.includes('repo.')) {
+      if (state.hold) await state.hold
+      if (state.broken) return route.fulfill({ headers, status: 500, json: { error: 'InternalServerError', message: 'Out of order' } })
       if (state.expired) return route.fulfill({ headers, status: 401, json: { error: 'invalid_token' } })
       writes.push(url.pathname.split('.').at(-1))
     }
@@ -257,7 +259,7 @@ describe('the account', { concurrency: 4 }, () => {
     await said(page, 'Link copied!')
     const link = await copied(page)
     assert.match(link, new RegExp(`^${srv.url}/#at=${FERN}/[\\w-]+$`))
-    await page.getByText('always as you have it now').waitFor()
+    await page.getByText('It always shows the dot as you have it now').waitFor()
     await page.keyboard.press('Escape')
     await editor(page, 'HTML').fill('<p>two</p>')
     await until(() => htmlOf([...records.values()][0]) === '<p>two</p>', 'the edit')
@@ -305,7 +307,6 @@ describe('the account', { concurrency: 4 }, () => {
     await visit(visitor.page, uri.slice(5).replace(`/${COLLECTION}/`, '/'))
     await visitor.page.waitForFunction(() => document.querySelector('.play').ariaDisabled === 'false')
     await knob(visitor.page, '0 of 0 steps')
-    await tapDivider(visitor.page)
     await editor(visitor.page, 'HTML').fill('<p>mine</p>')
     await knob(visitor.page, '1 of 1 steps')
     await visitor.close()
@@ -513,6 +514,53 @@ describe('the account', { concurrency: 4 }, () => {
     assert.equal(records.size, 1)
   })
 
+  scenario('the Public switch moves at once, and goes back if the server refuses', async (page, context) => {
+    const { records, state } = await fakeServers(context)
+    await signIn(page)
+    await makeDot(page, 'Oak', '<p>1</p>')
+    await press(page, 'Copy link')
+    const share = page.locator('dialog.more')
+    const isPublic = (on) => share.locator(`.seg[data-public="${on}"]`).waitFor()
+    const hold = () => {
+      let go
+      state.hold = new Promise((resolve) => (go = resolve))
+      return () => (state.hold = undefined, go())
+    }
+    const error = share.locator('.seg-error')
+
+    let go = hold()
+    state.broken = true
+    await share.getByRole('button', { name: 'Public' }).click()
+    await share.getByText('Making it public…').waitFor()
+    await isPublic(true)
+    go()
+    await error.getByText('Not public: Out of order').waitFor()
+    await isPublic(false)
+    assert.equal(records.size, 0)
+    assert.equal(await page.locator('.public-lamp').isHidden(), true)
+    assert.ok(!page.url().includes('#at='))
+
+    state.broken = false
+    await share.getByRole('button', { name: 'Public' }).click()
+    await share.getByText('Public on AT Protocol (@fern.example)').waitFor()
+    assert.equal(await error.isHidden(), true)
+    assert.equal(records.size, 1)
+
+    go = hold()
+    state.broken = true
+    await share.getByRole('button', { name: 'In your browser' }).click()
+    await page.getByRole('button', { name: 'Remove', exact: true }).click()
+    await share.getByText('Removing it from AT Protocol…').waitFor()
+    await isPublic(false)
+    go()
+    await error.getByText('Still public: Out of order').waitFor()
+    await isPublic(true)
+    assert.ok(page.url().includes('#at='))
+    state.broken = false
+    await page.waitForTimeout(6000) // Nothing is left that deletes it later.
+    assert.equal(records.size, 1)
+  })
+
   scenario('a dot that is too large for AT Protocol stays in this browser', async (page, context) => {
     const { records } = await fakeServers(context)
     await signIn(page)
@@ -525,7 +573,7 @@ describe('the account', { concurrency: 4 }, () => {
     assert.equal(await page.locator('.public-lamp').isHidden(), true)
   })
 
-  scenario('a dot of someone else opens on its result, and editing creates a local copy until made Public', async (page, context) => {
+  scenario('a dot of someone else opens with its code, and editing creates a local copy until made Public', async (page, context) => {
     const { put, records } = await fakeServers(context)
     const theirs = put({ repo: ROBIN, collection: COLLECTION, rkey: 'k1' }, { ...recordOf({ 'index.html': '<p>theirs</p>', 'style.css': 'p { color: rgb(1, 2, 3) }', 'README.md': '# Hi', 'other.txt': 'x' }), later: 1 })
     await signIn(page)
@@ -533,11 +581,9 @@ describe('the account', { concurrency: 4 }, () => {
     const p = result(page).getByText('theirs')
     await p.waitFor()
     assert.equal(await p.evaluate((e) => getComputedStyle(e).color), 'rgb(1, 2, 3)')
-    await page.getByRole('separator', { name: 'View source' }).waitFor()
-    assert.equal(await page.locator('[aria-label="README.md code"]').inputValue(), '# Hi') // Behind the result.
+    assert.equal(await page.locator('[aria-label="README.md code"]').inputValue(), '# Hi')
     const url = page.url()
     await catchCopies(page)
-    await tapDivider(page)
     await press(page, 'Copy link')
     await said(page, 'Link copied!')
     assert.equal(await copied(page), url)

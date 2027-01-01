@@ -57,7 +57,7 @@ Those up to [d0038](decisions/d0038-loops.md) and [r0028](research/r0028-embed.m
 | [d0032](decisions/d0032-account.md) | feat(account): all dots in an AT Protocol account, after a login | Superseded by [d0052](decisions/d0052-visibility-switch.md) |
 | [d0033](decisions/d0033-domain.md) | chore(deploy): dotsixteen.de, deployed by Cloudflare | Accepted; release trigger changed by [d0043](decisions/d0043-release.md) |
 | [d0034](decisions/d0034-offline.md) | feat(app): a service worker that answers from its cache first | Accepted, installable since 2026-12-27, one cache per version since [d0053](decisions/d0053-version-caches.md) |
-| [d0035](decisions/d0035-visitors.md) | feat(ui): an arrow hides the code, View source brings it back | Accepted |
+| [d0035](decisions/d0035-visitors.md) | feat(ui): an arrow hides the code, View source brings it back | Accepted, a link opens with its code since [d0056](decisions/d0056-editor-first.md) |
 | [d0036](decisions/d0036-share-replay.md) | feat(share): a replay is only shared if someone asks for it | Superseded by [d0052](decisions/d0052-visibility-switch.md) |
 | [d0037](decisions/d0037-pictures.md) | feat(dots): the pictures run their scripts, and zoom in | Accepted |
 | [d0038](decisions/d0038-loops.md) | build(worker): our own loop guard, and acorn as it is | Accepted |
@@ -77,6 +77,7 @@ Those up to [d0038](decisions/d0038-loops.md) and [r0028](research/r0028-embed.m
 | [d0052](decisions/d0052-visibility-switch.md) | feat(account): a per-dot switch between In your browser and Public | Accepted |
 | [d0053](decisions/d0053-version-caches.md) | fix(offline): a cache for each version, and a way out of an old page | Accepted, not yet tried on a real iPhone |
 | [d0054](decisions/d0054-motion.md) | feat(motion): surfaces glide, only what is touched springs, and nothing moves after a key | Accepted, not yet tried on a real phone |
+| [d0056](decisions/d0056-editor-first.md) | feat(ui): a dot from a link opens with its code | Accepted |
 
 ## Research
 
