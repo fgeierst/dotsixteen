@@ -67,7 +67,10 @@ const offlineFiles = (): Plugin => ({
     const files = Object.keys(bundle).filter((f) => f.startsWith('assets/')).map((f) => `/${f}`).sort()
     // Browsers look for a new version by comparing this file, so it has to change with the page.
     const version = createHash('sha256').update(page.source).digest('hex').slice(0, 16)
-    worker.code = `// ${version}\n${worker.code.replaceAll('__FILES__', JSON.stringify(files)).replaceAll('__NEXT_PAGE__', JSON.stringify(`/offline-page-${version}`))}`
+    // The service worker looks for it there, so that it never keeps a page with the files of another version.
+    page.source = String(page.source).replace('</head>', `<meta name="version" content="${version}"></head>`)
+    if (!page.source.includes(version)) throw new Error('The page has no place for its version')
+    worker.code = `// ${version}\n${worker.code.replaceAll('__FILES__', JSON.stringify(files)).replaceAll('__VERSION__', JSON.stringify(version))}`
   },
 })
 

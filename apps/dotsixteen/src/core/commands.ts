@@ -29,6 +29,21 @@ export type App = Shell & {
 const load = () => import('./palette')
 const loadAccount = () => import('./account')
 
+/**
+ * For when a file of this page cannot be loaded. If the server has another version, this page is an old one whose files are
+ * gone: it saves the dot and opens the new one. Otherwise, as without a connection, returns false.
+ */
+async function renew(session: Session) {
+  const version = document.querySelector<HTMLMetaElement>('[name=version]')?.content
+  // Not through the service worker: it only answers when a page opens.
+  const page = await fetch('/').then((r) => r.text()).catch(() => '')
+  if (!version || !page.includes('"version"') || page.includes(version) || !(await session.saveAll())) return false
+  // Otherwise the service worker would answer with this page again. It has no other, see sw.ts.
+  await caches.delete(`app-${version}`)
+  location.reload()
+  return true
+}
+
 export function createCommands(shell: Shell) {
   const app: App = { ...shell, syncing: '', account: (note, publish) => void loadAccount().then((m) => m.openAccount(app, note, publish)).catch(failed) }
   /** Said, not swallowed: on a tablet nobody can look into the console. */
@@ -47,7 +62,7 @@ export function createCommands(shell: Shell) {
     try {
       ;(await load()).toggleDots(app, typed, byKey)
     } catch (error) {
-      failed(error)
+      if (!(await renew(shell.session))) failed(error)
     } finally {
       removeEventListener('keydown', hold, true)
     }
