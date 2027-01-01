@@ -434,6 +434,14 @@ describe('the account', { concurrency: 4 }, () => {
     await page.locator('.status').waitFor({ state: 'hidden' })
   })
 
+  scenario('says what the server of the account says', async (page, context) => {
+    await fakeServers(context)
+    await signIn(page)
+    await context.route('**/xrpc/com.atproto.repo.listRecords?*', (route) => route.fulfill({ status: 400, headers: { 'access-control-allow-origin': '*' }, json: { error: 'InvalidRequest', message: 'Could not find repo' } }))
+    await page.evaluate(() => dispatchEvent(new Event('online')))
+    await page.locator('.status').getByText('Not synced: Could not find repo').waitFor()
+  })
+
   scenario('being offline is no problem to report, and is made up for', async (page, context) => {
     const { records, state } = await fakeServers(context)
     await signIn(page)
