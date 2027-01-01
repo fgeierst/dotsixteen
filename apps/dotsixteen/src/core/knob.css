@@ -203,12 +203,39 @@
   .readout:not([data-on]) { transition: opacity 0.2s, visibility 0.2s; }
 
   /* The dot of the logo hops. */
-  .logo:is(:hover, :focus-visible) .hot { animation: hop 0.5s var(--spring); }
+  .logo:hover .hot { animation: hop 0.5s var(--spring); }
   @keyframes hop { 40% { translate: 0 -1.5px; } }
 
   /* The cable runs to the knob, and the knob pops up at its end. */
   .patch::before { transition: clip-path 0.2s ease-out; clip-path: inset(0); @starting-style { clip-path: inset(0 100% 0 0); } }
   .patch .knob { transition: scale 0.3s 0.1s var(--spring); @starting-style { scale: 0; } }
+
+  /* All dialogs but the dots, which are a page of their own: out of what opened them, or from the middle. See surface() in element.ts. */
+  dialog:not(#dots) {
+    /* No fading in: it can be read from the first frame, see r0017. */
+    &:not([data-still]) {
+      &[open] { transition: scale 0.3s var(--glide); &::backdrop { transition: opacity 0.2s; } }
+      @starting-style { &[open] { scale: 0.86; &::backdrop { opacity: 0; } } }
+      /* Goes faster than it came. Without `overlay` it would fall behind the page on the way, so there it is gone at once. */
+      @supports (overlay: auto) {
+        &:not([open]) {
+          scale: 0.86;
+          pointer-events: none;
+          /* Not the shorthand: the build would drop allow-discrete from it. */
+          transition-property: scale, display, overlay;
+          transition-duration: 0.13s;
+          transition-timing-function: ease-in;
+          transition-behavior: allow-discrete;
+          &::backdrop { opacity: 0; pointer-events: none; transition-property: opacity, display, overlay; transition-duration: 0.13s; transition-behavior: allow-discrete; }
+        }
+      }
+    }
+  }
+  /* Smaller, so quicker. They go at once: the next click is already on something else. */
+  :is(.options, .error-text):popover-open:not([data-still]) { transition: scale 0.18s var(--glide); @starting-style { scale: 0.8; } }
+
+  .public-lamp[data-lamp='on']::before { animation: lamp-warm 0.55s ease-out forwards; }
+  .public-lamp[data-lamp='off'] { animation: lamp-fade 0.42s ease-out forwards; &::before { animation: lamp-cool 0.42s ease-in forwards; } }
 
   /* How far a language is read: a line below its heading, driven by the scrolling alone. */
   /* Without inset it would start below the heading, because of scroll-padding. */
@@ -229,9 +256,9 @@
   .code-sheet:focus-within section:not(:focus-within) { view-timeline: none; h2::before { display: none; } }
 
   /* The arrow of the divider hops to where the code goes. */
-  [data-view='code'] [role='separator']:is(:hover, :focus-visible):not(:active) svg { animation: nudge 0.5s var(--spring); }
+  [data-view='code'] [role='separator']:hover:not(:active) svg { animation: nudge 0.5s var(--spring); }
   @keyframes nudge { 40% { translate: 0 2px; } }
-  [data-wide] [data-view='code'] [role='separator']:is(:hover, :focus-visible):not(:active) svg { animation-name: nudge-aside; }
+  [data-wide] [data-view='code'] [role='separator']:hover:not(:active) svg { animation-name: nudge-aside; }
   @keyframes nudge-aside { 40% { translate: -2px; } }
 
   /* The link is drawn again when it has been copied. */
@@ -274,3 +301,8 @@ html:active-view-transition-type(replay) .code-sheet { view-transition-name: cod
 ::view-transition-old(code) { animation: none; }
 ::view-transition-new(code) { animation: rewind 0.3s ease-out; }
 @keyframes rewind { from { clip-path: inset(100% 0 0); } }
+
+/* Filament warm-up / cool-down when switching visibility. Flat: no shadow or glow. */
+@keyframes lamp-warm { 0% { background: #3b403e; } 30% { background: #2f6b4c; } 62% { background: #e8fff2; } 100% { background: var(--md-lamp); } }
+@keyframes lamp-cool { 0% { background: var(--md-lamp); } 45% { background: #2f6b4c; } 100% { background: #3b403e; } }
+@keyframes lamp-fade { 0%, 62% { opacity: 1; } 100% { opacity: 0; } }

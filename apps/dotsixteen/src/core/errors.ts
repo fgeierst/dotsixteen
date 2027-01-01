@@ -2,7 +2,7 @@
 // and one on the number shows it at the line.
 // preview.ts keeps the error from the start; this, which shows it, loads with the dots, a second later.
 import type { App } from './commands'
-import { element, style, text } from './element'
+import { element, growFrom, style, surface, text } from './element'
 import css from './errors.css?inline'
 import { find, moved, type Found } from '@dotsixteen/dot/fault'
 import type { Frame } from '@dotsixteen/dot/preview'
@@ -23,6 +23,7 @@ export function showErrors({ session, tell }: App) {
   const place = element('span', {}, element('span', { className: 'spoken' }, 'Line '), number, element('span', { className: 'spoken' }, ': '))
   const button = element('button', { type: 'button', className: 'error' }, place, words)
   const more = element('div', { className: 'error-text', popover: 'auto', tabIndex: 0 })
+  surface(more)
 
   let shown: (Found & { frame: Frame }) | undefined
   let error: Frame['error']
@@ -112,6 +113,7 @@ export function showErrors({ session, tell }: App) {
       if (!more.isConnected) return
       more.showPopover()
       hang()
+      growFrom(more, button)
     })
   }
 

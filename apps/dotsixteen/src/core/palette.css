@@ -76,6 +76,8 @@
   text-align: start;
   &:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
 }
+/* The number of a fork rolls in. */
+.count { display: inline-block; overflow: clip; vertical-align: bottom; > span { display: inline-block; } }
 /* Below the list and always in sight, so that Undo has one place, and the rows can move up. */
 #dots .deleted:not([hidden]) {
   flex: none;

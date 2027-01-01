@@ -4,7 +4,9 @@ import { cleanName, formatBytes, MAX_FILE_BYTES, MAX_FILES, MAX_TOTAL_BYTES, toD
 import type { Attachment, AttachmentType, Field } from '@dotsixteen/dot/dot'
 import { replace } from '@dotsixteen/dot/editor/keys'
 import type { App } from './commands'
-import { collapse, element, style } from './element'
+import { collapse, element, glide, style } from './element'
+import { boxesOf } from './pieces'
+import { isStill } from './transition'
 import css from './attachments.css?inline'
 
 /** Longest side in pixels when resizing uploaded JPEGs. */
@@ -201,8 +203,6 @@ export function mountAttachments(app: App) {
   let sections: HTMLElement[] = []
   /** As they were last shown, to see what came and went. */
   let shown: string[] | undefined
-  /** Undone with the keyboard, when the focus is nowhere. */
-  let byKey = false
 
   const insertInto = (field: Field, name: string, at?: number) => {
     const area = document.querySelector<HTMLTextAreaElement>(`#${field} textarea`)!
@@ -213,6 +213,41 @@ export function mountAttachments(app: App) {
     if (at === undefined) app.layout.go(field, true)
     else area.focus()
     app.tell(`Inserted ${name} into ${field.toUpperCase()}`)
+  }
+
+  /** The text is already there. A copy of the picture flies to it, and where it lands, the text lights up. */
+  const fly = (thumb: HTMLElement, area: HTMLTextAreaElement, name: string) => {
+    const from = thumb.getBoundingClientRect()
+    const before = area.selectionStart
+    return () => requestAnimationFrame(() => {
+      const end = area.selectionStart + 2 // The caret is between the quotes, see snippetFor().
+      const boxes = boxesOf(area, before, end)
+      if (!boxes.length || !area.value.slice(before, end).includes(name)) return
+      const root = area.parentElement!
+      const [{ left, top, right, bottom }] = boxes
+      const copy = thumb.cloneNode() as HTMLElement
+      copy.classList.add('file-flying')
+      copy.style.cssText = `left: ${from.left}px; top: ${from.top}px`
+      document.body.append(copy)
+      const to = `${(left + right - from.left - from.right) / 2}px ${(top + bottom - from.top - from.bottom) / 2}px`
+      const flight = copy.animate([{}, { translate: to, scale: 0.5 }], { duration: 300, easing: glide() })
+      // Typing moves the text away under the light.
+      let typed = false
+      area.addEventListener('input', () => (typed = true), { once: true })
+      flight.onfinish = () => {
+        copy.remove()
+        if (typed) return
+        const at = root.getBoundingClientRect()
+        const light = boxesOf(area, before, end).map((box) => {
+          const mark = element('span', { className: 'file-landed', ariaHidden: 'true' })
+          mark.style.cssText = `left: ${box.left - at.left}px; top: ${box.top - at.top}px; width: ${box.right - box.left}px; height: ${box.bottom - box.top}px`
+          root.append(mark)
+          mark.animate([{ opacity: 1 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], 650).onfinish = () => mark.remove()
+          return mark
+        })
+        area.addEventListener('input', () => light.forEach((mark) => mark.remove()), { once: true })
+      }
+    })
   }
 
   const removeFile = (name: string) => {
@@ -259,7 +294,9 @@ export function mountAttachments(app: App) {
       const insertBtn = element('button', { type: 'button', className: 'file-action', ariaLabel: `Insert ${file.name} into HTML` }, 'Insert')
       insertBtn.addEventListener('click', (e) => {
         e.stopPropagation()
+        const flight = isStill() ? undefined : fly(thumb, document.querySelector('#html textarea')!, file.name)
         insertInto('html', file.name)
+        flight?.()
       })
 
       const removeBtn = element('button', { type: 'button', className: 'file-action', ariaLabel: `Remove ${file.name}` }, 'Remove')
@@ -279,7 +316,7 @@ export function mountAttachments(app: App) {
 
     // Not when the dot opens.
     const names = files.map(({ name }) => name)
-    if (shown && !byKey) {
+    if (shown) {
       names.forEach((name, i) => shown!.includes(name) || collapse(sections[i], true))
       shown.forEach((name, i) => {
         if (names.includes(name)) return
@@ -325,9 +362,7 @@ export function mountAttachments(app: App) {
     const key = e.key.toLowerCase()
     const action = key === 'z' ? (e.shiftKey ? 'redo' : 'undo') : key === 'y' && e.ctrlKey ? 'redo' : undefined
     if (!action) return
-    byKey = true
     if (moveFileHistory(app, action)) e.preventDefault()
-    byKey = false
   })
 
   addEventListener('file-undo', (e) => {

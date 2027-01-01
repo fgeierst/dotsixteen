@@ -114,7 +114,7 @@ export function createLayout() {
   // From assistive technology, which has no pointer. The others are taps, see above.
   separator.addEventListener('click', (e) => e.detail || toggle())
   separator.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') return show(!isResult())
+    if (e.key === 'Enter') return toggle()
     const now = split[side()]
     const to = { ArrowLeft: now - STEP, ArrowUp: now - STEP, ArrowRight: now + STEP, ArrowDown: now + STEP, Home: MIN, End: MAX }[e.key]
     if (to === undefined) return
@@ -151,13 +151,13 @@ export function createLayout() {
   /** The result covers the code, or not. */
   const toggle = () => arrange(!isResult())
 
-  /** The same by key, so at once, with the focus: on the way back to the code, and then in the editor where it was. */
+  /** The same by key, with the focus: on the way back to the code, and then in the editor where it was. */
   let left: HTMLElement | undefined
   const viewSource = () => {
     const at = document.activeElement
     if (!isResult()) left = at instanceof HTMLElement && code.contains(at) ? at : undefined
     const to = isResult() && left?.isConnected ? left : separator
-    show(!isResult(), () => to.focus({ preventScroll: true }))
+    arrange(!isResult(), () => to.focus({ preventScroll: true }))
   }
 
   // The empty space below the last language belongs to it.

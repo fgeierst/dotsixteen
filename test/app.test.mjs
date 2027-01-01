@@ -1841,6 +1841,7 @@ describe('app', { concurrency: 6 }, () => {
     await (await openDots(page)).getByRole('button', { name: 'Fork', exact: true }).click()
     await page.waitForFunction((t) => document.querySelector('.title').value === t, title)
     await said(page, `Forked: this is now ${title}`)
+    await dots(page).waitFor({ state: 'hidden' }) // Its row is seen twice first.
   }
   const undo = async (page) => {
     await editor(page, 'HTML').press('ControlOrMeta+z')
@@ -2552,6 +2553,54 @@ describe('app', { concurrency: 6 }, () => {
     await page.keyboard.press('Enter')
     await page.waitForFunction(() => document.querySelector('.title')?.value !== 'First' && document.querySelector('#html textarea'))
     assert.equal(await from(), '')
+  })
+
+  scenario('after a key nothing moves, after a click it does, from every way in', async (page) => {
+    await makeDot(page, 'Oak', '<p>1</p>')
+    await page.evaluate(() => {
+      window.pages = 0
+      const start = document.startViewTransition
+      document.startViewTransition = function (...args) {
+        pages++
+        return start.apply(this, args)
+      }
+    })
+    const pages = () => page.evaluate(() => pages)
+    const still = (selector) => page.locator(selector).evaluate((el) => el.hasAttribute('data-still'))
+    // A dialog, where the focus is the same either way.
+    await editor(page, 'HTML').focus()
+    await page.locator('.copy').click()
+    await page.locator('.more[open]').waitFor()
+    assert.equal(await still('.more'), false)
+    await page.keyboard.press('Escape')
+    assert.equal(await still('.more'), true, 'closing too')
+    await page.locator('.copy').press('Enter')
+    await page.locator('.more[open]').waitFor()
+    assert.equal(await still('.more'), true)
+    await page.keyboard.press('Escape')
+    // The page.
+    await page.keyboard.press('ControlOrMeta+u')
+    await page.keyboard.press('ControlOrMeta+u')
+    await (await openDots(page)).getByRole('combobox', { name: 'Search dots and commands' }).fill('>dark')
+    await page.keyboard.press('Enter')
+    await page.waitForFunction(() => document.documentElement.style.colorScheme === 'dark')
+    assert.equal(await pages(), 0)
+    await page.getByRole('separator').click()
+    assert.equal(await pages(), 1)
+    await page.getByRole('separator').click()
+    // A fork from its row is there at once, and a key goes on to it.
+    await openDots(page)
+    await dots(page).getByRole('button', { name: 'Fork', exact: true }).click()
+    await page.waitForFunction(() => document.querySelector('.title').value === 'Oak 2')
+    assert.equal(await dots(page).locator('.dots li').count(), 2, 'seen twice')
+    await page.keyboard.press('Shift')
+    await dots(page).waitFor({ state: 'hidden' })
+    // A result of the search grows as a row of the list does.
+    await openDots(page)
+    await page.keyboard.type('oak')
+    await dots(page).getByRole('option', { name: /^Oak(?! 2)/ }).click()
+    await reopened(page, 'Oak')
+    assert.match(await page.evaluate(() => document.querySelector('#app').dataset.from), /scale/)
   })
 
   for (const by of ['its row', 'the search']) scenario(`deleting the dot that is open, by ${by}, leads to a new one, and Back returns`, async (page) => {

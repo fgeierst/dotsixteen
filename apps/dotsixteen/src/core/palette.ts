@@ -4,7 +4,7 @@
 import type { App } from './commands'
 import { FIELDS, LABELS, type Dot } from '@dotsixteen/dot/dot'
 import { closeMore, markdown, toggleVisibility } from './copied'
-import { byKeyboard, collapse, closeOutside, element, icon, style, text } from './element'
+import { collapse, closeOutside, element, glide, icon, style, text } from './element'
 import { showErrors } from './errors'
 import { openFile, pickFile, saveHtml } from './files'
 import { addFormatting, formatCode } from './formatting'
@@ -25,7 +25,7 @@ import { version } from '../../../../package.json'
 import { deleteDot, dotUrl, isPublicDot, isSignedIn, linkOf, recentDots, savedAccount } from './dots'
 import { currentDot, previewLink } from './store'
 import { tintAsApp } from './tint'
-import { transition } from './transition'
+import { isStill, transition } from './transition'
 import { MAC, locOf } from './ui'
 import { decodeDot } from '@dotsixteen/dot/codec'
 
@@ -59,6 +59,7 @@ export function openDropped(app: App, files: File[]) {
       return m.attachImages(app, images)
     })
   }
+  arrive()
   if (html) return void openFile(app.session, html)
   return void openFile(app.session, files[0])
 }
@@ -206,12 +207,13 @@ const commandsOf = (app: App): Item[] => {
 /** Goes on in a copy, which begins its own undo steps. */
 async function fork({ history, session, showTitle, tell, setPublic }: App) {
   const name = await session.fork()
-  if (!name) return
+  if (!name) return ''
   setPublic(false)
   const [sum] = JSON.parse(history.save())
   history.hold()
   history.load(JSON.stringify([sum, [], []]))
   tell(`Forked: this is now ${showTitle(name)}`)
+  return name
 }
 
 const switchTheme = (to: Theme) => transition('theme', () => {
@@ -219,12 +221,17 @@ const switchTheme = (to: Theme) => transition('theme', () => {
   tintAsApp()
 })
 
+/** From where the result grows out of a picture of it. */
+function placeOf(picture: Element) {
+  const result = document.querySelector('#result')!.getBoundingClientRect()
+  const { left, top, width } = picture.getBoundingClientRect()
+  return width && result.width ? `translate(${left - result.left}px,${top - result.top}px)scale(${width / result.width})` : ''
+}
+
 /** The next page begins where this one was: with the picture that was clicked, or from below. index.html and app.css do it. */
 function arrive(picture?: Element) {
-  const result = document.querySelector('#result')!.getBoundingClientRect()
-  if (byKeyboard() || matchMedia('(prefers-reduced-motion)').matches || !result.width) return
-  const { left, top, width } = picture?.getBoundingClientRect() ?? result
-  const from = picture ? `translate(${left - result.left}px,${top - result.top}px)scale(${width / result.width})` : 'translateY(100%)'
+  const from = isStill() ? '' : picture ? placeOf(picture) : 'translateY(100%)'
+  if (!from) return
   // Only if the page really goes: the last edits may not fit.
   addEventListener('pagehide', () => {
     try {
@@ -235,11 +242,13 @@ function arrive(picture?: Element) {
 
 /** To a new dot. Saves the last edits first, and stays if they do not fit. */
 async function leave({ session }: App) {
+  arrive()
   if (await session.saveAll()) location.href = './'
 }
 
 /** Goes on in a new dot. Back returns to this one: its link is still in the history of the tab. */
 async function deleteThis({ session }: App) {
+  arrive()
   // So that no save is left that would bring it back.
   await session.save()
   deleteDot(currentDot())
@@ -440,7 +449,8 @@ function createDots() {
     const url = newTab && item.url?.()
     // Not only when it has closed: a dot that opens replaces the page.
     remember()
-    if (!url && (!item.icon || item.title === 'New dot')) arrive(options[index].querySelector('.picture') ?? undefined)
+    const pic = options[index].querySelector('.picture')
+    if (!url && pic) arrive(pic)
     // Closing first gives the focus back, so that a command can move it.
     close()
     if (item.icon) rememberCommand(item.title)
@@ -520,7 +530,7 @@ function createDots() {
       button.addEventListener('click', (e) => {
         const to = (e.ctrlKey || e.metaKey) && url()
         if (to) return open(to, '_blank', 'noopener')
-        if (title === 'New dot' || !button.ariaCurrent && pic.matches('.picture')) arrive(pic.matches('.picture') ? pic : undefined)
+        if (!button.ariaCurrent && pic.matches('.picture')) arrive(pic)
         close()
         void run()
       })
@@ -569,6 +579,35 @@ function createDots() {
       })))
       return row
     }
+    /** The fork is made at once. Then its row is seen twice: the original slides out from under it, and the number counts up. Only then it opens. */
+    const double = async (row: HTMLElement, original: HTMLElement) => {
+      recent.rows.inert = true
+      const name = await fork(app)
+      if (!name || !dialog.open || !row.isConnected) return close()
+      const easing = glide()
+      const [, start, number, end] = /^(.*?)(\d+)(\D*)$/.exec(name)!
+      const count = element('span', { className: 'count' }, element('span', {}, number))
+      row.querySelector('.text')!.replaceChildren(start, count, end)
+      count.firstElementChild!.animate({ translate: ['0 110%', '0'] }, { duration: 250, delay: 100, easing, fill: 'backwards' })
+      row.after(original)
+      const height = original.offsetHeight
+      original.animate({ height: ['0px', `${height}px`], overflow: ['clip', 'clip'] }, { duration: 300, easing })
+      for (const part of original.children) part.animate({ translate: [`0 ${-height}px`, '0'] }, { duration: 300, easing })
+      let skipped = false
+      const skip = () => {
+        skipped = true
+        close()
+      }
+      // Any input goes on at once, and is meant for the page below.
+      const waiting = new AbortController()
+      for (const type of ['keydown', 'pointerdown']) addEventListener(type, skip, { capture: true, once: true, signal: waiting.signal })
+      await new Promise((done) => setTimeout(done, 400))
+      waiting.abort()
+      if (skipped || !dialog.open) return
+      const transform = placeOf(row.querySelector('.picture')!)
+      close()
+      if (transform) document.querySelector('#result')!.animate([transform, 'none'].map((transform) => ({ transform, transformOrigin: '0 0', zIndex: 4 })), { duration: 300, easing })
+    }
     const rows: HTMLElement[] = []
     const dots = recentDots()
     const here = dots.find(({ id }) => id === currentDot())
@@ -577,11 +616,14 @@ function createDots() {
       current.ariaCurrent = 'page'
       const copy = element('button', { type: 'button', title: 'Continue in a copy' }, 'Fork')
       copy.addEventListener('click', () => {
-        close()
-        void fork(app)
+        if (isStill()) {
+          close()
+          return void fork(app)
+        }
+        const original = element('li', { inert: true }, tile(picture(() => ({ code: codeOf(session.dot), files: session.dot.files })), session.dot.title || 'Untitled', () => {}, () => undefined, facts(here ? timeAgo(here.time) : '')), actions(element('button', {}, 'Delete')))
+        void double(copy.closest('li')!, original)
       })
       const remove = remover(session.dot.title || 'Untitled', () => {
-        arrive()
         close()
         void deleteThis(app)
       })
@@ -607,7 +649,7 @@ function createDots() {
   addEventListener('synced', () => {
     if (!dialog.open) return
     // Not under the finger of someone who is about to delete one, or to bring it back.
-    if (recent.rows.contains(document.activeElement) || deleted.length) return
+    if (recent.rows.contains(document.activeElement) || recent.rows.inert || deleted.length) return
     showTiles()
     if (!browse.hidden) selectTile(tiles()[0])
   })
@@ -623,6 +665,7 @@ function createDots() {
     list.replaceChildren()
     recent.rows.replaceChildren()
     deleted.length = settled = 0
+    recent.rows.inert = false
     showDeleted()
   })
   // A click in the list keeps the focus in the field.

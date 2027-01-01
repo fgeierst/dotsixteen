@@ -17,8 +17,4 @@
   max-height: min(50vh - 1rem, 22rem);
   outline: none;
   > ::after { display: none; }
-  /* Out of the value that was clicked. */
-  @media (prefers-reduced-motion: no-preference) {
-    &:popover-open:not([data-still]) { transition: scale 0.18s var(--glide); @starting-style { scale: 0.8; } }
-  }
 }

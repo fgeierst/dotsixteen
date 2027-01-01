@@ -70,3 +70,6 @@
   border-radius: 0.5rem;
   pointer-events: none;
 }
+/* An inserted picture on its way to its tag, and the light where it lands. See fly() in attachments.ts. */
+.file-flying { position: fixed; z-index: 5; width: 3.5rem; height: 2.5rem; border-radius: 0.25rem; background: #fff; object-fit: cover; pointer-events: none; }
+.file-landed { position: absolute; border-radius: 0.25rem; background: color-mix(in srgb, var(--css-lamp) 45%, #0000); pointer-events: none; }

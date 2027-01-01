@@ -162,37 +162,11 @@
 @position-try --below { position-area: block-end span-all; }
 @position-try --above { position-area: block-start span-all; }
 
-  @media (prefers-reduced-motion: no-preference) {
-  .more {
-    /* No fading in: it can be read from the first frame, see r0017. */
-    &:not([data-still]) {
-      &[open] { transition: scale 0.3s var(--glide); &::backdrop { transition: opacity 0.2s; } }
-      @starting-style { &[open] { scale: 0.86; &::backdrop { opacity: 0; } } }
-      /* Goes faster than it came. Without `overlay` it would fall behind the page on the way, so there it is gone at once. */
-      @supports (overlay: auto) {
-        &:not([open]) {
-          scale: 0.86;
-          pointer-events: none;
-          /* Not the shorthand: the build would drop allow-discrete from it. */
-          transition-property: scale, display, overlay;
-          transition-duration: 0.13s;
-          transition-timing-function: ease-in;
-          transition-behavior: allow-discrete;
-          &::backdrop { opacity: 0; pointer-events: none; transition-property: opacity, display, overlay; transition-duration: 0.13s; transition-behavior: allow-discrete; }
-        }
-      }
-    }
-  }
+@media (prefers-reduced-motion: no-preference) {
   .more[open] .copied-check:not([data-static]) {
     .check-mark { stroke-dashoffset: 24; animation: check-draw 0.25s ease-out forwards; }
     .check-sparks { animation: spark-pop 0.45s ease-out 0.1s forwards; }
   }
-  .public-lamp[data-lamp='on']::before { animation: lamp-warm 0.55s ease-out forwards; }
-  .public-lamp[data-lamp='off'] { animation: lamp-fade 0.42s ease-out forwards; &::before { animation: lamp-cool 0.42s ease-in forwards; } }
 }
 @keyframes check-draw { 0% { stroke-dashoffset: 24; transform: scale(0.7); } 60% { stroke-dashoffset: 0; transform: scale(1.12); } 100% { stroke-dashoffset: 0; transform: scale(1); } }
 @keyframes spark-pop { 0% { opacity: 0; transform: scale(0.35); } 35% { opacity: 1; transform: scale(1.15); } 100% { opacity: 0; transform: scale(1.45); } }
-/* Filament warm-up / cool-down when switching visibility. Flat: no shadow or glow. */
-@keyframes lamp-warm { 0% { background: #3b403e; } 30% { background: #2f6b4c; } 62% { background: #e8fff2; } 100% { background: var(--md-lamp); } }
-@keyframes lamp-cool { 0% { background: var(--md-lamp); } 45% { background: #2f6b4c; } 100% { background: #3b403e; } }
-@keyframes lamp-fade { 0%, 62% { opacity: 1; } 100% { opacity: 0; } }

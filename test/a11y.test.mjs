@@ -969,6 +969,7 @@ describe('accessibility', { concurrency: 4 }, () => {
       await dots(page).waitFor()
       await say(page, 'Fork')
       await said(page, 'Forked')
+      await closed(page)
       await say(page, 'dotsixteen, dots')
       await dots(page).waitFor()
       await say(page, 'Close dots')

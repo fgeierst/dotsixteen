@@ -2,7 +2,7 @@
 import type { App } from './commands'
 import css from './copied.css?inline'
 import { isPublicDot, isSignedIn, savedAccount } from './dots'
-import { byKeyboard, closeOutside, element, growFrom, icon, style } from './element'
+import { closeOutside, element, growFrom, icon, style, surface } from './element'
 import { copyMarkdown, saveHtml } from './files'
 import { ICONS } from './icons'
 import { copiedLink, copyLink } from './session'
@@ -48,12 +48,13 @@ function confirmUnpublish(title: string): Promise<boolean> {
     box.setAttribute('aria-labelledby', 'unpublish-title')
     box.setAttribute('aria-describedby', 'unpublish-desc')
     closeOutside(box)
+    surface(box)
     let answered = false
     const finish = (yes: boolean) => {
       if (answered) return
       answered = true
       box.close()
-      box.remove()
+      setTimeout(() => box.remove(), 200) // When it is out of sight.
       resolve(yes)
     }
     const cancel = element('button', { type: 'button', className: 'key' }, 'Cancel')
@@ -160,6 +161,7 @@ export function offerMore(app: App, done: string) {
   }
   const dialog = more = element('dialog', { className: 'more', ariaLabel: done })
   closeOutside(dialog)
+  surface(dialog)
   const close = () => dialog.close()
   // First, so that it gets the focus: a second Enter does no harm there, unlike on the switch.
   const exit = element('button', { type: 'button', className: 'close', ariaLabel: 'Close', title: 'Close' }, icon(ICONS.close))
@@ -211,7 +213,6 @@ export function offerMore(app: App, done: string) {
   dialog.addEventListener('beforetoggle', (e) => (button.ariaLabel = (e as ToggleEvent).newState === 'open' ? 'Copied' : 'Copy link'))
   // Not beside the button: with the result alone, the bar is not shown, and nothing in it.
   document.querySelector('main')!.before(dialog)
-  dialog.toggleAttribute('data-still', byKeyboard())
   dialog.showModal()
   growFrom(dialog, button)
 }

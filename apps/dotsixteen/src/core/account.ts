@@ -4,7 +4,7 @@ import { configureOAuth, createAuthorizationUrl, deleteStoredSession, finalizeAu
 import { AtError, linkOf, resolve, type Account } from './at'
 import type { App } from './commands'
 import { dotUrl, isPublicDot, isSignedIn, loadSource, read, recentDots, savedAccount, type Account as Saved, type Source } from './dots'
-import { closeOutside, element, style, text } from './element'
+import { closeOutside, element, style, surface, text } from './element'
 import css from './account.css?inline'
 import { COLLECTION, SCOPE, SITE } from './site'
 import { Changed, createSync, dropDots, TooLarge } from './sync'
@@ -289,7 +289,7 @@ export async function publishCurrent(app: App): Promise<string | undefined> {
 /** Removes the current dot from AT Protocol while keeping its code and undo history in this browser. */
 export async function unpublishCurrent(app: App): Promise<void> {
   if (!setPublicDot(currentDot(), false)) throw new Problem('Not changed: the browser does not allow storage.')
-  app.setPublic(false, true)
+  app.setPublic(false, !matchMedia('(prefers-reduced-motion)').matches) // Otherwise it goes only after a moment.
   showLocal()
   void sync(app, false)
 }
@@ -336,6 +336,7 @@ export function openAccount(app: App, note = '', publish = false) {
     style(css)
     dialog = element('dialog', { id: 'account' })
     closeOutside(dialog)
+    surface(dialog)
     dialog.setAttribute('aria-labelledby', 'account-title')
     document.querySelector('main')!.before(dialog)
   }

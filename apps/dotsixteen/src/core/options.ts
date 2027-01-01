@@ -3,7 +3,7 @@
 import * as names from 'virtual:names'
 import { from, isValue, styleLists, valuesOf } from '@dotsixteen/dot/editor/list'
 import type { App } from './commands'
-import { element, growFrom, style } from './element'
+import { element, growFrom, style, surface } from './element'
 import css from './options.css?inline'
 import { pieceAt, pieceAtCaret } from './pieces'
 import { marking } from '@dotsixteen/dot/editor/editor'
@@ -115,7 +115,7 @@ export function addOptions({ history, move }: App) {
     place()
     select()
   }
-  const open = (area: HTMLTextAreaElement, { piece, start }: { piece: HTMLElement; start: number }, byKey = false) => {
+  const open = (area: HTMLTextAreaElement, { piece, start }: { piece: HTMLElement; start: number }) => {
     const text = piece.textContent
     // The line has it all, but for a tag or a value that began further up.
     const value = [...valuesIn(area.value, Math.max(0, start - 200), start + text.length + 50, area.closest('section')!.id === 'html')].find((v) => v.start === start)
@@ -127,12 +127,12 @@ export function addOptions({ history, move }: App) {
     area.parentElement!.append(mark, list)
     place()
     history.hold(area)
-    list.toggleAttribute('data-still', byKey)
     list.showPopover()
     growFrom(list, mark)
     list.focus({ preventScroll: true })
     select()
   }
+  surface(list)
   list.addEventListener('beforetoggle', (e) => {
     if ((e as ToggleEvent).newState !== 'closed' || !on) return
     const { area, source, text, first, name } = on
@@ -220,6 +220,6 @@ export function addOptions({ history, move }: App) {
     const found = pieceAtCaret(area, '.option')
     if (!found) return
     e.preventDefault()
-    open(area, found, true)
+    open(area, found)
   }, true)
 }
