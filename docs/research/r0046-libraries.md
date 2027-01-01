@@ -1,0 +1,47 @@
+# r0046 perf(preview): dots with GSAP, Vue and Tailwind
+
+- **Status:** Done: built, open in Safari and Firefox
+- **Date:** 2027-01-01
+
+Do dots work that use GreenSock (GSAP 3.15), Vue 3.5 or Tailwind 4 in the browser? Eight dots: GSAP and Vue as a script tag and as an import, Vue with an import map, Vue with GSAP in its transitions, Tailwind without JS and with a theme of its own. Each was run, clicked, edited in all three languages, broken, and looked at in the list of dots.
+
+All eight run, and so do their pictures. CSS edits keep the state of a Vue app, and a new Tailwind class shows at the next frame. Three things were not good.
+
+## Every edit downloaded the library again
+
+Each run has a new opaque origin, and Chromium keeps no HTTP cache for those. Two ordinary iframes made one request for GSAP, two runs of a dot made two. The edit waited for it.
+
+Now the spare iframe loads the scripts of the last run ahead of time, with `preload` and `modulepreload`. They stay when the dot is written into that page. The bridge names them, with all that modules import, so a chain of imports is not followed file by file.
+
+From a key press in the JS to the result, median of 7, with a stand-in for a CDN (40 ms latency, 25 Mbit/s):
+
+| | Before | After |
+|:--|--:|--:|
+| No library | 64 ms | 63 ms |
+| GSAP, script tag | 213 ms | 63 ms |
+| GSAP, import | 264 ms | 62 ms |
+| Vue and GSAP | 263 ms | 64 ms |
+| Tailwind | 236 ms | 67 ms |
+| Vue | 226 ms | 159 ms |
+
+The Vue dot had a variable called `open`. That word is in `EFFECTS` in `runner.ts`, for `window.open`, so this dot always waits for the full pause of 150 ms.
+
+The number of downloads stays the same, one for each run. Only the waiting is gone. Less traffic would take a cache in the app, which would then fetch whatever address a dot names. Not tried.
+
+## Braces showed while typing
+
+An edit of `<button>{{ n }} clicks</button>` was patched into the page as it is written, so `{{ n }}` showed for about 230 ms until Vue had run again. HTML with `{{`, in a dot with scripts, now waits for that run.
+
+## Errors in Vue were silent
+
+Vue catches errors in `setup()` and in event handlers, and logs them. The result stayed empty, and no heading said why. An error given to `console.error` now counts as an error of the dot. In the browser's console such a line now seems to come from the bridge, but the stack of the error is still right.
+
+## What it costs
+
+199 bytes at the start, so its budget went from 24,600 to 24,800. Most of that is in the bridge, which runs in every dot. The rest loads later, and only for dots that load something (`packages/dot/src/libraries.ts`, 0.5 kB).
+
+## Not checked
+
+- Safari and Firefox. Should they drop what was preloaded, each run downloads it twice, and is as slow as before.
+- The real CDNs: the cloud container could not reach them. The files were those of npm.
+- Suggestions: the editor knows nothing of `gsap.`, `v-for` or Tailwind's classes.

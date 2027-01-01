@@ -32,6 +32,9 @@ export function bridge(id: number, top: number, applyPatch: typeof patch, files?
     tell('painted')
   }))
   addEventListener('DOMContentLoaded', () => {
+    // What came from elsewhere, so that the next run has its scripts at once: see libraries.ts. Modules name all that they import.
+    const loaded = performance.getEntriesByType('resource') as PerformanceResourceTiming[]
+    if (loaded[0]) tell({ loaded: [[...document.scripts].map((el) => [el.type, el.src, el.crossOrigin, el.integrity]), loaded.map((el) => [el.name, el.initiatorType])] })
     // Stays where it was, unless the dot goes somewhere itself.
     if (top && !scrollY) scrollTo({ top, behavior: 'instant' })
     tellPaint()
@@ -62,6 +65,12 @@ export function bridge(id: number, top: number, applyPatch: typeof patch, files?
   const tellError = (message: string, error?: Error, at = '') => /^Resize/.test(message) || tell({ error: [message, error?.stack + at] })
   addEventListener('error', (e) => tellError(e.message, e.error, '#' + [e.filename, e.lineno, e.colno].join(':')))
   addEventListener('unhandledrejection', (e) => tellError('' + e.reason, e.reason))
+  // Vue and others catch the errors of the code that they call, and only log them.
+  const log = console.error
+  console.error = (...parts) => {
+    log(...parts)
+    parts.map((part) => part?.stack && tellError('' + part, part))
+  }
 
   // Links to a place in the dot, and forms without an address, stay in it: relative addresses are those of
   // the app, which would open inside the result. Not with <base>, because that breaks `//cdn.example`.

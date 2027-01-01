@@ -124,3 +124,4 @@ Those up to [d0038](decisions/d0038-loops.md) and [r0028](research/r0028-embed.m
 | [r0041](research/r0041-elk-releases.md) | build(release): how Elk cuts releases and writes the notes | Done |
 | [r0042](research/r0042-name-to-publish.md) | feat(account): naming a dot publishes it | Superseded by [d0052](decisions/d0052-visibility-switch.md) |
 | [r0043](research/r0043-lean-release.md) | build(release): lean release options without CHANGELOG.md | Done: Option A built in [d0051](decisions/d0051-lean-release.md) |
+| [r0046](research/r0046-libraries.md) | perf(preview): dots with GSAP, Vue and Tailwind | Done: built, open in Safari and Firefox |

@@ -51,8 +51,8 @@ export function buildDocument({ title, html, css, js, files }: Dot, id: number, 
   return `<!doctype html><html lang="${langOf(html) ?? lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title.replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</title><style>${style}</style><script>${before}${init}</script></head>${buildBody(bodyHtml, script)}`
 }
 
-/** `id` is when it began to load. For errors.ts: the JS as it was written, what runs, `page` if it was loaded and not written, how far down it is scrolled, whether something in it has the focus, its background, and the first error, with where it happened. */
-export type Frame = { id: number; el: HTMLIFrameElement; css: string; html: string; js: string; dot: Dot; page: string; scroll: number; nonce?: string; inner?: boolean; background?: string; error?: [message: string, stack: string] }
+/** `id` is when it began to load. For errors.ts: the JS as it was written, what runs, `page` if it was loaded and not written, the links for the libraries that it loaded, how far down it is scrolled, whether something in it has the focus, its background, and the first error, with where it happened. */
+export type Frame = { id: number; el: HTMLIFrameElement; css: string; html: string; js: string; dot: Dot; page: string; scroll: number; nonce?: string; inner?: boolean; preloads?: string; background?: string; error?: [message: string, stack: string] }
 
 export type PreviewOptions = {
   /** The language that the dot is written in, for screen readers, unless its own <html> has one. A language tag, which is not checked here. */
@@ -95,7 +95,7 @@ export function createPreview(host: HTMLElement, onStale: () => void, { lang, fr
     return el
   }
   const prepare = () => {
-    spare ??= { el: createFrame(SPARE), ready: false }
+    spare ??= { el: createFrame((live?.preloads ?? '') + SPARE), ready: false }
   }
 
   // Double buffering: the new dot loads underneath and replaces the old one
@@ -123,6 +123,10 @@ export function createPreview(host: HTMLElement, onStale: () => void, { lang, fr
     if (data?.error && !from.error) {
       from.error = data.error
       onError?.(from)
+    }
+    if (data?.loaded) {
+      const before = live
+      void import('./libraries').then((m) => m.remember(from, data.loaded, before))
     }
     if (data?.scroll >= 0) from.scroll = +data.scroll
     if (typeof data?.inner === 'boolean') {

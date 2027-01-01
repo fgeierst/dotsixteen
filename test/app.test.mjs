@@ -291,6 +291,80 @@ describe('app', { concurrency: 6 }, () => {
     assert.equal(await marked(page).count(), 0)
   })
 
+  scenario('an error that a library catches and logs is in the heading', async (page) => {
+    await editor(page, 'JS').fill("const mount = (setup) => { try { setup() } catch (e) { console.error(e) } }\nmount(() => nope())")
+    await page.locator('#js .error').getByText('nope is not defined').waitFor()
+    assert.match(await page.locator('#js .error').textContent(), /^Line 2/)
+  })
+
+  scenario('a library is there before the edit that needs it', async (page, context) => {
+    let served = 0
+    let open = Promise.resolve()
+    const code = { 'main.js': "import './part.js'; export const name = 'main'", 'part.js': '', 'classic.js': "self.classic = 'classic'" }
+    await context.route('https://cdn.test/**', async (route) => {
+      await open
+      await route.fulfill({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: code[new URL(route.request().url()).pathname.slice(1)] })
+      served++
+    })
+    /** Until the spare page loads these, and nothing else. */
+    const loads = (...links) => page.waitForFunction((links) => {
+      const doc = new DOMParser().parseFromString(document.querySelector('iframe[inert][sandbox]')?.srcdoc ?? '', 'text/html')
+      return [...doc.querySelectorAll('link')].map((l) => `${l.rel} ${l.href.split('/').pop()}`).sort().join() === links
+    }, links.join())
+    await editor(page, 'HTML').fill('<script src="https://cdn.test/classic.js"></script><p></p>')
+    const js = "import { name } from 'https://cdn.test/main.js'\ndocument.querySelector('p').textContent = name + classic"
+    await editor(page, 'JS').fill(js)
+    await result(page).getByText('mainclassic').waitFor()
+    const all = ['modulepreload main.js', 'modulepreload part.js', 'preload classic.js']
+    // Also after a run that had them ahead of time itself.
+    for (const mark of ['!', '?']) {
+      await editor(page, 'JS').fill(`${js} + '${mark}'`)
+      await result(page).getByText(`mainclassic${mark}`).waitFor()
+      await loads(...all)
+    }
+    // Once they are there, the next edit does not wait for the network.
+    let last
+    do {
+      last = served
+      await page.waitForTimeout(200)
+    } while (served !== last)
+    const gate = Promise.withResolvers()
+    open = gate.promise
+    await editor(page, 'JS').fill(`${js} + '.'`)
+    await result(page).getByText('mainclassic.').waitFor({ timeout: 3000 })
+    gate.resolve()
+    // One that is no longer imported is not loaded for ever.
+    for (const mark of ['a', 'b']) {
+      await editor(page, 'JS').fill(`document.querySelector('p').textContent = classic + '${mark}'`)
+      await result(page).getByText(`classic${mark}`, { exact: true }).waitFor()
+    }
+    await loads('preload classic.js')
+  })
+
+  scenario('what a dot says about its libraries cannot get code into the next page', async (page) => {
+    const url = 'https://cdn.test/"><script>parent.postMessage(1,"*")</script>'
+    const claim = JSON.stringify([[['', url, null, '"><img>'], ['', 'javascript:1', null, ''], 7, [{}, {}, {}], ['module']], [[url + 2, 'script'], [{}, 'script'], null]]).replaceAll('</', '<\\/')
+    await editor(page, 'JS').fill(`parent.postMessage({ loaded: ${claim} }, '*'); document.body.append('one')`)
+    await page.waitForFunction(() => document.querySelector('iframe[inert][sandbox]')?.srcdoc.includes('cdn.test'))
+    const pages = await page.evaluate(() => [...document.querySelectorAll('iframe')].map((el) => {
+      const doc = new DOMParser().parseFromString(el.srcdoc, 'text/html')
+      return [doc.querySelectorAll('script').length, doc.querySelectorAll('img').length]
+    }))
+    for (const [scripts, images] of pages) assert.ok(scripts <= 2 && !images)
+  })
+
+  scenario('the braces of a template do not show while its HTML is edited', async (page) => {
+    await editor(page, 'JS').fill("const el = document.querySelector('p'); el.textContent = el.textContent.replace('{{ n }}', 7)")
+    await editor(page, 'HTML').fill('<p>{{ n }} clicks</p>')
+    await result(page).getByText('7 clicks').waitFor()
+    const frame = await (await page.locator('iframe:not([inert])').elementHandle()).contentFrame()
+    await frame.evaluate(() => new MutationObserver(() => { document.body.dataset.raw = 1 }).observe(document.querySelector('p'), { childList: true, characterData: true, subtree: true }))
+    await editor(page, 'HTML').fill('<p>{{ n }} taps</p>')
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 20)))))
+    assert.equal(await frame.evaluate(() => document.body.dataset.raw).catch(() => undefined), undefined)
+    await result(page).getByText('7 taps').waitFor()
+  })
+
   scenario('a click on an error goes to its line and shows all of it', async (page) => {
     const js = editor(page, 'JS')
     await js.fill(`${'// x\n'.repeat(90)}const c = document.createElement('canvas').getContext('2d')\nc.fillRect(1, 2, 3)${'\n// y'.repeat(60)}`)
