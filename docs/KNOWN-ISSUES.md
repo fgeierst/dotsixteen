@@ -30,3 +30,11 @@ try {
 On CodePen, the external stylesheets of a pen come before its CSS. Here a `<link rel="stylesheet">` in the HTML comes after it, so a library such as Bootstrap overrides the dot's own rules.
 
 **Instead:** import it at the top of the CSS: `@import url("https://cdn.example/library.css");`. Pages opened as a file are changed that way by themselves.
+
+## Maps with tiles of OpenStreetMap may stay empty
+
+Leaflet works, but `tile.openstreetmap.org` wants to know which page asks, and may refuse a dot. Not yet seen on the real server.
+
+**Why:** browsers send no `Referer` from a page with an opaque origin, see [r0046](research/r0046-libraries.md).
+
+**Instead:** use a tile server that does not ask for it, within its terms.

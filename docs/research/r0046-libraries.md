@@ -46,4 +46,16 @@ Vue catches errors in `setup()` and in event handlers, and logs them. The result
 
 - Safari and Firefox. Should they drop what was preloaded, each run downloads it twice, and is as slow as before.
 - The real CDNs: the cloud container could not reach them. The files were those of npm.
+- Tiles of a real map server, see below.
 - Suggestions: the editor knows nothing of `gsap.`, `v-for` or Tailwind's classes.
+
+## Eight more libraries
+
+Tried the same way, more quickly, on the build with these changes: p5.js 2.4, Alpine 3.17, Lit 3.3, Three.js 0.188, D3 7.9, Chart.js 4.6, Leaflet 1.9 and Tone.js 15.1. Each ran from a link, reacted to a click or the mouse (Three.js: moved), ran again after edits, and had its picture. React was left out on purpose: its code is mostly JSX, which browsers do not run.
+
+All eight work. What to know:
+
+- **Leaflet: the map tiles of OpenStreetMap will probably be refused.** Their [policy](https://operations.osmfoundation.org/policies/tiles/) asks for a `Referer`, and [without one](https://wiki.openstreetmap.org/wiki/Referer) they may answer “Referer is required”. In Chromium a dot sends none, because of its opaque origin: `referrerpolicy` in the dot does not change that, and it was so without the `Referrer-Policy` of our own site. Checked with a server of our own, not with theirs.
+- **Tone.js** only sounds after a click in the dot, as on any page.
+- **p5.js** looks for its translations at an address of the app, and logs that it found none. Nothing else comes of it.
+- **The console** of the browser warns that a preloaded script was not used, when nobody edits for a few seconds. It is the one for the next edit.
