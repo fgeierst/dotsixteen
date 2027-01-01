@@ -82,6 +82,7 @@ const isWithin = (page, locator) => locator.evaluate((e) => {
 /** Two recent dots, and the second is open. */
 const twoDots = async (page) => {
   await makeDot(page, 'First', '<p>1</p>')
+  await page.evaluate(() => document.activeElement.blur()) // On a phone, an editor's keys take the place of the logo once they have loaded.
   await newDot(page)
   await makeDot(page, 'Second', '<p class="special">2</p>')
 }
