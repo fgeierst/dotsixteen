@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { describe } from 'node:test'
-import { accessible, catchCopies, circle, closed, completing, createScenarios, dots, editor, endOfText, keyboard, leaveClipboard, makeDot, newDot, openDots, press, remove, tapDivider, reopened, result, run, said, saved, search, settled, slide, spoken, time, tile, write } from './harness.mjs'
+import { accessible, catchCopies, circle, flick, closed, completing, createScenarios, dots, editor, endOfText, keyboard, leaveClipboard, makeDot, newDot, openDots, press, remove, tapDivider, reopened, result, run, said, saved, search, settled, slide, spoken, time, tile, write } from './harness.mjs'
 
 describe('app', { concurrency: 6 }, () => {
   const { scenario, srv, stranger: newStranger } = createScenarios()
@@ -1387,10 +1387,7 @@ describe('app', { concurrency: 6 }, () => {
     assert.ok(Math.abs(await value('width') - 240) <= 2, 'and back')
     await css.fill('p {\n  width: 240px;\n  rotate: 10deg;\n}')
     await onKnob(page, '240px')
-    await page.mouse.move(...middle)
-    await page.mouse.down()
-    await page.mouse.move(middle[0] + 80, middle[1], { steps: 4 })
-    await page.mouse.up()
+    await flick(page, middle, 80)
     assert.ok(await value('width') > 280, `faster than slid: ${await value('width')}`)
     const { middle: other } = await onKnob(page, '10deg')
     assert.deepEqual(await angles(page), [10, 10], 'it points where the value does')

@@ -139,6 +139,16 @@ export const slide = async (page, knob, dx, dy, before) => {
   await before?.()
   await page.mouse.up()
 }
+/** Drags to the right in four moves, 16 ms apart by their own clock: on a busy machine, the real ones come slower. */
+export const flick = async (page, [x, y], by) => {
+  const cdp = await page.context().newCDPSession(page)
+  const start = Date.now() / 1000
+  const mouse = (type, i) => cdp.send('Input.dispatchMouseEvent', { type, x: x + (by * i) / 4, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, timestamp: start + i * 0.016 })
+  await mouse('mousePressed', 0)
+  for (let i = 1; i <= 4; i++) await mouse('mouseMoved', i)
+  await mouse('mouseReleased', 4)
+  await cdp.detach()
+}
 /** Goes around the middle of something, clockwise from the top. */
 export const circle = async (page, [x, y], degrees, radius = 18) => {
   const at = (d) => [x + radius * Math.sin((d * Math.PI) / 180), y - radius * Math.cos((d * Math.PI) / 180)]
