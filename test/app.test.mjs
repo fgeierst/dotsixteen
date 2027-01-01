@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { describe } from 'node:test'
-import { accessible, catchCopies, closed, completing, createScenarios, dots, editor, endOfText, keyboard, leaveClipboard, makeDot, newDot, openDots, press, remove, tapDivider, reopened, result, run, said, saved, search, settled, spoken, time, tile, write } from './harness.mjs'
+import { accessible, catchCopies, circle, closed, completing, createScenarios, dots, editor, endOfText, keyboard, leaveClipboard, makeDot, newDot, openDots, press, remove, tapDivider, reopened, result, run, said, saved, search, settled, slide, spoken, time, tile, write } from './harness.mjs'
 
 describe('app', { concurrency: 6 }, () => {
   const { scenario, srv, stranger: newStranger } = createScenarios()
@@ -1245,15 +1245,11 @@ describe('app', { concurrency: 6 }, () => {
     const knob = page.locator('.patch .knob')
     const drag = async (by) => {
       await settled(page) // It pops up.
-      const { x, y, width, height } = await knob.boundingBox()
-      await page.mouse.move(x + width / 2, y + height / 2)
-      await page.mouse.down()
-      await page.mouse.move(x + width / 2, y + height / 2 - by, { steps: 5 })
-      await page.mouse.up()
+      await slide(page, knob, 0, -by)
     }
     await click('10px')
     assert.equal(await knob.getAttribute('aria-label'), 'margin, on the knob')
-    await drag(100)
+    await drag(80)
     assert.match(await css.inputValue(), /margin: -5px 30px;/, 'the unit stays')
     await page.waitForFunction(() => getComputedStyle(document.querySelector('.readout')).visibility === 'visible')
     await page.waitForFunction(() => getComputedStyle(document.querySelector('.readout')).visibility === 'hidden')
@@ -1266,15 +1262,15 @@ describe('app', { concurrency: 6 }, () => {
     assert.match(await css.inputValue(), /margin: -5px 10px;/, 'one step')
     assert.equal(await knob.isVisible(), false, 'any other change takes the knob away')
     await click('-5px')
-    await drag(-10)
+    await drag(-8)
     assert.match(await css.inputValue(), /margin: -7px 10px;/, 'with its sign')
     await click('0.5')
-    await drag(10)
-    assert.match(await css.inputValue(), /opacity: 0.7;/, 'as fine as it is written')
+    await drag(16)
+    assert.match(await css.inputValue(), /opacity: 0.7;/, 'in twentieths')
     // By keyboard, on the knob and in the editor.
     await knob.focus()
     await page.keyboard.press('ArrowUp')
-    assert.equal(await knob.getAttribute('aria-valuenow'), '0.8')
+    assert.equal(await knob.getAttribute('aria-valuenow'), '0.75')
     await css.evaluate((a) => (a.focus(), a.setSelectionRange(a.value.indexOf('7px'), a.value.indexOf('7px'))))
     await page.keyboard.press('Alt+ArrowUp')
     assert.match(await css.inputValue(), /margin: -6px 10px;/)
@@ -1285,6 +1281,81 @@ describe('app', { concurrency: 6 }, () => {
     // A click on anything else is a click.
     await css.click({ position: { x: 60, y: 10 } })
     assert.equal(await knob.isVisible(), false)
+  })
+
+  /** Puts a value of the CSS on the knob by a click. */
+  const onKnob = async (page, text) => {
+    const { x, y, width, height } = await page.locator('#css .code-lines :is(.number, .color)', { hasText: text }).first().boundingBox()
+    await page.mouse.click(x + width / 2, y + height / 2)
+    await settled(page)
+    const knob = page.locator('.patch .knob')
+    const box = await knob.boundingBox()
+    return { knob, middle: [box.x + box.width / 2, box.y + box.height / 2] }
+  }
+  const angles = (page) => page.locator('.patch').evaluate((e) => ['--start', '--at'].map((name) => Math.round(parseFloat(e.style.getPropertyValue(name)))))
+
+  scenario('a knob turns in a circle too, and quick moves take bigger steps', async (page) => {
+    const css = editor(page, 'CSS')
+    await css.fill('p {\n  width: 240px;\n  rotate: 10deg;\n}')
+    await time(page).and(page.locator('[aria-valuetext]')).waitFor() // Loaded.
+    const value = async (name) => Number((await css.inputValue()).match(new RegExp(`${name}: (-?[\\d.]+)`))[1])
+    const { knob, middle } = await onKnob(page, '240px')
+    await circle(page, middle, 360)
+    assert.ok(Math.abs(await value('width') - 270) <= 1, `30 steps a turn: ${await value('width')}`)
+    await circle(page, middle, -360)
+    assert.ok(Math.abs(await value('width') - 240) <= 2, 'and back')
+    await css.fill('p {\n  width: 240px;\n  rotate: 10deg;\n}')
+    await onKnob(page, '240px')
+    await page.mouse.move(...middle)
+    await page.mouse.down()
+    await page.mouse.move(middle[0] + 80, middle[1], { steps: 4 })
+    await page.mouse.up()
+    assert.ok(await value('width') > 280, `faster than slid: ${await value('width')}`)
+    const { middle: other } = await onKnob(page, '10deg')
+    assert.deepEqual(await angles(page), [10, 10], 'it points where the value does')
+    await circle(page, other, 90)
+    assert.ok(Math.abs(await value('rotate') - 100) <= 2, `as far as the hand: ${await value('rotate')}`)
+    assert.equal((await angles(page))[0], 10, 'the mark stays at the first value')
+    // So does the time.
+    const box = await time(page).boundingBox()
+    await circle(page, [box.x + box.width / 2, box.y + 14], -360, 12)
+    assert.equal(await css.inputValue(), '')
+    assert.equal(await knob.isVisible(), false)
+  })
+
+  scenario('values have ends, a click is a step, and Escape takes a turn back', async (page) => {
+    const css = editor(page, 'CSS')
+    const text = 'p {\n  opacity: 0.9;\n  gap: 2px;\n  margin: 1px;\n}'
+    await css.fill(text)
+    await time(page).and(page.locator('[aria-valuetext]')).waitFor() // Loaded.
+    const steps = async () => Number((await time(page).getAttribute('aria-valuetext')).split(' ')[0])
+    const start = await steps()
+    const { knob, middle } = await onKnob(page, '0.9')
+    assert.deepEqual(await knob.evaluate((e) => [e.ariaValueMin, e.ariaValueMax]), ['0', '1'])
+    await slide(page, knob, 40, 0)
+    assert.match(await css.inputValue(), /opacity: 1.0;/)
+    assert.deepEqual(await angles(page), [108, 135])
+    await slide(page, knob, 0, 120)
+    assert.match(await css.inputValue(), /opacity: 0;/)
+    // Back to where this drag began, and not before it. The knob stays, and nothing is to undo.
+    const before = await steps()
+    await slide(page, knob, 40, 0, async () => {
+      assert.match(await css.inputValue(), /opacity: 0.5/)
+      await page.keyboard.press('Escape')
+      assert.match(await css.inputValue(), /opacity: 0;/)
+    })
+    assert.equal(await steps(), before)
+    assert.match(await css.inputValue(), /opacity: 0;/, 'letting go after that is no click')
+    for (const side of [10, 10, 10, -10]) await page.mouse.click(middle[0] + side, middle[1])
+    assert.match(await css.inputValue(), /opacity: 0.10?;/)
+    await accessible(page, 'with the mark')
+    await page.keyboard.press('ControlOrMeta+z')
+    while (await steps() > start) await time(page).click()
+    assert.equal(await css.inputValue(), text)
+    for (const [value, by, after] of [['2px', -20, /gap: 0px/], ['1px', -20, /margin: -4px/]]) {
+      await slide(page, (await onKnob(page, value)).knob, by, 0)
+      assert.match(await css.inputValue(), after)
+    }
   })
 
   scenario('from the knob, the keys lead back to the code', async (page) => {
@@ -1474,10 +1545,7 @@ describe('app', { concurrency: 6 }, () => {
     const knob = page.locator('.patch .knob')
     const from = await knob.boundingBox()
     assert.ok(from.x > x + width && from.x + from.width < x + 200, JSON.stringify([x, from]))
-    await page.mouse.move(from.x + 20, from.y + 20)
-    await page.mouse.down()
-    await page.mouse.move(from.x + 20, from.y - 80, { steps: 5 })
-    await page.mouse.up()
+    await slide(page, knob, 0, -80)
     assert.match(await css.inputValue(), /shadow: 29px 0/)
     assert.equal((await knob.boundingBox()).x, from.x)
   })

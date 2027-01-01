@@ -40,7 +40,7 @@ const LATER = {
   follow: 1_200,
   format: 25_300,
   list: 8_100,
-  palette: 35_000,
+  palette: 37_300,
   types: 72_500,
   'types-rare': 22_100,
   worker: 4_200,

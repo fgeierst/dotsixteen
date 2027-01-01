@@ -126,6 +126,27 @@ export const tapDivider = async (page) => {
   await page.getByRole('separator').click()
   await settled(page)
 }
+/** Drags a knob by its middle, so slowly that each step is one. Does not let go if there is something to do `before`. */
+export const slide = async (page, knob, dx, dy, before) => {
+  const { x, y, width, height } = await knob.boundingBox()
+  const [from, steps] = [[x + width / 2, y + height / 2], Math.ceil(Math.hypot(dx, dy) / 4)]
+  await page.mouse.move(...from)
+  await page.mouse.down()
+  for (let i = 1; i <= steps; i++) {
+    await page.waitForTimeout(12)
+    await page.mouse.move(from[0] + (dx * i) / steps, from[1] + (dy * i) / steps)
+  }
+  await before?.()
+  await page.mouse.up()
+}
+/** Goes around the middle of something, clockwise from the top. */
+export const circle = async (page, [x, y], degrees, radius = 18) => {
+  const at = (d) => [x + radius * Math.sin((d * Math.PI) / 180), y - radius * Math.cos((d * Math.PI) / 180)]
+  await page.mouse.move(...at(0))
+  await page.mouse.down()
+  for (let d = 0; d <= Math.abs(degrees); d += 6) await page.mouse.move(...at(d * Math.sign(degrees)))
+  await page.mouse.up()
+}
 /** The knob for undo and redo. */
 export const time = (page) => page.getByRole('slider', { name: 'Time' })
 export const dots = (page) => page.getByRole('dialog', { name: 'Dots' })
