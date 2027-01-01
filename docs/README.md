@@ -76,6 +76,7 @@ Those up to [d0038](decisions/d0038-loops.md) and [r0028](research/r0028-embed.m
 | [d0051](decisions/d0051-lean-release.md) | build(release): tag-driven releases on GitHub Releases, without CHANGELOG.md | Accepted |
 | [d0052](decisions/d0052-visibility-switch.md) | feat(account): a per-dot switch between In your browser and Public | Accepted |
 | [d0053](decisions/d0053-version-caches.md) | fix(offline): a cache for each version, and a way out of an old page | Accepted, not yet tried on a real iPhone |
+| [d0054](decisions/d0054-motion.md) | feat(motion): surfaces glide, only what is touched springs, and nothing moves after a key | Accepted, not built |
 
 ## Research
 
@@ -124,4 +125,4 @@ Those up to [d0038](decisions/d0038-loops.md) and [r0028](research/r0028-embed.m
 | [r0041](research/r0041-elk-releases.md) | build(release): how Elk cuts releases and writes the notes | Done |
 | [r0042](research/r0042-name-to-publish.md) | feat(account): naming a dot publishes it | Superseded by [d0052](decisions/d0052-visibility-switch.md) |
 | [r0043](research/r0043-lean-release.md) | build(release): lean release options without CHANGELOG.md | Done: Option A built in [d0051](decisions/d0051-lean-release.md) |
-| [r0044](research/r0044-motion.md) | feat(motion): how iOS moves, and a system of motion for the app | Open: a recommendation, nothing is decided |
+| [r0044](research/r0044-motion.md) | feat(motion): how iOS moves, and a system of motion for the app | Open: the system is decided in [d0054](decisions/d0054-motion.md), the dots, deleting and going to another dot are not |
