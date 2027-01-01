@@ -45,7 +45,7 @@ Vue catches errors in `setup()` and in event handlers, and logs them. The result
 ## Not checked
 
 - Safari and Firefox. Should they drop what was preloaded, each run downloads it twice, and is as slow as before.
-- The real CDNs, except for Leaflet and Lit: the cloud container could not reach them. The files were those of npm.
+- Edits and times with the real CDNs: the cloud container could not reach them, so those used the files of npm. The examples below were opened with the real ones, in the browser of the Claude app.
 - Suggestions: the editor knows nothing of `gsap.`, `v-for` or Tailwind's classes.
 
 ## Eight more libraries
@@ -63,7 +63,7 @@ All eight work. What to know:
 
 One dot for each library, as short as it gets. Opening one runs it.
 
-- [GSAP](https://dotsixteen.de/#dot=1LcuxCsIwEIDhVzluqULoJS04lDTopKPgaB1KWkxEk5CcIojvLqLjD99_xO1hs0eButjsE0PJth_QMafSEdkp1JcyzVf_yHWYmUK60bmMad0OaDT9JjME7ZTZeU1OGRSIAr-o5rionKoEvODZQSOlgBx5ZB9DB-1KCpju-Z8NvJd4-gA)
+- [GSAP](https://dotsixteen.de/#dot=1JcvBCgIhEADQXxnmsgWma93EpE51DDpmh8WVNEpFp2iJ_j2i-3sn3B23B2Som6uxELTq1hYDUWlKCDcmfm2jv8Vn5cmTSOUuLm0om5VFo8U_GZt0kGYftQjSIENk-EOc8qwLsmPwhpeCZd8zqL74gRQsJIMpT1kB1YeHzxzPXw)
 - [Vue](https://dotsixteen.de/#dot=1PcxBasMwEEDRqwzThW3iSIXujC3SS2QTZaFYKlUaSYM0dhZCdw-l0N2HB_-C583hiLP1O3i7aDREGtV825hThNP68OvPojEeDhpVrRChtVn-sZql9bvCEXFEHyhlhgprdobdJxE0-MopQPfNTGWScrVR3It1D79nER3LSEHumzt9SOsL_6ZwJRxvOT2Ly4JysuJeOh3_n30Fa9hM0A-wKOgrxAneoQ3QBhHSFrnv3gxRN-D1BQ)
 - [Tailwind](https://dotsixteen.de/#dot=1LYxBCsIwEAC_EvbcdFsoIpKGHn2AN-OhTYOJpjFkF1t_L1JhDnOZucJlDHENaYYKFNkSMgsqtjfgmTOdEO2c6gfNLoZ3qZNjTHnBgf-ZJcKpvFZyZegMaIX7RJukfCtsHIl6A1keBbuNZbfFXVYf2InpLun5kYemMaDPQaFvNVTw4_YF)
 - [p5.js](https://dotsixteen.de/#dot=1JcxBCsIwEEDRqwyzaiFkpJCN1OIxFONCk4hTkmlIUl2Idxd19TePf8Js9FxR4Vhd4dygFrezeG8t1y2R86Ln6kPkR9ESGklOlM1-oMhXykYn_gKL00j_wYQKUeFtFdd4EfDl8ux6eFkBcFxcDF1a1hoOCn49Khg2vZU3nj8)
