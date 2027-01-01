@@ -4,7 +4,8 @@
 
 /** All files of this version but the page. Filled in by the build, see vite.config.ts. */
 declare const __FILES__: string[]
-declare const __NEXT_PAGE__: string
+/** Also in the page, see vite.config.ts. */
+declare const __VERSION__: string
 
 type Waiting = Event & { waitUntil: (work: Promise<unknown>) => void }
 type Fetching = Waiting & { request: Request; respondWith: (response: Promise<Response>) => void }
@@ -20,52 +21,48 @@ const worker = self as unknown as {
 
 const PAGE = '/'
 const FILES = __FILES__
-const NEXT_PAGE = __NEXT_PAGE__
-/** One for all versions: files have a hash in their name, so a new version only fetches what changed. */
-const openCache = () => caches.open('app')
-const pathOf = ({ url }: Request) => new URL(url).pathname
+const PREFIX = 'app'
+/** Each version has a cache of its own, with its page and all its files. So a page never meets the files of another version. */
+const CACHE = `${PREFIX}-${__VERSION__}`
 
 async function install() {
-  const cache = await openCache()
-  const kept = (await cache.keys()).map(pathOf)
-  // `no-cache` asks the server: the browser may have kept a 404 from a deployment, and with one of those nothing is installed.
-  await cache.addAll(FILES.filter((file) => !kept.includes(file)).map((file) => new Request(file, { cache: 'no-cache' })))
-  // Keep the new page aside until activation; the active worker still serves the old page.
+  const cache = await caches.open(CACHE)
+  // While a deployment spreads, the server may still have the page of another version. Then the browser tries again later.
   const page = await fetch(PAGE, { cache: 'no-cache' })
-  if (!page.ok) throw new Error(`Could not download the app: ${page.status}`)
-  await cache.put(NEXT_PAGE, page)
+  if (!page.ok || !(await page.clone().text()).includes(__VERSION__)) throw new Error(`Could not download the app: ${page.status}`)
+  await Promise.all(FILES.map(async (file) => {
+    // Files have a hash in their name, so what another version has kept is the same.
+    const kept = await caches.match(file, { ignoreVary: true })
+    // `no-cache` asks the server: the browser may have kept a 404 from a deployment, and with one of those nothing is installed.
+    await (kept ? cache.put(file, kept) : cache.add(new Request(file, { cache: 'no-cache' })))
+  }))
+  // Last, so that there is never a page without its files.
+  await cache.put(PAGE, page)
 }
 
-async function activate() {
-  const cache = await openCache()
-  const page = await cache.match(NEXT_PAGE)
-  if (page) {
-    await cache.put(PAGE, page)
-    await cache.delete(NEXT_PAGE)
-  }
-  await worker.clients.claim()
-}
-
-/** Files of older versions go once no page is open that may still ask for them. */
+/**
+ * Versions before the last one go once no page is open that may still ask for their files. The last one stays: a page that
+ * Safari has put to sleep does not count as open, but goes on later.
+ */
 async function tidy() {
-  // The page that is opening now does not count yet: it gets the newest version.
+  // The page that is opening now does not count yet: it gets this version.
   if ((await worker.clients.matchAll({ includeUncontrolled: true })).length) return
-  const cache = await openCache()
-  const old = (await cache.keys()).filter((request) => ![PAGE, ...FILES].includes(pathOf(request)))
-  // A newer version is being put there, with files that this one does not know.
+  const others = (await caches.keys()).filter((name) => name.startsWith(PREFIX) && name !== CACHE)
+  // A newer version is being put there.
   if (worker.registration.installing || worker.registration.waiting) return
-  await Promise.all(old.map((request) => cache.delete(request)))
+  await Promise.all(others.slice(0, -1).map((name) => caches.delete(name)))
 }
 
 /** From the cache. If that fails, whatever the reason, it is as if there were no service worker. */
 async function answer(request: Request, path: string) {
-  const kept = await openCache().then((cache) => cache.match(path, { ignoreVary: true })).catch(() => undefined)
-  return kept ?? fetch(request)
+  // The page only from this version. Files also from others, for pages that are still open.
+  const find = async () => (await (await caches.open(CACHE)).match(path, { ignoreVary: true })) ?? (path === PAGE ? undefined : caches.match(path, { ignoreVary: true }))
+  return (await find().catch(() => undefined)) ?? fetch(request)
 }
 
 worker.addEventListener('install', (e) => e.waitUntil(install()))
 // Also for the page that is open: it has not loaded all of its files yet.
-worker.addEventListener('activate', (e) => e.waitUntil(activate()))
+worker.addEventListener('activate', (e) => e.waitUntil(worker.clients.claim()))
 worker.addEventListener('message', (e) => {
   if (e.origin === location.origin && e.data === 'update') e.waitUntil(worker.skipWaiting())
 })

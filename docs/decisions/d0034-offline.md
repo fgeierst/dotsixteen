@@ -1,6 +1,6 @@
 # d0034 feat(app): a service worker that answers from its cache first
 
-- **Status:** Accepted, installable since 2026-12-27, see [r0027](../research/r0027-webapp-prompt.md)
+- **Status:** Accepted, installable since 2026-12-27, see [r0027](../research/r0027-webapp-prompt.md). Since 2027-01-01 each version has a cache of its own, see [d0053](d0053-version-caches.md)
 - **Date:** 2026-12-26
 - **Commits:** f4bc3ef
 - **Research:** [r0014](../research/r0014-startup.md)

@@ -56,7 +56,7 @@ Those up to [d0038](decisions/d0038-loops.md) and [r0028](research/r0028-embed.m
 | [d0031](decisions/d0031-order.md) | fix(a11y): the line of controls comes where it is seen | Accepted |
 | [d0032](decisions/d0032-account.md) | feat(account): all dots in an AT Protocol account, after a login | Superseded by [d0052](decisions/d0052-visibility-switch.md) |
 | [d0033](decisions/d0033-domain.md) | chore(deploy): dotsixteen.de, deployed by Cloudflare | Accepted; release trigger changed by [d0043](decisions/d0043-release.md) |
-| [d0034](decisions/d0034-offline.md) | feat(app): a service worker that answers from its cache first | Accepted, installable since 2026-12-27 |
+| [d0034](decisions/d0034-offline.md) | feat(app): a service worker that answers from its cache first | Accepted, installable since 2026-12-27, one cache per version since [d0053](decisions/d0053-version-caches.md) |
 | [d0035](decisions/d0035-visitors.md) | feat(ui): an arrow hides the code, View source brings it back | Accepted |
 | [d0036](decisions/d0036-share-replay.md) | feat(share): a replay is only shared if someone asks for it | Superseded by [d0052](decisions/d0052-visibility-switch.md) |
 | [d0037](decisions/d0037-pictures.md) | feat(dots): the pictures run their scripts, and zoom in | Accepted |
@@ -75,6 +75,7 @@ Those up to [d0038](decisions/d0038-loops.md) and [r0028](research/r0028-embed.m
 | [d0050](decisions/d0050-zoomtext.md) | fix(a11y): suggestions and the ring of an editor, as seen through ZoomText | Accepted, not yet tried with ZoomText again |
 | [d0051](decisions/d0051-lean-release.md) | build(release): tag-driven releases on GitHub Releases, without CHANGELOG.md | Accepted |
 | [d0052](decisions/d0052-visibility-switch.md) | feat(account): a per-dot switch between In your browser and Public | Accepted |
+| [d0053](decisions/d0053-version-caches.md) | fix(offline): a cache for each version, and a way out of an old page | Accepted, not yet tried on a real iPhone |
 
 ## Research
 
