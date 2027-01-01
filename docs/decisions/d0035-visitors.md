@@ -1,6 +1,6 @@
 # d0035 feat(ui): an arrow hides the code, View source brings it back
 
-- **Status:** Accepted
+- **Status:** Accepted, but a link opens with its code since [d0056](d0056-editor-first.md)
 - **Date:** 2026-12-26
 - **Commits:** c74c483, 8a6da74, c3c99b9
 

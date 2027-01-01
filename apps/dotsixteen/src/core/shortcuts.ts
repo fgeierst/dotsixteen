@@ -2,7 +2,7 @@
 // It is kept in localStorage under `shortcuts`, for all dots.
 import { styleMore } from './copied'
 import { read } from './dots'
-import { closeOutside, element, icon, style } from './element'
+import { closeOutside, element, icon, style, surface } from './element'
 import { ICONS } from './icons'
 import css from './shortcuts.css?inline'
 import { MAC } from './ui'
@@ -98,6 +98,7 @@ export function openShortcuts(report: (problem: string) => void) {
         element('p', { id: 'shortcuts-note' }, 'Turn them off if your screen reader, browser or system needs the same keys. You can still get here with the logo.')),
       custom, element('h3', {}, 'Always on'), table(FIXED))
     closeOutside(made)
+    surface(made)
     exit.addEventListener('click', () => made.close())
     const show = () => {
       box.checked = shortcutsOn()

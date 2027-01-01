@@ -45,7 +45,7 @@ describe('first frame', { concurrency: 4 }, () => {
       await firstFrame(page, link)
       // From someone else.
       await page.evaluate(() => localStorage.clear())
-      assert.deepEqual((await firstFrame(page, link))['.sheet'], [0, 0, 0, 0], 'only the result')
+      assert.ok((await firstFrame(page, link))['.sheet'][2] > 0, 'with its code')
     }, { viewport })
   }
 

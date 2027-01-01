@@ -50,6 +50,34 @@ export function pieceAtCaret(area: HTMLTextAreaElement, selector: string, caret 
   }
 }
 
+/** Where a part of one line is on the screen: a box for each row it takes. Nothing if it is not painted. */
+export function boxesOf(area: HTMLTextAreaElement, start: number, end: number) {
+  const lines = linesOf(area)
+  let at = Number(lines.dataset.start)
+  const boxes: { left: number; top: number; right: number; bottom: number }[] = []
+  for (const line of start < at ? [] : lines.children) {
+    const length = line.textContent!.length
+    if (start > at + length) {
+      at += length + 1
+      continue
+    }
+    const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT)
+    const range = new Range()
+    for (let node = walker.nextNode() as Text | null; node && at < end; at += node.length, node = walker.nextNode() as Text | null) {
+      if (at + node.length <= start) continue
+      range.setStart(node, Math.max(0, start - at))
+      range.setEnd(node, Math.min(node.length, end - at))
+      for (const { left, top, right, bottom } of range.getClientRects()) {
+        const row = boxes.at(-1)
+        if (row && Math.abs(row.top - top) < 4) row.right = right
+        else boxes.push({ left, top, right, bottom })
+      }
+    }
+    break
+  }
+  return boxes
+}
+
 /** The knob takes the number without its unit. */
 export const numberOf = ({ textContent }: HTMLElement) => /^(?!0[xob][\da-f])([+-]?\d*\.?\d+)[a-z%]*$/i.exec(textContent)?.[1]
 

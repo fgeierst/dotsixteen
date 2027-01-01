@@ -71,6 +71,11 @@ describe('attachments', { concurrency: 2 }, () => {
     await page.locator('section.file-sec', { hasText: 'sign.svg' }).getByRole('button', { name: 'Remove sign.svg' }).click()
     await page.locator('section.file-sec').waitFor({ state: 'detached' })
     await said(page, 'Removed sign.svg')
+    // With the keyboard, nothing is left to fade out.
+    const mod1 = process.platform === 'darwin' ? 'Meta' : 'Control'
+    await page.keyboard.press(`${mod1}+z`)
+    await page.locator('section.file-sec').getByRole('button', { name: 'Remove sign.svg' }).press('Enter')
+    assert.equal(await page.locator('section.file-sec').count(), 0)
 
     const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
     await page.keyboard.press(`${mod}+z`)

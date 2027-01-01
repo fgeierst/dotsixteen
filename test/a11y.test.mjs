@@ -147,7 +147,11 @@ const VIEWS = {
     await makeDot(page, 'Shared', '<p>1</p>')
     await page.evaluate(() => localStorage.clear())
     await page.reload()
-    await page.getByRole('separator', { name: 'View source' }).waitFor()
+    await page.getByText('From a link').waitFor()
+  },
+  'the result alone of a dot from a link': async (page) => {
+    await VIEWS['a dot from a link'](page)
+    await tapDivider(page)
   },
   'the help for an on-screen keyboard': async (page) => {
     await editor(page, 'CSS').focus()
@@ -969,6 +973,7 @@ describe('accessibility', { concurrency: 4 }, () => {
       await dots(page).waitFor()
       await say(page, 'Fork')
       await said(page, 'Forked')
+      await closed(page)
       await say(page, 'dotsixteen, dots')
       await dots(page).waitFor()
       await say(page, 'Close dots')

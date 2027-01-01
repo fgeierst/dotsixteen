@@ -300,6 +300,7 @@ describe('app', { concurrency: 6 }, () => {
     await settled(page)
     const all = page.locator('.error-text')
     await all.waitFor()
+    await settled(page) // It has grown out of what opened it.
     assert.equal(await all.textContent(), "TypeError: Failed to execute 'fillRect' on 'CanvasRenderingContext2D': 4 arguments required, but only 3 present.")
     assert.match(await js.evaluate((a) => a.value.slice(a.selectionStart)), /^fillRect\(1/)
     assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'JS code')
@@ -319,6 +320,7 @@ describe('app', { concurrency: 6 }, () => {
     await marked(page).click()
     const all = page.locator('.error-text')
     await all.waitFor()
+    await settled(page) // It has grown out of what opened it.
     assert.equal(await all.textContent(), "TypeError: Cannot set properties of null (setting 'textContent')")
     assert.deepEqual(await cursor(), before)
     const [mark, text] = [await marked(page).boundingBox(), await all.boundingBox()]
@@ -368,10 +370,12 @@ describe('app', { concurrency: 6 }, () => {
     await saved(page)
     const url = page.url()
     for (const [i, [name, place]] of [['editor', 'HTML code'], ['result', 'Result']].entries()) {
-      await forget(page) // Then it opens on its result, without the editors.
+      await forget(page)
+      await tapDivider(page) // The result alone, without the editors.
       assert.equal(await editor(page, 'HTML').count(), 0)
       await result(page).getByText('x').waitFor()
-      for (let n = 0; n <= i; n++) await page.keyboard.press('Tab')
+      await page.getByRole('button', { name: 'Skip to editor' }).focus()
+      for (let n = 0; n < i; n++) await page.keyboard.press('Tab')
       const link = page.getByRole('button', { name: `Skip to ${name}` })
       assert.ok(await link.evaluate((e) => e === document.activeElement && e.checkVisibility()))
       await page.keyboard.press('Enter')
@@ -513,6 +517,8 @@ describe('app', { concurrency: 6 }, () => {
     assert.equal(await logo.isVisible(), false)
     await page.evaluate(() => localStorage.clear())
     await page.reload()
+    await page.getByText('From a link').waitFor()
+    await tapDivider(page)
     await key.waitFor()
     assert.deepEqual([await bottom(key), await bottom(logo)], [8, 8])
     // The dots leave both in sight, with the key to close them in place of the logo.
@@ -1090,7 +1096,7 @@ describe('app', { concurrency: 6 }, () => {
         await other.addInitScript(() => { window.spoken = []; Document.prototype.ariaNotify = (message) => window.spoken.push(message) })
         await other.goto(link)
         await playable(other)
-        if (open) await tapDivider(other) // It opens on the result.
+        if (!open) await tapDivider(other) // The result alone.
         await fn(other, link)
       } finally {
         await stranger.close()
@@ -1170,6 +1176,8 @@ describe('app', { concurrency: 6 }, () => {
       assert.ok(await key.isVisible() && await editor(other, 'HTML').isVisible(), 'the code stays open')
       await other.goto('about:blank')
       await other.goto(link.split('&')[0])
+      await editor(other, 'HTML').waitFor()
+      await tapDivider(other)
       await source.waitFor()
       await other.waitForTimeout(1500)
       assert.ok(!(await key.isVisible()), 'only if there is one')
@@ -1202,7 +1210,6 @@ describe('app', { concurrency: 6 }, () => {
       await other.goto('about:blank')
       await other.goto(link.slice(0, -4))
       await result(other).getByText('last').waitFor()
-      await tapDivider(other)
       await other.waitForTimeout(1500)
       assert.equal(await play(other).getAttribute('aria-disabled'), 'true')
       assert.equal(await editor(other, 'HTML').inputValue(), '<p>last</p>')
@@ -1904,11 +1911,12 @@ describe('app', { concurrency: 6 }, () => {
   }, { viewport: { width, height: 500 }, hasTouch: true, isMobile: true })
 
   /** The dots in the list, without the commands. */
-  const titles = async (page) => dots(page).locator('.dots .tile .text').allInnerTexts()
+  const titles = async (page) => dots(page).locator('.dots li:not([inert]) .tile .text').allInnerTexts() // Not what is just going.
   const fork = async (page, title) => {
     await (await openDots(page)).getByRole('button', { name: 'Fork', exact: true }).click()
     await page.waitForFunction((t) => document.querySelector('.title').value === t, title)
     await said(page, `Forked: this is now ${title}`)
+    await dots(page).waitFor({ state: 'hidden' }) // Its row is seen twice first.
   }
   const undo = async (page) => {
     await editor(page, 'HTML').press('ControlOrMeta+z')
@@ -2194,7 +2202,7 @@ describe('app', { concurrency: 6 }, () => {
     await (await drawn(page, 'Loop in HTML')).getByText('tag').waitFor()
   })
 
-  scenario('a dot from a link opens on its result, and becomes a copy when edited', async (page, context) => {
+  scenario('a dot from a link opens with its code, and becomes a copy when edited', async (page, context) => {
     await makeDot(page, 'Shared', '<p>look</p>')
     assert.equal(await page.getByText('From a link').count(), 0)
     const stranger = await newStranger()
@@ -2202,13 +2210,16 @@ describe('app', { concurrency: 6 }, () => {
       const other = await stranger.newPage()
       await other.goto(page.url())
       await result(other).getByText('look').waitFor()
+      await editor(other, 'HTML').waitFor()
+      await other.getByText('From a link').waitFor()
+      assert.equal(await other.evaluate(() => document.activeElement.ariaLabel), 'HTML code')
+      await tapDivider(other)
       const [logo, key] = [other.getByRole('button', { name: 'dotsixteen, dots' }), other.getByRole('separator', { name: 'View source' })]
       const place = await logo.boundingBox()
       const { x, y } = await key.boundingBox()
       assert.ok(y === place.y && x - place.x - place.width === 8, 'the logo, and the key beside it')
       assert.equal(await other.locator('.status').isVisible(), false)
       assert.equal(await editor(other, 'HTML').count(), 0)
-      assert.equal(await other.evaluate(() => document.activeElement.tagName), 'BODY')
       assert.equal(await other.evaluate(() => Object.keys(localStorage).join()), '', 'looking keeps nothing')
       await tapDivider(other)
       assert.ok((await logo.boundingBox()).x === place.x && (await logo.boundingBox()).y < place.y, 'the logo is above the code')
@@ -2579,6 +2590,15 @@ describe('app', { concurrency: 6 }, () => {
     await page.keyboard.press('Enter') // The focus is on Undo.
     assert.deepEqual(await titles(page), ['Third', 'Second', 'First'])
     assert.equal(await stored(), before)
+    // The next row comes under the pointer.
+    await remove(page, 'Second').dblclick()
+    await page.waitForTimeout(600)
+    assert.deepEqual(await titles(page), ['Third', 'First'], 'a double click deletes one')
+    await remove(page, 'First').click()
+    // Undo goes back one by one.
+    await dots(page).getByRole('button', { name: 'Undo deleting First' }).click()
+    await dots(page).getByRole('button', { name: 'Undo deleting Second' }).click()
+    assert.deepEqual(await titles(page), ['Third', 'Second', 'First'])
     await remove(page, 'Second').click()
     await page.keyboard.press('Escape')
     await openDots(page)
@@ -2589,6 +2609,76 @@ describe('app', { concurrency: 6 }, () => {
     await reopened(page, 'First')
     await undo(page)
     assert.equal(await editor(page, 'HTML').inputValue(), '<p>1</p>', 'with its undo steps')
+  })
+
+  scenario('another dot grows out of its picture, and a new one comes from below, but not with the keyboard', async (page) => {
+    const from = () => page.evaluate(() => document.querySelector('#app').dataset.from)
+    await makeDot(page, 'First', '<p>1</p>')
+    await openDots(page)
+    await dots(page).locator('.tile', { hasText: 'New dot' }).click()
+    await page.waitForFunction(() => document.querySelector('.title')?.value !== 'First' && document.querySelector('#html textarea'))
+    assert.equal(await from(), 'translateY(100%)')
+    await openDots(page)
+    await tile(page, 'First').click()
+    await reopened(page, 'First')
+    assert.match(await from(), /^translate\(.+px,.+px\)scale\(0\.\d+\)$/)
+    await page.reload()
+    await reopened(page, 'First')
+    assert.equal(await from(), '', 'only once')
+    await page.keyboard.press('ControlOrMeta+k')
+    await dots(page).waitFor()
+    await page.keyboard.type('New dot')
+    await page.keyboard.press('Enter')
+    await page.waitForFunction(() => document.querySelector('.title')?.value !== 'First' && document.querySelector('#html textarea'))
+    assert.equal(await from(), '')
+  })
+
+  scenario('after a key nothing moves, after a click it does, from every way in', async (page) => {
+    await makeDot(page, 'Oak', '<p>1</p>')
+    await page.evaluate(() => {
+      window.pages = 0
+      const start = document.startViewTransition
+      document.startViewTransition = function (...args) {
+        pages++
+        return start.apply(this, args)
+      }
+    })
+    const pages = () => page.evaluate(() => pages)
+    const still = (selector) => page.locator(selector).evaluate((el) => el.hasAttribute('data-still'))
+    // A dialog, where the focus is the same either way.
+    await editor(page, 'HTML').focus()
+    await page.locator('.copy').click()
+    await page.locator('.more[open]').waitFor()
+    assert.equal(await still('.more'), false)
+    await page.keyboard.press('Escape')
+    assert.equal(await still('.more'), true, 'closing too')
+    await page.locator('.copy').press('Enter')
+    await page.locator('.more[open]').waitFor()
+    assert.equal(await still('.more'), true)
+    await page.keyboard.press('Escape')
+    // The page.
+    await page.keyboard.press('ControlOrMeta+u')
+    await page.keyboard.press('ControlOrMeta+u')
+    await (await openDots(page)).getByRole('combobox', { name: 'Search dots and commands' }).fill('>dark')
+    await page.keyboard.press('Enter')
+    await page.waitForFunction(() => document.documentElement.style.colorScheme === 'dark')
+    assert.equal(await pages(), 0)
+    await page.getByRole('separator').click()
+    assert.equal(await pages(), 1)
+    await page.getByRole('separator').click()
+    // A fork from its row is there at once, and a key goes on to it.
+    await openDots(page)
+    await dots(page).getByRole('button', { name: 'Fork', exact: true }).click()
+    await page.waitForFunction(() => document.querySelector('.title').value === 'Oak 2')
+    assert.equal(await dots(page).locator('.dots li').count(), 2, 'seen twice')
+    await page.keyboard.press('Shift')
+    await dots(page).waitFor({ state: 'hidden' })
+    // A result of the search grows as a row of the list does.
+    await openDots(page)
+    await page.keyboard.type('oak')
+    await dots(page).getByRole('option', { name: /^Oak(?! 2)/ }).click()
+    await reopened(page, 'Oak')
+    assert.match(await page.evaluate(() => document.querySelector('#app').dataset.from), /scale/)
   })
 
   for (const by of ['its row', 'the search']) scenario(`deleting the dot that is open, by ${by}, leads to a new one, and Back returns`, async (page) => {

@@ -49,6 +49,7 @@
     padding: 0.5rem;
     border-block: 1px solid var(--line);
     p { padding: 0; font-size: 0.75rem; line-height: 1.15rem; }
+    .seg-error { color: var(--error); overflow-wrap: anywhere; }
   }
   /* Borderless sliding segmented rocker: In your browser | Public */
   .seg {
@@ -162,21 +163,11 @@
 @position-try --below { position-area: block-end span-all; }
 @position-try --above { position-area: block-start span-all; }
 
-  @media (prefers-reduced-motion: no-preference) {
-  .more {
-    transition: translate 0.28s var(--spring), scale 0.28s var(--spring), opacity 0.2s ease-out;
-    @starting-style { &[open] { translate: 0 0.5rem; scale: 0.96; opacity: 0; } }
-  }
+@media (prefers-reduced-motion: no-preference) {
   .more[open] .copied-check:not([data-static]) {
-    .check-mark { stroke-dashoffset: 24; animation: check-draw 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.24s forwards; }
-    .check-sparks { animation: spark-pop 0.55s ease-out 0.28s forwards; }
+    .check-mark { stroke-dashoffset: 24; animation: check-draw 0.25s ease-out forwards; }
+    .check-sparks { animation: spark-pop 0.45s ease-out 0.1s forwards; }
   }
-  .public-lamp[data-lamp='on']::before { animation: lamp-warm 0.55s ease-out forwards; }
-  .public-lamp[data-lamp='off'] { animation: lamp-fade 0.42s ease-out forwards; &::before { animation: lamp-cool 0.42s ease-in forwards; } }
 }
 @keyframes check-draw { 0% { stroke-dashoffset: 24; transform: scale(0.7); } 60% { stroke-dashoffset: 0; transform: scale(1.12); } 100% { stroke-dashoffset: 0; transform: scale(1); } }
 @keyframes spark-pop { 0% { opacity: 0; transform: scale(0.35); } 35% { opacity: 1; transform: scale(1.15); } 100% { opacity: 0; transform: scale(1.45); } }
-/* Filament warm-up / cool-down when switching visibility. Flat: no shadow or glow. */
-@keyframes lamp-warm { 0% { background: #3b403e; } 30% { background: #2f6b4c; } 62% { background: #e8fff2; } 100% { background: var(--md-lamp); } }
-@keyframes lamp-cool { 0% { background: var(--md-lamp); } 45% { background: #2f6b4c; } 100% { background: #3b403e; } }
-@keyframes lamp-fade { 0%, 62% { opacity: 1; } 100% { opacity: 0; } }

@@ -3,7 +3,7 @@
 import * as names from 'virtual:names'
 import { from, isValue, styleLists, valuesOf } from '@dotsixteen/dot/editor/list'
 import type { App } from './commands'
-import { element, style } from './element'
+import { element, growFrom, style, surface } from './element'
 import css from './options.css?inline'
 import { pieceAt, pieceAtCaret } from './pieces'
 import { marking } from '@dotsixteen/dot/editor/editor'
@@ -128,9 +128,11 @@ export function addOptions({ history, move }: App) {
     place()
     history.hold(area)
     list.showPopover()
+    growFrom(list, mark)
     list.focus({ preventScroll: true })
     select()
   }
+  surface(list)
   list.addEventListener('beforetoggle', (e) => {
     if ((e as ToggleEvent).newState !== 'closed' || !on) return
     const { area, source, text, first, name } = on

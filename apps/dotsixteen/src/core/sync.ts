@@ -255,6 +255,7 @@ export function createSync({ session, history }: App, { did, pds, call }: Remote
   return {
     pull,
     pushAll,
+    pushDeletions,
     /** Pushes this dot if it is public and dirty. Returns its record URI, or undefined if browser-only. */
     async push(id: string) {
       const entry = recentDots().find((e) => e.id === id)
