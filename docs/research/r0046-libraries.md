@@ -7,6 +7,8 @@ Do dots work that use GreenSock (GSAP 3.15), Vue 3.5 or Tailwind 4 in the browse
 
 All eight run, and so do their pictures. CSS edits keep the state of a Vue app, and a new Tailwind class shows at the next frame. Three things were not good.
 
+In a template that is written in the HTML, components need their names with hyphens: `<transition-group>`. The browser makes `<TransitionGroup>` lower case, and Vue then takes it for an unknown element and says nothing, in the build for production. That is so on any page.
+
 ## Every edit downloaded the library again
 
 Each run has a new opaque origin, and Chromium keeps no HTTP cache for those. Two ordinary iframes made one request for GSAP, two runs of a dot made two. The edit waited for it.
@@ -20,7 +22,7 @@ From a key press in the JS to the result, median of 7, with a stand-in for a CDN
 | No library | 64 ms | 63 ms |
 | GSAP, script tag | 213 ms | 63 ms |
 | GSAP, import | 264 ms | 62 ms |
-| Vue and GSAP | 263 ms | 64 ms |
+| Vue and GSAP | 265 ms | 77 ms |
 | Tailwind | 236 ms | 67 ms |
 | Vue | 226 ms | 159 ms |
 
