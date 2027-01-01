@@ -1,6 +1,6 @@
 # r0045 feat(knob): what the dials do for hand and eye, and four kinds compared
 
-- **Status:** Open: a recommendation, nothing is decided
+- **Status:** Done: built without the ring and its symbols, see [d0055](../decisions/d0055-dials.md). A test on a real phone is open
 - **Date:** 2027-01-01
 - **Decisions:** [d0021](../decisions/d0021-line.md), [d0024](../decisions/d0024-values.md), [d0044](../decisions/d0044-value-keys.md), [d0049](../decisions/d0049-knob-edge.md)
 
@@ -40,10 +40,6 @@ WCAG 2.5.7 asks for a way without dragging, with a single pointer. Typing the va
 
 ## Open
 
-- Slide and turn, or only one of them?
-- Steps that grow with speed: the way back does not always lead to the same value.
-- Steps of 0.05 for `opacity`.
-- A ring around the time dial.
 - How all of this feels on a real phone.
 
 ## Sources
