@@ -434,6 +434,29 @@ describe('the account', { concurrency: 4 }, () => {
     await page.locator('.status').waitFor({ state: 'hidden' })
   })
 
+  scenario('an account that has moved to another server needs a new login, and its dots stay', async (page, context) => {
+    await fakeServers(context)
+    await signIn(page)
+    await makeDot(page, 'Oak', '<p>1</p>')
+    await makePublic(page)
+    const moved = (route) => route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { id: FERN, alsoKnownAs: ['at://fern.example'], service: [{ id: '#atproto_pds', type: 'AtprotoPersonalDataServer', serviceEndpoint: 'https://new.example' }] } })
+    await context.route('https://plc.directory/**', moved)
+    await context.route('**/xrpc/com.atproto.repo.listRecords?*', (route) => route.fulfill({ status: 400, headers: { 'access-control-allow-origin': '*' }, json: { error: 'InvalidRequest', message: 'Could not find repo' } }))
+    await page.evaluate(() => dispatchEvent(new Event('online')))
+    await page.locator('.status').getByText('Not synced: Your account has moved to another server. Log in again').waitFor()
+    await openDots(page)
+    await dots(page).getByRole('button', { name: 'Log in' }).waitFor()
+    assert.equal(await tile(page, 'Oak').count(), 1)
+  })
+
+  scenario('says what the server of the account says', async (page, context) => {
+    await fakeServers(context)
+    await signIn(page)
+    await context.route('**/xrpc/com.atproto.repo.listRecords?*', (route) => route.fulfill({ status: 400, headers: { 'access-control-allow-origin': '*' }, json: { error: 'InvalidRequest', message: 'Could not find repo' } }))
+    await page.evaluate(() => dispatchEvent(new Event('online')))
+    await page.locator('.status').getByText('Not synced: Could not find repo').waitFor()
+  })
+
   scenario('being offline is no problem to report, and is made up for', async (page, context) => {
     const { records, state } = await fakeServers(context)
     await signIn(page)

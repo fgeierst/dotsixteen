@@ -24,13 +24,16 @@ const isObject = (value: unknown): value is Record<string, unknown> => typeof va
 async function getJson(url: string): Promise<Record<string, unknown>> {
   const response = await fetch(url, { signal: AbortSignal.timeout(PATIENCE) })
   const data: unknown = await response.json().catch(() => null)
-  if (!response.ok || !isObject(data)) throw new AtError(isObject(data) ? String(data.error) : '', response.status)
+  if (!response.ok || !isObject(data)) {
+    const { error = '', message = '' } = isObject(data) ? data : {}
+    throw new AtError(String(error), String(message), response.status)
+  }
   return data
 }
 
 export class AtError extends Error {
-  constructor(readonly code: string, readonly status: number) {
-    super(code || `The server answered with ${status}`)
+  constructor(readonly code: string, message: string, readonly status: number) {
+    super(message || code || `The server answered with ${status}`)
   }
 }
 
