@@ -1,6 +1,6 @@
 # r0044 feat(motion): how iOS moves, and a system of motion for the app
 
-- **Status:** Open: a recommendation, nothing is decided
+- **Status:** Open: the system is decided in [d0054](../decisions/d0054-motion.md), the dots, deleting and going to another dot are not
 - **Date:** 2027-01-01
 
 Four screen recordings of iOS (Mail and Notes), read frame by frame, mostly at 60 frames per second, so to about 17 ms. What moved was found in the pixels, and a spring fitted to it. A playground with all options exists outside of the repository.
@@ -30,6 +30,22 @@ Four screen recordings of iOS (Mail and Notes), read frame by frame, mostly at 6
 3. **`--spring`** only for what is touched: keys, knob, switch.
 
 Turned down in there: everything immediate (nothing shows where a surface comes from), and everything springy (takes time each time).
+
+## The dots, deleting, and another dot
+
+Asked for after the system was chosen. All of it is a recommendation, and a model in the playground.
+
+| | Today | Recommended | Also in the playground |
+|:--|:--|:--|:--|
+| The dots open | In the colour of the editor, without motion, so it is hard to see that something opened | In the colour of the bar (`--case`), unrolling from it. A dimmed strip of code stays and closes them. The dots of the logo form an × | A black card, a drawer, unrolling only |
+| A dot is deleted | The row is replaced by “Deleted … Undo” | The row slides away in 0.2 s, Undo lies beneath | The gap closes |
+| An attachment is removed | It is gone in one frame | It shrinks in 0.13 s, the rest moves up in 0.3 s | It flies into the time knob |
+| Another dot, or a new one | The page loads again | The thumbnail grows to the result. A new dot is an empty sheet from below | The result arrives, or is pushed |
+
+- Motion alone does not help with the dots: it is over after 0.3 s, and a shortcut skips it. The colour has to do it. `--muted` on `--case` has a contrast of 5.09 in light and 8.35 in dark.
+- The gap of a deleted dot should stay: if it closed, the next **Delete** would come under the pointer.
+- Another dot is there 18 to 22 ms after the click, a new one after 22 (Chromium, not throttled, tiny dots, until the first contentful paint). Nobody sees that.
+- **`location.reload()` runs no view transition**, a navigation does (Chromium). Opening a dot reloads, so it has to navigate first. [Across documents](https://caniuse.com/cross-document-view-transitions) they work in Chrome 126, Safari 18.2 and Firefox 162. Older ones just change at once.
 
 ## Limits of the platform
 
