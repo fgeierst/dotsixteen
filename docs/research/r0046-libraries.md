@@ -45,8 +45,7 @@ Vue catches errors in `setup()` and in event handlers, and logs them. The result
 ## Not checked
 
 - Safari and Firefox. Should they drop what was preloaded, each run downloads it twice, and is as slow as before.
-- The real CDNs: the cloud container could not reach them. The files were those of npm.
-- Tiles of a real map server, see below.
+- The real CDNs, except for Leaflet and Lit: the cloud container could not reach them. The files were those of npm.
 - Suggestions: the editor knows nothing of `gsap.`, `v-for` or Tailwind's classes.
 
 ## Eight more libraries
@@ -55,7 +54,7 @@ Tried the same way, more quickly, on the build with these changes: p5.js 2.4, Al
 
 All eight work. What to know:
 
-- **Leaflet: the map tiles of OpenStreetMap will probably be refused.** Their [policy](https://operations.osmfoundation.org/policies/tiles/) asks for a `Referer`, and [without one](https://wiki.openstreetmap.org/wiki/Referer) they may answer “Referer is required”. In Chromium a dot sends none, because of its opaque origin: `referrerpolicy` in the dot does not change that, and it was so without the `Referrer-Policy` of our own site. Checked with a server of our own, not with theirs.
+- **Leaflet: OpenStreetMap refuses its map tiles to dots**, with “403 Access blocked” in place of the map. Their [policy](https://operations.osmfoundation.org/policies/tiles/) asks for a `Referer`. In Chromium a dot sends none, because of its opaque origin: `referrerpolicy` in the dot does not change that, and it was so without the `Referrer-Policy` of our own site. [OpenFreeMap](https://openfreemap.org/quick_start/) works, without a key: seen on the preview with the real servers. It needs `maplibre-gl` and `@maplibre/maplibre-gl-leaflet` beside Leaflet.
 - **Tone.js** only sounds after a click in the dot, as on any page.
 - **p5.js** looks for its translations at an address of the app, and logs that it found none. Nothing else comes of it.
 - **The console** of the browser warns that a preloaded script was not used, when nobody edits for a few seconds. It is the one for the next edit.

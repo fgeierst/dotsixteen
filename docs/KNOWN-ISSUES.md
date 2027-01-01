@@ -31,10 +31,21 @@ On CodePen, the external stylesheets of a pen come before its CSS. Here a `<link
 
 **Instead:** import it at the top of the CSS: `@import url("https://cdn.example/library.css");`. Pages opened as a file are changed that way by themselves.
 
-## Maps with tiles of OpenStreetMap may stay empty
+## Maps of OpenStreetMap say “Access blocked”
 
-Leaflet works, but `tile.openstreetmap.org` wants to know which page asks, and may refuse a dot. Not yet seen on the real server.
+Leaflet works, but `tile.openstreetmap.org` wants to know which page asks, and refuses dots.
 
 **Why:** browsers send no `Referer` from a page with an opaque origin, see [r0046](research/r0046-libraries.md).
 
-**Instead:** use a tile server that does not ask for it, within its terms.
+**Instead:** use OpenFreeMap, which needs no key. In the HTML, after Leaflet:
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js"></script>
+```
+
+In the CSS, `@import url("https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl.css");`, and in the JS, in place of `L.tileLayer(…)`:
+
+```js
+L.maplibreGL({ style: 'https://tiles.openfreemap.org/styles/liberty' }).addTo(map)
+```
