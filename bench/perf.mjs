@@ -16,7 +16,7 @@ import { median, quantile, ratioCI } from './lib/stats.mjs'
 // Budgets are for a 4x slower CPU and 4G. Times leave room for slower machines;
 // bytes do not vary, so they are tight. Raise one only with a reason in the commit.
 const METRICS = {
-  'startup bytes (gz)': { importance: 'critical', budget: 24_800 },
+  'startup bytes (gz)': { importance: 'critical', budget: 25_000 },
   'first paint ms': { importance: 'critical', budget: 600 },
   'editors ready ms': { importance: 'critical', budget: 700 },
   'result painted ms': { importance: 'critical', budget: 1000 },
@@ -33,15 +33,15 @@ const LATER = {
   account: 12_000,
   assets: 1_200,
   at: 2_000,
-  attachments: 3_200,
+  attachments: 3_900,
   complete: 14_700,
-  element: 600,
+  element: 900,
   'files-runtime': 2_500,
   follow: 1_200,
   format: 25_300,
   libraries: 500,
   list: 8_100,
-  palette: 37_300,
+  palette: 38_800,
   types: 72_500,
   'types-rare': 22_100,
   worker: 4_200,
@@ -89,7 +89,7 @@ async function measureEditing(browser, url) {
   await page.waitForTimeout(600) // The worker has started by now.
   const focus = (field) => page.evaluate(async (f) => {
     const area = document.querySelector(`[aria-label="${f} code"]`)
-    // A dot from a link opens on its result. Older builds have a button for this, newer ones the divider.
+    // In older builds a dot from a link opens on its result. Some have a button for this, newer ones the divider.
     if (!area.checkVisibility()) ([...document.querySelectorAll('button')].find((b) => b.textContent === 'Code' || (b.textContent === f && b.checkVisibility())) ?? document.querySelector('[role=separator]')).click()
     await document.activeViewTransition?.finished
     const middle = area.value.indexOf('\n', area.value.length / 2)

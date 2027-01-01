@@ -89,7 +89,8 @@ const SESSION = [
   { name: 'turn its knob', before: (p) => p.locator('.patch .knob').focus(), run: press('ArrowUp') },
   { name: 'type the title', before: (p) => p.locator('.title').focus(), run: keys('abc') },
   { name: 'copy link', shows: () => !!document.querySelector('.more[open]'), run: tap('.copy') },
-  { name: 'result alone', before: leave, shows: () => document.querySelector('main').dataset.view === 'result', run: tap('[role=separator]') },
+  { name: 'result alone', before: async (p) => { await p.keyboard.press('Escape'); await leave(p) }, // The link's dialog: a tap would only close it.
+    shows: () => document.querySelector('main').dataset.view === 'result', run: tap('[role=separator]') },
   { name: 'code again', run: tap('[role=separator]') },
   { name: 'open the dots, first', shows: dotsShow, run: tap('.logo'), settle: 1000 },
   { name: 'close the dots', shows: () => !document.querySelector('#dots[open]'), run: press('Escape') },

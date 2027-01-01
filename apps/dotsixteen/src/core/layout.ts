@@ -1,5 +1,5 @@
 // The sheet, the result, and the divider between them. Works on the markup alone:
-//   #app              data-alone if the result has the page to itself, data-wide if the code is beside it; index.html sets both first
+//   #app              data-alone if the result has the page to itself, data-wide if the code is beside it, which index.html sets first
 //   main.app          data-view is `code` or `result`, the same for others to read
 //   .code-sheet       scrolls one section per language, under headings that stay in view
 //   [role=separator]  moves with the pointer and the keyboard; pulled all the way over the code, or tapped, it leaves the result alone
@@ -149,7 +149,7 @@ export function createLayout() {
   const go = (to: Place, focus = false) => arrange(to === 'result', () => enter(to, focus))
 
   /** The result covers the code, or not. */
-  const toggle = (then?: () => void) => arrange(!isResult(), then)
+  const toggle = () => arrange(!isResult())
 
   /** The same by key, with the focus: on the way back to the code, and then in the editor where it was. */
   let left: HTMLElement | undefined
@@ -157,7 +157,7 @@ export function createLayout() {
     const at = document.activeElement
     if (!isResult()) left = at instanceof HTMLElement && code.contains(at) ? at : undefined
     const to = isResult() && left?.isConnected ? left : separator
-    toggle(() => to.focus({ preventScroll: true }))
+    arrange(!isResult(), () => to.focus({ preventScroll: true }))
   }
 
   // The empty space below the last language belongs to it.

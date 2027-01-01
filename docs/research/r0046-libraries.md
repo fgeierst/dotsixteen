@@ -40,7 +40,7 @@ Vue catches errors in `setup()` and in event handlers, and logs them. The result
 
 ## What it costs
 
-199 bytes at the start, so its budget went from 24,600 to 24,800. Most of that is in the bridge, which runs in every dot. The rest loads later, and only for dots that load something (`packages/dot/src/libraries.ts`, 0.5 kB).
+199 bytes at the start. With what [d0054](../decisions/d0054-motion.md) added, its budget is now 25,000. Most of that is in the bridge, which runs in every dot. The rest loads later, and only for dots that load something (`packages/dot/src/libraries.ts`, 0.5 kB).
 
 ## Not checked
 

@@ -50,14 +50,14 @@ Those up to [d0038](decisions/d0038-loops.md) and [r0028](research/r0028-embed.m
 | [d0025](decisions/d0025-replay.md) | feat(replay): a play key that types the dot again | Accepted |
 | [d0026](decisions/d0026-format.md) | feat(editor): format code with js-beautify, on Ctrl/⌘ S | Accepted, on Ctrl/⌘ S since 2026-12-26 |
 | [d0027](decisions/d0027-package.md) | refactor(build): packages/dot for other pages, apps/dotsixteen for the app | Accepted |
-| [d0028](decisions/d0028-dots.md) | feat(dots): delete without asking, and Fork | Accepted |
+| [d0028](decisions/d0028-dots.md) | feat(dots): delete without asking, and Fork | Accepted, Undo has another place since [d0054](decisions/d0054-motion.md) |
 | [d0029](decisions/d0029-no-solid.md) | refactor(ui): no UI framework | Accepted |
 | [d0030](decisions/d0030-design.md) | feat(design): a small set of colors, sizes and kinds of control | Accepted, without the bar beside the editor since 2026-12-26 |
 | [d0031](decisions/d0031-order.md) | fix(a11y): the line of controls comes where it is seen | Accepted |
 | [d0032](decisions/d0032-account.md) | feat(account): all dots in an AT Protocol account, after a login | Superseded by [d0052](decisions/d0052-visibility-switch.md) |
 | [d0033](decisions/d0033-domain.md) | chore(deploy): dotsixteen.de, deployed by Cloudflare | Accepted; release trigger changed by [d0043](decisions/d0043-release.md) |
 | [d0034](decisions/d0034-offline.md) | feat(app): a service worker that answers from its cache first | Accepted, installable since 2026-12-27, one cache per version since [d0053](decisions/d0053-version-caches.md) |
-| [d0035](decisions/d0035-visitors.md) | feat(ui): an arrow hides the code, View source brings it back | Accepted |
+| [d0035](decisions/d0035-visitors.md) | feat(ui): an arrow hides the code, View source brings it back | Accepted, a link opens with its code since [d0056](decisions/d0056-editor-first.md) |
 | [d0036](decisions/d0036-share-replay.md) | feat(share): a replay is only shared if someone asks for it | Superseded by [d0052](decisions/d0052-visibility-switch.md) |
 | [d0037](decisions/d0037-pictures.md) | feat(dots): the pictures run their scripts, and zoom in | Accepted |
 | [d0038](decisions/d0038-loops.md) | build(worker): our own loop guard, and acorn as it is | Accepted |
@@ -76,7 +76,9 @@ Those up to [d0038](decisions/d0038-loops.md) and [r0028](research/r0028-embed.m
 | [d0051](decisions/d0051-lean-release.md) | build(release): tag-driven releases on GitHub Releases, without CHANGELOG.md | Accepted |
 | [d0052](decisions/d0052-visibility-switch.md) | feat(account): a per-dot switch between In your browser and Public | Accepted |
 | [d0053](decisions/d0053-version-caches.md) | fix(offline): a cache for each version, and a way out of an old page | Accepted, not yet tried on a real iPhone |
+| [d0054](decisions/d0054-motion.md) | feat(motion): surfaces glide, only what is touched springs, and nothing moves after a key | Accepted, not yet tried on a real phone |
 | [d0055](decisions/d0055-dials.md) | feat(knob): dials slide and turn, know their ends, and mark where they began | Accepted, not yet tried on a real phone |
+| [d0056](decisions/d0056-editor-first.md) | feat(ui): a dot from a link opens with its code | Accepted |
 
 ## Research
 
@@ -125,5 +127,6 @@ Those up to [d0038](decisions/d0038-loops.md) and [r0028](research/r0028-embed.m
 | [r0041](research/r0041-elk-releases.md) | build(release): how Elk cuts releases and writes the notes | Done |
 | [r0042](research/r0042-name-to-publish.md) | feat(account): naming a dot publishes it | Superseded by [d0052](decisions/d0052-visibility-switch.md) |
 | [r0043](research/r0043-lean-release.md) | build(release): lean release options without CHANGELOG.md | Done: Option A built in [d0051](decisions/d0051-lean-release.md) |
+| [r0044](research/r0044-motion.md) | feat(motion): how iOS moves, and a system of motion for the app | Done: built in [d0054](decisions/d0054-motion.md) |
 | [r0045](research/r0045-dials.md) | feat(knob): what the dials do for hand and eye, and four kinds compared | Done: built, see [d0055](decisions/d0055-dials.md), a test on a real phone is open |
 | [r0046](research/r0046-libraries.md) | perf(preview): dots with GSAP, Vue, Tailwind and eight more libraries | Done: built, open in Safari and Firefox |
